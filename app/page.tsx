@@ -69,13 +69,13 @@ export default function Dashboard() {
           <h1 className="text-xl font-bold text-white mb-2">SHINGU PHOTO</h1>
           <p className="text-sm text-slate-400 mb-8">사진영상콘텐츠과 예약시스템</p>
           
-          {loginError && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-left">
-            <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-line">
-                {loginError}
-              </p>
-            </div>
-          )}
+{loginError && (
+  <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-center">
+    <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre inline-block text-left">
+      {loginError}
+    </p>
+  </div>
+)}
 
           <button 
             onClick={handleLogin} 
