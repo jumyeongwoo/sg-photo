@@ -92,6 +92,12 @@ export default function Dashboard() {
     await supabase.auth.signOut();
   };
 
+  // 💡 로고 클릭 시 새로고침 함수
+  const handleLogoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.location.href = '/';
+  };
+
   if (!session) {
     return (
       <div 
@@ -116,9 +122,10 @@ export default function Dashboard() {
             </div>
           )}
 
+          {/* 🔥 수정: 로그인 버튼 색상을 파란색에서 차분한 회색(slate-600)으로 변경 */}
           <button 
             onClick={handleLogin} 
-            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-blue-600/20">
+            className="w-full bg-slate-600 hover:bg-slate-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-slate-900/40">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
         </div>
@@ -128,20 +135,26 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col md:flex-row">
+      
+      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#111827] border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
+          {/* 💡 수정: 로고를 누르면 새로고침(새로 진입)되도록 설정 */}
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
-            <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-10 w-auto opacity-90" />
+            <a href="/" onClick={handleLogoClick}>
+              <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
+            </a>
           </div>
           
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
-            <a href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20 whitespace-nowrap shrink-0">
+            {/* 🔥 수정: 파란색 대신 차분한 slate 톤으로 대시보드 활성화 표시 */}
+            <a href="/" onClick={handleLogoClick} className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-slate-700/40 text-slate-100 border border-slate-600/50 whitespace-nowrap shrink-0">
               📊 대시보드
             </a>
             <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
               📢 학과 공지사항
             </a>
-            <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
+            <a href="/equipment" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
               📦 기자재 목록
             </a>
             <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
@@ -164,6 +177,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
+      {/* 🔹 메인 콘텐츠 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-slate-800 gap-4">
           <div>
@@ -172,10 +186,11 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
+            {/* 🔥 수정: 관리자 버튼을 차분한 회색(slate) 톤으로 매칭 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
               <a 
                 href="/admin" 
-                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-indigo-300 bg-indigo-600/20 border border-indigo-500/30 rounded-xl hover:bg-indigo-600/40 hover:text-white transition shrink-0 flex items-center gap-1"
+                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-slate-300 bg-slate-700/40 border border-slate-600/50 rounded-xl hover:bg-slate-600 hover:text-white transition shrink-0 flex items-center gap-1"
               >
                 <span>⚙️</span>
                 <span>관리자</span>
@@ -194,8 +209,6 @@ export default function Dashboard() {
                 ) : '사용자'}
               </span>
             </div>
-            
-            {/* 🔥 수정: 로그아웃 버튼 색상을 빨간색 계열로 변경 */}
             <button 
               onClick={handleLogout}
               className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">
@@ -239,7 +252,8 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-slate-800/50 flex justify-between sm:block">
-                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                        {/* 🔥 수정: 내역 상태 뱃지 테두리를 파란색에서 회색(slate) 계열로 변경 */}
+                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-slate-700/20 text-slate-300 border border-slate-600/30">
                           {rental.status}
                         </span>
                         <p className="text-[10px] md:text-xs text-slate-400 mt-0 sm:mt-1.5 font-medium self-center">시작일: {rental.start_date}</p>
@@ -252,11 +266,12 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-6 md:space-y-8">
-            <section className="bg-gradient-to-br from-blue-600/20 to-indigo-600/5 border border-blue-500/20 rounded-2xl p-5 md:p-6">
+            {/* 🔥 수정: 빠른 예약하기 박스의 그라데이션 및 버튼 색상을 회색 모노톤으로 전환 */}
+            <section className="bg-gradient-to-br from-slate-700/20 to-slate-800/5 border border-slate-700/30 rounded-2xl p-5 md:p-6">
               <h3 className="text-sm md:text-base font-semibold text-white mb-2">⚡ 빠른 예약하기</h3>
               <p className="text-[10px] md:text-xs text-slate-400 mb-4 leading-relaxed">원하는 기자재나 촬영용 스튜디오 슬롯을 신속하게 신청할 수 있습니다.</p>
               <div className="space-y-2">
-                <button className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs md:text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-blue-600/10">
+                <button className="w-full bg-slate-600 hover:bg-slate-500 text-white font-medium text-xs md:text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-slate-900/30">
                   📦 기자재 반출 신청
                 </button>
                 <button className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs md:text-sm py-3 px-4 rounded-xl transition border border-slate-700">
