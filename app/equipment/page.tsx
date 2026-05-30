@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { supabase } from '../../lib/supabase';
+import { supabase } from '@/lib/supabase';
 
 export default function EquipmentList() {
   const [session, setSession] = useState<any>(null);
   const [equipmentList, setEquipmentList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('전체');
+  const [searchQuery, setSearchQuery] = useState('');
   
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
@@ -16,7 +17,6 @@ export default function EquipmentList() {
     role: string;
   } | null>(null);
 
-  // 카테고리 목록
   const categories = ['전체', '카메라', '렌즈', '조명', '액세서리'];
 
   useEffect(() => {
@@ -63,10 +63,11 @@ export default function EquipmentList() {
 
   const fetchEquipment = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('equipment')
-      .select('*')
-      .order('name', { ascending: true });
+    // 테이블 이름을 'equipments'로 수정
+    const { data } = await supabase
+      .from('equipments')
+      .select('id, name, category, status, total_count')
+      .order('id', { ascending: true });
     
     setEquipmentList(data || []);
     setLoading(false);
@@ -77,21 +78,22 @@ export default function EquipmentList() {
     window.location.href = '/';
   };
 
-  const filteredEquipment = activeCategory === '전체' 
-    ? equipmentList 
-    : equipmentList.filter(item => item.category === activeCategory);
+  const filteredEquipment = equipmentList.filter(item => {
+    const matchesCategory = activeCategory === '전체' || item.category === activeCategory;
+    const matchesSearch = item.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
 
   if (!session) return <div className="min-h-screen bg-[#0B0F19]"></div>;
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col md:flex-row">
       
-      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#111827] border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <a href="/">
-              <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition" />
+              <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition" />
             </a>
           </div>
           
@@ -102,7 +104,6 @@ export default function EquipmentList() {
             <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
               📢 학과 공지사항
             </a>
-            {/* 현재 페이지 활성화 */}
             <a href="/equipment" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20 whitespace-nowrap shrink-0">
               📦 기자재 목록
             </a>
@@ -126,12 +127,11 @@ export default function EquipmentList() {
         </div>
       </aside>
 
-      {/* 🔹 메인 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-slate-800 gap-4">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-white">기자재 목록</h2>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">학과에 보유 중인 장비의 상태를 확인하세요.</p>
+            <p className="text-xs md:text-sm text-slate-400 mt-1">학과에 보유 중인 장비의 수량과 대여 상태를 확인하세요.</p>
           </div>
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
@@ -140,8 +140,7 @@ export default function EquipmentList() {
                 href="/admin" 
                 className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-indigo-300 bg-indigo-600/20 border border-indigo-500/30 rounded-xl hover:bg-indigo-600/40 hover:text-white transition shrink-0 flex items-center gap-1"
               >
-                <span>⚙️</span>
-                <span>관리자</span>
+                <span>⚙️</span><span>관리자</span>
               </a>
             )}
 
@@ -149,11 +148,7 @@ export default function EquipmentList() {
               <div className="w-2 h-2 rounded-full bg-green-500 shrink-0"></div>
               <span className="text-xs md:text-sm font-medium text-slate-300 truncate">
                 {userInfo ? (
-                  <>
-                    {userInfo.prefix}
-                    <span className="font-bold text-white">{userInfo.name}</span>
-                    {userInfo.studentId}
-                  </>
+                  <>{userInfo.prefix}<span className="font-bold text-white">{userInfo.name}</span>{userInfo.studentId}</>
                 ) : '사용자'}
               </span>
             </div>
@@ -166,7 +161,6 @@ export default function EquipmentList() {
           </div>
         </header>
 
-        {/* 🔹 카테고리 필터 & 검색 */}
         <div className="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div className="flex overflow-x-auto gap-2 pb-2 sm:pb-0 scrollbar-hide w-full sm:w-auto">
             {categories.map(category => (
@@ -187,47 +181,61 @@ export default function EquipmentList() {
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">🔍</span>
             <input 
               type="text" 
-              placeholder="장비명 또는 모델명 검색..." 
+              placeholder="기자재명 검색..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-[#111827] border border-slate-800 text-sm text-white rounded-xl pl-9 pr-4 py-2.5 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
             />
           </div>
         </div>
 
-        {/* 🔹 장비 리스트 */}
         {loading ? (
           <div className="flex justify-center items-center py-20 text-slate-500">장비 목록을 불러오는 중입니다...</div>
         ) : filteredEquipment.length === 0 ? (
           <div className="bg-[#111827] border border-slate-800 rounded-2xl p-12 text-center text-slate-500 flex flex-col items-center">
             <span className="text-4xl mb-3 opacity-50">📭</span>
-            <p>등록된 기자재 데이터가 없습니다.</p>
-            <p className="text-xs mt-1">Supabase 'equipment' 테이블에 데이터를 추가해 주세요.</p>
+            <p>등록되거나 일치하는 기자재 데이터가 없습니다.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
-            {filteredEquipment.map((item, index) => (
-              <div key={item.id || index} className="bg-[#111827] border border-slate-800 rounded-2xl overflow-hidden hover:border-slate-600 transition-colors group cursor-pointer">
-                <div className="h-40 bg-slate-800/50 flex items-center justify-center relative">
-                  {item.image_url ? (
-                    <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-4xl opacity-30">📷</span>
-                  )}
-                  <span className={`absolute top-3 right-3 px-2 py-1 text-[10px] font-bold rounded-lg border backdrop-blur-md ${
-                    item.status === '대여가능' ? 'bg-green-500/20 text-green-400 border-green-500/30' :
-                    item.status === '수리중' ? 'bg-red-500/20 text-red-400 border-red-500/30' :
-                    'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                  }`}>
-                    {item.status || '상태 미상'}
-                  </span>
-                </div>
-                
-                <div className="p-4">
-                  <span className="text-[10px] font-semibold text-blue-400 uppercase tracking-wider">{item.category}</span>
-                  <h4 className="text-base font-bold text-white mt-1 mb-1 truncate group-hover:text-blue-400 transition-colors">{item.name}</h4>
-                  <p className="text-xs text-slate-500 truncate">{item.model_number || '모델명 없음'}</p>
-                </div>
-              </div>
-            ))}
+          <div className="bg-[#111827] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 bg-slate-900/50 text-xs md:text-sm font-semibold text-slate-400">
+                    <th className="p-4 w-24 text-center">연번</th>
+                    <th className="p-4 w-36">카테고리</th>
+                    <th className="p-4">기자재명</th>
+                    <th className="p-4 w-28 text-center">보유 개수</th>
+                    <th className="p-4 w-32 text-center">상태</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800 text-xs md:text-sm">
+                  {filteredEquipment.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-800/30 transition-colors">
+                      <td className="p-4 text-center text-slate-500 font-mono font-medium">{item.id}</td>
+                      <td className="p-4">
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium text-xs border border-slate-700/50">
+                          {item.category}
+                        </span>
+                      </td>
+                      <td className="p-4 font-semibold text-white tracking-wide">{item.name}</td>
+                      <td className="p-4 text-center text-slate-300 font-medium font-mono">
+                        {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}대` : '-'}
+                      </td>
+                      <td className="p-4 text-center">
+                        <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${
+                          item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                          item.status === '수리중' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                          'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                        }`}>
+                          {item.status || '상태 미상'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </main>
