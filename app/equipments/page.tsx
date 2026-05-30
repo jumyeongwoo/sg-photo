@@ -64,7 +64,6 @@ export default function EquipmentList() {
 
   const fetchEquipment = async () => {
     setLoading(true);
-    // 💡 equipments 테이블에서 필요한 데이터 구조 전체 조회
     const { data } = await supabase
       .from('equipments')
       .select('id, name, category, status, total_count, image_url')
@@ -90,10 +89,8 @@ export default function EquipmentList() {
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col md:flex-row">
       
-      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#111827] border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
-          {/* 상단 로고: 클릭 시 대시보드 홈(/)으로 이동 */}
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <Link href="/">
               <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
@@ -130,7 +127,6 @@ export default function EquipmentList() {
         </div>
       </aside>
 
-      {/* 🔹 메인 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-slate-800 gap-4">
           <div>
@@ -165,7 +161,6 @@ export default function EquipmentList() {
           </div>
         </header>
 
-        {/* 🔹 카테고리 탭 & 검색창 */}
         <div className="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div className="flex overflow-x-auto gap-2 pb-2 sm:pb-0 scrollbar-hide w-full sm:w-auto">
             {categories.map(category => (
@@ -194,7 +189,6 @@ export default function EquipmentList() {
           </div>
         </div>
 
-        {/* 🔹 표 형태의 장비 리스트 */}
         {loading ? (
           <div className="flex justify-center items-center py-20 text-slate-500">장비 목록을 불러오는 중입니다...</div>
         ) : filteredEquipment.length === 0 ? (
@@ -208,8 +202,8 @@ export default function EquipmentList() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-800 bg-slate-900/50 text-xs md:text-sm font-semibold text-slate-400">
-                    <th className="p-4 w-28 text-center">이미지</th>
-                    <th className="p-4 w-36">카테고리</th>
+                    <th className="p-4 w-32 text-center">이미지</th>
+                    <th className="p-4 w-36 text-center">카테고리</th> {/* 중앙 정렬로 수정 */}
                     <th className="p-4">기자재명</th>
                     <th className="p-4 w-28 text-center">보유 개수</th>
                     <th className="p-4 w-32 text-center">상태</th>
@@ -218,21 +212,25 @@ export default function EquipmentList() {
                 <tbody className="divide-y divide-slate-800 text-xs md:text-sm">
                   {filteredEquipment.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-800/30 transition-colors group">
-                      {/* 이미지 셀 (연번 대신 썸네일 노출) */}
                       <td className="p-4 text-center relative">
-                        <div className="w-16 h-12 bg-slate-800 rounded-lg flex items-center justify-center overflow-hidden mx-auto border border-slate-700 group-hover:border-blue-500/50 transition">
+                        {/* 💡 이미지 크기를 w-24 h-24 (96px)로 키우고 p-1 여백을 살짝 줌 */}
+                        <div className="w-24 h-24 bg-slate-800 rounded-lg flex items-center justify-center mx-auto border border-slate-700 group-hover:border-blue-500/50 transition p-1">
                           {item.image_url ? (
-                            <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
+                            {/* 💡 object-cover를 object-contain으로 변경하여 잘림 방지 */}
+                            <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
                           ) : (
-                            <span className="text-2xl opacity-30">📷</span>
+                            <span className="text-3xl opacity-30">📷</span>
                           )}
                         </div>
                       </td>
-                      <td className="p-4">
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium text-xs border border-slate-700/50">
+                      
+                      {/* 💡 텍스트 중앙 정렬(text-center) 추가 */}
+                      <td className="p-4 text-center">
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium text-xs border border-slate-700/50 inline-block">
                           {item.category}
                         </span>
                       </td>
+                      
                       <td className="p-4 font-semibold text-white tracking-wide">{item.name}</td>
                       <td className="p-4 text-center text-slate-300 font-medium font-mono">
                         {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}대` : '-'}
