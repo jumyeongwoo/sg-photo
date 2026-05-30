@@ -8,22 +8,39 @@ export default function Dashboard() {
   const [rentalsList, setRentalsList] = useState<any[]>([]);
 
   useEffect(() => {
-    // 현재 세션 확인 및 실시간 로그인 상태 감지
+    // 🚨 자동 검문소 역할: 로그인한 사람의 이름을 검사합니다.
+    const validateSession = async (currentSession: any) => {
+      if (currentSession) {
+        const userName = currentSession.user.user_metadata.full_name || '';
+        
+        // 이름이 '사진'으로 시작하는지 확인
+        if (!userName.startsWith('사진')) {
+          alert('접근 권한이 없습니다! 학과 계정(이름 앞에 "사진" 포함)으로 로그인해주세요.');
+          await supabase.auth.signOut(); // 강제 로그아웃
+          setSession(null);
+          return;
+        }
+        
+        // 통과한 사람만 세션(로그인 상태) 유지 및 데이터 불러오기
+        setSession(currentSession);
+        fetchMyRentals();
+      } else {
+        setSession(null);
+      }
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) fetchMyRentals();
+      validateSession(session);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) fetchMyRentals();
+      validateSession(session);
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
   const fetchMyRentals = async () => {
-    // 테스트를 위해 본인의 모든 대여 내역을 가져옵니다.
     const { data } = await supabase
       .from('equipment_rentals')
       .select('*')
@@ -45,7 +62,6 @@ export default function Dashboard() {
     await supabase.auth.signOut();
   };
 
-  // 로그인되지 않은 상태일 때 보여줄 화면
   if (!session) {
     return (
       <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center">
@@ -62,12 +78,11 @@ export default function Dashboard() {
     );
   }
 
-  // 로그인된 상태일 때 보여줄 대시보드 화면
   const myName = session.user.user_metadata.full_name || '사용자';
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex">
-      {/* 1. 사이드바 메뉴 */}
+      {/* 사이드바 메뉴 */}
       <aside className="w-64 bg-[#111827] border-r border-slate-800 p-6 flex flex-col justify-between">
         <div>
           <div className="mb-8">
@@ -91,7 +106,6 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        {/* 내 상태 요약 */}
         <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-slate-500">내 이용 권한</span>
@@ -101,7 +115,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {/* 2. 메인 콘텐츠 영역 */}
+      {/* 메인 콘텐츠 영역 */}
       <main className="flex-1 p-8 overflow-y-auto">
         <header className="flex justify-between items-center mb-8 pb-4 border-b border-slate-800">
           <div>
@@ -182,7 +196,6 @@ export default function Dashboard() {
               </div>
             </section>
           </div>
-
         </div>
       </main>
     </div>
