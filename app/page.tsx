@@ -39,7 +39,7 @@ export default function Dashboard() {
         setUserInfo({
           prefix: userData.class_name 
             ? `[${gradeNum}학년/${userData.class_name}반] ` 
-            : `[${userData.grade}] `,
+            : `[${gradeNum}] `,
           name: userData.name,
           studentId: ` (${userData.student_id})`,
           role: userData.role
@@ -169,7 +169,6 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            {/* 🔥 수정: '근로학생' -> '근로' 로 조건 변경 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
               <a 
                 href="/admin" 
@@ -192,9 +191,11 @@ export default function Dashboard() {
                 ) : '사용자'}
               </span>
             </div>
+            
+            {/* 🔥 수정: 로그아웃 버튼 색상을 빨간색 계열로 변경 */}
             <button 
               onClick={handleLogout}
-              className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-slate-400 bg-slate-900 border border-slate-800 rounded-xl hover:text-white hover:bg-slate-800 transition shrink-0">
+              className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">
               로그아웃
             </button>
           </div>
