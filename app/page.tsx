@@ -1,6 +1,8 @@
 import React from 'react';
 import { supabase } from '../lib/supabase'; // 🌉 우리가 만든 연결 다리 불러오기
 
+export const dynamic = 'force-dynamic';
+
 export default async function Dashboard() {
   // 1. 가상의 로그인 정보 (나중에 실제 구글 로그인 연동 시 자동으로 채워집니다)
   const myStudentId = '2019108061';
