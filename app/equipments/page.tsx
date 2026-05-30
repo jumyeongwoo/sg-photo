@@ -209,7 +209,7 @@ export default function EquipmentList() {
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2>
-            <p className="text-xs md:text-sm text-gray-400 mt-1">학과에 보유 중인 장비의 수량과 대여 상태를 확인하세요.</p>
+            <p className="text-xs md:text-sm text-gray-400 mt-1">학과에 보유 중인 장비의 수량과 대여 가능 여부를 확인하세요.</p>
           </div>
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
@@ -301,12 +301,12 @@ export default function EquipmentList() {
                       </td>
                       <td className="p-4 font-semibold text-gray-100 tracking-wide">{item.name}</td>
                       <td className="p-4 text-center text-gray-300 font-medium font-mono">
-                        {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}대` : '-'}
+                        {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}` : '-'}
                       </td>
                       <td className="p-4 text-center">
                         <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${
                           item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                          item.status === '수리중' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                          item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
                           'bg-amber-500/10 text-amber-400 border-amber-500/20'
                         }`}>
                           {item.status || '상태 미상'}
