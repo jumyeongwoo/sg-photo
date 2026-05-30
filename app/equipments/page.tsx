@@ -89,6 +89,7 @@ export default function EquipmentList() {
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col md:flex-row">
       
+      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#111827] border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -104,7 +105,8 @@ export default function EquipmentList() {
             <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
               📢 학과 공지사항
             </a>
-            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20 whitespace-nowrap shrink-0">
+            {/* 🔥 수정: 파란색 대신 차분한 slate 톤으로 현재 메뉴 표시 */}
+            <Link href="/equipment" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-slate-700/40 text-slate-100 border border-slate-600/50 whitespace-nowrap shrink-0">
               📦 기자재 목록
             </Link>
             <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
@@ -127,6 +129,7 @@ export default function EquipmentList() {
         </div>
       </aside>
 
+      {/* 🔹 메인 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-slate-800 gap-4">
           <div>
@@ -138,7 +141,7 @@ export default function EquipmentList() {
             {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
               <Link 
                 href="/admin" 
-                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-indigo-300 bg-indigo-600/20 border border-indigo-500/30 rounded-xl hover:bg-indigo-600/40 hover:text-white transition shrink-0 flex items-center gap-1"
+                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-slate-300 bg-slate-700/40 border border-slate-600/50 rounded-xl hover:bg-slate-600 hover:text-white transition shrink-0 flex items-center gap-1"
               >
                 <span>⚙️</span><span>관리자</span>
               </Link>
@@ -167,9 +170,10 @@ export default function EquipmentList() {
               <button
                 key={category}
                 onClick={() => setActiveCategory(category)}
+                // 🔥 수정: 선택된 카테고리 색상을 파란색에서 짙은 회색(slate-600)으로 변경
                 className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
                   activeCategory === category 
-                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
+                    ? 'bg-slate-600 text-white shadow-lg shadow-slate-900/20' 
                     : 'bg-[#111827] text-slate-400 border border-slate-800 hover:bg-slate-800 hover:text-slate-200'
                 }`}
               >
@@ -184,7 +188,8 @@ export default function EquipmentList() {
               placeholder="기자재명 검색..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#111827] border border-slate-800 text-sm text-white rounded-xl pl-9 pr-4 py-2.5 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+              // 🔥 수정: 포커스 시 테두리 색상도 파란색에서 회색으로 변경
+              className="w-full bg-[#111827] border border-slate-800 text-sm text-white rounded-xl pl-9 pr-4 py-2.5 focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500 transition"
             />
           </div>
         </div>
@@ -213,7 +218,8 @@ export default function EquipmentList() {
                   {filteredEquipment.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-800/30 transition-colors group">
                       <td className="p-4 text-center relative">
-                        <div className="w-24 h-24 bg-slate-800 rounded-lg flex items-center justify-center mx-auto border border-slate-700 group-hover:border-blue-500/50 transition p-1">
+                        {/* 🔥 수정: 마우스를 올렸을 때(hover) 이미지 테두리 색상을 회색으로 변경 */}
+                        <div className="w-24 h-24 bg-slate-800 rounded-lg flex items-center justify-center mx-auto border border-slate-700 group-hover:border-slate-400/50 transition p-1">
                           {item.image_url ? (
                             <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
                           ) : (
