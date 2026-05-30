@@ -199,6 +199,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
+      {/* 🔹 패널티 내역 모달창 */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
@@ -208,7 +209,9 @@ export default function Dashboard() {
             >
               ✕
             </button>
-            <h3 className="text-lg font-bold text-gray-100 mb-5 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
+            
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {penaltiesList.length === 0 ? (
                 <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center">
@@ -247,23 +250,23 @@ export default function Dashboard() {
             <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📦 기자재 목록
             </a>
-            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📝 외부 반출 예약
-            </a>
             <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               🏢 스튜디오 예약
+            </a>
+            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+              📝 외부 반출 예약
             </a>
           </nav>
         </div>
 
-        <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
             <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
           </div>
           
           {isRestricted && (
-            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep">
+            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center">
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
@@ -285,7 +288,7 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
+            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
               <a 
                 href="/admin" 
                 className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1"
@@ -318,16 +321,13 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {/* 🔹 레이아웃 변경: 위아래로 쌓이는 세로 구조 (flex-col) */}
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8">
           
-          {/* 첫 번째 줄: 공지사항 (가로 전체 차지, 세로로 조금 더 길게) */}
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col min-h-[250px]">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">📢 공지사항</h3>
             </div>
             <div className="space-y-3 flex-1 overflow-y-auto">
-              {/* 공지사항 아이템 예시 */}
               <div className="p-3.5 bg-red-500/5 border border-red-500/10 rounded-xl flex items-start gap-3">
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
                 <div>
@@ -338,9 +338,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          {/* 두 번째 줄: 스튜디오 예약(왼쪽) / 외부 반출 예약(오른쪽) 2단 분리 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
-            {/* 왼쪽: 스튜디오 예약 내역 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">🏢 스튜디오 예약 내역</h3>
               <div className="space-y-3">
@@ -370,7 +368,6 @@ export default function Dashboard() {
               </div>
             </section>
 
-            {/* 오른쪽: 외부 반출 예약 내역 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">📝 외부 반출 예약 내역</h3>
               <div className="space-y-3">
