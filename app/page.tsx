@@ -34,7 +34,7 @@ export default function Dashboard() {
           return;
         }
         
-        const gradeNum = String(userData.grade).replace(/[^0-9]/g, '');
+        const gradeNum = String(userData.grade);
         
         setUserInfo({
           prefix: userData.class_name 
