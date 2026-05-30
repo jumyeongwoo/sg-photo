@@ -7,25 +7,50 @@ export default function Dashboard() {
   const [session, setSession] = useState<any>(null);
   const [rentalsList, setRentalsList] = useState<any[]>([]);
   const [loginError, setLoginError] = useState<string>('');
+  const [displayName, setDisplayName] = useState<string>('사용자');
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
       if (currentSession) {
         const userName = currentSession.user.user_metadata.full_name || '';
+        const userEmail = currentSession.user.email;
         
-        if (!userName.startsWith('사진/')) {
+        if (!userName.startsWith('사진')) {
           await supabase.auth.signOut();
           setSession(null);
-          // \n을 사용해 원하는 위치에서 줄바꿈합니다.
-          setLoginError('접근 권한이 없습니다.\n신구대학교 G-Workspace 계정을 통해 로그인해주세요.');
+          setLoginError('접근 권한이 없습니다.\n학과 계정(이름 앞에 "사진" 포함)으로 로그인해주세요.');
+          return;
+        }
+
+        const { data: userData, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('email', userEmail)
+          .single();
+
+        if (error || !userData) {
+          await supabase.auth.signOut();
+          setSession(null);
+          setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
           return;
         }
         
+        // 데이터베이스의 학년 값에서 숫자만 안전하게 추출 (예: '3학년' -> '3')
+        const gradeNum = String(userData.grade).replace(/[^0-9]/g, '');
+        
+        // 반(class_name) 데이터가 있는지 확인하여 조건부 포맷팅 적용
+        const formattedName = userData.class_name
+          ? `[${gradeNum}학년/${userData.class_name}반] ${userData.name}(${userData.student_id})`
+          : `[${gradeNum}] ${userData.name}(${userData.student_id})`;
+        
+        setDisplayName(formattedName);
         setLoginError('');
         setSession(currentSession);
-        fetchMyRentals();
+        
+        fetchMyRentals(userData.student_id);
       } else {
         setSession(null);
+        setDisplayName('사용자');
       }
     };
 
@@ -40,10 +65,11 @@ export default function Dashboard() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchMyRentals = async () => {
+  const fetchMyRentals = async (studentId: string) => {
     const { data } = await supabase
       .from('equipment_rentals')
       .select('*')
+      .eq('student_id', studentId)
       .order('created_at', { ascending: false });
     
     setRentalsList(data || []);
@@ -66,15 +92,11 @@ export default function Dashboard() {
   if (!session) {
     return (
       <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center p-4">
-        {/* 네모칸 크기를 넉넉하게 늘려 글자가 벗어나지 않게 조정 (w-80 -> w-full max-w-md) */}
         <div className="bg-[#111827] border border-slate-800 p-8 rounded-2xl text-center w-full max-w-md shadow-xl">
-          
-          {/* 텍스트 대신 로고 이미지 출력 */}
           <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-12 w-auto mx-auto mb-8 opacity-90" />
           
           {loginError && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
-              {/* 박스를 벗어나지 않도록 whitespace-pre-wrap 및 break-keep 적용 */}
               <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">
                 {loginError}
               </p>
@@ -84,22 +106,18 @@ export default function Dashboard() {
           <button 
             onClick={handleLogin} 
             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition">
-            신구대학교 G-Workspace 계정으로 로그인
+            Google 계정으로 로그인
           </button>
         </div>
       </div>
     );
   }
 
-  const myName = session.user.user_metadata.full_name || '사용자';
-
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex">
-      {/* 1. 사이드바 메뉴 */}
       <aside className="w-64 bg-[#111827] border-r border-slate-800 p-6 flex flex-col justify-between">
         <div>
           <div className="mb-8 flex justify-center">
-             {/* 텍스트 대신 로고 이미지 출력 */}
             <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-10 w-auto opacity-90" />
           </div>
           
@@ -119,7 +137,6 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        {/* 내 상태 요약 */}
         <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-slate-500">내 이용 권한</span>
@@ -129,7 +146,6 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {/* 2. 메인 콘텐츠 영역 */}
       <main className="flex-1 p-8 overflow-y-auto">
         <header className="flex justify-between items-center mb-8 pb-4 border-b border-slate-800">
           <div>
@@ -139,7 +155,7 @@ export default function Dashboard() {
           <div className="flex items-center space-x-3">
             <div className="bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl flex items-center space-x-2">
               <div className="w-2 h-2 rounded-full bg-green-500"></div>
-              <span className="text-sm font-medium text-slate-300">{myName}</span>
+              <span className="text-sm font-medium text-slate-300">{displayName}</span>
             </div>
             <button 
               onClick={handleLogout}
