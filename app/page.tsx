@@ -8,6 +8,9 @@ export default function Dashboard() {
   const [rentalsList, setRentalsList] = useState<any[]>([]);
   const [loginError, setLoginError] = useState<string>('');
   
+  // 🔥 추가: 로그인 정보를 확인하는 중인지 체크하는 상태 (처음엔 무조건 true)
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
     name: string;
@@ -31,6 +34,7 @@ export default function Dashboard() {
           await supabase.auth.signOut();
           setSession(null);
           setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
+          setIsAuthLoading(false); // 검사 완료
           return;
         }
         
@@ -52,6 +56,7 @@ export default function Dashboard() {
         setSession(null);
         setUserInfo(null);
       }
+      setIsAuthLoading(false); // 검사 완료 (로그인이 되어있든 안 되어있든 로딩을 끝냄)
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -92,10 +97,21 @@ export default function Dashboard() {
     await supabase.auth.signOut();
   };
 
+  const handleLogoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.location.href = '/';
+  };
+
+  // 🔥 추가: 로그인 정보를 확인하는 중일 때는 부드러운 배경색만 띄워서 깜빡임 방지
+  if (isAuthLoading) {
+    return <div className="min-h-screen bg-[#131314]"></div>;
+  }
+
+  // 로그인이 안 되어있을 때만 로그인 창 표시
   if (!session) {
     return (
       <div 
-        className="min-h-screen flex items-center justify-center p-4 relative bg-black"
+        className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]"
         style={{ 
           backgroundImage: "url('/background_login.png')",
           backgroundSize: 'cover',
@@ -103,10 +119,9 @@ export default function Dashboard() {
           backgroundRepeat: 'no-repeat'
         }}
       >
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
 
-        {/* 로그인 박스도 완전한 블랙 톤으로 맞춤 */}
-        <div className="relative z-10 bg-[#0a0a0a]/90 border border-zinc-800 p-6 md:p-8 rounded-2xl text-center w-full max-w-md shadow-2xl backdrop-blur-md">
+        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-md shadow-2xl">
           <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-10 md:h-12 w-auto mx-auto mb-6 md:mb-8 opacity-90" />
           
           {loginError && (
@@ -117,10 +132,9 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* 메인 액션 버튼은 시크한 화이트/블랙 반전 스타일 */}
           <button 
             onClick={handleLogin} 
-            className="w-full bg-zinc-100 hover:bg-white text-black font-bold text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-white/5">
+            className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm py-3 px-4 rounded-xl transition duration-200">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
         </div>
@@ -129,77 +143,71 @@ export default function Dashboard() {
   }
 
   return (
-    // 전체 배경: 순수 블랙(bg-black)
-    <div className="min-h-screen bg-black text-zinc-100 flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
-      {/* 사이드바: 다크 그레이(bg-[#0a0a0a]) */}
-      <aside className="w-full md:w-64 bg-[#0a0a0a] border-b md:border-b-0 md:border-r border-zinc-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
+      <aside className="w-full md:w-64 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
-            {/* 🔥 로고 클릭 시 강제 새로고침 적용 */}
-            <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }}>
+            <a href="/" onClick={handleLogoClick}>
               <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
             </a>
           </div>
           
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
-            {/* 활성화된 메뉴: 은은한 회색 바탕에 화이트 텍스트 */}
-            <a href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-zinc-800/50 text-white border border-zinc-700/50 whitespace-nowrap shrink-0">
+            <a href="/" onClick={handleLogoClick} className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
               📊 대시보드
             </a>
-            <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 transition whitespace-nowrap shrink-0">
+            <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📢 학과 공지사항
             </a>
-            {/* 🔥 기자재 목록 링크: equipments로 s 추가 완료 */}
-            <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 transition whitespace-nowrap shrink-0">
+            <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📦 기자재 목록
             </a>
-            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 transition whitespace-nowrap shrink-0">
+            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📝 외부 반출 예약
             </a>
-            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 transition whitespace-nowrap shrink-0">
+            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               🏢 스튜디오 예약
             </a>
           </nav>
         </div>
 
-        <div className="hidden md:block bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 mt-4">
+        <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-zinc-500">내 이용 권한</span>
+            <span className="text-xs text-gray-500">내 이용 권한</span>
             <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
               {userInfo?.role || '학생'}
             </span>
           </div>
-          <p className="text-sm font-medium text-zinc-300">이용 제한 없음</p>
+          <p className="text-sm font-medium text-gray-300">이용 제한 없음</p>
         </div>
       </aside>
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-zinc-800">
-        <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-zinc-800 gap-4">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+        <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
-            <h2 className="text-xl md:text-2xl font-bold text-white">학생 대시보드</h2>
-            <p className="text-xs md:text-sm text-zinc-400 mt-1">오늘의 학과 공지 및 대여 현황을 확인하세요.</p>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100">학생 대시보드</h2>
+            <p className="text-xs md:text-sm text-gray-400 mt-1">오늘의 학과 공지 및 대여 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            {/* 관리자 버튼 톤 다운 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
               <a 
                 href="/admin" 
-                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-zinc-300 bg-zinc-900 border border-zinc-700 rounded-xl hover:bg-zinc-800 hover:text-white transition shrink-0 flex items-center gap-1"
+                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1"
               >
                 <span>⚙️</span>
                 <span>관리자</span>
               </a>
             )}
 
-            <div className="bg-[#0a0a0a] border border-zinc-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-2 truncate">
+            <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-2 truncate">
               <div className="w-2 h-2 rounded-full bg-green-500 shrink-0"></div>
-              <span className="text-xs md:text-sm font-medium text-zinc-300 truncate">
+              <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
                 {userInfo ? (
                   <>
                     {userInfo.prefix}
-                    <span className="font-bold text-white">{userInfo.name}</span>
+                    <span className="font-bold text-gray-100">{userInfo.name}</span>
                     {userInfo.studentId}
                   </>
                 ) : '사용자'}
@@ -216,43 +224,43 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 md:gap-8">
           <div className="xl:col-span-2 space-y-6 md:space-y-8">
-            <section className="bg-[#0a0a0a] border border-zinc-800 rounded-2xl p-5 md:p-6">
+            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-sm md:text-base font-semibold text-white flex items-center gap-2">📢 학과 주요 공지사항</h3>
+                <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">📢 학과 주요 공지사항</h3>
               </div>
               <div className="space-y-3">
                 <div className="p-3.5 bg-red-500/5 border border-red-500/10 rounded-xl flex items-start gap-3">
                   <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
                   <div>
-                    <p className="text-xs md:text-sm font-medium text-zinc-200">이번 주 금요일 전체 스튜디오 실습실 바닥 왁스 작업으로 사용 제한</p>
-                    <span className="text-[10px] md:text-xs text-zinc-500 block mt-1">관리자 • 2시간 전</span>
+                    <p className="text-xs md:text-sm font-medium text-gray-200">이번 주 금요일 전체 스튜디오 실습실 바닥 왁스 작업으로 사용 제한</p>
+                    <span className="text-[10px] md:text-xs text-gray-500 block mt-1">관리자 • 2시간 전</span>
                   </div>
                 </div>
               </div>
             </section>
 
-            <section className="bg-[#0a0a0a] border border-zinc-800 rounded-2xl p-5 md:p-6">
-              <h3 className="text-sm md:text-base font-semibold text-white mb-4 flex items-center gap-2">📦 나의 예약 및 대여 내역</h3>
+            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
+              <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">📦 나의 예약 및 대여 내역</h3>
               <div className="space-y-3">
                 {rentalsList.length === 0 ? (
-                  <div className="p-6 bg-[#111] border border-zinc-800 rounded-xl text-center">
-                    <p className="text-xs md:text-sm text-zinc-500">현재 신청하거나 대여 중인 기자재 내역이 없습니다.</p>
+                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
+                    <p className="text-xs md:text-sm text-gray-500">현재 신청하거나 대여 중인 기자재 내역이 없습니다.</p>
                   </div>
                 ) : (
                   rentalsList.map((rental) => (
-                    <div key={rental.id} className="p-4 bg-[#111] border border-zinc-800 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-zinc-700 transition">
+                    <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center justify-center text-lg shrink-0">📷</div>
+                        <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0">📷</div>
                         <div>
-                          <h4 className="text-xs md:text-sm font-semibold text-zinc-200">신청 장비: {rental.equipment_codes}</h4>
-                          <p className="text-[10px] md:text-xs text-zinc-500 mt-0.5">조원: {rental.team_members}</p>
+                          <h4 className="text-xs md:text-sm font-semibold text-gray-200">신청 장비: {rental.equipment_codes}</h4>
+                          <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">조원: {rental.team_members}</p>
                         </div>
                       </div>
-                      <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-zinc-800/50 flex justify-between sm:block">
-                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
+                      <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
+                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
                           {rental.status}
                         </span>
-                        <p className="text-[10px] md:text-xs text-zinc-400 mt-0 sm:mt-1.5 font-medium self-center">시작일: {rental.start_date}</p>
+                        <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">시작일: {rental.start_date}</p>
                       </div>
                     </div>
                   ))
@@ -262,15 +270,14 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-6 md:space-y-8">
-            {/* 배경 그라데이션 제거 후 단정한 블랙톤 섹션으로 변경 */}
-            <section className="bg-[#0a0a0a] border border-zinc-800 rounded-2xl p-5 md:p-6">
-              <h3 className="text-sm md:text-base font-semibold text-white mb-2">⚡ 빠른 예약하기</h3>
-              <p className="text-[10px] md:text-xs text-zinc-400 mb-4 leading-relaxed">원하는 기자재나 촬영용 스튜디오 슬롯을 신속하게 신청할 수 있습니다.</p>
+            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
+              <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-2">⚡ 빠른 예약하기</h3>
+              <p className="text-[10px] md:text-xs text-gray-400 mb-4 leading-relaxed">원하는 기자재나 촬영용 스튜디오 슬롯을 신속하게 신청할 수 있습니다.</p>
               <div className="space-y-3">
-                <button className="w-full bg-zinc-100 hover:bg-white text-black font-bold text-xs md:text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-white/5">
+                <button className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-xs md:text-sm py-3 px-4 rounded-xl transition duration-200">
                   📦 기자재 반출 신청
                 </button>
-                <button className="w-full bg-black hover:bg-zinc-900 text-zinc-300 font-medium text-xs md:text-sm py-3 px-4 rounded-xl transition border border-zinc-800">
+                <button className="w-full bg-[#131314] hover:bg-[#282A2C] text-gray-300 hover:text-gray-100 font-medium text-xs md:text-sm py-3 px-4 rounded-xl transition border border-[#333538]">
                   🏢 스튜디오 시설 신청
                 </button>
               </div>
