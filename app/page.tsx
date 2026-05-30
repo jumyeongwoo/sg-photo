@@ -12,6 +12,7 @@ export default function Dashboard() {
     prefix: string;
     name: string;
     studentId: string;
+    role: string;
   } | null>(null);
 
   useEffect(() => {
@@ -35,13 +36,13 @@ export default function Dashboard() {
         
         const gradeNum = String(userData.grade).replace(/[^0-9]/g, '');
         
-        // 🐛 오타 수정 완료: userData.gradeNum -> gradeNum
         setUserInfo({
           prefix: userData.class_name 
             ? `[${gradeNum}학년/${userData.class_name}반] ` 
-            : `[${userData.grade}] `,
+            : `[${userData.class_name }] `,
           name: userData.name,
-          studentId: ` (${userData.student_id})`
+          studentId: ` (${userData.student_id})`,
+          role: userData.role
         });
 
         setLoginError('');
@@ -80,7 +81,6 @@ export default function Dashboard() {
       provider: 'google',
       options: {
         redirectTo: window.location.origin,
-        // 🌟 마법의 옵션: 로그인할 때마다 반드시 구글 계정 선택창을 띄우게 강제함
         queryParams: {
           prompt: 'select_account',
         }
@@ -128,7 +128,6 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col md:flex-row">
-      
       <aside className="w-full md:w-64 bg-[#111827] border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -154,7 +153,9 @@ export default function Dashboard() {
         <div className="hidden md:block bg-slate-900/50 border border-slate-800 rounded-xl p-4 mt-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-slate-500">내 이용 권한</span>
-            <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-green-500/10 text-green-400 border border-green-500/20">정상</span>
+            <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
+              {userInfo?.role || '학생'}
+            </span>
           </div>
           <p className="text-sm font-medium text-slate-300">이용 제한 없음</p>
         </div>
@@ -167,6 +168,18 @@ export default function Dashboard() {
             <p className="text-xs md:text-sm text-slate-400 mt-1">오늘의 학과 공지 및 대여 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+            
+            {/* 🔥 수정: '근로학생' -> '근로' 로 조건 변경 */}
+            {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
+              <a 
+                href="/admin" 
+                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-indigo-300 bg-indigo-600/20 border border-indigo-500/30 rounded-xl hover:bg-indigo-600/40 hover:text-white transition shrink-0 flex items-center gap-1"
+              >
+                <span>⚙️</span>
+                <span>관리자</span>
+              </a>
+            )}
+
             <div className="bg-slate-900 border border-slate-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-2 truncate">
               <div className="w-2 h-2 rounded-full bg-green-500 shrink-0"></div>
               <span className="text-xs md:text-sm font-medium text-slate-300 truncate">
