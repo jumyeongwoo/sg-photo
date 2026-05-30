@@ -104,7 +104,7 @@ export default function EquipmentList() {
             <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
               📢 학과 공지사항
             </a>
-            <Link href="/equipment" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20 whitespace-nowrap shrink-0">
+            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20 whitespace-nowrap shrink-0">
               📦 기자재 목록
             </Link>
             <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition whitespace-nowrap shrink-0">
@@ -203,7 +203,7 @@ export default function EquipmentList() {
                 <thead>
                   <tr className="border-b border-slate-800 bg-slate-900/50 text-xs md:text-sm font-semibold text-slate-400">
                     <th className="p-4 w-32 text-center">이미지</th>
-                    <th className="p-4 w-36 text-center">카테고리</th> {/* 중앙 정렬로 수정 */}
+                    <th className="p-4 w-36 text-center">카테고리</th>
                     <th className="p-4">기자재명</th>
                     <th className="p-4 w-28 text-center">보유 개수</th>
                     <th className="p-4 w-32 text-center">상태</th>
@@ -213,24 +213,19 @@ export default function EquipmentList() {
                   {filteredEquipment.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-800/30 transition-colors group">
                       <td className="p-4 text-center relative">
-                        {/* 💡 이미지 크기를 w-24 h-24 (96px)로 키우고 p-1 여백을 살짝 줌 */}
                         <div className="w-24 h-24 bg-slate-800 rounded-lg flex items-center justify-center mx-auto border border-slate-700 group-hover:border-blue-500/50 transition p-1">
                           {item.image_url ? (
-                            {/* 💡 object-cover를 object-contain으로 변경하여 잘림 방지 */}
                             <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
                           ) : (
                             <span className="text-3xl opacity-30">📷</span>
                           )}
                         </div>
                       </td>
-                      
-                      {/* 💡 텍스트 중앙 정렬(text-center) 추가 */}
                       <td className="p-4 text-center">
                         <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium text-xs border border-slate-700/50 inline-block">
                           {item.category}
                         </span>
                       </td>
-                      
                       <td className="p-4 font-semibold text-white tracking-wide">{item.name}</td>
                       <td className="p-4 text-center text-slate-300 font-medium font-mono">
                         {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}대` : '-'}
