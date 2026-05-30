@@ -14,13 +14,7 @@ export default function Dashboard() {
       if (currentSession) {
         const userName = currentSession.user.user_metadata.full_name || '';
         const userEmail = currentSession.user.email;
-        
-        if (!userName.startsWith('사진')) {
-          await supabase.auth.signOut();
-          setSession(null);
-          setLoginError('접근 권한이 없습니다.\n학과 계정(이름 앞에 "사진" 포함)으로 로그인해주세요.');
-          return;
-        }
+    
 
         const { data: userData, error } = await supabase
           .from('users')
