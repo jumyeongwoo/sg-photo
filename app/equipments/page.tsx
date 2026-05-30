@@ -157,7 +157,8 @@ export default function EquipmentList() {
         </div>
       )}
 
-      <aside className="w-full md:w-64 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
+      {/* 🔥 수정: 사이드바 너비를 md:w-64 에서 md:w-72 (288px)로 확장 */}
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <a href="/" onClick={handleLogoClick}>
@@ -190,7 +191,8 @@ export default function EquipmentList() {
             <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
           </div>
           {isRestricted && (
-            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4">
+            {/* 🔥 수정: 텍스트가 잘리지 않도록 break-keep 속성 추가 */}
+            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep">
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
