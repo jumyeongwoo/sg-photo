@@ -39,7 +39,7 @@ export default function Dashboard() {
         setUserInfo({
           prefix: userData.class_name 
             ? `[${gradeNum}학년/${userData.class_name}반] ` 
-            : `[${userData.class_name }] `,
+            : `[${userData.class_name}] `,
           name: userData.name,
           studentId: ` (${userData.student_id})`,
           role: userData.role
