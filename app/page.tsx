@@ -35,10 +35,11 @@ export default function Dashboard() {
         
         const gradeNum = String(userData.grade).replace(/[^0-9]/g, '');
         
+        // 🐛 오타 수정 완료: userData.gradeNum -> gradeNum
         setUserInfo({
           prefix: userData.class_name 
             ? `[${gradeNum}학년/${userData.class_name}반] ` 
-            : `[${userData.gradeNum}] `,
+            : `[${gradeNum}] `,
           name: userData.name,
           studentId: ` (${userData.student_id})`
         });
@@ -79,6 +80,10 @@ export default function Dashboard() {
       provider: 'google',
       options: {
         redirectTo: window.location.origin,
+        // 🌟 마법의 옵션: 로그인할 때마다 반드시 구글 계정 선택창을 띄우게 강제함
+        queryParams: {
+          prompt: 'select_account',
+        }
       },
     });
   };
@@ -122,17 +127,14 @@ export default function Dashboard() {
   }
 
   return (
-    // 모바일에서는 위아래(flex-col), PC에서는 양옆(md:flex-row)으로 배치합니다.
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col md:flex-row">
       
-      {/* 사이드바: 모바일에서는 전체 너비(w-full), PC에서는 64(md:w-64) */}
       <aside className="w-full md:w-64 bg-[#111827] border-b md:border-b-0 md:border-r border-slate-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-10 w-auto opacity-90" />
           </div>
           
-          {/* 모바일에서는 가로 스크롤(overflow-x-auto), PC에서는 세로 정렬(md:flex-col) */}
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
             <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20 whitespace-nowrap shrink-0">
               📊 대시보드
@@ -149,7 +151,6 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        {/* 내 상태 요약은 모바일 화면에서는 공간 확보를 위해 숨깁니다. */}
         <div className="hidden md:block bg-slate-900/50 border border-slate-800 rounded-xl p-4 mt-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-slate-500">내 이용 권한</span>
@@ -159,7 +160,6 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {/* 메인 콘텐츠 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-slate-800 gap-4">
           <div>
