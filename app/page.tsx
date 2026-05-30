@@ -38,7 +38,7 @@ export default function Dashboard() {
         setUserInfo({
           prefix: userData.class_name 
             ? `[${gradeNum}학년/${userData.class_name}반] ` 
-            : `[${gradeNum}] `,
+            : `[${userData.class_name}] `,
           name: userData.name,
           studentId: ` (${userData.student_id})`
         });
@@ -114,7 +114,7 @@ export default function Dashboard() {
           <button 
             onClick={handleLogin} 
             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-blue-600/20">
-            Google 계정으로 로그인
+            신구대학교 G-Workspace 계정으로 로그인
           </button>
         </div>
       </div>
