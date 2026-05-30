@@ -16,6 +16,7 @@ export default function Dashboard() {
         if (!userName.startsWith('사진')) {
           await supabase.auth.signOut();
           setSession(null);
+          // \n을 사용해 원하는 위치에서 줄바꿈합니다.
           setLoginError('접근 권한이 없습니다.\n신구대학교 구글 워크스페이스 계정을 통해 로그인해주세요.');
           return;
         }
@@ -64,18 +65,21 @@ export default function Dashboard() {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center">
-        <div className="bg-[#111827] border border-slate-800 p-8 rounded-2xl text-center w-80 shadow-xl">
-          <h1 className="text-xl font-bold text-white mb-2">SHINGU PHOTO</h1>
-          <p className="text-sm text-slate-400 mb-8">사진영상콘텐츠과 예약시스템</p>
+      <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center p-4">
+        {/* 네모칸 크기를 넉넉하게 늘려 글자가 벗어나지 않게 조정 (w-80 -> w-full max-w-md) */}
+        <div className="bg-[#111827] border border-slate-800 p-8 rounded-2xl text-center w-full max-w-md shadow-xl">
           
-{loginError && (
-  <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-center">
-    <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre inline-block text-left">
-      {loginError}
-    </p>
-  </div>
-)}
+          {/* 텍스트 대신 로고 이미지 출력 */}
+          <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-12 w-auto mx-auto mb-8 opacity-90" />
+          
+          {loginError && (
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
+              {/* 박스를 벗어나지 않도록 whitespace-pre-wrap 및 break-keep 적용 */}
+              <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">
+                {loginError}
+              </p>
+            </div>
+          )}
 
           <button 
             onClick={handleLogin} 
@@ -91,11 +95,12 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex">
+      {/* 1. 사이드바 메뉴 */}
       <aside className="w-64 bg-[#111827] border-r border-slate-800 p-6 flex flex-col justify-between">
         <div>
-          <div className="mb-8">
-            <h1 className="text-lg font-bold text-white tracking-wide">SHINGU PHOTO</h1>
-            <p className="text-xs text-slate-500 mt-1">사진영상콘텐츠과 예약시스템</p>
+          <div className="mb-8 flex justify-center">
+             {/* 텍스트 대신 로고 이미지 출력 */}
+            <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-10 w-auto opacity-90" />
           </div>
           
           <nav className="space-y-1">
@@ -114,6 +119,7 @@ export default function Dashboard() {
           </nav>
         </div>
 
+        {/* 내 상태 요약 */}
         <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-slate-500">내 이용 권한</span>
@@ -123,6 +129,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
+      {/* 2. 메인 콘텐츠 영역 */}
       <main className="flex-1 p-8 overflow-y-auto">
         <header className="flex justify-between items-center mb-8 pb-4 border-b border-slate-800">
           <div>
