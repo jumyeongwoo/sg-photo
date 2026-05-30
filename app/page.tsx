@@ -40,8 +40,8 @@ export default function Dashboard() {
         
         // 반(class_name) 데이터가 있는지 확인하여 조건부 포맷팅 적용
         const formattedName = userData.class_name
-          ? `[${gradeNum}학년/${userData.class_name}반] ${userData.name}(${userData.student_id})`
-          : `[$userData.grade] ${userData.name}(${userData.student_id})`;
+          ? `[${gradeNum}학년/${userData.class_name}반] ${userData.name} (${userData.student_id})`
+          : `[${userData.grade}] ${userData.name} (${userData.student_id})`;
         
         setDisplayName(formattedName);
         setLoginError('');
