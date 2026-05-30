@@ -7,7 +7,12 @@ export default function Dashboard() {
   const [session, setSession] = useState<any>(null);
   const [rentalsList, setRentalsList] = useState<any[]>([]);
   const [loginError, setLoginError] = useState<string>('');
-  const [displayName, setDisplayName] = useState<string>('사용자');
+  
+  const [userInfo, setUserInfo] = useState<{
+    prefix: string;
+    name: string;
+    studentId: string;
+  } | null>(null);
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
@@ -15,7 +20,6 @@ export default function Dashboard() {
         const userName = currentSession.user.user_metadata.full_name || '';
         const userEmail = currentSession.user.email;
     
-
         const { data: userData, error } = await supabase
           .from('users')
           .select('*')
@@ -29,22 +33,22 @@ export default function Dashboard() {
           return;
         }
         
-        // 데이터베이스의 학년 값에서 숫자만 안전하게 추출 (예: '3학년' -> '3')
         const gradeNum = String(userData.grade).replace(/[^0-9]/g, '');
         
-        // 반(class_name) 데이터가 있는지 확인하여 조건부 포맷팅 적용
-        const formattedName = userData.class_name
-          ? `[${gradeNum}학년/${userData.class_name}반] ${userData.name} (${userData.student_id})`
-          : `[${userData.grade}] ${userData.name} (${userData.student_id})`;
-        
-        setDisplayName(formattedName);
+        setUserInfo({
+          prefix: userData.class_name 
+            ? `[${gradeNum}학년/${userData.class_name}반] ` 
+            : `[${gradeNum}] `,
+          name: userData.name,
+          studentId: ` (${userData.student_id})`
+        });
+
         setLoginError('');
         setSession(currentSession);
-        
         fetchMyRentals(userData.student_id);
       } else {
         setSession(null);
-        setDisplayName('사용자');
+        setUserInfo(null);
       }
     };
 
@@ -83,10 +87,23 @@ export default function Dashboard() {
     await supabase.auth.signOut();
   };
 
+  // 🎨 로그인 화면 부분: 배경 이미지와 오버레이(필름 효과) 추가
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center p-4">
-        <div className="bg-[#111827] border border-slate-800 p-8 rounded-2xl text-center w-full max-w-md shadow-xl">
+      <div 
+        className="min-h-screen flex items-center justify-center p-4 relative"
+        style={{ 
+          backgroundImage: "url('/background_login.png')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        {/* 배경을 살짝 어둡게 누르고 블러 처리해주는 오버레이 (가독성 향상) */}
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+
+        {/* 로그인 박스 (오버레이 위로 올라오도록 relative와 z-10 적용, 배경을 살짝 투명하게 처리) */}
+        <div className="relative z-10 bg-[#111827]/80 border border-slate-800 p-8 rounded-2xl text-center w-full max-w-md shadow-2xl backdrop-blur-md">
           <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-12 w-auto mx-auto mb-8 opacity-90" />
           
           {loginError && (
@@ -99,7 +116,7 @@ export default function Dashboard() {
 
           <button 
             onClick={handleLogin} 
-            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition">
+            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition shadow-lg shadow-blue-600/20">
             Google 계정으로 로그인
           </button>
         </div>
@@ -149,7 +166,15 @@ export default function Dashboard() {
           <div className="flex items-center space-x-3">
             <div className="bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl flex items-center space-x-2">
               <div className="w-2 h-2 rounded-full bg-green-500"></div>
-              <span className="text-sm font-medium text-slate-300">{displayName}</span>
+              <span className="text-sm font-medium text-slate-300">
+                {userInfo ? (
+                  <>
+                    {userInfo.prefix}
+                    <span className="font-bold text-white">{userInfo.name}</span>
+                    {userInfo.studentId}
+                  </>
+                ) : '사용자'}
+              </span>
             </div>
             <button 
               onClick={handleLogout}
