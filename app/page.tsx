@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link'; // 🔥 빠져있던 Link import 추가!
 import { supabase } from '../lib/supabase';
 
 export default function Dashboard() {
@@ -8,7 +9,6 @@ export default function Dashboard() {
   const [rentalsList, setRentalsList] = useState<any[]>([]);
   const [studioRentalsList, setStudioRentalsList] = useState<any[]>([]);
   const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
-  // 💡 하드코딩을 대체할 실시간 공지사항 상태 추가
   const [noticesList, setNoticesList] = useState<any[]>([]);
   const [loginError, setLoginError] = useState<string>('');
   const [isAuthLoading, setIsAuthLoading] = useState(true);
@@ -60,7 +60,6 @@ export default function Dashboard() {
         fetchMyRentals(userData.student_id);
         fetchMyStudioRentals(userData.student_id);
         fetchMyPenalties(userData.student_id);
-        // 💡 대시보드 진입 시 실시간 공지사항 로드
         fetchLatestNotices();
       } else {
         setSession(null);
@@ -110,14 +109,13 @@ export default function Dashboard() {
     setPenaltiesList(data || []);
   };
 
-  // 💡 Supabase에서 공지사항을 가져오는 함수 (긴급 공지 우선, 최신순 정렬)
   const fetchLatestNotices = async () => {
     const { data } = await supabase
       .from('notices')
       .select('*')
       .order('is_urgent', { ascending: false })
       .order('created_at', { ascending: false })
-      .limit(5); // 대시보드에는 핵심 최신 공지 5개만 노출
+      .limit(5);
     
     setNoticesList(data || []);
   };
@@ -337,7 +335,6 @@ export default function Dashboard() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8">
           
-          {/* 🔹 첫 번째 줄: 공지사항 (Supabase 테이블 연동 완효) */}
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col min-h-[250px]">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">📢 공지사항</h3>
@@ -359,7 +356,6 @@ export default function Dashboard() {
                         <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
                       )}
                       <div className="overflow-hidden">
-                        {/* 클릭 시 상세 공지페이지나 아코디언 링크 연동 가능 */}
                         <Link href="/notices" className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
                           {notice.title}
                         </Link>
@@ -378,7 +374,6 @@ export default function Dashboard() {
             </div>
           </section>
 
-          {/* 두 번째 줄: 예약 정보 배열 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">🏢 스튜디오 예약 내역</h3>
