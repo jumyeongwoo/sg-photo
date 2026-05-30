@@ -8,6 +8,8 @@ export default function Dashboard() {
   const [rentalsList, setRentalsList] = useState<any[]>([]);
   const [studioRentalsList, setStudioRentalsList] = useState<any[]>([]);
   const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
+  // 💡 하드코딩을 대체할 실시간 공지사항 상태 추가
+  const [noticesList, setNoticesList] = useState<any[]>([]);
   const [loginError, setLoginError] = useState<string>('');
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
@@ -58,6 +60,8 @@ export default function Dashboard() {
         fetchMyRentals(userData.student_id);
         fetchMyStudioRentals(userData.student_id);
         fetchMyPenalties(userData.student_id);
+        // 💡 대시보드 진입 시 실시간 공지사항 로드
+        fetchLatestNotices();
       } else {
         setSession(null);
         setUserInfo(null);
@@ -104,6 +108,18 @@ export default function Dashboard() {
       .order('created_at', { ascending: false });
     
     setPenaltiesList(data || []);
+  };
+
+  // 💡 Supabase에서 공지사항을 가져오는 함수 (긴급 공지 우선, 최신순 정렬)
+  const fetchLatestNotices = async () => {
+    const { data } = await supabase
+      .from('notices')
+      .select('*')
+      .order('is_urgent', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(5); // 대시보드에는 핵심 최신 공지 5개만 노출
+    
+    setNoticesList(data || []);
   };
 
   const handleLogin = async () => {
@@ -176,7 +192,7 @@ export default function Dashboard() {
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
 
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-md shadow-2xl">
-          <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-10 md:h-12 w-auto mx-auto mb-6 md:mb-8 opacity-90" />
+          <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-6 md:mb-8 opacity-90" />
           
           {loginError && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
@@ -199,7 +215,6 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
-      {/* 🔹 패널티 내역 모달창 */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
@@ -211,7 +226,6 @@ export default function Dashboard() {
             </button>
             <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
             <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
-            
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {penaltiesList.length === 0 ? (
                 <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center">
@@ -236,7 +250,7 @@ export default function Dashboard() {
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <a href="/" onClick={handleLogoClick}>
-              <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
+              <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
             </a>
           </div>
           
@@ -244,9 +258,9 @@ export default function Dashboard() {
             <a href="/" onClick={handleLogoClick} className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
               📊 대시보드
             </a>
-            <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📢 공지사항
-            </a>
+            </Link>
             <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📦 기자재 목록
             </a>
@@ -323,21 +337,48 @@ export default function Dashboard() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8">
           
+          {/* 🔹 첫 번째 줄: 공지사항 (Supabase 테이블 연동 완효) */}
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col min-h-[250px]">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">📢 공지사항</h3>
+              <Link href="/notices" className="text-xs text-gray-400 hover:text-gray-200 underline">전체보기</Link>
             </div>
-            <div className="space-y-3 flex-1 overflow-y-auto">
-              <div className="p-3.5 bg-red-500/5 border border-red-500/10 rounded-xl flex items-start gap-3">
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
-                <div>
-                  <p className="text-xs md:text-sm font-medium text-gray-200">이번 주 금요일 전체 스튜디오 실습실 바닥 왁스 작업으로 사용 제한</p>
-                  <span className="text-[10px] md:text-xs text-gray-500 block mt-1">관리자 • 2시간 전</span>
+            
+            <div className="space-y-3 flex-1 overflow-y-auto pr-1">
+              {noticesList.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-gray-500 text-sm py-8">
+                  등록된 공지사항이 없습니다.
                 </div>
-              </div>
+              ) : (
+                noticesList.map((notice) => (
+                  <div key={notice.id} className="p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex items-start justify-between gap-4 hover:border-[#44474A] transition">
+                    <div className="flex items-start gap-3 overflow-hidden">
+                      {notice.is_urgent ? (
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
+                      ) : (
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
+                      )}
+                      <div className="overflow-hidden">
+                        {/* 클릭 시 상세 공지페이지나 아코디언 링크 연동 가능 */}
+                        <Link href="/notices" className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
+                          {notice.title}
+                        </Link>
+                        <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">{notice.content}</p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] text-gray-500 block">
+                        {new Date(notice.created_at).toLocaleDateString('ko-KR')}
+                      </span>
+                      <span className="text-[10px] text-gray-400 block mt-1 font-medium">{notice.author || '관리자'}</span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </section>
 
+          {/* 두 번째 줄: 예약 정보 배열 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">🏢 스튜디오 예약 내역</h3>
