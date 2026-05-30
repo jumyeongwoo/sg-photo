@@ -13,7 +13,7 @@ export default function Dashboard() {
       if (currentSession) {
         const userName = currentSession.user.user_metadata.full_name || '';
         
-        if (!userName.startsWith('사진')) {
+        if (!userName.startsWith('사진/')) {
           await supabase.auth.signOut();
           setSession(null);
           // \n을 사용해 원하는 위치에서 줄바꿈합니다.
