@@ -7,7 +7,10 @@ import { supabase } from '@/lib/supabase';
 export default function EquipmentList() {
   const [session, setSession] = useState<any>(null);
   const [equipmentList, setEquipmentList] = useState<any[]>([]);
+  const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [activeCategory, setActiveCategory] = useState('전체');
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -16,6 +19,7 @@ export default function EquipmentList() {
     name: string;
     studentId: string;
     role: string;
+    penaltyEndDate?: string | null;
   } | null>(null);
 
   const categories = ['전체', '카메라', '렌즈', '조명', '액세서리'];
@@ -23,7 +27,6 @@ export default function EquipmentList() {
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
       if (currentSession) {
-        const userName = currentSession.user.user_metadata.full_name || '';
         const userEmail = currentSession.user.email;
     
         const { data: userData, error } = await supabase
@@ -45,14 +48,17 @@ export default function EquipmentList() {
             : `[${gradeNum}] `,
           name: userData.name,
           studentId: ` (${userData.student_id})`,
-          role: userData.role
+          role: userData.role,
+          penaltyEndDate: userData.penalty_end_date
         });
 
         setSession(currentSession);
         fetchEquipment();
+        fetchMyPenalties(userData.student_id);
       } else {
         window.location.href = '/';
       }
+      setIsAuthLoading(false);
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -73,9 +79,50 @@ export default function EquipmentList() {
     setLoading(false);
   };
 
+  const fetchMyPenalties = async (studentId: string) => {
+    const { data } = await supabase
+      .from('penalties')
+      .select('*')
+      .eq('student_id', studentId)
+      .order('created_at', { ascending: false });
+    
+    setPenaltiesList(data || []);
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
+  };
+
+  const handleLogoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.location.href = '/';
+  };
+
+  // 패널티 날짜 계산
+  let isRestricted = false;
+  let restrictedDateString = '';
+  if (userInfo?.penaltyEndDate) {
+    const endDate = new Date(userInfo.penaltyEndDate);
+    if (endDate > new Date()) {
+      isRestricted = true;
+      restrictedDateString = endDate.toLocaleDateString('ko-KR', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+      });
+    }
+  }
+
+  // 💡 역할(Role)별 배지 스타일 생성 함수
+  const getRoleBadge = (role: string) => {
+    switch (role) {
+      case '조교':
+        return "bg-red-500/10 text-red-400 border-red-500/20";
+      case '근로':
+      case '근로학생':
+        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+      default:
+        return "bg-green-500/10 text-green-400 border-green-500/20";
+    }
   };
 
   const filteredEquipment = equipmentList.filter(item => {
@@ -84,17 +131,40 @@ export default function EquipmentList() {
     return matchesCategory && matchesSearch;
   });
 
-  if (!session) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
+      {/* 🔹 패널티 내역 모달창 (대시보드와 동일) */}
+      {showPenaltyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            <h3 className="text-lg font-bold text-gray-100 mb-4 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+              {penaltiesList.length === 0 ? (
+                <div className="p-4 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+              ) : (
+                penaltiesList.map((penalty) => (
+                  <div key={penalty.id} className="p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1">
+                    <span className="text-sm font-semibold text-gray-200">{penalty.reason}</span>
+                    <span className="text-[10px] text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
-            <Link href="/">
+            <a href="/" onClick={handleLogoClick}>
               <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
-            </Link>
+            </a>
           </div>
           
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
@@ -102,32 +172,33 @@ export default function EquipmentList() {
               📊 대시보드
             </Link>
             <a href="#" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📢 학과 공지사항
+              📢 공지사항
             </a>
-            {/* 현재 메뉴 활성화 */}
             <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
               📦 기자재 목록
             </Link>
-            <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📝 외부 반출 예약
-            </Link>
-            <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            </a>
+            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               🏢 스튜디오 예약
-            </Link>
+            </a>
           </nav>
         </div>
 
         <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-gray-500">내 이용 권한</span>
-            <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
-              {userInfo?.role || '학생'}
-            </span>
+            <span className="text-xs text-gray-500 font-medium">패널티 현황</span>
+            <span className="text-[10px] text-gray-400">누적 {penaltiesList.length}회</span>
           </div>
-          <p className="text-sm font-medium text-gray-300">이용 제한 없음</p>
+          {isRestricted && (
+            <p className="text-[11px] font-medium text-red-400 leading-relaxed mt-1 mb-2">{restrictedDateString}까지<br/>대여 제한</p>
+          )}
+          <button onClick={() => setShowPenaltyModal(true)} className="text-[10px] text-gray-500 hover:text-gray-300 underline underline-offset-2 transition w-full text-left mt-1">패널티 내역 확인</button>
         </div>
       </aside>
 
+      {/* 🔹 메인 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
@@ -137,26 +208,22 @@ export default function EquipmentList() {
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             {(userInfo?.role === '조교' || userInfo?.role === '근로') && (
-              <Link 
-                href="/admin" 
-                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1"
-              >
+              <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1">
                 <span>⚙️</span><span>관리자</span>
               </Link>
             )}
 
-            <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-2 truncate">
-              <div className="w-2 h-2 rounded-full bg-green-500 shrink-0"></div>
+            <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate">
+              {/* 💡 수정: 권한(Role) 배지 표시 방식 변경 */}
+              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>
+                {userInfo?.role || '학생'}
+              </span>
               <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
-                {userInfo ? (
-                  <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</>
-                ) : '사용자'}
+                {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
               </span>
             </div>
             
-            <button 
-              onClick={handleLogout}
-              className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">
+            <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">
               로그아웃
             </button>
           </div>
@@ -191,14 +258,14 @@ export default function EquipmentList() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center items-center py-20 text-gray-500">장비 목록을 불러오는 중입니다...</div>
+          <div className="flex justify-center items-center py-20 text-gray-500 text-sm">장비 목록을 불러오는 중입니다...</div>
         ) : filteredEquipment.length === 0 ? (
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-12 text-center text-gray-500 flex flex-col items-center">
             <span className="text-4xl mb-3 opacity-50">📭</span>
             <p>등록되거나 일치하는 기자재 데이터가 없습니다.</p>
           </div>
         ) : (
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -234,7 +301,7 @@ export default function EquipmentList() {
                       <td className="p-4 text-center">
                         <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${
                           item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                          item.status === '수리중' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                          item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
                           'bg-amber-500/10 text-amber-400 border-amber-500/20'
                         }`}>
                           {item.status || '상태 미상'}
