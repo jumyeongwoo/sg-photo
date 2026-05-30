@@ -17,7 +17,7 @@ export default function Dashboard() {
           await supabase.auth.signOut();
           setSession(null);
           // \n을 사용해 원하는 위치에서 줄바꿈합니다.
-          setLoginError('접근 권한이 없습니다.\n신구대학교 구글 워크스페이스 계정을 통해 로그인해주세요.');
+          setLoginError('접근 권한이 없습니다.\n신구대학교 G-Workspace 계정을 통해 로그인해주세요.');
           return;
         }
         
@@ -84,7 +84,7 @@ export default function Dashboard() {
           <button 
             onClick={handleLogin} 
             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition">
-            Google 계정으로 로그인
+            신구대학교 G-Workspace 계정으로 로그인
           </button>
         </div>
       </div>
