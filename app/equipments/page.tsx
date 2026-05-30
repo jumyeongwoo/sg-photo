@@ -99,7 +99,6 @@ export default function EquipmentList() {
     window.location.href = '/';
   };
 
-  // 패널티 날짜 계산
   let isRestricted = false;
   let restrictedDateString = '';
   if (userInfo?.penaltyEndDate) {
@@ -112,7 +111,6 @@ export default function EquipmentList() {
     }
   }
 
-  // 💡 역할(Role)별 배지 스타일 생성 함수
   const getRoleBadge = (role: string) => {
     switch (role) {
       case '조교':
@@ -136,20 +134,21 @@ export default function EquipmentList() {
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
-      {/* 🔹 패널티 내역 모달창 (대시보드와 동일) */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
             <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
-            <h3 className="text-lg font-bold text-gray-100 mb-4 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <h3 className="text-lg font-bold text-gray-100 mb-5 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {penaltiesList.length === 0 ? (
-                <div className="p-4 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center">
+                  <p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p>
+                </div>
               ) : (
                 penaltiesList.map((penalty) => (
-                  <div key={penalty.id} className="p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1">
-                    <span className="text-sm font-semibold text-gray-200">{penalty.reason}</span>
-                    <span className="text-[10px] text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
                   </div>
                 ))
               )}
@@ -158,7 +157,6 @@ export default function EquipmentList() {
         </div>
       )}
 
-      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -186,19 +184,25 @@ export default function EquipmentList() {
           </nav>
         </div>
 
-        <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-gray-500 font-medium">패널티 현황</span>
-            <span className="text-[10px] text-gray-400">누적 {penaltiesList.length}회</span>
+        <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
+            <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
           </div>
           {isRestricted && (
-            <p className="text-[11px] font-medium text-red-400 leading-relaxed mt-1 mb-2">{restrictedDateString}까지<br/>대여 제한</p>
+            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4">
+              {restrictedDateString}까지<br/>대여 제한
+            </p>
           )}
-          <button onClick={() => setShowPenaltyModal(true)} className="text-[10px] text-gray-500 hover:text-gray-300 underline underline-offset-2 transition w-full text-left mt-1">패널티 내역 확인</button>
+          <button 
+            onClick={() => setShowPenaltyModal(true)} 
+            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1"
+          >
+            패널티 내역 확인
+          </button>
         </div>
       </aside>
 
-      {/* 🔹 메인 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
@@ -214,7 +218,6 @@ export default function EquipmentList() {
             )}
 
             <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate">
-              {/* 💡 수정: 권한(Role) 배지 표시 방식 변경 */}
               <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>
                 {userInfo?.role || '학생'}
               </span>
@@ -301,7 +304,7 @@ export default function EquipmentList() {
                       <td className="p-4 text-center">
                         <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${
                           item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                          item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                          item.status === '수리중' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
                           'bg-amber-500/10 text-amber-400 border-amber-500/20'
                         }`}>
                           {item.status || '상태 미상'}

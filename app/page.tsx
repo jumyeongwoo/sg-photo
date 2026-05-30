@@ -128,7 +128,6 @@ export default function Dashboard() {
     window.location.href = '/';
   };
 
-  // 패널티 날짜 계산 로직
   let isRestricted = false;
   let restrictedDateString = '';
 
@@ -147,7 +146,6 @@ export default function Dashboard() {
     }
   }
 
-  // 💡 역할(Role)별 배지 스타일 생성 함수 추가
   const getRoleBadge = (role: string) => {
     switch (role) {
       case '조교':
@@ -160,12 +158,10 @@ export default function Dashboard() {
     }
   };
 
-  // 깜빡임 방지용 로딩 화면
   if (isAuthLoading) {
     return <div className="min-h-screen bg-[#131314]"></div>;
   }
 
-  // 로그인되지 않았을 때의 화면
   if (!session) {
     return (
       <div 
@@ -200,11 +196,9 @@ export default function Dashboard() {
     );
   }
 
-  // 대시보드 화면
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
-      {/* 🔹 패널티 내역 모달창 */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
@@ -214,17 +208,17 @@ export default function Dashboard() {
             >
               ✕
             </button>
-            <h3 className="text-lg font-bold text-gray-100 mb-4 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <h3 className="text-lg font-bold text-gray-100 mb-5 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {penaltiesList.length === 0 ? (
-                <div className="p-4 bg-[#131314] border border-[#333538] rounded-xl text-center">
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center">
                   <p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p>
                 </div>
               ) : (
                 penaltiesList.map((penalty) => (
-                  <div key={penalty.id} className="p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1">
-                    <span className="text-sm font-semibold text-gray-200">{penalty.reason}</span>
-                    <span className="text-[10px] text-gray-500">
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">
                       부여일: {new Date(penalty.created_at).toLocaleDateString()}
                     </span>
                   </div>
@@ -235,7 +229,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 🔹 사이드바 */}
       <aside className="w-full md:w-64 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -263,28 +256,27 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-gray-500 font-medium">패널티 현황</span>
-            <span className="text-[10px] text-gray-400">누적 {penaltiesList.length}회</span>
+        <div className="hidden md:block bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
+            <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
           </div>
           
           {isRestricted && (
-            <p className="text-[11px] font-medium text-red-400 leading-relaxed mt-1 mb-2">
+            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4">
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
 
           <button 
             onClick={() => setShowPenaltyModal(true)}
-            className="text-[10px] text-gray-500 hover:text-gray-300 underline underline-offset-2 transition w-full text-left mt-1"
+            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1"
           >
             패널티 내역 확인
           </button>
         </div>
       </aside>
 
-      {/* 🔹 메인 영역 */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
@@ -303,7 +295,6 @@ export default function Dashboard() {
               </a>
             )}
 
-            {/* 🔥 수정: 역할별 맞춤 색상 배지가 표시되도록 변경 */}
             <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate">
               <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>
                 {userInfo?.role || '학생'}
@@ -327,13 +318,15 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="max-w-5xl space-y-6 md:space-y-8">
+        {/* 🔹 데스크톱 화면에서 2단 구조로 분리 (lg:grid-cols-2) */}
+        <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
           
-          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
+          {/* 왼쪽 단: 공지사항 (세로로 길게 채워짐) */}
+          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col h-full">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">📢 공지사항</h3>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-3 flex-1">
               <div className="p-3.5 bg-red-500/5 border border-red-500/10 rounded-xl flex items-start gap-3">
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
                 <div>
@@ -344,63 +337,67 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
-            <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">🏢 스튜디오 예약 내역</h3>
-            <div className="space-y-3">
-              {studioRentalsList.length === 0 ? (
-                <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
-                  <p className="text-xs md:text-sm text-gray-500">현재 예약 중인 스튜디오 내역이 없습니다.</p>
-                </div>
-              ) : (
-                studioRentalsList.map((rental) => (
-                  <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0">🏢</div>
-                      <div>
-                        <h4 className="text-xs md:text-sm font-semibold text-gray-200">예약 장소: {rental.studio_name}</h4>
-                        <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">목적: {rental.purpose}</p>
+          {/* 오른쪽 단: 스튜디오 예약 및 외부 반출 예약 */}
+          <div className="flex flex-col gap-6 md:gap-8">
+            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
+              <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">🏢 스튜디오 예약 내역</h3>
+              <div className="space-y-3">
+                {studioRentalsList.length === 0 ? (
+                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
+                    <p className="text-xs md:text-sm text-gray-500">현재 예약 중인 스튜디오 내역이 없습니다.</p>
+                  </div>
+                ) : (
+                  studioRentalsList.map((rental) => (
+                    <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0">🏢</div>
+                        <div>
+                          <h4 className="text-xs md:text-sm font-semibold text-gray-200">예약 장소: {rental.studio_name}</h4>
+                          <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">목적: {rental.purpose}</p>
+                        </div>
+                      </div>
+                      <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
+                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
+                          {rental.status}
+                        </span>
+                        <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">예약일: {rental.reservation_date}</p>
                       </div>
                     </div>
-                    <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
-                      <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
-                        {rental.status}
-                      </span>
-                      <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">예약일: {rental.reservation_date}</p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+                  ))
+                )}
+              </div>
+            </section>
 
-          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
-            <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">📦 외부반출 예약 내역</h3>
-            <div className="space-y-3">
-              {rentalsList.length === 0 ? (
-                <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
-                  <p className="text-xs md:text-sm text-gray-500">현재 신청하거나 대여 중인 기자재 내역이 없습니다.</p>
-                </div>
-              ) : (
-                rentalsList.map((rental) => (
-                  <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0">📷</div>
-                      <div>
-                        <h4 className="text-xs md:text-sm font-semibold text-gray-200">신청 장비: {rental.equipment_codes}</h4>
-                        <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">조원: {rental.team_members}</p>
+            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6">
+              {/* 💡 아이콘을 사이드바와 통일하고 띄어쓰기를 수정 */}
+              <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">📝 외부 반출 예약 내역</h3>
+              <div className="space-y-3">
+                {rentalsList.length === 0 ? (
+                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
+                    <p className="text-xs md:text-sm text-gray-500">현재 신청하거나 대여 중인 기자재 내역이 없습니다.</p>
+                  </div>
+                ) : (
+                  rentalsList.map((rental) => (
+                    <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0">📷</div>
+                        <div>
+                          <h4 className="text-xs md:text-sm font-semibold text-gray-200">신청 장비: {rental.equipment_codes}</h4>
+                          <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">조원: {rental.team_members}</p>
+                        </div>
+                      </div>
+                      <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
+                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
+                          {rental.status}
+                        </span>
+                        <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">시작일: {rental.start_date}</p>
                       </div>
                     </div>
-                    <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
-                      <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
-                        {rental.status}
-                      </span>
-                      <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">시작일: {rental.start_date}</p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
 
         </div>
       </main>
