@@ -1,22 +1,69 @@
-import React from 'react';
-import { supabase } from '../lib/supabase'; // 🌉 우리가 만든 연결 다리 불러오기
+"use client";
 
-export const dynamic = 'force-dynamic';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
 
-export default async function Dashboard() {
-  // 1. 가상의 로그인 정보 (나중에 실제 구글 로그인 연동 시 자동으로 채워집니다)
-  const myStudentId = '2019108061';
-  const myName = '주명우';
+export default function Dashboard() {
+  const [session, setSession] = useState<any>(null);
+  const [rentalsList, setRentalsList] = useState<any[]>([]);
 
-  // 2. 📦 Supabase 서랍에서 내 대여 내역 찾아오기!
-  const { data: myRentals } = await supabase
-    .from('equipment_rentals')
-    .select('*')
-    .eq('student_id', myStudentId)
-    .order('created_at', { ascending: false });
+  useEffect(() => {
+    // 현재 세션 확인 및 실시간 로그인 상태 감지
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      if (session) fetchMyRentals();
+    });
 
-  // 안전장치: 데이터가 비어있을 경우 빈 목록으로 처리
-  const rentalsList = myRentals || [];
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      if (session) fetchMyRentals();
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const fetchMyRentals = async () => {
+    // 테스트를 위해 본인의 모든 대여 내역을 가져옵니다.
+    const { data } = await supabase
+      .from('equipment_rentals')
+      .select('*')
+      .order('created_at', { ascending: false });
+    
+    setRentalsList(data || []);
+  };
+
+  const handleLogin = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
+
+  // 로그인되지 않은 상태일 때 보여줄 화면
+  if (!session) {
+    return (
+      <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center">
+        <div className="bg-[#111827] border border-slate-800 p-8 rounded-2xl text-center w-80 shadow-xl">
+          <h1 className="text-xl font-bold text-white mb-2">SHINGU PHOTO</h1>
+          <p className="text-sm text-slate-400 mb-8">사진영상콘텐츠과 예약시스템</p>
+          <button 
+            onClick={handleLogin} 
+            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm py-3 px-4 rounded-xl transition">
+            Google 계정으로 로그인
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // 로그인된 상태일 때 보여줄 대시보드 화면
+  const myName = session.user.user_metadata.full_name || '사용자';
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex">
@@ -61,15 +108,21 @@ export default async function Dashboard() {
             <h2 className="text-2xl font-bold text-white">학생 대시보드</h2>
             <p className="text-sm text-slate-400 mt-1">오늘의 학과 공지 및 대여 현황을 확인하세요.</p>
           </div>
-          <div className="flex items-center space-x-3 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl">
-            <div className="w-2 h-2 rounded-full bg-green-500"></div>
-            <span className="text-sm font-medium text-slate-300">{myName} (학생)</span>
+          <div className="flex items-center space-x-3">
+            <div className="bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl flex items-center space-x-2">
+              <div className="w-2 h-2 rounded-full bg-green-500"></div>
+              <span className="text-sm font-medium text-slate-300">{myName}</span>
+            </div>
+            <button 
+              onClick={handleLogout}
+              className="px-4 py-2 text-sm font-medium text-slate-400 bg-slate-900 border border-slate-800 rounded-xl hover:text-white hover:bg-slate-800 transition">
+              로그아웃
+            </button>
           </div>
         </header>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
           <div className="xl:col-span-2 space-y-8">
-            
             <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-base font-semibold text-white flex items-center gap-2">📢 학과 주요 공지사항</h3>
@@ -85,7 +138,6 @@ export default async function Dashboard() {
               </div>
             </section>
 
-            {/* 🔥 여기서부터 실제 데이터베이스와 연동되는 부분입니다 */}
             <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6">
               <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">📦 나의 예약 및 대여 내역</h3>
               <div className="space-y-3">
@@ -114,7 +166,6 @@ export default async function Dashboard() {
                 )}
               </div>
             </section>
-
           </div>
 
           <div className="space-y-8">
