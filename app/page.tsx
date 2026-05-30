@@ -16,7 +16,7 @@ export default function Dashboard() {
         if (!userName.startsWith('사진')) {
           await supabase.auth.signOut();
           setSession(null);
-          setLoginError('접근 권한이 없습니다. 학과 계정(이름 앞에 "사진" 포함)으로 로그인해주세요.');
+          setLoginError('접근 권한이 없습니다\n신구대학교 구글 워크스페이스 계정을 통해 로그인해주세요');
           return;
         }
         
@@ -70,7 +70,7 @@ export default function Dashboard() {
           <p className="text-sm text-slate-400 mb-8">사진영상콘텐츠과 예약시스템</p>
           
           {loginError && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-left">
+            <div className="mb-20 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-left">
               <p className="text-sm text-red-400 font-medium leading-relaxed">
                 {loginError}
               </p>
