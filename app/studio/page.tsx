@@ -150,16 +150,16 @@ export default function StudioReservation() {
   }, []);
 
   // 🔥 실시간 예약 감지 (누군가 예약하면 현황판 즉시 새로고침)
-  useEffect(() => {
+useEffect(() => {
     const channel = supabase.channel('realtime_studio_reservations')
-      .on('postgres', { event: '*', schema: 'public', table: 'studio_reservations' }, () => {
-        if (reservationDate) fetchBookedSlots(reservationDate);
-        if (userInfo) fetchMyReservations(userInfo.studentId.replace(/[^0-9]/g, ''));
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, () => {
+        if (selectedSchedule) fetchBookedSlots(selectedSchedule.id);
+        if (userInfo) fetchMyReservations(userInfo.rawStudentId);
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [reservationDate, userInfo]);
+  }, [selectedSchedule, userInfo]);
 
   const fetchMyReservations = async (studentId: string) => {
     const cleanId = studentId.replace(/[^0-9]/g, '');
