@@ -25,7 +25,6 @@ export default function EquipmentList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 7일 이내 패널티 여부 확인
   const hasRecentPenalty = penaltiesList.some(p => {
     const penaltyDate = new Date(p.created_at).getTime();
     const now = new Date().getTime();
@@ -227,14 +226,14 @@ export default function EquipmentList() {
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
-          {/* 🔥 패널티 N 뱃지 추가 */}
+          {/* 🔥 밑줄 분리 및 N 뱃지 크기 수정 */}
           <button 
             onClick={() => setShowPenaltyModal(true)} 
-            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1 flex items-center justify-between"
+            className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group"
           >
-            <span className="flex items-center gap-2">
-              패널티 내역 확인
-              {hasRecentPenalty && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 no-underline">N</span>}
+            <span className="flex items-center gap-1.5">
+              <span className="underline underline-offset-4 group-hover:text-gray-200 transition">패널티 내역 확인</span>
+              {hasRecentPenalty && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
             </span>
           </button>
         </div>
@@ -248,7 +247,6 @@ export default function EquipmentList() {
           </div>
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-            {/* 🔥 관리자 버튼 노란색으로 변경 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1">
                 <span>⚙️</span><span>관리자</span>

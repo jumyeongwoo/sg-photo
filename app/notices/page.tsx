@@ -49,7 +49,6 @@ export default function NoticeList() {
     return (now - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
   };
 
-  // 🔥 7일 이내 패널티 여부 확인
   const hasRecentPenalty = penaltiesList.some(p => {
     const penaltyDate = new Date(p.created_at).getTime();
     const now = new Date().getTime();
@@ -206,7 +205,8 @@ export default function NoticeList() {
               )}
               <span className="flex items-center gap-2">
                 {selectedNotice.title}
-                {isRecent(selectedNotice.created_at) && <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-red-500 text-white shrink-0 mb-0.5">N</span>}
+                {/* 🔥 모달창 N 뱃지 크기 수정 */}
+                {isRecent(selectedNotice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
               </span>
             </h2>
             <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
@@ -250,14 +250,14 @@ export default function NoticeList() {
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
-          {/* 🔥 패널티 N 뱃지 추가 */}
+          {/* 🔥 밑줄 분리 및 N 뱃지 크기 수정 */}
           <button 
             onClick={() => setShowPenaltyModal(true)} 
-            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1 flex items-center justify-between"
+            className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group"
           >
-            <span className="flex items-center gap-2">
-              패널티 내역 확인
-              {hasRecentPenalty && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 no-underline">N</span>}
+            <span className="flex items-center gap-1.5">
+              <span className="underline underline-offset-4 group-hover:text-gray-200 transition">패널티 내역 확인</span>
+              {hasRecentPenalty && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
             </span>
           </button>
         </div>
@@ -271,7 +271,6 @@ export default function NoticeList() {
           </div>
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-            {/* 🔥 관리자 버튼 노란색으로 변경 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1">
                 <span>⚙️</span><span>관리자</span>
@@ -320,7 +319,8 @@ export default function NoticeList() {
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
                       <h3 className="text-sm md:text-base font-semibold truncate text-gray-100 flex items-center gap-2">
                         <span className="truncate">{notice.title}</span>
-                        {isRecent(notice.created_at) && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 mb-0.5">N</span>}
+                        {/* 🔥 목록 N 뱃지 크기 수정 */}
+                        {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
                       </h3>
                     </div>
                     <div className="hidden sm:block text-center text-xs text-gray-400">{notice.author || '관리자'}</div>
@@ -341,7 +341,8 @@ export default function NoticeList() {
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
                       <h3 className="text-sm md:text-base font-semibold truncate text-gray-300 flex items-center gap-2">
                         <span className="truncate">{notice.title}</span>
-                        {isRecent(notice.created_at) && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 mb-0.5">N</span>}
+                        {/* 🔥 목록 N 뱃지 크기 수정 */}
+                        {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
                       </h3>
                     </div>
                     <div className="hidden sm:block text-center text-xs text-gray-400">{notice.author || '관리자'}</div>
