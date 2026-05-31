@@ -16,10 +16,11 @@ export default function StudioReservation() {
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [loginError, setLoginError] = useState<string>('');
   
+  // 폼 및 동적 상태 관리
   const [selectedSchedule, setSelectedSchedule] = useState<any>(null);
   const [selectedRoom, setSelectedRoom] = useState('');
   
-  // 🔥 조원 검색 및 드롭다운 상태
+  // 조원 DB 실시간 등록 관련 상태
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [selectedAttendees, setSelectedAttendees] = useState<{name: string, student_id: string}[]>([]);
@@ -50,7 +51,7 @@ export default function StudioReservation() {
     return () => { document.body.style.overflow = ''; };
   }, [showPenaltyModal]);
 
-  // 스케줄 선택 시 호실 목록 동기화
+  // 스케줄 선택 시 해당 스케줄에 속한 호실만 파싱
   useEffect(() => {
     if (selectedSchedule && selectedSchedule.studio_room) {
       const rooms = String(selectedSchedule.studio_room)
@@ -111,12 +112,19 @@ export default function StudioReservation() {
 
   const fetchMyReservations = async (studentId: string) => {
     try {
-      const { data } = await supabase
+      // 🔥 studio_schedules를 inner join으로 명확하게 묶고, 에러 발생 시 잡아냅니다.
+      const { data, error } = await supabase
         .from('studio_reservations')
         .select('*, studio_schedules(schedule_name, usage_start_time, usage_end_time)')
         .eq('student_id', studentId)
         .order('created_at', { ascending: false });
-      setMyReservations(data || []);
+      
+      if (error) {
+        console.error('예약 내역 조회 오류:', error);
+        setMyReservations([]);
+      } else {
+        setMyReservations(data || []);
+      }
     } catch (err) {
       console.error(err);
       setMyReservations([]);
@@ -142,7 +150,6 @@ export default function StudioReservation() {
     const delayDebounceFn = setTimeout(async () => {
       const query = searchUserQuery.trim();
       
-      // 2글자 이상 입력했을 때만 검색 실행 (서버 부하 방지)
       if (query.length < 2) {
         setSearchResults([]);
         return;
@@ -154,7 +161,6 @@ export default function StudioReservation() {
         .or(`name.ilike.%${query}%,student_id.ilike.%${query}%`);
 
       if (!error && data) {
-        // 분반이 설정되어 있고, 본인이 아니며, 이미 추가된 사람이 아닌 유저만 필터링
         const filteredResults = data.filter(u => 
           u.class_name && 
           u.class_name.trim() !== '' && 
@@ -163,12 +169,11 @@ export default function StudioReservation() {
         );
         setSearchResults(filteredResults);
       }
-    }, 300); // 0.3초 대기 후 검색
+    }, 300);
 
     return () => clearTimeout(delayDebounceFn);
   }, [searchUserQuery, userInfo, selectedAttendees]);
 
-  // 검색된 유저 클릭 시 조원 목록에 추가
   const handleAddAttendee = (user: any) => {
     setSelectedAttendees(prev => [...prev, { name: user.name, student_id: user.student_id }]);
     setSearchUserQuery('');
@@ -218,8 +223,13 @@ export default function StudioReservation() {
       setIsAuthLoading(false);
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => validateSession(session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => validateSession(session));
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      validateSession(session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      validateSession(session);
+    });
 
     return () => subscription.unsubscribe();
   }, []);
@@ -329,9 +339,9 @@ export default function StudioReservation() {
     }
 
     if (!isGradeAllowed || !isClassAllowed) {
-      restrictionReason = "해당 스케줄의 예약 대상(학년/반)이 아닙니다";
+      restrictionReason = "해당 스케줄의 예약 대상(학년/반)이 아닙니다.";
     } else if (hasPenalty) {
-      restrictionReason = `패널티로 인해 ${new Date(userInfo.penaltyEndDate!).toLocaleDateString()}까지 예약이 제한됩니다`;
+      restrictionReason = `패널티로 인해 ${new Date(userInfo.penaltyEndDate!).toLocaleDateString()}까지 예약이 제한됩니다.`;
     } else if (currentTime < applyStart) {
       const diff = Math.floor((applyStart - currentTime) / 1000);
       const h = String(Math.floor(diff / 3600)).padStart(2, '0');
@@ -435,7 +445,7 @@ export default function StudioReservation() {
         </div>
       </aside>
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-x-hidden selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100">스튜디오 예약</h2>
@@ -461,6 +471,7 @@ export default function StudioReservation() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8">
           
+          {/* 🔥 1. 다가오는 예약 스케줄 표시 목록 */}
           <section>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm md:text-base font-bold text-gray-100 flex items-center gap-2">
@@ -540,6 +551,7 @@ export default function StudioReservation() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
             
+            {/* 🔥 2. 예약 신청 폼 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col relative">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-6 flex items-center gap-2">
                 <span className="text-lg">📝</span> 스튜디오 예약 신청
@@ -576,7 +588,7 @@ export default function StudioReservation() {
                   </select>
                 </div>
 
-                {/* 대표자 (자동 고정 및 수정 불가) */}
+                {/* 대표자 */}
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">대표자</label>
                   <input 
@@ -588,18 +600,18 @@ export default function StudioReservation() {
                   />
                 </div>
 
-                {/* 인원 (대표자 제외 - DB 드롭다운 검색) */}
+                {/* 추가 인원 (드롭다운) */}
                 <div className="relative">
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 인원 (선택사항 - 이름 또는 학번 검색)</label>
                   <input 
                     type="text"
                     value={searchUserQuery}
                     onChange={(e) => setSearchUserQuery(e.target.value)}
-                    placeholder="조원의 이름 또는 학번을 2글자 이상 입력하세요"
+                    placeholder="조원의 이름 또는 학번을 입력하면 결과가 나옵니다"
                     className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-[#55585B] transition placeholder:text-gray-600"
                   />
                   
-                  {/* 🔥 실시간 검색 결과 드롭다운 */}
+                  {/* 검색 결과 드롭다운 */}
                   {searchResults.length > 0 && (
                     <ul className="absolute z-20 w-full mt-1.5 bg-[#1E1F22] border border-[#333538] rounded-xl shadow-2xl overflow-hidden max-h-48 overflow-y-auto custom-scrollbar">
                       {searchResults.map(user => (
@@ -635,7 +647,7 @@ export default function StudioReservation() {
                   )}
                 </div>
 
-                {/* 외부 인원 증감 카운터 (폰트 통일 적용 완료) */}
+                {/* 외부 인원 증감 카운터 (폰트 통일 적용) */}
                 <div className="bg-[#131314] border border-[#333538] rounded-xl p-3.5 space-y-3">
                   <span className="text-[11px] font-bold text-gray-400 block border-b border-[#333538] pb-1.5">외부 인원 (선택사항)</span>
                   
@@ -669,7 +681,7 @@ export default function StudioReservation() {
 
                 {/* 카메라 기종 */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1.5">카메라 기종</label>
+                  <label className="block text-xs font-medium text-gray-400 mb-1.5">카메라 기종 (선택사항)</label>
                   <input 
                     type="text"
                     value={cameraModel}
@@ -717,7 +729,7 @@ export default function StudioReservation() {
               </form>
             </section>
 
-            {/* 우측 실시간 예약 현황판 (클릭 연동) */}
+            {/* 🔥 3. 우측 현황판 클릭 시 호실 자동 연동 기능 추가 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2"><span className="text-lg">📊</span> 선택된 스케줄 예약 현황</div>
@@ -736,6 +748,7 @@ export default function StudioReservation() {
               ) : (
                 <div className="grid grid-cols-2 gap-3 mt-4 flex-1 overflow-y-auto pr-1 custom-scrollbar">
                   {availableRooms.map(room => {
+                    // 🔥 마감 여부 및 현재 선택 여부 판단
                     const isBooked = bookedReservations.some(b => (b.studio_room || '') === room);
                     const isSelected = selectedRoom === room;
                     
@@ -743,8 +756,8 @@ export default function StudioReservation() {
                       <button
                         key={room}
                         type="button"
-                        disabled={isBooked}
-                        onClick={() => setSelectedRoom(room)}
+                        disabled={isBooked} // 마감된 방은 클릭 불가
+                        onClick={() => setSelectedRoom(room)} // 예약 가능하면 폼 호실 변경
                         className={`rounded-xl p-3.5 border flex flex-col justify-center items-center text-center transition outline-none ${
                           isBooked 
                             ? 'bg-red-500/5 border-red-500/20 cursor-not-allowed opacity-60' 
@@ -783,6 +796,8 @@ export default function StudioReservation() {
               ) : (
                 myReservations.map((rental) => {
                   const safeRoom = rental.studio_room || '';
+                  
+                  // 🔥 Join 데이터 안전하게 파싱
                   const scheduleObj = Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules;
                   const scheduleName = scheduleObj?.schedule_name || '알 수 없는 스케줄';
                   const usageStart = scheduleObj?.usage_start_time ? new Date(scheduleObj.usage_start_time).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
@@ -804,7 +819,10 @@ export default function StudioReservation() {
                           <p className="text-xs text-gray-400 font-mono">
                             {usageStart && usageEnd ? `${usageStart} ~ ${usageEnd}` : '시간 정보 없음'}
                           </p>
-                          <p className="text-[11px] text-gray-500 mt-1 max-w-[200px] sm:max-w-[400px] truncate">📷 카메라: {rental.camera || '미기입'} | 📝 비고: {rental.memo || '없음'}</p>
+                          {/* 데이터 출력 최적화 */}
+                          <p className="text-[11px] text-gray-500 mt-1 max-w-[200px] sm:max-w-[400px] truncate">
+                            {rental.camera ? `📷 ${rental.camera} | ` : ''} 📝 {rental.memo || '추가 사항 없음'}
+                          </p>
                         </div>
                       </div>
                       <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-3 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block shrink-0">
