@@ -23,19 +23,67 @@ export default function Dashboard() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  const renderContentWithImage = (content: string) => {
+  // 🔥 팝업에서 [게시글:번호] 클릭 시 실행되는 함수
+  const handleNoticeLinkClick = async (id: number) => {
+    // 1. 현재 목록에 로드된 데이터인지 확인
+    let notice = noticesList.find(n => n.id === id);
+    
+    // 2. 목록에 없으면 DB에서 직접 단건 조회 (숨김 처리된 게시글 포함)
+    if (!notice) {
+      const { data, error } = await supabase
+        .from('notices')
+        .select('*')
+        .eq('id', id)
+        .single();
+      
+      if (!error && data) {
+        notice = data;
+      } else {
+        alert('삭제되었거나 존재하지 않는 게시글입니다.');
+        return;
+      }
+    }
+    
+    // 3. 팝업 내용 교체
+    setSelectedNotice(notice);
+  };
+
+  // 🔥 이미지 및 연관 게시글 링크 파싱 로직
+  const renderParsedContent = (content: string) => {
     if (!content) return null;
-    const regex = /\{([^}]+)\}/g;
+    const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
     const parts = content.split(regex);
+    
     return parts.map((part, index) => {
-      if (index % 2 === 1) {
+      if (!part) return null;
+      
+      if (part.startsWith('{') && part.endsWith('}')) {
+        const url = part.slice(1, -1);
         return (
           <img 
             key={index} 
-            src={part} 
+            src={url} 
             alt="공지 이미지" 
             className="my-4 rounded-xl border border-[#333538] max-w-full"
           />
+        );
+      } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
+        const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
+        return (
+          <button
+            key={index}
+            onClick={() => handleNoticeLinkClick(id)}
+            className="w-full text-left p-4 my-3 bg-[#131314] hover:bg-[#282A2C] border border-[#333538] hover:border-[#44474A] rounded-xl flex items-center justify-between transition group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0 group-hover:border-[#55585B] transition">🔗</div>
+              <div>
+                <h4 className="text-sm font-bold text-gray-200">연관 공지사항 확인하기</h4>
+                <p className="text-[11px] text-gray-500 mt-0.5">게시글 #{id} 확인하기</p>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-gray-400 bg-[#1E1F22] px-3 py-1.5 rounded-lg border border-[#333538] group-hover:text-white transition">이동</span>
+          </button>
         );
       }
       return <span key={index}>{part}</span>;
@@ -145,6 +193,7 @@ export default function Dashboard() {
     const { data } = await supabase
       .from('notices')
       .select('*')
+      .eq('is_hidden', false) // 🔥 숨김 게시물 목록에서 제외
       .order('created_at', { ascending: false });
     
     if (data) {
@@ -270,7 +319,6 @@ export default function Dashboard() {
               )}
               <span className="flex items-center gap-2">
                 {selectedNotice.title}
-                {/* 🔥 모달창 N 뱃지 크기 수정 */}
                 {isRecent(selectedNotice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
               </span>
             </h2>
@@ -279,7 +327,8 @@ export default function Dashboard() {
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
-              {renderContentWithImage(selectedNotice.content)}
+              {/* 🔥 파싱 로직 적용 */}
+              {renderParsedContent(selectedNotice.content)}
             </div>
             <button onClick={() => setSelectedNotice(null)} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
           </div>
@@ -308,16 +357,13 @@ export default function Dashboard() {
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
             <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
           </div>
-          
           {isRestricted && (
             <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center">
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
-
-          {/* 🔥 밑줄 분리 및 N 뱃지 크기 수정 */}
           <button 
-            onClick={() => setShowPenaltyModal(true)}
+            onClick={() => setShowPenaltyModal(true)} 
             className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group"
           >
             <span className="flex items-center gap-1.5">
@@ -335,29 +381,16 @@ export default function Dashboard() {
             <p className="text-xs md:text-sm text-gray-400 mt-1">오늘의 학과 공지 및 대여 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-            
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
-              <a 
-                href="/admin" 
-                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1"
-              >
-                <span>⚙️</span>
-                <span>관리자</span>
+              <a href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1">
+                <span>⚙️</span><span>관리자</span>
               </a>
             )}
 
             <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate">
-              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>
-                {userInfo?.role || '학생'}
-              </span>
+              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
               <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
-                {userInfo ? (
-                  <>
-                    {userInfo.prefix}
-                    <span className="font-bold text-gray-100">{userInfo.name}</span>
-                    {userInfo.studentId}
-                  </>
-                ) : '사용자'}
+                {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
               </span>
             </div>
             
@@ -368,7 +401,6 @@ export default function Dashboard() {
         </header>
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8">
-          
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col min-h-[250px]">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">📢 공지사항</h3>
@@ -398,11 +430,11 @@ export default function Dashboard() {
                       <div className="overflow-hidden">
                         <div className="flex items-center gap-2">
                           <span className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">{notice.title}</span>
-                          {/* 🔥 목록 N 뱃지 크기 수정 */}
                           {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
                         </div>
+                        {/* 🔥 리스트 미리보기에서 {URL} 및 [게시글:번호] 숨김 처리 */}
                         <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
-                          {(notice.content || '').replace(/\{([^}]+)\}/g, '').trim().split('\n')[0]}
+                          {(notice.content || '').replace(/\{([^}]+)\}/g, '').replace(/\[게시글:\d+\]/g, '[연관 공지사항]').trim().split('\n')[0]}
                         </p>
                       </div>
                     </div>

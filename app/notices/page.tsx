@@ -24,19 +24,56 @@ export default function NoticeList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  const renderContentWithImage = (content: string) => {
+  // 🔥 팝업에서 [게시글:번호] 클릭 시 실행되는 함수
+  const handleNoticeLinkClick = async (id: number) => {
+    let notice = notices.find(n => n.id === id);
+    if (!notice) {
+      const { data, error } = await supabase
+        .from('notices')
+        .select('*')
+        .eq('id', id)
+        .single();
+      if (!error && data) { notice = data; } 
+      else { alert('삭제되었거나 존재하지 않는 게시글입니다.'); return; }
+    }
+    setSelectedNotice(notice);
+  };
+
+  // 🔥 이미지 및 연관 게시글 링크 파싱 로직
+  const renderParsedContent = (content: string) => {
     if (!content) return null;
-    const regex = /\{([^}]+)\}/g;
+    const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
     const parts = content.split(regex);
+    
     return parts.map((part, index) => {
-      if (index % 2 === 1) {
+      if (!part) return null;
+      if (part.startsWith('{') && part.endsWith('}')) {
+        const url = part.slice(1, -1);
         return (
           <img 
             key={index} 
-            src={part} 
+            src={url} 
             alt="공지 이미지" 
             className="my-4 rounded-xl border border-[#333538] max-w-full"
           />
+        );
+      } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
+        const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
+        return (
+          <button
+            key={index}
+            onClick={() => handleNoticeLinkClick(id)}
+            className="w-full text-left p-4 my-3 bg-[#131314] hover:bg-[#282A2C] border border-[#333538] hover:border-[#44474A] rounded-xl flex items-center justify-between transition group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0 group-hover:border-[#55585B] transition">🔗</div>
+              <div>
+                <h4 className="text-sm font-bold text-gray-200">연관 공지사항 확인하기</h4>
+                <p className="text-[11px] text-gray-500 mt-0.5">게시글 #{id} 확인하기</p>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-gray-400 bg-[#1E1F22] px-3 py-1.5 rounded-lg border border-[#333538] group-hover:text-white transition">이동</span>
+          </button>
         );
       }
       return <span key={index}>{part}</span>;
@@ -104,10 +141,16 @@ export default function NoticeList() {
     const { data } = await supabase
       .from('notices')
       .select('*')
+      .eq('is_hidden', false) // 🔥 목록에서는 숨김 처리된 게시물 제외
       .order('created_at', { ascending: false });
     
     if (data) {
-      setNotices(data);
+      const sortedData = [...data].sort((a, b) => {
+        if (a.is_urgent && !b.is_urgent) return -1;
+        if (!a.is_urgent && b.is_urgent) return 1;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+      setNotices(sortedData);
     } else {
       setNotices([]);
     }
@@ -205,7 +248,6 @@ export default function NoticeList() {
               )}
               <span className="flex items-center gap-2">
                 {selectedNotice.title}
-                {/* 🔥 모달창 N 뱃지 크기 수정 */}
                 {isRecent(selectedNotice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
               </span>
             </h2>
@@ -215,7 +257,8 @@ export default function NoticeList() {
             </div>
             
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
-              {renderContentWithImage(selectedNotice.content)}
+              {/* 🔥 파싱 로직 적용 */}
+              {renderParsedContent(selectedNotice.content)}
             </div>
             
             <button onClick={() => setSelectedNotice(null)} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
@@ -250,7 +293,6 @@ export default function NoticeList() {
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
-          {/* 🔥 밑줄 분리 및 N 뱃지 크기 수정 */}
           <button 
             onClick={() => setShowPenaltyModal(true)} 
             className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group"
@@ -319,7 +361,6 @@ export default function NoticeList() {
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
                       <h3 className="text-sm md:text-base font-semibold truncate text-gray-100 flex items-center gap-2">
                         <span className="truncate">{notice.title}</span>
-                        {/* 🔥 목록 N 뱃지 크기 수정 */}
                         {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
                       </h3>
                     </div>
@@ -341,7 +382,6 @@ export default function NoticeList() {
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
                       <h3 className="text-sm md:text-base font-semibold truncate text-gray-300 flex items-center gap-2">
                         <span className="truncate">{notice.title}</span>
-                        {/* 🔥 목록 N 뱃지 크기 수정 */}
                         {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
                       </h3>
                     </div>
