@@ -65,7 +65,11 @@ export default function EquipmentList() {
       validateSession(session);
     });
 
-    return () => {};
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      validateSession(session);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const fetchEquipment = async () => {
@@ -103,7 +107,8 @@ export default function EquipmentList() {
   let restrictedDateString = '';
   if (userInfo?.penaltyEndDate) {
     const endDate = new Date(userInfo.penaltyEndDate);
-    if (endDate > new Date()) {
+    const now = new Date();
+    if (endDate > now) {
       isRestricted = true;
       restrictedDateString = endDate.toLocaleDateString('ko-KR', {
         year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
@@ -177,16 +182,15 @@ export default function EquipmentList() {
             <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
               📦 기자재 목록
             </Link>
-            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               🏢 스튜디오 예약
-            </a>
-            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            </Link>
+            <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📝 외부 반출 예약
-            </a>
+            </Link>
           </nav>
         </div>
 
-        {/* 🔥 hidden md:block 제거됨 (모든 기기에서 보임) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>

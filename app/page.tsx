@@ -13,7 +13,7 @@ export default function Dashboard() {
   const [loginError, setLoginError] = useState<string>('');
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
-  const [selectedNotice, setSelectedNotice] = useState<any>(null); // 🔥 공지사항 팝업 상태 추가
+  const [selectedNotice, setSelectedNotice] = useState<any>(null);
   
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
@@ -23,7 +23,6 @@ export default function Dashboard() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 공지 내용에서 {URL}을 찾아 이미지로 변환하는 함수
   const renderContentWithImage = (content: string) => {
     if (!content) return null;
     const regex = /\{([^}]+)\}/g;
@@ -265,7 +264,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 🔥 공지사항 팝업 모달 추가 */}
       {selectedNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -277,7 +275,7 @@ export default function Dashboard() {
             </button>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep">{selectedNotice.title}</h2>
             <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
-              <span>작성일: {new Date(selectedNotice.created_at).toLocaleDateString()}</span>
+              <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
             
@@ -322,7 +320,6 @@ export default function Dashboard() {
           </nav>
         </div>
 
-        {/* 🔥 hidden md:block 제거됨 (모든 기기에서 보임) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
@@ -402,12 +399,16 @@ export default function Dashboard() {
                 noticesList.map((notice) => (
                   <button 
                     key={notice.id} 
-                    onClick={() => setSelectedNotice(notice)} // 🔥 버튼 클릭 시 팝업 띄우기
-                    className="w-full text-left p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex items-start justify-between gap-4 hover:border-[#44474A] transition"
+                    onClick={() => setSelectedNotice(notice)}
+                    className={`w-full text-left p-3.5 border rounded-xl flex items-start justify-between gap-4 transition ${
+                      notice.is_urgent 
+                        ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30' 
+                        : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
+                    }`}
                   >
                     <div className="flex items-start gap-3 overflow-hidden">
                       {notice.is_urgent ? (
-                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">중요</span>
                       ) : (
                         <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
                       )}
@@ -415,9 +416,9 @@ export default function Dashboard() {
                         <span className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
                           {notice.title}
                         </span>
-                        {/* 정규식으로 이미지 태그 제거 후 텍스트만 프리뷰에 표시 */}
+                        {/* 🔥 URL 숨김 처리 및 첫 번째 줄만 가져오기 적용 */}
                         <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
-                          {notice.content.replace(/\{([^}]+)\}/g, '[이미지]')}
+                          {(notice.content || '').replace(/\{([^}]+)\}/g, '').trim().split('\n')[0]}
                         </p>
                       </div>
                     </div>

@@ -11,7 +11,7 @@ export default function NoticeList() {
   const [loading, setLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
-  const [selectedNotice, setSelectedNotice] = useState<any>(null); // 🔥 공지사항 팝업 상태 추가
+  const [selectedNotice, setSelectedNotice] = useState<any>(null);
   
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
@@ -90,6 +90,7 @@ export default function NoticeList() {
     const { data } = await supabase
       .from('notices')
       .select('*')
+      .order('is_urgent', { ascending: false }) // 🔥 중요(true)가 상단으로 오게 정렬
       .order('created_at', { ascending: false });
     
     setNotices(data || []);
@@ -170,7 +171,6 @@ export default function NoticeList() {
         </div>
       )}
 
-      {/* 🔥 공지사항 팝업 모달 추가 */}
       {selectedNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -182,7 +182,8 @@ export default function NoticeList() {
             </button>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep">{selectedNotice.title}</h2>
             <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
-              <span>작성일: {new Date(selectedNotice.created_at).toLocaleDateString()}</span>
+              {/* 🔥 시간까지 표시되도록 변경 */}
+              <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
             
@@ -227,7 +228,6 @@ export default function NoticeList() {
           </nav>
         </div>
 
-        {/* 🔥 hidden md:block 제거됨 (모든 기기에서 보임) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
@@ -286,7 +286,6 @@ export default function NoticeList() {
             </div>
           ) : (
             <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl divide-y divide-[#333538]">
-              {/* 리스트 헤더 추가 */}
               <div className="hidden sm:grid grid-cols-5 p-4 bg-[#282A2C] text-xs font-semibold text-gray-400">
                 <div className="col-span-3 text-center">제목</div>
                 <div className="text-center">작성자</div>
@@ -296,12 +295,17 @@ export default function NoticeList() {
               {notices.map((notice) => (
                 <button 
                   key={notice.id} 
-                  onClick={() => setSelectedNotice(notice)} // 🔥 클릭 시 팝업 띄우기
-                  className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center hover:bg-[#282A2C]/50 transition gap-4 sm:gap-0"
+                  onClick={() => setSelectedNotice(notice)}
+                  // 🔥 중요(is_urgent)일 경우 배경색을 빨간 톤으로 변경
+                  className={`w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 ${
+                    notice.is_urgent ? 'bg-red-500/5 hover:bg-red-500/10' : 'hover:bg-[#282A2C]/50'
+                  }`}
                 >
                   <div className="col-span-3 flex items-center gap-3 overflow-hidden">
-                    {notice.is_urgent && (
-                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">긴급</span>
+                    {notice.is_urgent ? (
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
+                    ) : (
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
                     )}
                     <h3 className={`text-sm md:text-base font-semibold truncate ${notice.is_urgent ? 'text-gray-100' : 'text-gray-300'}`}>
                       {notice.title}
@@ -314,7 +318,6 @@ export default function NoticeList() {
                     {new Date(notice.created_at).toLocaleDateString('ko-KR')}
                   </div>
                   
-                  {/* 모바일 화면용 정보 표시 */}
                   <div className="sm:hidden flex items-center gap-2 text-xs text-gray-500">
                     <span>{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
                     <span>•</span>
