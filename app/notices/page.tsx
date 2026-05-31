@@ -21,7 +21,6 @@ export default function NoticeList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 공지 내용에서 {URL}을 찾아 이미지로 변환하는 함수
   const renderContentWithImage = (content: string) => {
     if (!content) return null;
     const regex = /\{([^}]+)\}/g;
@@ -90,10 +89,19 @@ export default function NoticeList() {
     const { data } = await supabase
       .from('notices')
       .select('*')
-      .order('is_urgent', { ascending: false }) // 🔥 중요(true)가 상단으로 오게 정렬
       .order('created_at', { ascending: false });
     
-    setNotices(data || []);
+    if (data) {
+      // 🔥 프론트엔드 강제 정렬: 중요(true) 무조건 최상단, 그다음 최신순
+      const sortedData = [...data].sort((a, b) => {
+        if (a.is_urgent && !b.is_urgent) return -1;
+        if (!a.is_urgent && b.is_urgent) return 1;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+      setNotices(sortedData);
+    } else {
+      setNotices([]);
+    }
     setLoading(false);
   };
 
@@ -131,13 +139,9 @@ export default function NoticeList() {
 
   const getRoleBadge = (role: string) => {
     switch (role) {
-      case '조교':
-        return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로':
-      case '근로학생':
-        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default:
-        return "bg-green-500/10 text-green-400 border-green-500/20";
+      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
+      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
 
@@ -174,15 +178,17 @@ export default function NoticeList() {
       {selectedNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button 
-              onClick={() => setSelectedNotice(null)} 
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition"
-            >
-              ✕
-            </button>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep">{selectedNotice.title}</h2>
+            <button onClick={() => setSelectedNotice(null)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            {/* 🔥 팝업창 제목 앞에 뱃지 추가 */}
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
+              {selectedNotice.is_urgent ? (
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0 mt-1 sm:mt-0">중요</span>
+              ) : (
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0 mt-1 sm:mt-0">일반</span>
+              )}
+              <span>{selectedNotice.title}</span>
+            </h2>
             <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
-              {/* 🔥 시간까지 표시되도록 변경 */}
               <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
@@ -191,17 +197,12 @@ export default function NoticeList() {
               {renderContentWithImage(selectedNotice.content)}
             </div>
             
-            <button 
-              onClick={() => setSelectedNotice(null)} 
-              className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition"
-            >
-              닫기
-            </button>
+            <button onClick={() => setSelectedNotice(null)} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
           </div>
         </div>
       )}
 
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <Link href="/">
@@ -296,7 +297,6 @@ export default function NoticeList() {
                 <button 
                   key={notice.id} 
                   onClick={() => setSelectedNotice(notice)}
-                  // 🔥 중요(is_urgent)일 경우 배경색을 빨간 톤으로 변경
                   className={`w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 ${
                     notice.is_urgent ? 'bg-red-500/5 hover:bg-red-500/10' : 'hover:bg-[#282A2C]/50'
                   }`}

@@ -14,6 +14,10 @@ export default function EquipmentList() {
   const [activeCategory, setActiveCategory] = useState('전체');
   const [searchQuery, setSearchQuery] = useState('');
   
+  // 🔥 페이지네이션 상태 추가
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
     name: string;
@@ -21,8 +25,6 @@ export default function EquipmentList() {
     role: string;
     penaltyEndDate?: string | null;
   } | null>(null);
-
-  const categories = ['전체', '카메라', '렌즈', '조명', '액세서리'];
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
@@ -118,21 +120,52 @@ export default function EquipmentList() {
 
   const getRoleBadge = (role: string) => {
     switch (role) {
-      case '조교':
-        return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로':
-      case '근로학생':
-        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default:
-        return "bg-green-500/10 text-green-400 border-green-500/20";
+      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
+      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
+
+  // 🔥 동적 카테고리 생성 로직 (개수 합산 및 많은 순 정렬)
+  const getCategoryStats = () => {
+    const stats: Record<string, number> = {};
+    let totalCount = 0;
+
+    equipmentList.forEach(item => {
+      const cat = item.category || '기타';
+      stats[cat] = (stats[cat] || 0) + 1;
+      totalCount++;
+    });
+
+    const sortedCategories = Object.entries(stats)
+      .sort((a, b) => b[1] - a[1]) // 개수가 많은 순으로 내림차순 정렬
+      .map(([cat, count]) => ({ name: cat, count, label: `${cat}(${count})` }));
+
+    return [
+      { name: '전체', count: totalCount, label: `전체(${totalCount})` },
+      ...sortedCategories
+    ];
+  };
+
+  const categoryStats = getCategoryStats();
+
+  // 검색 또는 카테고리 변경 시 페이지를 1로 리셋
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, activeCategory]);
 
   const filteredEquipment = equipmentList.filter(item => {
     const matchesCategory = activeCategory === '전체' || item.category === activeCategory;
     const matchesSearch = item.name?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
+
+  // 🔥 페이지네이션 데이터 슬라이싱 로직
+  const totalPages = Math.ceil(filteredEquipment.length / itemsPerPage);
+  const paginatedEquipment = filteredEquipment.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
@@ -164,7 +197,8 @@ export default function EquipmentList() {
         </div>
       )}
 
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
+      {/* 🔥 사이드바 고정(Sticky) 설정 추가: md:sticky md:top-0 md:h-screen overflow-y-auto */}
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <a href="/" onClick={handleLogoClick}>
@@ -182,12 +216,12 @@ export default function EquipmentList() {
             <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
               📦 기자재 목록
             </Link>
-            <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               🏢 스튜디오 예약
-            </Link>
-            <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
+            </a>
+            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
               📝 외부 반출 예약
-            </Link>
+            </a>
           </nav>
         </div>
 
@@ -210,7 +244,7 @@ export default function EquipmentList() {
         </div>
       </aside>
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-x-hidden selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2>
@@ -241,17 +275,18 @@ export default function EquipmentList() {
 
         <div className="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div className="flex overflow-x-auto gap-2 pb-2 sm:pb-0 scrollbar-hide w-full sm:w-auto">
-            {categories.map(category => (
+            {/* 🔥 DB에서 가져온 동적 카테고리 출력 */}
+            {categoryStats.map(cat => (
               <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
+                key={cat.name}
+                onClick={() => setActiveCategory(cat.name)}
                 className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
-                  activeCategory === category 
+                  activeCategory === cat.name 
                     ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]' 
                     : 'bg-[#1E1F22] text-gray-400 border border-[#333538] hover:bg-[#282A2C] hover:text-gray-200'
                 }`}
               >
-                {category}
+                {cat.label}
               </button>
             ))}
           </div>
@@ -269,60 +304,98 @@ export default function EquipmentList() {
 
         {loading ? (
           <div className="flex justify-center items-center py-20 text-gray-500 text-sm">장비 목록을 불러오는 중입니다...</div>
-        ) : filteredEquipment.length === 0 ? (
+        ) : paginatedEquipment.length === 0 ? (
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-12 text-center text-gray-500 flex flex-col items-center">
             <span className="text-4xl mb-3 opacity-50">📭</span>
             <p>등록되거나 일치하는 기자재 데이터가 없습니다.</p>
           </div>
         ) : (
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#333538] bg-[#282A2C] text-xs md:text-sm font-semibold text-gray-400">
-                    <th className="p-4 w-32 text-center">이미지</th>
-                    <th className="p-4 w-36 text-center">카테고리</th>
-                    <th className="p-4">기자재명</th>
-                    <th className="p-4 w-28 text-center">보유 개수</th>
-                    <th className="p-4 w-32 text-center">상태</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#333538] text-xs md:text-sm">
-                  {filteredEquipment.map((item) => (
-                    <tr key={item.id} className="hover:bg-[#282A2C]/50 transition-colors group">
-                      <td className="p-4 text-center relative">
-                        <div className="w-24 h-24 bg-[#131314] border border-[#333538] rounded-lg flex items-center justify-center mx-auto group-hover:border-[#55585B] transition p-1">
-                          {item.image_url ? (
-                            <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
-                          ) : (
-                            <span className="text-3xl opacity-30">📷</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="p-4 text-center">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#131314] text-gray-300 font-medium text-xs border border-[#333538] inline-block">
-                          {item.category}
-                        </span>
-                      </td>
-                      <td className="p-4 font-semibold text-gray-100 tracking-wide">{item.name}</td>
-                      <td className="p-4 text-center text-gray-300 font-medium font-mono">
-                        {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}` : '-'}
-                      </td>
-                      <td className="p-4 text-center">
-                        <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${
-                          item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                          item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
-                          'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                        }`}>
-                          {item.status || '상태 미상'}
-                        </span>
-                      </td>
+          <>
+            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#333538] bg-[#282A2C] text-xs md:text-sm font-semibold text-gray-400">
+                      <th className="p-4 w-32 text-center">이미지</th>
+                      <th className="p-4 w-36 text-center">카테고리</th>
+                      <th className="p-4">기자재명</th>
+                      <th className="p-4 w-28 text-center">보유 개수</th>
+                      <th className="p-4 w-32 text-center">상태</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#333538] text-xs md:text-sm">
+                    {/* 🔥 paginatedEquipment 맵핑 */}
+                    {paginatedEquipment.map((item) => (
+                      <tr key={item.id} className="hover:bg-[#282A2C]/50 transition-colors group">
+                        <td className="p-4 text-center relative">
+                          <div className="w-24 h-24 bg-[#131314] border border-[#333538] rounded-lg flex items-center justify-center mx-auto group-hover:border-[#55585B] transition p-1">
+                            {item.image_url ? (
+                              <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
+                            ) : (
+                              <span className="text-3xl opacity-30">📷</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4 text-center">
+                          <span className="px-2.5 py-1 rounded-lg bg-[#131314] text-gray-300 font-medium text-xs border border-[#333538] inline-block">
+                            {item.category}
+                          </span>
+                        </td>
+                        <td className="p-4 font-semibold text-gray-100 tracking-wide">{item.name}</td>
+                        <td className="p-4 text-center text-gray-300 font-medium font-mono">
+                          {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}` : '-'}
+                        </td>
+                        <td className="p-4 text-center">
+                          <span className={`px-2.5 py-1 text-xs font-bold rounded-full border ${
+                            item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                            item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                            'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                          }`}>
+                            {item.status || '상태 미상'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+
+            {/* 🔥 페이지네이션 버튼 UI 추가 */}
+            {totalPages > 1 && (
+              <div className="flex justify-center items-center gap-2 mt-6">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm text-gray-400 hover:bg-[#282A2C] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  이전
+                </button>
+                <div className="flex gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`w-8 h-8 rounded-lg text-sm font-medium flex items-center justify-center transition ${
+                        currentPage === page
+                          ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]'
+                          : 'bg-[#1E1F22] text-gray-400 border border-[#333538] hover:bg-[#282A2C] hover:text-gray-200'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm text-gray-400 hover:bg-[#282A2C] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  다음
+                </button>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>

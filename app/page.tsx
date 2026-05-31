@@ -133,11 +133,19 @@ export default function Dashboard() {
     const { data } = await supabase
       .from('notices')
       .select('*')
-      .order('is_urgent', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(5);
+      .order('created_at', { ascending: false });
     
-    setNoticesList(data || []);
+    if (data) {
+      // 🔥 프론트엔드 강제 정렬: 중요(true) 무조건 최상단, 그다음 최신순
+      const sortedData = [...data].sort((a, b) => {
+        if (a.is_urgent && !b.is_urgent) return -1;
+        if (!a.is_urgent && b.is_urgent) return 1;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+      setNoticesList(sortedData.slice(0, 5));
+    } else {
+      setNoticesList([]);
+    }
   };
 
   const handleLogin = async () => {
@@ -273,7 +281,15 @@ export default function Dashboard() {
             >
               ✕
             </button>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep">{selectedNotice.title}</h2>
+            {/* 🔥 팝업창 제목 앞에 뱃지 추가 */}
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
+              {selectedNotice.is_urgent ? (
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0 mt-1 sm:mt-0">중요</span>
+              ) : (
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0 mt-1 sm:mt-0">일반</span>
+              )}
+              <span>{selectedNotice.title}</span>
+            </h2>
             <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
               <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span>작성자: {selectedNotice.author || '관리자'}</span>
@@ -293,7 +309,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
             <a href="/" onClick={handleLogoClick}>
@@ -416,7 +432,6 @@ export default function Dashboard() {
                         <span className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
                           {notice.title}
                         </span>
-                        {/* 🔥 URL 숨김 처리 및 첫 번째 줄만 가져오기 적용 */}
                         <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
                           {(notice.content || '').replace(/\{([^}]+)\}/g, '').trim().split('\n')[0]}
                         </p>
