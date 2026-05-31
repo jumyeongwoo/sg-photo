@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link'; // 🔥 빠져있던 Link import 추가!
+import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 
 export default function Dashboard() {
@@ -13,6 +13,7 @@ export default function Dashboard() {
   const [loginError, setLoginError] = useState<string>('');
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
+  const [selectedNotice, setSelectedNotice] = useState<any>(null); // 🔥 공지사항 팝업 상태 추가
   
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
@@ -21,6 +22,26 @@ export default function Dashboard() {
     role: string;
     penaltyEndDate?: string | null;
   } | null>(null);
+
+  // 🔥 공지 내용에서 {URL}을 찾아 이미지로 변환하는 함수
+  const renderContentWithImage = (content: string) => {
+    if (!content) return null;
+    const regex = /\{([^}]+)\}/g;
+    const parts = content.split(regex);
+    return parts.map((part, index) => {
+      if (index % 2 === 1) {
+        return (
+          <img 
+            key={index} 
+            src={part} 
+            alt="공지 이미지" 
+            className="my-4 rounded-xl border border-[#333538] max-w-full"
+          />
+        );
+      }
+      return <span key={index}>{part}</span>;
+    });
+  };
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
@@ -244,6 +265,36 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* 🔥 공지사항 팝업 모달 추가 */}
+      {selectedNotice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            <button 
+              onClick={() => setSelectedNotice(null)} 
+              className="absolute top-4 right-4 text-gray-400 hover:text-white transition"
+            >
+              ✕
+            </button>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep">{selectedNotice.title}</h2>
+            <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
+              <span>작성일: {new Date(selectedNotice.created_at).toLocaleDateString()}</span>
+              <span>작성자: {selectedNotice.author || '관리자'}</span>
+            </div>
+            
+            <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
+              {renderContentWithImage(selectedNotice.content)}
+            </div>
+            
+            <button 
+              onClick={() => setSelectedNotice(null)} 
+              className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -271,6 +322,7 @@ export default function Dashboard() {
           </nav>
         </div>
 
+        {/* 🔥 hidden md:block 제거됨 (모든 기기에서 보임) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
@@ -348,7 +400,11 @@ export default function Dashboard() {
                 </div>
               ) : (
                 noticesList.map((notice) => (
-                  <div key={notice.id} className="p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex items-start justify-between gap-4 hover:border-[#44474A] transition">
+                  <button 
+                    key={notice.id} 
+                    onClick={() => setSelectedNotice(notice)} // 🔥 버튼 클릭 시 팝업 띄우기
+                    className="w-full text-left p-3.5 bg-[#131314] border border-[#333538] rounded-xl flex items-start justify-between gap-4 hover:border-[#44474A] transition"
+                  >
                     <div className="flex items-start gap-3 overflow-hidden">
                       {notice.is_urgent ? (
                         <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">긴급</span>
@@ -356,10 +412,13 @@ export default function Dashboard() {
                         <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
                       )}
                       <div className="overflow-hidden">
-                        <Link href="/notices" className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
+                        <span className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
                           {notice.title}
-                        </Link>
-                        <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">{notice.content}</p>
+                        </span>
+                        {/* 정규식으로 이미지 태그 제거 후 텍스트만 프리뷰에 표시 */}
+                        <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
+                          {notice.content.replace(/\{([^}]+)\}/g, '[이미지]')}
+                        </p>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
@@ -368,7 +427,7 @@ export default function Dashboard() {
                       </span>
                       <span className="text-[10px] text-gray-400 block mt-1 font-medium">{notice.author || '관리자'}</span>
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>

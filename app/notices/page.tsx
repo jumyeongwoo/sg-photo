@@ -7,16 +7,39 @@ import { supabase } from '@/lib/supabase';
 export default function NoticeList() {
   const [session, setSession] = useState<any>(null);
   const [notices, setNotices] = useState<any[]>([]);
+  const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [expandedNoticeId, setExpandedNoticeId] = useState<number | null>(null);
+  const [showPenaltyModal, setShowPenaltyModal] = useState(false);
+  const [selectedNotice, setSelectedNotice] = useState<any>(null); // 🔥 공지사항 팝업 상태 추가
   
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
     name: string;
     studentId: string;
     role: string;
+    penaltyEndDate?: string | null;
   } | null>(null);
+
+  // 🔥 공지 내용에서 {URL}을 찾아 이미지로 변환하는 함수
+  const renderContentWithImage = (content: string) => {
+    if (!content) return null;
+    const regex = /\{([^}]+)\}/g;
+    const parts = content.split(regex);
+    return parts.map((part, index) => {
+      if (index % 2 === 1) {
+        return (
+          <img 
+            key={index} 
+            src={part} 
+            alt="공지 이미지" 
+            className="my-4 rounded-xl border border-[#333538] max-w-full"
+          />
+        );
+      }
+      return <span key={index}>{part}</span>;
+    });
+  };
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
@@ -42,11 +65,13 @@ export default function NoticeList() {
             : `[${gradeNum}] `,
           name: userData.name,
           studentId: ` (${userData.student_id})`,
-          role: userData.role
+          role: userData.role,
+          penaltyEndDate: userData.penalty_end_date
         });
 
         setSession(currentSession);
         fetchNotices();
+        fetchMyPenalties(userData.student_id);
       } else {
         window.location.href = '/';
       }
@@ -71,10 +96,37 @@ export default function NoticeList() {
     setLoading(false);
   };
 
+  const fetchMyPenalties = async (studentId: string) => {
+    const { data } = await supabase
+      .from('penalties')
+      .select('*')
+      .eq('student_id', studentId)
+      .order('created_at', { ascending: false });
+    
+    setPenaltiesList(data || []);
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
   };
+
+  const handleLogoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.location.href = '/';
+  };
+
+  let isRestricted = false;
+  let restrictedDateString = '';
+  if (userInfo?.penaltyEndDate) {
+    const endDate = new Date(userInfo.penaltyEndDate);
+    if (endDate > new Date()) {
+      isRestricted = true;
+      restrictedDateString = endDate.toLocaleDateString('ko-KR', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+      });
+    }
+  }
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -88,15 +140,66 @@ export default function NoticeList() {
     }
   };
 
-  const toggleNotice = (id: number) => {
-    setExpandedNoticeId(expandedNoticeId === id ? null : id);
-  };
-
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
+      {showPenaltyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
+            
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+              {penaltiesList.length === 0 ? (
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center">
+                  <p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p>
+                </div>
+              ) : (
+                penaltiesList.map((penalty) => (
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🔥 공지사항 팝업 모달 추가 */}
+      {selectedNotice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            <button 
+              onClick={() => setSelectedNotice(null)} 
+              className="absolute top-4 right-4 text-gray-400 hover:text-white transition"
+            >
+              ✕
+            </button>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep">{selectedNotice.title}</h2>
+            <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
+              <span>작성일: {new Date(selectedNotice.created_at).toLocaleDateString()}</span>
+              <span>작성자: {selectedNotice.author || '관리자'}</span>
+            </div>
+            
+            <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
+              {renderContentWithImage(selectedNotice.content)}
+            </div>
+            
+            <button 
+              onClick={() => setSelectedNotice(null)} 
+              className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -122,6 +225,25 @@ export default function NoticeList() {
               📝 외부 반출 예약
             </Link>
           </nav>
+        </div>
+
+        {/* 🔥 hidden md:block 제거됨 (모든 기기에서 보임) */}
+        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
+            <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
+          </div>
+          {isRestricted && (
+            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center">
+              {restrictedDateString}까지<br/>대여 제한
+            </p>
+          )}
+          <button 
+            onClick={() => setShowPenaltyModal(true)} 
+            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1"
+          >
+            패널티 내역 확인
+          </button>
         </div>
       </aside>
 
@@ -164,43 +286,41 @@ export default function NoticeList() {
             </div>
           ) : (
             <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl divide-y divide-[#333538]">
+              {/* 리스트 헤더 추가 */}
+              <div className="hidden sm:grid grid-cols-5 p-4 bg-[#282A2C] text-xs font-semibold text-gray-400">
+                <div className="col-span-3 text-center">제목</div>
+                <div className="text-center">작성자</div>
+                <div className="text-center">작성일시</div>
+              </div>
+              
               {notices.map((notice) => (
-                <div key={notice.id} className="flex flex-col">
-                  <button 
-                    onClick={() => toggleNotice(notice.id)}
-                    className="w-full text-left px-5 py-4 hover:bg-[#282A2C]/50 transition flex items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      {notice.is_urgent && (
-                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">긴급</span>
-                      )}
-                      <h3 className={`text-sm md:text-base font-semibold truncate ${notice.is_urgent ? 'text-gray-100' : 'text-gray-300'}`}>
-                        {notice.title}
-                      </h3>
-                    </div>
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="text-xs text-gray-500 hidden sm:inline-block">
-                        {new Date(notice.created_at).toLocaleDateString('ko-KR')}
-                      </span>
-                      <span className="text-gray-500 text-xs">
-                        {expandedNoticeId === notice.id ? '▲' : '▼'}
-                      </span>
-                    </div>
-                  </button>
+                <button 
+                  key={notice.id} 
+                  onClick={() => setSelectedNotice(notice)} // 🔥 클릭 시 팝업 띄우기
+                  className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center hover:bg-[#282A2C]/50 transition gap-4 sm:gap-0"
+                >
+                  <div className="col-span-3 flex items-center gap-3 overflow-hidden">
+                    {notice.is_urgent && (
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">긴급</span>
+                    )}
+                    <h3 className={`text-sm md:text-base font-semibold truncate ${notice.is_urgent ? 'text-gray-100' : 'text-gray-300'}`}>
+                      {notice.title}
+                    </h3>
+                  </div>
+                  <div className="hidden sm:block text-center text-xs text-gray-400">
+                    {notice.author || '관리자'}
+                  </div>
+                  <div className="hidden sm:block text-center text-xs text-gray-400">
+                    {new Date(notice.created_at).toLocaleDateString('ko-KR')}
+                  </div>
                   
-                  {expandedNoticeId === notice.id && (
-                    <div className="px-5 py-6 bg-[#131314] border-t border-[#333538] text-sm text-gray-300 leading-relaxed whitespace-pre-wrap">
-                      <div className="flex justify-between items-center mb-4 pb-2 border-b border-[#333538]/50 sm:hidden">
-                        <span className="text-xs text-gray-500">작성일: {new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
-                        <span className="text-xs text-gray-500">작성자: {notice.author || '관리자'}</span>
-                      </div>
-                      <div className="hidden sm:block mb-4">
-                        <span className="text-xs text-gray-500 bg-[#1E1F22] px-2.5 py-1 rounded-md border border-[#333538]">작성자: {notice.author || '관리자'}</span>
-                      </div>
-                      {notice.content}
-                    </div>
-                  )}
-                </div>
+                  {/* 모바일 화면용 정보 표시 */}
+                  <div className="sm:hidden flex items-center gap-2 text-xs text-gray-500">
+                    <span>{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
+                    <span>•</span>
+                    <span>{notice.author || '관리자'}</span>
+                  </div>
+                </button>
               ))}
             </div>
           )}
