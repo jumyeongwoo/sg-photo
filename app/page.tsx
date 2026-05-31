@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -311,11 +310,11 @@ export default function Dashboard() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
-        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-md shadow-2xl">
+        {/* 🔥 max-w-xl 로 가로 너비를 대폭 넓힘 */}
+        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-xl shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
           
-          {/* 🔥 앱 이름 (OAuth 동의 화면 일치) */}
-          <h1 className="text-xl font-bold text-gray-100 mb-8">신구대학교 사진영상콘텐츠과</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-gray-100 mb-8">신구대학교 사진영상콘텐츠과</h1>
 
           {loginError && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
@@ -323,19 +322,16 @@ export default function Dashboard() {
             </div>
           )}
           
-          <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm py-3 px-4 rounded-xl transition duration-200 mb-6">
+          <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm md:text-base py-3.5 px-4 rounded-xl transition duration-200 mb-6">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
 
-          {/* 🔥 로그인 버튼 아래로 이동된 앱 목적 설명 및 줄바꿈 적용 */}
-          <p className="text-xs text-gray-400 leading-relaxed break-keep">
-            본 사이트는 신구대학교 사진영상콘텐츠과 재학생의<br />
-            원활한 기자재 대여 및 스튜디오 예약을<br />
-            목적으로 운영되는 공식 시스템입니다.
+          {/* 🔥 줄바꿈을 모두 지우고 sm:whitespace-nowrap을 적용해 PC에서 한 줄로 표시 */}
+          <p className="text-xs md:text-[13px] text-gray-400 leading-relaxed break-keep sm:whitespace-nowrap">
+            본 사이트는 신구대학교 사진영상콘텐츠과 재학생의 원활한 기자재 대여 및 스튜디오 예약을 목적으로 운영되는 공식 시스템입니다.
           </p>
 
-          {/* 🔥 약관 및 처리방침 링크 */}
-          <div className="mt-6 flex justify-center gap-4 text-[11px] text-gray-500">
+          <div className="mt-6 flex justify-center gap-4 text-[11px] md:text-xs text-gray-500">
             <Link href="/privacy" className="hover:text-gray-300 underline underline-offset-2">개인정보 처리방침</Link>
             <Link href="/terms" className="hover:text-gray-300 underline underline-offset-2">서비스 이용약관</Link>
           </div>

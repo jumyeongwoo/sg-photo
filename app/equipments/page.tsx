@@ -18,6 +18,8 @@ export default function EquipmentList() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   
+  const [loginError, setLoginError] = useState<string>('');
+  
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
     name: string;
@@ -26,7 +28,6 @@ export default function EquipmentList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 모바일 배경 스크롤 방지 로직
   useEffect(() => {
     if (showPenaltyModal) {
       document.body.style.overflow = 'hidden';
@@ -56,7 +57,10 @@ export default function EquipmentList() {
           .single();
 
         if (error || !userData) {
-          window.location.href = '/';
+          await supabase.auth.signOut();
+          setSession(null);
+          setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
+          setIsAuthLoading(false);
           return;
         }
         
@@ -76,7 +80,8 @@ export default function EquipmentList() {
         fetchEquipment();
         fetchMyPenalties(userData.student_id);
       } else {
-        window.location.href = '/';
+        setSession(null);
+        setUserInfo(null);
       }
       setIsAuthLoading(false);
     };
@@ -113,9 +118,19 @@ export default function EquipmentList() {
     setPenaltiesList(data || []);
   };
 
+  const handleLogin = async () => {
+    setLoginError('');
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+        queryParams: { prompt: 'select_account' }
+      },
+    });
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    window.location.href = '/';
   };
 
   const handleLogoClick = (e: React.MouseEvent) => {
@@ -183,6 +198,40 @@ export default function EquipmentList() {
   );
 
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
+
+  if (!session) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
+        <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
+        {/* 🔥 max-w-xl 로 가로 너비를 대폭 넓힘 */}
+        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-xl shadow-2xl">
+          <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
+          
+          <h1 className="text-xl md:text-2xl font-bold text-gray-100 mb-8">신구대학교 사진영상콘텐츠과</h1>
+
+          {loginError && (
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
+              <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">{loginError}</p>
+            </div>
+          )}
+          
+          <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm md:text-base py-3.5 px-4 rounded-xl transition duration-200 mb-6">
+            신구대학교 G-Workspace 계정으로 로그인
+          </button>
+
+          {/* 🔥 줄바꿈을 모두 지우고 sm:whitespace-nowrap을 적용해 PC에서 한 줄로 표시 */}
+          <p className="text-xs md:text-[13px] text-gray-400 leading-relaxed break-keep sm:whitespace-nowrap">
+            본 사이트는 신구대학교 사진영상콘텐츠과 재학생의 원활한 기자재 대여 및 스튜디오 예약을 목적으로 운영되는 공식 시스템입니다.
+          </p>
+
+          <div className="mt-6 flex justify-center gap-4 text-[11px] md:text-xs text-gray-500">
+            <Link href="/privacy" className="hover:text-gray-300 underline underline-offset-2">개인정보 처리방침</Link>
+            <Link href="/terms" className="hover:text-gray-300 underline underline-offset-2">서비스 이용약관</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
