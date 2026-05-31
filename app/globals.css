@@ -1,6 +1,8 @@
-@import "tailwindcss";
+/* 1. 모든 @import 규칙은 무조건 파일의 가장 첫 줄에 있어야 합니다. */
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+@import "tailwindcss";
 
+/* (최신 Tailwind v4를 사용 중이시라면 아래 3줄은 지우셔도 됩니다. 혹시 몰라 남겨둡니다.) */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -13,8 +15,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* 🔥 삭제된 Geist 폰트 대신 우리가 설정한 Inter와 Pretendard를 기본값으로 지정합니다. */
+  --font-sans: var(--font-inter), 'Pretendard', sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -27,5 +29,6 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* 🔥 영문/숫자는 Inter, 한글은 Pretendard가 강제로 적용됩니다. */
   font-family: var(--font-inter), 'Pretendard', sans-serif !important;
 }
