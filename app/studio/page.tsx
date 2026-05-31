@@ -1,19 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
-
-// 하드코딩된 7개의 스튜디오 호실 목록
-const STUDIO_ROOMS = [
-  "A 스튜디오 (대형 호리존)",
-  "B 스튜디오 (중형 호리존)",
-  "C 스튜디오 (자연광)",
-  "D 스튜디오 (크로마키)",
-  "E 스튜디오 (제품 촬영)",
-  "F 스튜디오 (방음/녹음)",
-  "G 스튜디오 (다목적)"
-];
+import { supabase } from '../lib/supabase';
 
 export default function StudioReservation() {
   const [session, setSession] = useState<any>(null);
@@ -21,45 +10,46 @@ export default function StudioReservation() {
   const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
   const [bookedReservations, setBookedReservations] = useState<any[]>([]);
+  const [availableRooms, setAvailableRooms] = useState<string[]>([]);
   
-  const [loading, setLoading] = useState(true);
+  // 로딩 상태 단순화 및 안전장치 강화
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [loginError, setLoginError] = useState<string>('');
   
   // 폼 상태
   const [selectedSchedule, setSelectedSchedule] = useState<any>(null);
-  const [selectedRoom, setSelectedRoom] = useState(STUDIO_ROOMS[0]);
+  const [selectedRoom, setSelectedRoom] = useState('');
   const [teamMembers, setTeamMembers] = useState('');
   const [extraEquip, setExtraEquip] = useState('');
   const [memo, setMemo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   const [now, setNow] = useState(new Date());
+  const [userInfo, setUserInfo] = useState<any>(null);
 
-  const [userInfo, setUserInfo] = useState<{
-    prefix: string;
-    name: string;
-    studentId: string;
-    rawStudentId: string;
-    role: string;
-    grade: string;
-    className: string;
-    penaltyEndDate?: string | null;
-  } | null>(null);
-
+  // 초 단위 타이머
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
+  // 모바일/데스크톱 배경 스크롤 잠금 방어코드
   useEffect(() => {
-    if (showPenaltyModal) document.body.style.overflow = 'hidden';
-    else document.body.style.overflow = '';
-    return () => { document.body.style.overflow = ''; };
+    if (typeof document !== 'undefined') {
+      if (showPenaltyModal) {
+        document.body.style.overflow = 'hidden';
+      } else {
+        document.body.style.overflow = '';
+      }
+    }
+    return () => {
+      if (typeof document !== 'undefined') document.body.style.overflow = '';
+    };
   }, [showPenaltyModal]);
 
-  const fetchSchedules = async () => {
+  // 데이터 패칭 함수들 정의 (useCallback으로 메모이제이션하여 무한루프 방지)
+  const fetchSchedules = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('studio_schedules')
@@ -67,20 +57,22 @@ export default function StudioReservation() {
         .order('usage_start_time', { ascending: true });
       
       if (!error && data && data.length > 0) {
+        // 사용 종료 시간이 지나지 않은 스케줄 정렬
         const activeSchedules = data.filter(s => new Date(s.usage_end_time || Date.now()) > new Date());
         setSchedules(activeSchedules);
-        if (activeSchedules.length > 0) setSelectedSchedule(activeSchedules[0]);
+        if (activeSchedules.length > 0) {
+          setSelectedSchedule(activeSchedules[0]);
+        }
       } else {
         setSchedules([]);
         setSelectedSchedule(null);
       }
     } catch (err) {
-      console.error("스케줄 불러오기 오류:", err);
-      setSchedules([]);
+      console.error(err);
     }
-  };
+  }, []);
 
-  const fetchBookedSlots = async (scheduleId: number) => {
+  const fetchBookedSlots = useCallback(async (scheduleId: number) => {
     if (!scheduleId) return;
     try {
       const { data } = await supabase
@@ -90,80 +82,12 @@ export default function StudioReservation() {
         .neq('status', '거절됨');
       setBookedReservations(data || []);
     } catch (err) {
-      setBookedReservations([]);
+      console.error(err);
     }
-  };
-
-  useEffect(() => {
-    if (selectedSchedule?.id) {
-      fetchBookedSlots(selectedSchedule.id);
-    } else {
-      setBookedReservations([]);
-    }
-  }, [selectedSchedule]);
-
-  useEffect(() => {
-    const validateSession = async (currentSession: any) => {
-      try {
-        if (currentSession) {
-          const userEmail = currentSession.user.email;
-          const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
-
-          if (error || !userData) {
-            await supabase.auth.signOut();
-            setSession(null);
-            setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
-            setIsAuthLoading(false);
-            return;
-          }
-          
-          const gradeNum = String(userData.grade || '');
-          setUserInfo({
-            prefix: userData.class_name ? `[${gradeNum}학년/${userData.class_name}반] ` : `[${gradeNum}] `,
-            name: userData.name || '사용자',
-            studentId: ` (${userData.student_id || ''})`,
-            rawStudentId: userData.student_id || '',
-            role: userData.role || '학생',
-            grade: gradeNum,
-            className: userData.class_name || '',
-            penaltyEndDate: userData.penalty_end_date
-          });
-
-          setSession(currentSession);
-          fetchSchedules();
-          if (userData.student_id) {
-            fetchMyReservations(userData.student_id);
-            fetchMyPenalties(userData.student_id);
-          }
-        } else {
-          setSession(null);
-          setUserInfo(null);
-        }
-      } catch (err) {
-        console.error("세션 검증 오류:", err);
-      } finally {
-        setIsAuthLoading(false);
-      }
-    };
-
-    supabase.auth.getSession().then(({ data: { session } }) => validateSession(session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => validateSession(session));
-
-    return () => subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    const channel = supabase.channel('realtime_studio_reservations')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, () => {
-        if (selectedSchedule?.id) fetchBookedSlots(selectedSchedule.id);
-        if (userInfo?.rawStudentId) fetchMyReservations(userInfo.rawStudentId);
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedSchedule, userInfo]);
-
-  const fetchMyReservations = async (studentId: string) => {
+  const fetchMyReservations = useCallback(async (studentId: string) => {
+    if (!studentId) return;
     try {
       const { data } = await supabase
         .from('studio_reservations')
@@ -172,11 +96,12 @@ export default function StudioReservation() {
         .order('created_at', { ascending: false });
       setMyReservations(data || []);
     } catch (err) {
-      setMyReservations([]);
+      console.error(err);
     }
-  };
+  }, []);
 
-  const fetchMyPenalties = async (studentId: string) => {
+  const fetchMyPenalties = useCallback(async (studentId: string) => {
+    if (!studentId) return;
     try {
       const { data } = await supabase
         .from('penalties')
@@ -185,13 +110,123 @@ export default function StudioReservation() {
         .order('created_at', { ascending: false });
       setPenaltiesList(data || []);
     } catch (err) {
-      setPenaltiesList([]);
+      console.error(err);
     }
-  };
+  }, []);
+
+  // 🔥 스케줄 선택 시 해당 스케줄에 등록된 호실만 정확하게 파싱 및 상태 동기화
+  useEffect(() => {
+    if (selectedSchedule && selectedSchedule.studio_room) {
+      const rooms = String(selectedSchedule.studio_room)
+        .split(',')
+        .map(r => r.trim())
+        .filter(r => r.length > 0);
+      
+      setAvailableRooms(rooms);
+      if (rooms.length > 0) {
+        setSelectedRoom(prev => rooms.includes(prev) ? prev : rooms[0]);
+      }
+    } else {
+      setAvailableRooms([]);
+      setSelectedRoom('');
+    }
+  }, [selectedSchedule]);
+
+  // 스케줄별 예약 현황 연동
+  useEffect(() => {
+    if (selectedSchedule?.id) {
+      fetchBookedSlots(selectedSchedule.id);
+    } else {
+      setBookedReservations([]);
+    }
+  }, [selectedSchedule, fetchBookedSlots]);
+
+  // 세션 확인 및 최초 데이터 바인딩
+  useEffect(() => {
+    let isMounted = true;
+
+    const validateSession = async (currentSession: any) => {
+      try {
+        if (currentSession) {
+          const userEmail = currentSession.user.email;
+          const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
+
+          if (error || !userData) {
+            await supabase.auth.signOut();
+            if (isMounted) {
+              setSession(null);
+              setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
+              setIsAuthLoading(false);
+            }
+            return;
+          }
+          
+          if (isMounted) {
+            const gradeNum = String(userData.grade || '');
+            setUserInfo({
+              prefix: userData.class_name ? `[${gradeNum}학년/${userData.class_name}반] ` : `[${gradeNum}] `,
+              name: userData.name || '사용자',
+              studentId: ` (${userData.student_id || ''})`,
+              rawStudentId: userData.student_id || '',
+              role: userData.role || '학생',
+              grade: gradeNum,
+              className: userData.class_name || '',
+              penaltyEndDate: userData.penalty_end_date
+            });
+            setSession(currentSession);
+          }
+
+          // 초기 데이터 병렬 조회
+          await Promise.all([
+            fetchSchedules(),
+            fetchMyReservations(userData.student_id),
+            fetchMyPenalties(userData.student_id)
+          ]);
+
+        } else {
+          if (isMounted) {
+            setSession(null);
+            setUserInfo(null);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (isMounted) setIsAuthLoading(false);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) => validateSession(session));
+    
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      validateSession(session);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, [fetchSchedules, fetchMyReservations, fetchMyPenalties]);
+
+  // 실시간 구독 설정
+  useEffect(() => {
+    if (!selectedSchedule?.id || !userInfo?.rawStudentId) return;
+
+    const channel = supabase.channel('realtime_studio_reservations')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, () => {
+        fetchBookedSlots(selectedSchedule.id);
+        fetchMyReservations(userInfo.rawStudentId);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [selectedSchedule, userInfo, fetchBookedSlots, fetchMyReservations]);
 
   const handleReservationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSchedule) return;
+    if (!selectedSchedule || !selectedRoom) return;
 
     const isSlotBooked = bookedReservations.some(b => b.studio_room === selectedRoom);
     if (isSlotBooked) {
@@ -214,14 +249,13 @@ export default function StudioReservation() {
 
     if (error) {
       alert('예약 신청 중 오류가 발생했습니다. 다시 시도해주세요.');
-      console.error(error);
     } else {
       alert('예약이 성공적으로 신청되었습니다.');
       setTeamMembers('');
       setExtraEquip('');
       setMemo('');
       fetchBookedSlots(selectedSchedule.id);
-      if (userInfo?.rawStudentId) fetchMyReservations(userInfo.rawStudentId);
+      fetchMyReservations(userInfo?.rawStudentId || '');
     }
   };
 
@@ -252,7 +286,6 @@ export default function StudioReservation() {
     const applyEnd = new Date(selectedSchedule.apply_end_time || Date.now()).getTime();
     const currentTime = now.getTime();
 
-    // 🔥 에러 방지: DB값이 숫자이거나 Null일 수 있으므로 철저하게 String 변환 후 검사
     const safeAllowedGrade = String(selectedSchedule.allowed_grade || '');
     const safeAllowedClass = String(selectedSchedule.allowed_class || '');
     const safeUserGrade = String(userInfo.grade || '');
@@ -289,7 +322,6 @@ export default function StudioReservation() {
     return (now.getTime() - penaltyDate) <= 7 * 24 * 60 * 60 * 1000;
   });
 
-  // 🔥 페이지가 완전히 하얗게 먹통되는 것을 방지하기 위해 로딩 UI 강화
   if (isAuthLoading) return (
     <div className="min-h-screen bg-[#131314] flex items-center justify-center flex-col gap-4">
       <div className="w-8 h-8 border-4 border-[#333538] border-t-blue-500 rounded-full animate-spin"></div>
@@ -379,7 +411,7 @@ export default function StudioReservation() {
         </div>
       </aside>
 
-      <main className="flex-1 p-4 md:p-8 overflow-x-hidden selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100">스튜디오 예약</h2>
@@ -469,16 +501,17 @@ export default function StudioReservation() {
 
               <form onSubmit={handleReservationSubmit} className="space-y-4 flex-1 relative z-0">
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1.5">호실 선택 (스케줄 지정 호실 반영)</label>
+                  <label className="block text-xs font-medium text-gray-400 mb-1.5">호실 선택</label>
                   <select 
                     value={selectedRoom}
                     onChange={(e) => setSelectedRoom(e.target.value)}
                     className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-[#55585B] transition appearance-none"
                   >
-                    {selectedSchedule?.studio_room && selectedSchedule.studio_room !== '전체' 
-                      ? <option value={selectedSchedule.studio_room}>{selectedSchedule.studio_room}</option>
-                      : STUDIO_ROOMS.map(room => <option key={room} value={room}>{room}</option>)
-                    }
+                    {availableRooms.length === 0 ? (
+                      <option value="">스케줄에 등록된 호실이 없습니다</option>
+                    ) : (
+                      availableRooms.map(room => <option key={room} value={room}>{room}</option>)
+                    )}
                   </select>
                 </div>
 
@@ -519,9 +552,9 @@ export default function StudioReservation() {
 
                 <button 
                   type="submit" 
-                  disabled={!isBookingOpen || isSubmitting}
+                  disabled={!isBookingOpen || isSubmitting || availableRooms.length === 0}
                   className={`w-full font-bold text-sm py-3.5 rounded-xl transition mt-4 ${
-                    isBookingOpen 
+                    isBookingOpen && availableRooms.length > 0
                       ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20' 
                       : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'
                   }`}
@@ -531,6 +564,7 @@ export default function StudioReservation() {
               </form>
             </section>
 
+            {/* 🔥 우측 실시간 예약 현황판 영역 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2"><span className="text-lg">📊</span> 선택된 스케줄 예약 현황</div>
@@ -541,25 +575,28 @@ export default function StudioReservation() {
                   <span className="text-3xl mb-2 opacity-50">👈</span>
                   <p className="text-sm text-gray-500 break-keep">위에서 <strong>스케줄</strong>을 선택하시면<br/>해당 시간대의 호실별 예약 현황이 나타납니다.</p>
                 </div>
+              ) : availableRooms.length === 0 ? (
+                 <div className="flex-1 flex flex-col items-center justify-center text-center p-6 border border-dashed border-[#333538] rounded-xl mt-4">
+                  <span className="text-3xl mb-2 opacity-50">⚠️</span>
+                  <p className="text-sm text-gray-500 break-keep">스케줄에 등록된 호실 정보가 없습니다.</p>
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 mt-4 flex-1 overflow-y-auto pr-1 custom-scrollbar">
-                  {STUDIO_ROOMS.map(room => {
-                    const isRoomAvailableInSchedule = selectedSchedule.studio_room === '전체' || selectedSchedule.studio_room === room;
+                  {/* 🔥 해당 예약 스케줄에 포함된 호실 목록만 동적으로 노출 */}
+                  {availableRooms.map(room => {
                     const isBooked = bookedReservations.some(b => (b.studio_room || '') === room);
                     
                     return (
                       <div key={room} className={`rounded-xl p-3.5 border flex flex-col justify-center items-center text-center transition ${
-                        !isRoomAvailableInSchedule ? 'bg-[#131314] border-[#333538] opacity-30' :
                         isBooked ? 'bg-red-500/5 border-red-500/20' : 'bg-green-500/5 border-green-500/20'
                       }`}>
-                        <h4 className={`text-[11px] font-bold mb-1.5 ${!isRoomAvailableInSchedule ? 'text-gray-500' : isBooked ? 'text-gray-400' : 'text-gray-200'}`}>
-                          {room.split(' ')[0]} {room.split(' ')[1]}
+                        <h4 className={`text-[11px] font-bold mb-1.5 ${isBooked ? 'text-gray-400' : 'text-gray-200'}`}>
+                          {room}
                         </h4>
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-md ${
-                          !isRoomAvailableInSchedule ? 'bg-zinc-800 text-gray-500' :
                           isBooked ? 'bg-red-500/10 text-red-400' : 'bg-green-500/10 text-green-400'
                         }`}>
-                          {!isRoomAvailableInSchedule ? '오픈 안됨' : isBooked ? '마감됨' : '예약가능'}
+                          {isBooked ? '마감됨' : '예약가능'}
                         </span>
                       </div>
                     )
