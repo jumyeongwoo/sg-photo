@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -77,7 +78,6 @@ export default function Dashboard() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 모바일 배경 스크롤 방지 로직
   useEffect(() => {
     if (showPenaltyModal || selectedNotice) {
       document.body.style.overflow = 'hidden';
@@ -312,7 +312,16 @@ export default function Dashboard() {
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-md shadow-2xl">
-          <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-6 md:mb-8 opacity-90" />
+          <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
+          
+          {/* 🔥 앱 이름 (OAuth 동의 화면 일치) */}
+          <h1 className="text-xl font-bold text-gray-100 mb-2">신구대학교 사진영상콘텐츠과</h1>
+          
+          {/* 🔥 앱 목적 설명 (OAuth 필수 요건) */}
+          <p className="text-xs text-gray-400 mb-6 md:mb-8 leading-relaxed break-keep">
+            본 애플리케이션은 사진영상콘텐츠과 재학생의 원활한 <strong>기자재 대여 및 스튜디오 예약</strong>과 <strong>학과 공지사항 확인</strong>을 목적으로 운영되는 공식 대여 시스템입니다.
+          </p>
+
           {loginError && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
               <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">{loginError}</p>
@@ -321,6 +330,12 @@ export default function Dashboard() {
           <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm py-3 px-4 rounded-xl transition duration-200">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
+
+          {/* 🔥 약관 및 처리방침 링크 (OAuth 심사시 필요) */}
+          <div className="mt-6 flex justify-center gap-4 text-[11px] text-gray-500">
+            <Link href="/privacy" className="hover:text-gray-300 underline underline-offset-2">개인정보 처리방침</Link>
+            <Link href="/terms" className="hover:text-gray-300 underline underline-offset-2">서비스 이용약관</Link>
+          </div>
         </div>
       </div>
     );
