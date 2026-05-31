@@ -333,15 +333,15 @@ export default function StudioReservation() {
     }
 
     if (!isGradeAllowed || !isClassAllowed) {
-      restrictionReason = "해당 스케줄의 예약 대상(학년/반)이 아닙니다.";
+      restrictionReason = "해당 스케줄의 예약 대상(학년/반)이 아닙니다";
     } else if (hasPenalty) {
-      restrictionReason = `패널티로 인해 ${new Date(userInfo.penaltyEndDate!).toLocaleDateString()}까지 예약이 제한됩니다.`;
+      restrictionReason = `패널티로 인해 ${new Date(userInfo.penaltyEndDate!).toLocaleDateString()}까지 예약이 제한됩니다`;
     } else if (currentTime < applyStart) {
       const diff = Math.floor((applyStart - currentTime) / 1000);
       const h = String(Math.floor(diff / 3600)).padStart(2, '0');
       const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
       const s = String(diff % 60).padStart(2, '0');
-      buttonText = `오픈까지 ${h}:${m}:${s}`;
+      buttonText = `오픈까지 ${h}시간 ${m}분 ${s}초 남았습니다`;
     } else if (currentTime > applyEnd) {
       buttonText = "예약 마감됨";
     } else {
@@ -530,7 +530,7 @@ export default function StudioReservation() {
                           <span className="text-gray-200 tracking-tight font-medium">{applyStartStr} ~ {applyEndStr}</span>
                         </p>
                         <p className="text-xs md:text-sm text-gray-300 font-medium flex items-start gap-1">
-                          <span className="shrink-0 text-blue-400/80">🎬 사용 :</span>
+                          <span className="shrink-0 text-blue-400/80">📷 사용 :</span>
                           <span className="text-blue-400 tracking-tight font-semibold">{usageStartStr} ~ {usageEndStr}</span>
                         </p>
                       </div>
@@ -538,7 +538,7 @@ export default function StudioReservation() {
                       {/* 대상 타겟 배지 정돈 */}
                       <div className="flex gap-2 mt-4 pt-3 border-t border-[#333538]/40 w-full">
                         <span className="text-xs px-2.5 py-1 rounded bg-[#131314] border border-[#333538] text-gray-400 font-medium">대상 학년: {schedule.allowed_grade || '전체'}</span>
-                        <span className="text-xs px-2.5 py-1 rounded bg-[#131314] border border-[#333538] text-gray-400 font-medium">분반: {schedule.allowed_class || '전체'}</span>
+                        <span className="text-xs px-2.5 py-1 rounded bg-[#131314] border border-[#333538] text-gray-400 font-medium">대상 분반: {schedule.allowed_class || '전체'}</span>
                       </div>
                     </button>
                   );
@@ -600,19 +600,19 @@ export default function StudioReservation() {
 
                 {/* 인원 (대표자 제외 - DB 검색) */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1.5">인원 (대표자 제외 - 이름 또는 학번 입력 후 Enter)</label>
+                  <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 인원 (선택사항)</label>
                   <input 
                     type="text"
                     value={searchUserQuery}
                     onChange={(e) => setSearchUserQuery(e.target.value)}
                     onKeyDown={handleUserSearchKeyDown}
-                    placeholder="조원의 이름 또는 학번을 치고 Enter를 누르세요 (없으면 공란 가능)"
+                    placeholder="추가 인원의 이름 또는 학번을 치고 Enter를 누르세요"
                     className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-[#55585B] transition placeholder:text-gray-600"
                   />
                   
                   {selectedAttendees.length > 0 && (
                     <div className="mt-2.5 bg-[#131314] border border-[#333538] rounded-xl p-3 space-y-1.5">
-                      <span className="text-[10px] text-gray-500 font-bold block mb-1">등록된 조원 목록</span>
+                      <span className="text-[10px] text-gray-500 font-bold block mb-1">등록된 추가 인원 목록</span>
                       {selectedAttendees.map((attendee, index) => (
                         <div key={attendee.student_id} className="flex justify-between items-center text-xs text-gray-300 font-medium">
                           <span>{index + 1}. {attendee.name}({attendee.student_id})</span>
@@ -631,7 +631,7 @@ export default function StudioReservation() {
 
                 {/* 외부 인원 증감 카운터 */}
                 <div className="bg-[#131314] border border-[#333538] rounded-xl p-3.5 space-y-3">
-                  <span className="text-[11px] font-bold text-gray-400 block border-b border-[#333538] pb-1.5">외부 인원 추가 (카운터)</span>
+                  <span className="text-[11px] font-bold text-gray-400 block border-b border-[#333538] pb-1.5">외부 인원 (선택사항)</span>
                   
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-gray-300 font-medium">외부 모델</span>
@@ -643,7 +643,7 @@ export default function StudioReservation() {
                   </div>
 
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-gray-300 font-medium">외부 헤어메이크업</span>
+                    <span className="text-gray-300 font-medium">외부 헤어/메이크업</span>
                     <div className="flex items-center gap-3">
                       <button type="button" onClick={() => setExtHair(p => Math.max(0, p - 1))} className="w-7 h-7 rounded bg-[#282A2C] border border-[#333538] font-bold flex items-center justify-center hover:bg-[#333538] transition">-</button>
                       <span className="font-mono font-bold w-6 text-center text-sm">{extHair}명</span>
@@ -675,12 +675,12 @@ export default function StudioReservation() {
 
                 {/* 추가 대여 기자재 */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 대여 기자재</label>
+                  <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 대여 기자재 (선택사항)</label>
                   <input 
                     type="text"
                     value={extraEquip}
                     onChange={(e) => setExtraEquip(e.target.value)}
-                    placeholder="예: C-12, L-05"
+                    placeholder="예: Manfrotto 삼각대 1개, 화이트 폼보드 1개, 고보(대) 1개"
                     className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-[#55585B] transition placeholder:text-gray-600"
                   />
                 </div>
