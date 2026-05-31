@@ -42,6 +42,19 @@ export default function Dashboard() {
     });
   };
 
+  const isRecent = (dateString: string) => {
+    const noticeDate = new Date(dateString).getTime();
+    const now = new Date().getTime();
+    return (now - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
+
+  // 🔥 7일 이내 패널티 여부 확인
+  const hasRecentPenalty = penaltiesList.some(p => {
+    const penaltyDate = new Date(p.created_at).getTime();
+    const now = new Date().getTime();
+    return (now - penaltyDate) <= 7 * 24 * 60 * 60 * 1000;
+  });
+
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
       if (currentSession) {
@@ -136,13 +149,13 @@ export default function Dashboard() {
       .order('created_at', { ascending: false });
     
     if (data) {
-      // 🔥 프론트엔드 강제 정렬: 중요(true) 무조건 최상단, 그다음 최신순
       const sortedData = [...data].sort((a, b) => {
         if (a.is_urgent && !b.is_urgent) return -1;
         if (!a.is_urgent && b.is_urgent) return 1;
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
-      setNoticesList(sortedData.slice(0, 5));
+      // 🔥 최대 7개 노출로 변경
+      setNoticesList(sortedData.slice(0, 7));
     } else {
       setNoticesList([]);
     }
@@ -190,47 +203,29 @@ export default function Dashboard() {
 
   const getRoleBadge = (role: string) => {
     switch (role) {
-      case '조교':
-        return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로':
-      case '근로학생':
-        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default:
-        return "bg-green-500/10 text-green-400 border-green-500/20";
+      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
+      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
 
-  if (isAuthLoading) {
-    return <div className="min-h-screen bg-[#131314]"></div>;
-  }
+  if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
   if (!session) {
     return (
       <div 
         className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]"
-        style={{ 
-          backgroundImage: "url('/background_login.png')",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat'
-        }}
+        style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}
       >
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
-
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-md shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-6 md:mb-8 opacity-90" />
-          
           {loginError && (
             <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
-              <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">
-                {loginError}
-              </p>
+              <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">{loginError}</p>
             </div>
           )}
-
-          <button 
-            onClick={handleLogin} 
-            className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm py-3 px-4 rounded-xl transition duration-200">
+          <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm py-3 px-4 rounded-xl transition duration-200">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
         </div>
@@ -244,12 +239,7 @@ export default function Dashboard() {
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
-            <button 
-              onClick={() => setShowPenaltyModal(false)} 
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition"
-            >
-              ✕
-            </button>
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
             <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
             <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
             <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
@@ -261,9 +251,7 @@ export default function Dashboard() {
                 penaltiesList.map((penalty) => (
                   <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
                     <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
-                    <span className="text-xs text-gray-500">
-                      부여일: {new Date(penalty.created_at).toLocaleDateString()}
-                    </span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
                   </div>
                 ))
               )}
@@ -275,13 +263,7 @@ export default function Dashboard() {
       {selectedNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button 
-              onClick={() => setSelectedNotice(null)} 
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition"
-            >
-              ✕
-            </button>
-            {/* 🔥 팝업창 제목 앞에 뱃지 추가 */}
+            <button onClick={() => setSelectedNotice(null)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
               {selectedNotice.is_urgent ? (
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0 mt-1 sm:mt-0">중요</span>
@@ -294,17 +276,10 @@ export default function Dashboard() {
               <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
-            
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
               {renderContentWithImage(selectedNotice.content)}
             </div>
-            
-            <button 
-              onClick={() => setSelectedNotice(null)} 
-              className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition"
-            >
-              닫기
-            </button>
+            <button onClick={() => setSelectedNotice(null)} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
           </div>
         </div>
       )}
@@ -318,21 +293,11 @@ export default function Dashboard() {
           </div>
           
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
-            <a href="/" onClick={handleLogoClick} className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
-              📊 대시보드
-            </a>
-            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📢 공지사항
-            </Link>
-            <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📦 기자재 목록
-            </a>
-            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              🏢 스튜디오 예약
-            </a>
-            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📝 외부 반출 예약
-            </a>
+            <a href="/" onClick={handleLogoClick} className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">📊 대시보드</a>
+            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📢 공지사항</Link>
+            <a href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📦 기자재 목록</a>
+            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">🏢 스튜디오 예약</a>
+            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📝 외부 반출 예약</a>
           </nav>
         </div>
 
@@ -348,11 +313,15 @@ export default function Dashboard() {
             </p>
           )}
 
+          {/* 🔥 패널티 N 뱃지 추가 */}
           <button 
             onClick={() => setShowPenaltyModal(true)}
-            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1"
+            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1 flex items-center justify-between"
           >
-            패널티 내역 확인
+            <span className="flex items-center gap-2">
+              패널티 내역 확인
+              {hasRecentPenalty && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 no-underline">N</span>}
+            </span>
           </button>
         </div>
       </aside>
@@ -365,10 +334,11 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
+            {/* 🔥 관리자 버튼 노란색으로 변경 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
               <a 
                 href="/admin" 
-                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1"
+                className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1"
               >
                 <span>⚙️</span>
                 <span>관리자</span>
@@ -390,9 +360,7 @@ export default function Dashboard() {
               </span>
             </div>
             
-            <button 
-              onClick={handleLogout}
-              className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">
+            <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">
               로그아웃
             </button>
           </div>
@@ -408,9 +376,7 @@ export default function Dashboard() {
             
             <div className="space-y-3 flex-1 overflow-y-auto pr-1">
               {noticesList.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-gray-500 text-sm py-8">
-                  등록된 공지사항이 없습니다.
-                </div>
+                <div className="h-full flex items-center justify-center text-gray-500 text-sm py-8">등록된 공지사항이 없습니다.</div>
               ) : (
                 noticesList.map((notice) => (
                   <button 
@@ -429,18 +395,17 @@ export default function Dashboard() {
                         <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
                       )}
                       <div className="overflow-hidden">
-                        <span className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">
-                          {notice.title}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs md:text-sm font-medium text-gray-200 hover:underline block truncate">{notice.title}</span>
+                          {isRecent(notice.created_at) && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0">N</span>}
+                        </div>
                         <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
                           {(notice.content || '').replace(/\{([^}]+)\}/g, '').trim().split('\n')[0]}
                         </p>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="text-[10px] text-gray-500 block">
-                        {new Date(notice.created_at).toLocaleDateString('ko-KR')}
-                      </span>
+                      <span className="text-[10px] text-gray-500 block">{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
                       <span className="text-[10px] text-gray-400 block mt-1 font-medium">{notice.author || '관리자'}</span>
                     </div>
                   </button>
@@ -454,9 +419,7 @@ export default function Dashboard() {
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">🏢 스튜디오 예약 내역</h3>
               <div className="space-y-3">
                 {studioRentalsList.length === 0 ? (
-                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
-                    <p className="text-xs md:text-sm text-gray-500">현재 예약 중인 스튜디오 내역이 없습니다.</p>
-                  </div>
+                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-xs md:text-sm text-gray-500">현재 예약 중인 스튜디오 내역이 없습니다.</p></div>
                 ) : (
                   studioRentalsList.map((rental) => (
                     <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
@@ -468,9 +431,7 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
-                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
-                          {rental.status}
-                        </span>
+                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">{rental.status}</span>
                         <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">예약일: {rental.reservation_date}</p>
                       </div>
                     </div>
@@ -483,9 +444,7 @@ export default function Dashboard() {
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">📝 외부 반출 예약 내역</h3>
               <div className="space-y-3">
                 {rentalsList.length === 0 ? (
-                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center">
-                    <p className="text-xs md:text-sm text-gray-500">현재 신청하거나 대여 중인 기자재 내역이 없습니다.</p>
-                  </div>
+                  <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-xs md:text-sm text-gray-500">현재 신청하거나 대여 중인 기자재 내역이 없습니다.</p></div>
                 ) : (
                   rentalsList.map((rental) => (
                     <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-[#44474A] transition">
@@ -497,9 +456,7 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <div className="text-left sm:text-right w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-0 border-[#333538]/50 flex justify-between sm:block">
-                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">
-                          {rental.status}
-                        </span>
+                        <span className="px-2.5 py-1 text-[10px] md:text-xs font-medium rounded-full bg-[#282A2C] text-gray-300 border border-[#333538]">{rental.status}</span>
                         <p className="text-[10px] md:text-xs text-gray-400 mt-0 sm:mt-1.5 font-medium self-center">시작일: {rental.start_date}</p>
                       </div>
                     </div>
@@ -508,7 +465,6 @@ export default function Dashboard() {
               </div>
             </section>
           </div>
-
         </div>
       </main>
     </div>

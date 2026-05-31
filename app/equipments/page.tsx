@@ -25,7 +25,12 @@ export default function EquipmentList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  const categories = ['전체', '카메라', '렌즈', '조명', '액세서리'];
+  // 🔥 7일 이내 패널티 여부 확인
+  const hasRecentPenalty = penaltiesList.some(p => {
+    const penaltyDate = new Date(p.created_at).getTime();
+    const now = new Date().getTime();
+    return (now - penaltyDate) <= 7 * 24 * 60 * 60 * 1000;
+  });
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
@@ -121,13 +126,9 @@ export default function EquipmentList() {
 
   const getRoleBadge = (role: string) => {
     switch (role) {
-      case '조교':
-        return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로':
-      case '근로학생':
-        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default:
-        return "bg-green-500/10 text-green-400 border-green-500/20";
+      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
+      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
 
@@ -208,21 +209,11 @@ export default function EquipmentList() {
           </div>
           
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
-            <Link href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📊 대시보드
-            </Link>
-            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📢 공지사항
-            </Link>
-            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
-              📦 기자재 목록
-            </Link>
-            <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              🏢 스튜디오 예약
-            </Link>
-            <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📝 외부 반출 예약
-            </Link>
+            <Link href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📊 대시보드</Link>
+            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📢 공지사항</Link>
+            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">📦 기자재 목록</Link>
+            <a href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">🏢 스튜디오 예약</a>
+            <a href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📝 외부 반출 예약</a>
           </nav>
         </div>
 
@@ -236,11 +227,15 @@ export default function EquipmentList() {
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
+          {/* 🔥 패널티 N 뱃지 추가 */}
           <button 
             onClick={() => setShowPenaltyModal(true)} 
-            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1"
+            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1 flex items-center justify-between"
           >
-            패널티 내역 확인
+            <span className="flex items-center gap-2">
+              패널티 내역 확인
+              {hasRecentPenalty && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 no-underline">N</span>}
+            </span>
           </button>
         </div>
       </aside>
@@ -253,8 +248,9 @@ export default function EquipmentList() {
           </div>
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+            {/* 🔥 관리자 버튼 노란색으로 변경 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
-              <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1">
+              <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1">
                 <span>⚙️</span><span>관리자</span>
               </Link>
             )}
@@ -317,10 +313,8 @@ export default function EquipmentList() {
                   <thead>
                     <tr className="border-b border-[#333538] bg-[#282A2C] text-xs md:text-sm font-semibold text-gray-400">
                       <th className="p-4 w-32 text-center">이미지</th>
-                      {/* 🛠️ 카테고리 열 헤더 제거됨 */}
                       <th className="p-4">기자재명</th>
                       <th className="p-4 w-28 text-center">보유 개수</th>
-                      {/* 🛠️ 상태 열의 너비를 w-32에서 1.6배 크기인 w-52로 확장 */}
                       <th className="p-4 w-52 text-center">상태</th>
                     </tr>
                   </thead>
@@ -336,7 +330,6 @@ export default function EquipmentList() {
                             )}
                           </div>
                         </td>
-                        {/* 🛠️ 카테고리 셀 내용 제거됨 */}
                         <td className="p-4 font-semibold text-gray-100 tracking-wide">{item.name}</td>
                         <td className="p-4 text-center text-gray-300 font-medium font-mono">
                           {item.total_count !== undefined && item.total_count !== null ? `${item.total_count}` : '-'}

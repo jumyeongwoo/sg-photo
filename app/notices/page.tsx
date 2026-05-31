@@ -13,6 +13,9 @@ export default function NoticeList() {
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [selectedNotice, setSelectedNotice] = useState<any>(null);
   
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
     name: string;
@@ -39,6 +42,19 @@ export default function NoticeList() {
       return <span key={index}>{part}</span>;
     });
   };
+
+  const isRecent = (dateString: string) => {
+    const noticeDate = new Date(dateString).getTime();
+    const now = new Date().getTime();
+    return (now - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
+
+  // 🔥 7일 이내 패널티 여부 확인
+  const hasRecentPenalty = penaltiesList.some(p => {
+    const penaltyDate = new Date(p.created_at).getTime();
+    const now = new Date().getTime();
+    return (now - penaltyDate) <= 7 * 24 * 60 * 60 * 1000;
+  });
 
   useEffect(() => {
     const validateSession = async (currentSession: any) => {
@@ -92,13 +108,7 @@ export default function NoticeList() {
       .order('created_at', { ascending: false });
     
     if (data) {
-      // 🔥 프론트엔드 강제 정렬: 중요(true) 무조건 최상단, 그다음 최신순
-      const sortedData = [...data].sort((a, b) => {
-        if (a.is_urgent && !b.is_urgent) return -1;
-        if (!a.is_urgent && b.is_urgent) return 1;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-      setNotices(sortedData);
+      setNotices(data);
     } else {
       setNotices([]);
     }
@@ -145,6 +155,15 @@ export default function NoticeList() {
     }
   };
 
+  const urgentNotices = notices.filter(n => n.is_urgent);
+  const normalNotices = notices.filter(n => !n.is_urgent);
+  
+  const totalPages = Math.ceil(normalNotices.length / itemsPerPage);
+  const paginatedNormalNotices = normalNotices.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
   return (
@@ -179,14 +198,16 @@ export default function NoticeList() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSelectedNotice(null)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
-            {/* 🔥 팝업창 제목 앞에 뱃지 추가 */}
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
               {selectedNotice.is_urgent ? (
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0 mt-1 sm:mt-0">중요</span>
               ) : (
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0 mt-1 sm:mt-0">일반</span>
               )}
-              <span>{selectedNotice.title}</span>
+              <span className="flex items-center gap-2">
+                {selectedNotice.title}
+                {isRecent(selectedNotice.created_at) && <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-red-500 text-white shrink-0 mb-0.5">N</span>}
+              </span>
             </h2>
             <div className="flex items-center gap-3 text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
               <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
@@ -211,21 +232,11 @@ export default function NoticeList() {
           </div>
           
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
-            <Link href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📊 대시보드
-            </Link>
-            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">
-              📢 공지사항
-            </Link>
-            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📦 기자재 목록
-            </Link>
-            <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              🏢 스튜디오 예약
-            </Link>
-            <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">
-              📝 외부 반출 예약
-            </Link>
+            <Link href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📊 대시보드</Link>
+            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">📢 공지사항</Link>
+            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📦 기자재 목록</Link>
+            <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">🏢 스튜디오 예약</Link>
+            <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📝 외부 반출 예약</Link>
           </nav>
         </div>
 
@@ -239,11 +250,15 @@ export default function NoticeList() {
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
+          {/* 🔥 패널티 N 뱃지 추가 */}
           <button 
             onClick={() => setShowPenaltyModal(true)} 
-            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1"
+            className="text-sm font-medium text-gray-400 hover:text-gray-200 underline underline-offset-4 transition w-full text-left mt-1 py-1 flex items-center justify-between"
           >
-            패널티 내역 확인
+            <span className="flex items-center gap-2">
+              패널티 내역 확인
+              {hasRecentPenalty && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 no-underline">N</span>}
+            </span>
           </button>
         </div>
       </aside>
@@ -256,8 +271,9 @@ export default function NoticeList() {
           </div>
           
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+            {/* 🔥 관리자 버튼 노란색으로 변경 */}
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
-              <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-gray-300 bg-[#282A2C] border border-[#333538] rounded-xl hover:bg-[#333538] hover:text-white transition shrink-0 flex items-center gap-1">
+              <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl hover:bg-yellow-500/20 hover:text-yellow-300 transition shrink-0 flex items-center gap-1">
                 <span>⚙️</span><span>관리자</span>
               </Link>
             )}
@@ -286,46 +302,91 @@ export default function NoticeList() {
               <p>등록된 공지사항이 없습니다.</p>
             </div>
           ) : (
-            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl divide-y divide-[#333538]">
-              <div className="hidden sm:grid grid-cols-5 p-4 bg-[#282A2C] text-xs font-semibold text-gray-400">
-                <div className="col-span-3 text-center">제목</div>
-                <div className="text-center">작성자</div>
-                <div className="text-center">작성일시</div>
-              </div>
-              
-              {notices.map((notice) => (
-                <button 
-                  key={notice.id} 
-                  onClick={() => setSelectedNotice(notice)}
-                  className={`w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 ${
-                    notice.is_urgent ? 'bg-red-500/5 hover:bg-red-500/10' : 'hover:bg-[#282A2C]/50'
-                  }`}
-                >
-                  <div className="col-span-3 flex items-center gap-3 overflow-hidden">
-                    {notice.is_urgent ? (
+            <>
+              <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl divide-y divide-[#333538]">
+                <div className="hidden sm:grid grid-cols-5 p-4 bg-[#282A2C] text-xs font-semibold text-gray-400">
+                  <div className="col-span-3 text-center">제목</div>
+                  <div className="text-center">작성자</div>
+                  <div className="text-center">작성일시</div>
+                </div>
+                
+                {urgentNotices.map((notice) => (
+                  <button 
+                    key={notice.id} 
+                    onClick={() => setSelectedNotice(notice)}
+                    className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 bg-red-500/5 hover:bg-red-500/10"
+                  >
+                    <div className="col-span-3 flex items-center gap-3 overflow-hidden">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
-                    ) : (
+                      <h3 className="text-sm md:text-base font-semibold truncate text-gray-100 flex items-center gap-2">
+                        <span className="truncate">{notice.title}</span>
+                        {isRecent(notice.created_at) && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 mb-0.5">N</span>}
+                      </h3>
+                    </div>
+                    <div className="hidden sm:block text-center text-xs text-gray-400">{notice.author || '관리자'}</div>
+                    <div className="hidden sm:block text-center text-xs text-gray-400">{new Date(notice.created_at).toLocaleDateString('ko-KR')}</div>
+                    <div className="sm:hidden flex items-center gap-2 text-xs text-gray-500">
+                      <span>{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span><span>•</span><span>{notice.author || '관리자'}</span>
+                    </div>
+                  </button>
+                ))}
+
+                {paginatedNormalNotices.map((notice) => (
+                  <button 
+                    key={notice.id} 
+                    onClick={() => setSelectedNotice(notice)}
+                    className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 hover:bg-[#282A2C]/50"
+                  >
+                    <div className="col-span-3 flex items-center gap-3 overflow-hidden">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
-                    )}
-                    <h3 className={`text-sm md:text-base font-semibold truncate ${notice.is_urgent ? 'text-gray-100' : 'text-gray-300'}`}>
-                      {notice.title}
-                    </h3>
+                      <h3 className="text-sm md:text-base font-semibold truncate text-gray-300 flex items-center gap-2">
+                        <span className="truncate">{notice.title}</span>
+                        {isRecent(notice.created_at) && <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-red-500 text-white shrink-0 mb-0.5">N</span>}
+                      </h3>
+                    </div>
+                    <div className="hidden sm:block text-center text-xs text-gray-400">{notice.author || '관리자'}</div>
+                    <div className="hidden sm:block text-center text-xs text-gray-400">{new Date(notice.created_at).toLocaleDateString('ko-KR')}</div>
+                    <div className="sm:hidden flex items-center gap-2 text-xs text-gray-500">
+                      <span>{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span><span>•</span><span>{notice.author || '관리자'}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex justify-center items-center gap-2 mt-6">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm text-gray-400 hover:bg-[#282A2C] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  >
+                    이전
+                  </button>
+                  <div className="flex gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                      <button
+                        key={page}
+                        onClick={() => setCurrentPage(page)}
+                        className={`w-8 h-8 rounded-lg text-sm font-medium flex items-center justify-center transition ${
+                          currentPage === page
+                            ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]'
+                            : 'bg-[#1E1F22] text-gray-400 border border-[#333538] hover:bg-[#282A2C] hover:text-gray-200'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
                   </div>
-                  <div className="hidden sm:block text-center text-xs text-gray-400">
-                    {notice.author || '관리자'}
-                  </div>
-                  <div className="hidden sm:block text-center text-xs text-gray-400">
-                    {new Date(notice.created_at).toLocaleDateString('ko-KR')}
-                  </div>
-                  
-                  <div className="sm:hidden flex items-center gap-2 text-xs text-gray-500">
-                    <span>{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
-                    <span>•</span>
-                    <span>{notice.author || '관리자'}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm text-gray-400 hover:bg-[#282A2C] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  >
+                    다음
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>
