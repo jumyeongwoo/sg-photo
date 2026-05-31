@@ -65,12 +65,12 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-100 mb-4 border-l-4 border-yellow-500 pl-3">6. 문의처</h2>
-            <p>
-              본 시스템 및 개인정보 관련 문의사항은 사진영상콘텐츠과 학과 사무실로 문의해 주시기 바랍니다.
-              📞 031-740-1319 | 성남시 중원구 광명로 377(금광2동 2685) 남관 105호 정보미디어학부 사무실
-            </p>
-          </section>
+  <h2 className="text-xl font-bold text-gray-100 mb-4 border-l-4 border-yellow-500 pl-3">6. 문의처</h2>
+  <p>
+    본 시스템 및 개인정보 관련 문의사항은 사진영상콘텐츠과 학과 사무실로 문의해 주시기 바랍니다.<br />
+    📞 031-740-1319 | 성남시 중원구 광명로 377(금광2동 2685) 남관 105호 정보미디어학부 사무실
+  </p>
+</section>
         </div>
       </div>
     </div>
