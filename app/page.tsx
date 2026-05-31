@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트 (대시보드와 동일한 디자인 + 이동 버튼)
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -18,13 +18,13 @@ const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkCli
     fetchNotice();
   }, [id]);
 
-  if (loading) return <div className="w-full p-4 my-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">게시글을 불러오는 중...</div>;
+  if (loading) return <div className="w-full p-4 my-2 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">게시글을 불러오는 중...</div>;
   if (!notice) return null;
 
   return (
     <button
       onClick={() => onLinkClick(id)}
-      className={`w-full text-left p-3.5 my-3 border rounded-xl flex items-start justify-between gap-4 transition group ${
+      className={`w-full text-left p-3.5 my-2 border rounded-xl flex items-start justify-between gap-4 transition group ${
         notice.is_urgent 
           ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30' 
           : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
@@ -92,6 +92,7 @@ export default function Dashboard() {
     setSelectedNotice(notice);
   };
 
+  // 🔥 불필요한 줄바꿈 제거 로직 추가
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
@@ -101,12 +102,24 @@ export default function Dashboard() {
       if (!part) return null;
       if (part.startsWith('{') && part.endsWith('}')) {
         const url = part.slice(1, -1);
-        return <img key={index} src={url} alt="공지 이미지" className="my-4 rounded-xl border border-[#333538] max-w-full" />;
+        return <img key={index} src={url} alt="공지 이미지" className="my-2 rounded-xl border border-[#333538] max-w-full block" />;
       } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
         return <LinkedNoticeCard key={index} id={id} onLinkClick={handleNoticeLinkClick} isRecent={isRecent} />;
       }
-      return <span key={index}>{part}</span>;
+      
+      let text = part;
+      // 앞의 요소가 배너/이미지일 경우 시작 부분의 엔터 제거
+      if (index > 0 && (parts[index - 1].startsWith('{') || parts[index - 1].startsWith('[게시글:'))) {
+        text = text.replace(/^[ \t]*\r?\n/, '');
+      }
+      // 뒤의 요소가 배너/이미지일 경우 끝 부분의 엔터 제거
+      if (index < parts.length - 1 && (parts[index + 1].startsWith('{') || parts[index + 1].startsWith('[게시글:'))) {
+        text = text.replace(/\r?\n[ \t]*$/, '');
+      }
+      
+      if (!text) return null;
+      return <span key={index}>{text}</span>;
     });
   };
 
