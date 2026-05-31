@@ -310,8 +310,8 @@ export default function Dashboard() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
-        {/* 🔥 max-w-xl 로 가로 너비를 대폭 넓힘 */}
-        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-xl shadow-2xl">
+        {/* 🔥 max-w-lg 로 변경하여 적절한 너비 유지 */}
+        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
           
           <h1 className="text-xl md:text-2xl font-bold text-gray-100 mb-8">신구대학교 사진영상콘텐츠과</h1>
@@ -326,9 +326,10 @@ export default function Dashboard() {
             신구대학교 G-Workspace 계정으로 로그인
           </button>
 
-          {/* 🔥 줄바꿈을 모두 지우고 sm:whitespace-nowrap을 적용해 PC에서 한 줄로 표시 */}
-          <p className="text-xs md:text-[13px] text-gray-400 leading-relaxed break-keep sm:whitespace-nowrap">
-            본 사이트는 신구대학교 사진영상콘텐츠과 재학생의 원활한 기자재 대여 및 스튜디오 예약을 목적으로 운영되는 공식 시스템입니다.
+          {/* 🔥 글자가 삐져나가지 않도록 nowrap 속성을 제거하고 지정된 곳에만 줄바꿈 적용 */}
+          <p className="text-xs md:text-[13px] text-gray-400 leading-relaxed break-keep">
+            본 사이트는 신구대학교 사진영상콘텐츠과 재학생의<br />
+            원활한 기자재 대여 및 스튜디오 예약을 목적으로 운영되는 공식 시스템입니다.
           </p>
 
           <div className="mt-6 flex justify-center gap-4 text-[11px] md:text-xs text-gray-500">
