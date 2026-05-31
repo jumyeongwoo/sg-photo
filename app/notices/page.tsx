@@ -4,6 +4,59 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트 (대시보드와 동일한 디자인 + 이동 버튼)
+const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
+  const [notice, setNotice] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchNotice = async () => {
+      const { data } = await supabase.from('notices').select('*').eq('id', id).single();
+      if (data) setNotice(data);
+      setLoading(false);
+    };
+    fetchNotice();
+  }, [id]);
+
+  if (loading) return <div className="w-full p-4 my-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">게시글을 불러오는 중...</div>;
+  if (!notice) return null;
+
+  return (
+    <button
+      onClick={() => onLinkClick(id)}
+      className={`w-full text-left p-3.5 my-3 border rounded-xl flex items-start justify-between gap-4 transition group ${
+        notice.is_urgent 
+          ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30' 
+          : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
+      }`}
+    >
+      <div className="flex items-start gap-3 overflow-hidden">
+        {notice.is_urgent ? (
+          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">중요</span>
+        ) : (
+          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
+        )}
+        <div className="overflow-hidden">
+          <div className="flex items-center gap-2">
+            <span className="text-xs md:text-sm font-medium text-gray-200 group-hover:underline block truncate">{notice.title}</span>
+            {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
+            {(notice.content || '').replace(/\{([^}]+)\}/g, '').replace(/\[게시글:\d+\]/g, '[연관 공지사항]').trim().split('\n')[0]}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+         <div className="text-right hidden sm:block">
+           <span className="text-[10px] text-gray-500 block">{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
+           <span className="text-[10px] text-gray-400 block mt-1 font-medium">{notice.author || '관리자'}</span>
+         </div>
+         <span className="text-[10px] font-bold text-gray-400 bg-[#1E1F22] px-2.5 py-1.5 rounded-lg border border-[#333538] group-hover:text-white transition">이동</span>
+      </div>
+    </button>
+  );
+};
+
 export default function NoticeList() {
   const [session, setSession] = useState<any>(null);
   const [notices, setNotices] = useState<any[]>([]);
@@ -24,22 +77,22 @@ export default function NoticeList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 팝업에서 [게시글:번호] 클릭 시 실행되는 함수
+  const isRecent = (dateString: string) => {
+    const noticeDate = new Date(dateString).getTime();
+    const now = new Date().getTime();
+    return (now - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
+
   const handleNoticeLinkClick = async (id: number) => {
     let notice = notices.find(n => n.id === id);
     if (!notice) {
-      const { data, error } = await supabase
-        .from('notices')
-        .select('*')
-        .eq('id', id)
-        .single();
+      const { data, error } = await supabase.from('notices').select('*').eq('id', id).single();
       if (!error && data) { notice = data; } 
       else { alert('삭제되었거나 존재하지 않는 게시글입니다.'); return; }
     }
     setSelectedNotice(notice);
   };
 
-  // 🔥 이미지 및 연관 게시글 링크 파싱 로직
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
@@ -49,41 +102,13 @@ export default function NoticeList() {
       if (!part) return null;
       if (part.startsWith('{') && part.endsWith('}')) {
         const url = part.slice(1, -1);
-        return (
-          <img 
-            key={index} 
-            src={url} 
-            alt="공지 이미지" 
-            className="my-4 rounded-xl border border-[#333538] max-w-full"
-          />
-        );
+        return <img key={index} src={url} alt="공지 이미지" className="my-4 rounded-xl border border-[#333538] max-w-full" />;
       } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
-        return (
-          <button
-            key={index}
-            onClick={() => handleNoticeLinkClick(id)}
-            className="w-full text-left p-4 my-3 bg-[#131314] hover:bg-[#282A2C] border border-[#333538] hover:border-[#44474A] rounded-xl flex items-center justify-between transition group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#1E1F22] border border-[#333538] rounded-lg flex items-center justify-center text-lg shrink-0 group-hover:border-[#55585B] transition">🔗</div>
-              <div>
-                <h4 className="text-sm font-bold text-gray-200">연관 공지사항 확인하기</h4>
-                <p className="text-[11px] text-gray-500 mt-0.5">게시글 #{id} 확인하기</p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-gray-400 bg-[#1E1F22] px-3 py-1.5 rounded-lg border border-[#333538] group-hover:text-white transition">이동</span>
-          </button>
-        );
+        return <LinkedNoticeCard key={index} id={id} onLinkClick={handleNoticeLinkClick} isRecent={isRecent} />;
       }
       return <span key={index}>{part}</span>;
     });
-  };
-
-  const isRecent = (dateString: string) => {
-    const noticeDate = new Date(dateString).getTime();
-    const now = new Date().getTime();
-    return (now - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
   };
 
   const hasRecentPenalty = penaltiesList.some(p => {
@@ -141,7 +166,7 @@ export default function NoticeList() {
     const { data } = await supabase
       .from('notices')
       .select('*')
-      .eq('is_hidden', false) // 🔥 목록에서는 숨김 처리된 게시물 제외
+      .eq('is_hidden', false)
       .order('created_at', { ascending: false });
     
     if (data) {
@@ -255,12 +280,9 @@ export default function NoticeList() {
               <span>작성일시: {new Date(selectedNotice.created_at).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
-            
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
-              {/* 🔥 파싱 로직 적용 */}
               {renderParsedContent(selectedNotice.content)}
             </div>
-            
             <button onClick={() => setSelectedNotice(null)} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
           </div>
         </div>
@@ -320,9 +342,7 @@ export default function NoticeList() {
             )}
 
             <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate">
-              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>
-                {userInfo?.role || '학생'}
-              </span>
+              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
               <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
                 {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
               </span>
