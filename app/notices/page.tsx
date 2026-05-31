@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -78,6 +79,23 @@ export default function NoticeList() {
     role: string;
     penaltyEndDate?: string | null;
   } | null>(null);
+
+  // 🔥 누락되었던 handleLogin 및 handleLogout 함수 추가
+  const handleLogin = async () => {
+    setLoginError('');
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+        queryParams: { prompt: 'select_account' }
+      },
+    });
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/';
+  };
 
   useEffect(() => {
     if (showPenaltyModal || selectedNotice) {
@@ -206,7 +224,11 @@ export default function NoticeList() {
       validateSession(session);
     });
 
-    return () => {};
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      validateSession(session);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const fetchNotices = async () => {
@@ -238,11 +260,6 @@ export default function NoticeList() {
       .order('created_at', { ascending: false });
     
     setPenaltiesList(data || []);
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    window.location.href = '/';
   };
 
   const handleLogoClick = (e: React.MouseEvent) => {
@@ -285,7 +302,6 @@ export default function NoticeList() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
-        {/* 🔥 max-w-lg 로 변경하여 적절한 너비 유지 */}
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
           
@@ -301,7 +317,6 @@ export default function NoticeList() {
             신구대학교 G-Workspace 계정으로 로그인
           </button>
 
-          {/* 🔥 글자가 삐져나가지 않도록 nowrap 속성을 제거하고 지정된 곳에만 줄바꿈 적용 */}
           <p className="text-xs md:text-[13px] text-gray-400 leading-relaxed break-keep">
             본 사이트는 신구대학교 사진영상콘텐츠과 재학생의<br />
             원활한 기자재 대여 및 스튜디오 예약을 목적으로 운영되는 공식 시스템입니다.
