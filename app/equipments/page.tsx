@@ -10,6 +10,7 @@ export default function EquipmentList() {
   const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [activeCategory, setActiveCategory] = useState('전체');
   const [searchQuery, setSearchQuery] = useState('');
@@ -24,6 +25,18 @@ export default function EquipmentList() {
     role: string;
     penaltyEndDate?: string | null;
   } | null>(null);
+
+  // 🔥 모바일 배경 스크롤 방지 로직
+  useEffect(() => {
+    if (showPenaltyModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showPenaltyModal]);
 
   const hasRecentPenalty = penaltiesList.some(p => {
     const penaltyDate = new Date(p.created_at).getTime();
@@ -226,7 +239,6 @@ export default function EquipmentList() {
               {restrictedDateString}까지<br/>대여 제한
             </p>
           )}
-          {/* 🔥 밑줄 분리 및 N 뱃지 크기 수정 */}
           <button 
             onClick={() => setShowPenaltyModal(true)} 
             className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group"

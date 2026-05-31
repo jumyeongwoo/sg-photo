@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -63,8 +62,10 @@ export default function NoticeList() {
   const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [selectedNotice, setSelectedNotice] = useState<any>(null);
+  const [noticeHistory, setNoticeHistory] = useState<any[]>([]);
   
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -77,10 +78,27 @@ export default function NoticeList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
+  // 🔥 모바일 배경 스크롤 방지 로직
+  useEffect(() => {
+    if (showPenaltyModal || selectedNotice) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [showPenaltyModal, selectedNotice]);
+
   const isRecent = (dateString: string) => {
     const noticeDate = new Date(dateString).getTime();
     const now = new Date().getTime();
     return (now - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
+
+  const handleOpenNotice = (notice: any) => {
+    setSelectedNotice(notice);
+    setNoticeHistory([notice]);
   };
 
   const handleNoticeLinkClick = async (id: number) => {
@@ -91,9 +109,24 @@ export default function NoticeList() {
       else { alert('삭제되었거나 존재하지 않는 게시글입니다.'); return; }
     }
     setSelectedNotice(notice);
+    setNoticeHistory(prev => [...prev, notice]);
   };
 
-  // 🔥 불필요한 줄바꿈 제거 로직 추가
+  const handleBackNotice = () => {
+    if (noticeHistory.length > 1) {
+      const newHistory = noticeHistory.slice(0, -1);
+      setNoticeHistory(newHistory);
+      setSelectedNotice(newHistory[newHistory.length - 1]);
+    } else {
+      handleCloseAllNotice();
+    }
+  };
+
+  const handleCloseAllNotice = () => {
+    setSelectedNotice(null);
+    setNoticeHistory([]);
+  };
+
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
@@ -273,9 +306,9 @@ export default function NoticeList() {
       )}
 
       {selectedNotice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedNotice(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={handleCloseAllNotice}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setSelectedNotice(null)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            <button onClick={handleCloseAllNotice} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
               {selectedNotice.is_urgent ? (
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0 mt-1 sm:mt-0">중요</span>
@@ -294,7 +327,9 @@ export default function NoticeList() {
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
               {renderParsedContent(selectedNotice.content)}
             </div>
-            <button onClick={() => setSelectedNotice(null)} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
+            <button onClick={handleBackNotice} className="mt-6 w-full py-3 bg-[#282A2C] hover:bg-[#333538] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">
+              {noticeHistory.length > 1 ? '이전 게시글로 돌아가기' : '닫기'}
+            </button>
           </div>
         </div>
       )}
@@ -385,7 +420,7 @@ export default function NoticeList() {
                 {urgentNotices.map((notice) => (
                   <button 
                     key={notice.id} 
-                    onClick={() => setSelectedNotice(notice)}
+                    onClick={() => handleOpenNotice(notice)}
                     className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 bg-red-500/5 hover:bg-red-500/10"
                   >
                     <div className="col-span-3 flex items-center gap-3 overflow-hidden">
@@ -406,7 +441,7 @@ export default function NoticeList() {
                 {paginatedNormalNotices.map((notice) => (
                   <button 
                     key={notice.id} 
-                    onClick={() => setSelectedNotice(notice)}
+                    onClick={() => handleOpenNotice(notice)}
                     className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center transition gap-4 sm:gap-0 hover:bg-[#282A2C]/50"
                   >
                     <div className="col-span-3 flex items-center gap-3 overflow-hidden">
