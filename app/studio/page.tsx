@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 깔끔한 일시 표시 포맷팅 헬퍼 함수
+// 깔끔한 일시 표시 포맷팅 헬퍼 함수 (YYYY/MM/DD (요일) HH:mm)
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -40,13 +40,15 @@ export default function StudioReservation() {
     onConfirm?: () => void;
   }>({ show: false, message: '', type: 'alert' });
 
+  // 🔥 개별 예약 상세 정보 팝업 상태 추가
+  const [selectedReservationDetail, setSelectedReservationDetail] = useState<any>(null);
+
   const [selectedSchedule, setSelectedSchedule] = useState<any>(null);
   const [selectedRoom, setSelectedRoom] = useState('');
   
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   
-  // 🔥 추가 인원 데이터 타입 확장 (학년, 분반, 패널티 정보 포함)
   const [selectedAttendees, setSelectedAttendees] = useState<{
     name: string, 
     student_id: string, 
@@ -72,14 +74,15 @@ export default function StudioReservation() {
     return () => clearInterval(timer);
   }, []);
 
+  // 모달 활성화 시 배경 스크롤 방지 로직에 예약 상세 팝업 추가
   useEffect(() => {
-    if (showPenaltyModal || showAllResModal || customAlert.show) {
+    if (showPenaltyModal || showAllResModal || customAlert.show || selectedReservationDetail) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
-  }, [showPenaltyModal, showAllResModal, customAlert.show]);
+  }, [showPenaltyModal, showAllResModal, customAlert.show, selectedReservationDetail]);
 
   const existingReservation = useMemo(() => {
     if (!selectedSchedule || !myReservations || !myReservations.length) return null;
@@ -112,7 +115,6 @@ export default function StudioReservation() {
     }
   }, [selectedSchedule, bookedReservations, existingReservation]);
 
-  // 🔥 폼 데이터 로드 시 기존 멤버의 학년/분반 정보까지 가져와서 병합하는 로직
   useEffect(() => {
     if (existingReservation) {
       setSelectedRoom(existingReservation.studio_room || '');
@@ -136,7 +138,6 @@ export default function StudioReservation() {
         });
       }
 
-      // DB에서 추가 인원 디테일 정보 보강
       const enrichAttendees = async () => {
         if (attendees.length > 0) {
           const studentIds = attendees.map(a => a.student_id);
@@ -542,6 +543,7 @@ export default function StudioReservation() {
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
+  // 🔥 예약 내역 목록용 간소화된 렌더링 카드 (버튼 클릭 시 모달 오픈)
   const renderReservationCard = (rental: any) => {
     const safeRoom = rental.studio_room || '호실 없음';
     const scheduleObj = rental.studio_schedules ? (Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules) : null;
@@ -552,8 +554,12 @@ export default function StudioReservation() {
     const isOwner = rental.student_id === userInfo?.rawStudentId;
 
     return (
-      <div key={rental.id} className="p-4 md:p-5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3 hover:border-[#44474A] transition shadow-md">
-        <div className="flex justify-between items-start border-b border-[#333538]/50 pb-3">
+      <button 
+        key={rental.id} 
+        onClick={() => setSelectedReservationDetail(rental)}
+        className="w-full text-left p-4 md:p-5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3 hover:border-[#44474A] transition shadow-md outline-none"
+      >
+        <div className="flex justify-between items-start border-b border-[#333538]/50 pb-3 w-full">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="px-2.5 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-extrabold shrink-0">{safeRoom}</span>
@@ -569,19 +575,19 @@ export default function StudioReservation() {
             </span>
           </div>
         </div>
-        <div className="flex flex-col gap-2 text-[12px] text-gray-300 bg-[#1E1F22]/50 p-3 rounded-lg border border-[#333538]/30">
+        
+        {/* 카메라, 기자재, 메모 숨김. 대표자와 추가 인원만 렌더링 */}
+        <div className="flex flex-col gap-2 text-[12px] text-gray-300 bg-[#1E1F22]/50 p-3 rounded-lg border border-[#333538]/30 w-full">
           <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">👑 예약 대표자</span> <span className="font-bold text-gray-200">{isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</span></p>
           <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">👥 추가 인원</span> <span className="leading-snug text-gray-200">{rental.team_members || '없음'}</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">📷 카메라 기종</span> <span className="text-gray-200 font-semibold">{rental.camera || '미기입'}</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">📦 추가 기자재</span> <span className="leading-snug text-gray-200">{rental.extra_equipment_codes || '없음'}</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">📝 추가사항</span> <span className="leading-snug text-gray-200">{rental.memo || '없음'}</span></p>
         </div>
-      </div>
+      </button>
     );
   };
 
-  const totalPages = Math.max(1, Math.ceil(myReservations.length / 10));
-  const paginatedRes = myReservations.slice((resPage - 1) * 10, resPage * 10);
+  // 🔥 페이지네이션 노출 건수 10개 -> 5개로 축소
+  const totalPages = Math.max(1, Math.ceil(myReservations.length / 5));
+  const paginatedRes = myReservations.slice((resPage - 1) * 5, resPage * 5);
 
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
@@ -593,9 +599,7 @@ export default function StudioReservation() {
         {customAlert.show && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
-              <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">
-                {customAlert.type === 'confirm' ? '❓' : '💡'}
-              </div>
+              <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">💡</div>
               <p className="text-base text-gray-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
               <div className="flex gap-3 w-full">
                 <button 
@@ -636,10 +640,15 @@ export default function StudioReservation() {
         .custom-horizontal-scroll::-webkit-scrollbar-track { background: #1E1F22; border-radius: 9999px; }
         .custom-horizontal-scroll::-webkit-scrollbar-thumb { background: #4A4D51; border-radius: 9999px; }
         .custom-horizontal-scroll::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #1E1F22; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #4A4D51; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
       `}} />
 
+      {/* 커스텀 모달창 (확인 및 경고) */}
       {customAlert.show && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
             <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">
               {customAlert.type === 'confirm' ? '❓' : '💡'}
@@ -670,6 +679,75 @@ export default function StudioReservation() {
         </div>
       )}
 
+      {/* 예약 내역 클릭 시 상세 정보 팝업 모달 */}
+      {selectedReservationDetail && (() => {
+        const rental = selectedReservationDetail;
+        const safeRoom = rental.studio_room || '호실 없음';
+        const scheduleObj = rental.studio_schedules ? (Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules) : null;
+        const scheduleName = scheduleObj?.schedule_name || '알 수 없는 스케줄';
+        const usageStart = scheduleObj?.usage_start_time ? formatDateTimeClean(scheduleObj.usage_start_time) : '';
+        const usageEnd = scheduleObj?.usage_end_time ? formatDateTimeClean(scheduleObj.usage_end_time) : '';
+        const statusInfo = getReservationStatus(rental, scheduleObj);
+        const isOwner = rental.student_id === userInfo?.rawStudentId;
+
+        return (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedReservationDetail(null)}>
+            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-lg shadow-2xl relative flex flex-col text-left max-h-[90vh]" onClick={e => e.stopPropagation()}>
+              <button onClick={() => setSelectedReservationDetail(null)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
+              <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2 border-b border-[#333538] pb-4 mb-4 pr-8">
+                <span className="text-xl">📄</span> 예약 상세 정보
+              </h3>
+              
+              <div className="overflow-y-auto custom-scrollbar pr-2 space-y-5 flex-1">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="px-2.5 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-extrabold shrink-0">{safeRoom}</span>
+                    <h4 className="text-lg font-extrabold text-gray-100 leading-tight break-keep">{scheduleName}</h4>
+                  </div>
+                  <p className="text-xs text-gray-400 font-sans tracking-tight bg-[#131314] w-fit px-2 py-1 rounded border border-[#333538]">
+                    {usageStart && usageEnd ? `${usageStart} ~ ${usageEnd}` : '시간 정보 없음'}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between bg-[#131314] p-4 rounded-xl border border-[#333538]">
+                  <span className="text-xs text-gray-400 font-medium">예약 상태</span>
+                  <span className={`px-3 py-1.5 text-xs md:text-sm font-bold rounded-lg border ${statusInfo.colorClass}`}>
+                    {statusInfo.text} {isOwner ? '' : '(추가 인원)'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-4 text-sm text-gray-300 bg-[#131314] p-5 rounded-xl border border-[#333538]">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 border-b border-[#333538]/50 pb-3">
+                    <span className="text-gray-500 w-[85px] shrink-0 font-medium">👑 예약 대표자</span>
+                    <span className="font-bold text-gray-200 break-words min-w-0 flex-1">{isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 border-b border-[#333538]/50 pb-3">
+                    <span className="text-gray-500 w-[85px] shrink-0 font-medium">👥 추가 인원</span>
+                    <span className="leading-snug text-gray-200 break-words min-w-0 flex-1">{rental.team_members || '없음'}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 border-b border-[#333538]/50 pb-3">
+                    <span className="text-gray-500 w-[85px] shrink-0 font-medium">📷 카메라 기종</span>
+                    <span className="text-gray-200 font-semibold break-words min-w-0 flex-1">{rental.camera || '미기입'}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 border-b border-[#333538]/50 pb-3">
+                    <span className="text-gray-500 w-[85px] shrink-0 font-medium">📦 추가 기자재</span>
+                    <span className="leading-snug text-gray-200 break-words min-w-0 flex-1">{rental.extra_equipment_codes || '없음'}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
+                    <span className="text-gray-500 w-[85px] shrink-0 font-medium">📝 추가사항</span>
+                    <span className="leading-snug text-gray-200 break-words min-w-0 flex-1">{rental.memo || '없음'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <button onClick={() => setSelectedReservationDetail(null)} className="w-full py-3.5 mt-4 bg-[#282A2C] hover:bg-[#333538] text-gray-200 font-bold rounded-xl transition border border-[#333538]">
+                닫기
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
@@ -697,7 +775,7 @@ export default function StudioReservation() {
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col">
             <button onClick={() => setShowAllResModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
             <h3 className="text-lg md:text-xl font-bold text-gray-100 mb-2 flex items-center gap-2">📁 전체 스튜디오 예약 내역</h3>
-            <p className="text-xs text-gray-400 mb-4">지금까지 신청한 모든 스튜디오 예약 및 사용 내역입니다.</p>
+            <p className="text-xs text-gray-400 mb-4">지금까지 참여한 모든 스튜디오 예약 및 사용 내역입니다.</p>
             
             <div className="overflow-y-auto pr-2 space-y-4 flex-1 custom-scrollbar">
               {myReservations.length === 0 ? (
@@ -742,7 +820,6 @@ export default function StudioReservation() {
           </nav>
         </div>
         
-        {/* 사이드바 패널티 박스 영역 */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
@@ -881,7 +958,7 @@ export default function StudioReservation() {
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-6 flex items-center gap-2">
                 <span className="text-lg">📝</span> 스튜디오 예약 신청
               </h3>
-
+              
               {!selectedSchedule && !restrictionReason && (
                 <div className="absolute inset-0 z-10 bg-[#1E1F22]/80 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center">
                   <p className="text-sm font-medium text-gray-400 break-keep leading-relaxed">
@@ -1116,7 +1193,7 @@ export default function StudioReservation() {
                       badgeClass = "bg-blue-500/20 text-blue-400";
                       badgeText = isOwnerOfExisting ? "내 예약" : "추가 인원";
                     } else if (isBooked) {
-                      boxClass = "bg-red-500/5 border-red-500/20 opacity-60 cursor-not-allowed hover:opacity-80";
+                      boxClass = "bg-red-500/5 border-red-500/20 opacity-60 hover:opacity-80 cursor-not-allowed";
                       titleClass = "text-gray-500";
                       badgeClass = "bg-red-500/10 text-red-400";
                       badgeText = "마감됨";
@@ -1157,7 +1234,6 @@ export default function StudioReservation() {
           </div>
 
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
-            {/* 전체 예약 내역 확인 버튼 상단 이동 및 타이틀 UI 변경 */}
             <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
                 <span className="text-lg">📁</span> 나의 스튜디오 예약 내역 <span className="text-xs text-gray-500 ml-1 font-normal hidden sm:inline">(최근 5건)</span>
