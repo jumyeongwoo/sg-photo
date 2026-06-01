@@ -16,7 +16,7 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
-// 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시 - 선착순 판별용)
+// 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시)
 const formatDateTimeWithSeconds = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -37,17 +37,16 @@ export default function AdminApprovals() {
   const [pendingStudioGroups, setPendingStudioGroups] = useState<any[]>([]);
   const [pendingRentalList, setPendingRentalList] = useState<any[]>([]);
 
-  // 아코디언(폴딩) 상태 관리를 위한 배열 (기본값 빈 배열 = 모두 접힘)
   const [expandedStudioGroups, setExpandedStudioGroups] = useState<number[]>([]);
 
+  // 🔥 알림창 상태 타입을 JSX(ReactNode)도 받을 수 있도록 확장
   const [customAlert, setCustomAlert] = useState<{ 
     show: boolean, 
-    message: string, 
+    message: React.ReactNode | string, 
     type?: 'alert' | 'confirm',
     onConfirm?: () => void 
   }>({ show: false, message: '', type: 'alert' });
 
-  // 패널티 부여 모달 상태
   const [penaltyModal, setPenaltyModal] = useState({
     show: false,
     targets: [] as { name: string, studentId: string, role: string, deptInfo: string }[],
@@ -162,6 +161,7 @@ export default function AdminApprovals() {
               usage_end_time: matchSched.usage_end_time,
               apply_start_time: matchSched.apply_start_time,
               apply_end_time: matchSched.apply_end_time,
+              studio_room: matchSched.studio_room || '스튜디오',
               reservations: []
             };
           }
@@ -169,7 +169,9 @@ export default function AdminApprovals() {
           const matchUser = usersData?.find(u => u.student_id === cur.student_id);
           acc[cur.schedule_id].reservations.push({
             ...cur,
-            user_name: matchUser?.name || '알 수 없음'
+            user_name: matchUser?.name || '알 수 없음',
+            // 🔥 팝업에서 사용하기 위해 부모 스케줄의 호실 정보를 각각의 예약건에도 명시적으로 저장
+            studio_room: allSchedules.find(s => s.id === cur.schedule_id)?.studio_room || '스튜디오'
           });
 
           return acc;
@@ -181,8 +183,9 @@ export default function AdminApprovals() {
       
       setPendingStudioGroups(groupedStudio);
 
-      // 🔥 처음 진입 시 자동으로 열리지 않도록 해당 로직 제거 (모두 접힘 유지)
-      // if (groupedStudio.length > 0 && expandedStudioGroups.length === 0) { ... }
+      if (groupedStudio.length > 0 && expandedStudioGroups.length === 0) {
+        setExpandedStudioGroups([groupedStudio[0].schedule_id]);
+      }
       
       let erData: any[] = [];
       try {
@@ -218,21 +221,62 @@ export default function AdminApprovals() {
     );
   };
 
-  const handleUpdateStatus = (type: 'studio' | 'rental', id: number, newStatus: '승인됨' | '거절됨') => {
+  // 🔥 승인/거절 처리 핸들러 (팝업 UI 대폭 강화)
+  const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인됨' | '거절됨') => {
+    const isApprove = newStatus === '승인됨';
+    
+    // 승인/거절 상태에 따른 색상 및 텍스트 컴포넌트 생성
+    const actionNode = isApprove 
+      ? <span className="text-emerald-400 font-extrabold text-lg">승인</span> 
+      : <span className="text-red-400 font-extrabold text-lg">거절</span>;
+    
     const targetName = type === 'studio' ? '스튜디오 예약' : '기자재 반출 예약';
+    
+    // 세부 정보 박스 렌더링
+    let detailBox = null;
+    if (type === 'studio') {
+      detailBox = (
+        <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
+          <span className="font-extrabold text-neutral-200">[{item.studio_room}]</span>
+          <span className="text-amber-500 text-lg leading-none mt-[-2px]">👑</span> 
+          <span className="font-medium">{item.user_name}({item.student_id})</span>
+        </div>
+      );
+    } else {
+      detailBox = (
+        <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
+          <span className="font-extrabold text-neutral-200">[{item.equipment_name || '기자재'}]</span>
+          <span className="text-amber-500 text-lg leading-none mt-[-2px]">👑</span> 
+          <span className="font-medium">{item.user_name}({item.student_id})</span>
+        </div>
+      );
+    }
+
+    const messageContent = (
+      <div className="flex flex-col text-center">
+        <p className="text-base font-medium text-neutral-200 break-keep">
+          해당 {targetName} 건을 <br/>{actionNode} 처리하시겠습니까?
+        </p>
+        {detailBox}
+      </div>
+    );
     
     setCustomAlert({
       show: true,
       type: 'confirm',
-      message: `해당 ${targetName} 건을 [${newStatus}] 처리하시겠습니까?`,
+      message: messageContent,
       onConfirm: async () => {
         const tableName = type === 'studio' ? 'studio_reservations' : 'equipment_rentals';
-        const { error } = await supabase.from(tableName).update({ status: newStatus }).eq('id', id);
+        const { error } = await supabase.from(tableName).update({ status: newStatus }).eq('id', item.id);
         
         if (error) {
           setCustomAlert({ show: true, message: '상태 업데이트 중 오류가 발생했습니다.', type: 'alert' });
         } else {
-          setCustomAlert({ show: true, message: `성공적으로 ${newStatus} 처리되었습니다.`, type: 'alert' });
+          setCustomAlert({ 
+            show: true, 
+            message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, 
+            type: 'alert' 
+          });
           fetchPendingLists(); 
         }
       }
@@ -366,14 +410,16 @@ export default function AdminApprovals() {
         }
       `}}/>
 
-      {/* 기본 팝업 */}
+      {/* 기본 팝업 (ReactNode 렌더링을 위해 div 구조로 변경) */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
-            <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-4 text-xl">
+            <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5 text-xl">
               {customAlert.type === 'confirm' ? '❓' : '💡'}
             </div>
-            <p className="text-base text-neutral-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
+            <div className="w-full mb-8">
+              {customAlert.message}
+            </div>
             <div className="flex gap-3 w-full">
               {customAlert.type === 'confirm' && (
                 <button 
@@ -667,13 +713,13 @@ export default function AdminApprovals() {
                                 ) : (
                                   <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
                                     <button 
-                                      onClick={() => handleUpdateStatus('studio', item.id, '승인됨')}
+                                      onClick={() => handleUpdateStatus('studio', item, '승인됨')}
                                       className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
                                     >
                                       승인
                                     </button>
                                     <button 
-                                      onClick={() => handleUpdateStatus('studio', item.id, '거절됨')}
+                                      onClick={() => handleUpdateStatus('studio', item, '거절됨')}
                                       className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition"
                                     >
                                       거절
@@ -729,13 +775,13 @@ export default function AdminApprovals() {
 
                       <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
                         <button 
-                          onClick={() => handleUpdateStatus('rental', item.id, '승인됨')}
+                          onClick={() => handleUpdateStatus('rental', item, '승인됨')}
                           className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
                         >
                           승인
                         </button>
                         <button 
-                          onClick={() => handleUpdateStatus('rental', item.id, '거절됨')}
+                          onClick={() => handleUpdateStatus('rental', item, '거절됨')}
                           className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition"
                         >
                           거절
