@@ -28,7 +28,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="신구대 예약" />
+        <meta name="apple-mobile-web-app-title" content="신구대학교 사진영상콘텐츠과" />
       </head>
       {/* 🔥 기존 body 클래스 유지 */}
       <body className="min-h-full flex flex-col">{children}</body>
