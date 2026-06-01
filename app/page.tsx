@@ -38,7 +38,8 @@ const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkCli
         )}
         <div className="overflow-hidden">
           <div className="flex items-center gap-2">
-            <span className="text-xs md:text-sm font-medium text-gray-200 group-hover:underline block truncate">{notice.title}</span>
+            {/* 밑줄 제거 적용 */}
+            <span className="text-xs md:text-sm font-medium text-gray-200 block truncate">{notice.title}</span>
             {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
           </div>
           <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
@@ -102,11 +103,6 @@ export default function Dashboard() {
     }
     return () => { document.body.style.overflow = ''; };
   }, [showPenaltyModal, customAlert.show, selectedNotice, selectedReservationDetail]);
-
-  const isRecent = (dateString: string) => {
-    const noticeDate = new Date(dateString).getTime();
-    return (now.getTime() - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
-  };
 
   const fetchMyPenalties = async (studentId: string) => {
     try {
@@ -369,6 +365,11 @@ export default function Dashboard() {
     );
   };
 
+  const isRecent = (dateString: string) => {
+    const noticeDate = new Date(dateString).getTime();
+    return (now.getTime() - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
+
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
 
   if (!session) {
@@ -416,17 +417,13 @@ export default function Dashboard() {
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
       <style dangerouslySetInnerHTML={{__html: `
-        .custom-horizontal-scroll::-webkit-scrollbar { height: 8px; }
-        .custom-horizontal-scroll::-webkit-scrollbar-track { background: #1E1F22; border-radius: 9999px; }
-        .custom-horizontal-scroll::-webkit-scrollbar-thumb { background: #4A4D51; border-radius: 9999px; }
-        .custom-horizontal-scroll::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
-
         .custom-scrollbar::-webkit-scrollbar { width: 8px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: #1E1F22; border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #4A4D51; border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
       `}}/>
 
+      {/* 커스텀 모달창 (확인 및 경고) */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
@@ -459,6 +456,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* 팝업 모달들 */}
       {selectedNotice && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => { setSelectedNotice(null); setNoticeHistory([]); }}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -479,6 +477,7 @@ export default function Dashboard() {
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
             
+            {/* 🔥 다크 테마 커스텀 스크롤 적용 */}
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
               {renderParsedContent(selectedNotice.content)}
             </div>
@@ -490,6 +489,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* 🔥 상세 정보 팝업 모달 가로 크기 1.5배 (max-w-3xl) 적용 */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -557,28 +557,6 @@ export default function Dashboard() {
           </div>
         );
       })()}
-
-      {showPenaltyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
-            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
-            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
-            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
-            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
-              {penaltiesList.length === 0 ? (
-                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
-              ) : (
-                penaltiesList.map((penalty) => (
-                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
-                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
-                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
@@ -664,7 +642,8 @@ export default function Dashboard() {
                         ) : (
                           <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
                         )}
-                        <span className="text-sm font-medium text-gray-200 group-hover:underline truncate flex items-center gap-2">
+                        {/* 밑줄 제거: group-hover:underline 클래스를 지움 */}
+                        <span className="text-sm font-medium text-gray-200 truncate flex items-center gap-2">
                           <span className="truncate">{notice.title}</span>
                           {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
                         </span>
