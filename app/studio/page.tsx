@@ -4,7 +4,6 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 깔끔한 일시 표시 포맷팅 헬퍼 함수
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -94,38 +93,65 @@ export default function StudioReservation() {
     return availableRooms.every(room => bookedReservations.some(b => b.studio_room === room));
   }, [availableRooms, bookedReservations]);
 
+  // 🔥 1. 스케줄 변경 시 초기화 및 데이터 페칭 (팝업 오류 완벽 차단)
+  useEffect(() => {
+    if (selectedSchedule?.id) {
+      setBookedReservations([]); 
+      setSelectedRoom(''); // 초기화하여 잘못된 팝업 방지
+      fetchBookedSlots(selectedSchedule.id);
+    } else {
+      setBookedReservations([]);
+      setSelectedRoom('');
+    }
+  }, [selectedSchedule]);
+
+  // 🔥 2. 가용한 방 목록(availableRooms) 세팅
   useEffect(() => {
     if (selectedSchedule && selectedSchedule.studio_room) {
       const rooms = String(selectedSchedule.studio_room).split(',').map(r => r.trim()).filter(r => r.length > 0);
       setAvailableRooms(rooms);
-      
-      if (existingReservation) {
-        setSelectedRoom(existingReservation.studio_room || '');
-      } else if (!selectedRoom || !rooms.includes(selectedRoom)) {
-        const available = rooms.find(r => !bookedReservations.some(b => b.studio_room === r));
-        setSelectedRoom(available || rooms[0] || '');
-      }
     } else {
       setAvailableRooms([]);
-      setSelectedRoom('');
     }
-  }, [selectedSchedule, existingReservation]);
+  }, [selectedSchedule]);
 
+  // 🔥 3. 호실 자동 배정 및 실시간 중복 알림 (핵심 해결 로직)
   useEffect(() => {
-    if (!selectedSchedule || existingReservation || !selectedRoom || isAllBooked) return;
+    if (!selectedSchedule || availableRooms.length === 0) return;
     
-    const isMyRoomBooked = bookedReservations.some(b => b.studio_room === selectedRoom);
-    if (isMyRoomBooked) {
-      setCustomAlert({
-        show: true,
-        message: '선택하신 호실이 방금 예약되었습니다.\n남은 호실로 자동 변경됩니다.',
-        type: 'alert'
-      });
-      const available = availableRooms.find(r => !bookedReservations.some(br => br.studio_room === r));
-      setSelectedRoom(available || '');
+    // 기존 내 예약이 있다면 무조건 내 예약 방으로 고정 (알림 무시)
+    if (existingReservation) {
+      setSelectedRoom(existingReservation.studio_room || '');
+      return;
     }
-  }, [bookedReservations, selectedRoom, availableRooms, selectedSchedule, existingReservation, isAllBooked]);
+    
+    // 모두 마감되었다면 알림 무시 (블러 처리가 대신 함)
+    if (isAllBooked) {
+       return;
+    }
 
+    const isMyRoomBooked = bookedReservations.some(b => b.studio_room === selectedRoom);
+    
+    // 방이 아예 선택되지 않았거나(스케줄 첫 로드), 선택했던 방이 방금 남에게 예약된 경우
+    if (!selectedRoom || isMyRoomBooked) {
+      const available = availableRooms.find(r => !bookedReservations.some(br => br.studio_room === r));
+      
+      if (available) {
+        setSelectedRoom(available);
+        
+        // 초기 세팅(selectedRoom === '')이 아닐 때만 '방금 예약됨' 팝업 띄우기
+        if (selectedRoom !== '') {
+          setCustomAlert({
+            show: true,
+            message: '선택하신 호실이 방금 다른 사용자에 의해 예약되었습니다.\n남은 호실로 자동 변경됩니다.',
+            type: 'alert'
+          });
+        }
+      }
+    }
+  }, [bookedReservations, availableRooms, selectedSchedule, existingReservation, isAllBooked, selectedRoom]);
+
+  // 폼 입력값 불러오기 로직
   useEffect(() => {
     if (existingReservation) {
       setSelectedRoom(existingReservation.studio_room || '');
@@ -337,6 +363,7 @@ export default function StudioReservation() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // 실시간 동기화 완벽 연결 (Real-time)
   useEffect(() => {
     if (!selectedSchedule?.id || !userInfo?.rawStudentId) return;
     
@@ -624,7 +651,6 @@ export default function StudioReservation() {
           isFormLocked = false;
           isSubmitDisabled = true;
           
-          // 🔥 24시간 이상 남았을 경우 'N일 N시간 N분 N초' 형식으로 표시
           const diff = Math.floor((applyStart - currentTime) / 1000);
           const days = Math.floor(diff / (3600 * 24));
           const hours = Math.floor((diff % (3600 * 24)) / 3600);
