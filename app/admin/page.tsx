@@ -21,7 +21,6 @@ export default function AdminDashboard() {
   const [userInfo, setUserInfo] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   
-  // 통계 상태
   const [stats, setStats] = useState({
     schedules: 0,
     pendingStudio: 0,
@@ -29,7 +28,6 @@ export default function AdminDashboard() {
     suspendedUsers: 0
   });
 
-  // 스튜디오 스케줄 세부 상태 분류 세팅
   const [scheduleBreakdown, setScheduleBreakdown] = useState({
     waiting: 0,  
     booking: 0,  
@@ -37,17 +35,14 @@ export default function AdminDashboard() {
     using: 0     
   });
 
-  // 🔥 3개의 요약 카드 세부 리스트 데이터 상태 복구
   const [pendingStudioList, setPendingStudioList] = useState<any[]>([]);
   const [pendingRentalList, setPendingRentalList] = useState<any[]>([]);
   const [suspendedUserList, setSuspendedUserList] = useState<any[]>([]);
 
-  // 오늘 데이터 상태
   const [todaySchedules, setTodaySchedules] = useState<any[]>([]);
   const [todayRentalsOut, setTodayRentalsOut] = useState<any[]>([]);
   const [todayRentalsIn, setTodayRentalsIn] = useState<any[]>([]);
 
-  // 모달 팝업 상태
   const [selectedSchedule, setSelectedSchedule] = useState<any>(null);
   const [scheduleReservations, setScheduleReservations] = useState<any[]>([]);
   const [isResLoading, setIsResLoading] = useState(false);
@@ -58,13 +53,11 @@ export default function AdminDashboard() {
 
   const [now, setNow] = useState(new Date());
 
-  // 실시간 상태 계산을 위해 10초마다 현재 시간 동기화
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 10000); 
     return () => clearInterval(timer);
   }, []);
 
-  // 모달 스크롤 락
   useEffect(() => {
     if (customAlert.show || selectedSchedule || selectedRental) {
       document.body.style.overflow = 'hidden';
@@ -120,7 +113,6 @@ export default function AdminDashboard() {
     return () => subscription.unsubscribe();
   }, [now]);
 
-  // 모든 테이블 통합 실시간 감지 (Real-time)
   useEffect(() => {
     if (!userInfo) return;
 
@@ -140,7 +132,7 @@ export default function AdminDashboard() {
     try {
       const currentTime = now.getTime();
 
-      // 1. 진행 중인 스튜디오 스케줄
+      // 1. 진행 중인 스튜디오 스케줄 파악
       const { data: allSchedules } = await supabase
         .from('studio_schedules')
         .select('*')
@@ -177,19 +169,25 @@ export default function AdminDashboard() {
           }
         });
       }
-
       setScheduleBreakdown({ waiting, booking, upcoming, using });
       
-      // 🔥 2. 스튜디오 예약 승인 대기 리스트 페치 복구 (오래된 순)
+      // 🔥 2. 스튜디오 예약 승인 대기 리스트 (DB Join 에러 원천 차단을 위해 수동 매핑)
       const { data: srData } = await supabase
         .from('studio_reservations')
-        .select('id, student_id, created_at, studio_schedules(schedule_name)')
+        .select('id, student_id, created_at, schedule_id')
         .eq('status', '대기중')
         .order('created_at', { ascending: true });
       
-      setPendingStudioList(srData || []);
+      const mappedSrData = (srData || []).map(item => {
+        const matchSched = allSchedules?.find(s => s.id === item.schedule_id);
+        return {
+          ...item,
+          studio_schedules: { schedule_name: matchSched?.schedule_name || '알 수 없는 스케줄' }
+        };
+      });
+      setPendingStudioList(mappedSrData);
       
-      // 🔥 3. 기자재 반출 승인 대기 리스트 페치 복구 (오래된 순)
+      // 🔥 3. 기자재 반출 승인 대기 리스트
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -201,7 +199,7 @@ export default function AdminDashboard() {
       } catch (e) {}
       setPendingRentalList(erData);
 
-      // 🔥 4. 대여 정지 중인 학생 리스트 페치 복구 (기간 가장 많이 남은 순)
+      // 🔥 4. 대여 정지 중인 학생 리스트 
       const nowISO = new Date().toISOString();
       const { data: uData } = await supabase
         .from('users')
@@ -210,13 +208,15 @@ export default function AdminDashboard() {
         .order('penalty_end_date', { ascending: false });
       setSuspendedUserList(uData || []);
 
+      // 🔥 통계 상태 한 번에 업데이트 (덮어쓰기 방지)
       setStats({
         schedules: activeSchedulesCount,
-        pendingStudio: srData?.length || 0,
-        pendingRental: erData?.length || 0,
-        suspendedUsers: uData?.length || 0
+        pendingStudio: mappedSrData.length,
+        pendingRental: erData.length,
+        suspendedUsers: (uData || []).length
       });
 
+      // 오늘의 스튜디오 스케줄
       const today = new Date();
       const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
       const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
@@ -248,6 +248,7 @@ export default function AdminDashboard() {
 
       setTodaySchedules(todaySchedList);
 
+      // 기자재 예약 현황
       try {
         const { data: rentOut } = await supabase.from('equipment_rentals').select('*').gte('start_date', startOfDay).lte('start_date', endOfDay);
         setTodayRentalsOut(rentOut || []);
@@ -290,7 +291,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // 🔥 남은 일수 계산 헬퍼
   const getDaysLeft = (endDateStr: string) => {
     if (!endDateStr) return 0;
     const end = new Date(endDateStr).getTime();
@@ -374,7 +374,7 @@ export default function AdminDashboard() {
            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSelectedRental(null)} className="absolute top-4 right-4 text-zinc-400 hover:text-white transition">✕</button>
             <h3 className="text-lg font-bold text-zinc-100 mb-4">예약 상세 정보</h3>
-            <div className="p-4 bg-zinc-950 rounded-xl text-sm text-zinc-400 border border-zinc-800">상세 정보가 곧 연동될 예정입니다.</div>
+            <div className="p-4 bg-zinc-950 rounded-xl text-sm text-zinc-400 border border-zinc-800">개발 진행 중인 테이블 구조입니다.</div>
            </div>
         </div>
       )}
@@ -434,15 +434,15 @@ export default function AdminDashboard() {
           {/* 상단 4개 통계 요약 피드 */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             
-            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition justify-between">
-              <div>
-                <span className="text-xs font-semibold text-zinc-400 mb-2">진행 중인 스튜디오 스케줄</span>
-                <div className="flex items-end gap-2 mb-2">
+            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
+              <div className="mb-1">
+                <span className="text-xs font-semibold text-zinc-400">진행 중인 스튜디오 스케줄</span>
+                <div className="flex items-end gap-2 mt-1.5">
                   <span className="text-3xl font-extrabold text-zinc-100">{stats.schedules}</span>
                   <span className="text-sm font-medium text-zinc-500 mb-1">개</span>
                 </div>
               </div>
-              <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5 text-[11px] text-zinc-400 font-medium">
+              <div className="mt-3 pt-3 border-t border-zinc-800 space-y-1.5 text-[11px] text-zinc-400 font-medium flex-1 flex flex-col justify-start">
                 <div className="flex justify-between items-center">
                   <span className="text-zinc-500">⏳ 예약 대기</span>
                   <span className="text-zinc-300 font-semibold bg-zinc-800/60 px-1.5 py-0.5 rounded border border-zinc-800/30">{scheduleBreakdown.waiting}건</span>
@@ -462,18 +462,17 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* 🔥 카드 2: 스튜디오 예약 승인 대기 리스트 복구 및 0건 레이아웃 강제 유지 */}
-            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition justify-between">
-              <div>
-                <span className="text-xs font-semibold text-zinc-400 mb-2">스튜디오 예약 승인 대기</span>
-                <div className="flex items-end gap-2 mb-2">
+            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
+              <div className="mb-1">
+                <span className="text-xs font-semibold text-zinc-400">스튜디오 예약 승인 대기</span>
+                <div className="flex items-end gap-2 mt-1.5">
                   <span className="text-3xl font-extrabold text-indigo-400">{stats.pendingStudio}</span>
                   <span className="text-sm font-medium text-zinc-500 mb-1">건</span>
                 </div>
               </div>
-              <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5 text-[11px]">
+              <div className="mt-3 pt-3 border-t border-zinc-800 space-y-1.5 text-[11px] flex-1 flex flex-col justify-start">
                 {pendingStudioList.length === 0 ? (
-                  <div className="text-zinc-500 text-center py-2 font-medium">대기 중인 건이 없습니다.</div>
+                  <div className="text-zinc-500 text-left font-medium">대기 중인 건이 없습니다.</div>
                 ) : (
                   <>
                     {pendingStudioList.slice(0, 3).map((item, i) => (
@@ -490,18 +489,17 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* 🔥 카드 3: 반출 예약 승인 대기 리스트 복구 및 0건 레이아웃 강제 유지 */}
-            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition justify-between">
-              <div>
-                <span className="text-xs font-semibold text-zinc-400 mb-2">반출 예약 승인 대기</span>
-                <div className="flex items-end gap-2 mb-2">
+            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
+              <div className="mb-1">
+                <span className="text-xs font-semibold text-zinc-400">반출 예약 승인 대기</span>
+                <div className="flex items-end gap-2 mt-1.5">
                   <span className="text-3xl font-extrabold text-emerald-400">{stats.pendingRental}</span>
                   <span className="text-sm font-medium text-zinc-500 mb-1">건</span>
                 </div>
               </div>
-              <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5 text-[11px]">
+              <div className="mt-3 pt-3 border-t border-zinc-800 space-y-1.5 text-[11px] flex-1 flex flex-col justify-start">
                 {pendingRentalList.length === 0 ? (
-                  <div className="text-zinc-500 text-center py-2 font-medium">대기 중인 건이 없습니다.</div>
+                  <div className="text-zinc-500 text-left font-medium">대기 중인 건이 없습니다.</div>
                 ) : (
                   <>
                     {pendingRentalList.slice(0, 3).map((item, i) => (
@@ -518,18 +516,17 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* 🔥 카드 4: 대여 정지 중인 학생 리스트 복구 및 0건 레이아웃 강제 유지 */}
-            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition justify-between">
-              <div>
-                <span className="text-xs font-semibold text-zinc-400 mb-2">대여 정지 중인 학생</span>
-                <div className="flex items-end gap-2 mb-2">
+            <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
+              <div className="mb-1">
+                <span className="text-xs font-semibold text-zinc-400">대여 정지 중인 학생</span>
+                <div className="flex items-end gap-2 mt-1.5">
                   <span className="text-3xl font-extrabold text-red-400">{stats.suspendedUsers}</span>
                   <span className="text-sm font-medium text-zinc-500 mb-1">명</span>
                 </div>
               </div>
-              <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5 text-[11px]">
+              <div className="mt-3 pt-3 border-t border-zinc-800 space-y-1.5 text-[11px] flex-1 flex flex-col justify-start">
                 {suspendedUserList.length === 0 ? (
-                  <div className="text-zinc-500 text-center py-2 font-medium">정지된 학생이 없습니다.</div>
+                  <div className="text-zinc-500 text-left font-medium">정지된 학생이 없습니다.</div>
                 ) : (
                   <>
                     {suspendedUserList.slice(0, 3).map((user, i) => {
