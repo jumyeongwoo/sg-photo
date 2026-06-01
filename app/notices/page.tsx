@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -67,7 +66,8 @@ export default function NoticeList() {
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [selectedNotice, setSelectedNotice] = useState<any>(null);
   const [noticeHistory, setNoticeHistory] = useState<any[]>([]);
-  const [loginError, setLoginError] = useState<string>('');
+  
+  const [customAlert, setCustomAlert] = useState<{ show: boolean, message: string, type?: 'alert' | 'confirm', onConfirm?: () => void }>({ show: false, message: '' });
   
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -80,9 +80,7 @@ export default function NoticeList() {
     penaltyEndDate?: string | null;
   } | null>(null);
 
-  // 🔥 누락되었던 handleLogin 및 handleLogout 함수 추가
   const handleLogin = async () => {
-    setLoginError('');
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -98,7 +96,7 @@ export default function NoticeList() {
   };
 
   useEffect(() => {
-    if (showPenaltyModal || selectedNotice) {
+    if (showPenaltyModal || selectedNotice || customAlert.show) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -106,7 +104,7 @@ export default function NoticeList() {
     return () => {
       document.body.style.overflow = '';
     };
-  }, [showPenaltyModal, selectedNotice]);
+  }, [showPenaltyModal, selectedNotice, customAlert.show]);
 
   const isRecent = (dateString: string) => {
     const noticeDate = new Date(dateString).getTime();
@@ -124,7 +122,7 @@ export default function NoticeList() {
     if (!notice) {
       const { data, error } = await supabase.from('notices').select('*').eq('id', id).single();
       if (!error && data) { notice = data; } 
-      else { alert('삭제되었거나 존재하지 않는 게시글입니다.'); return; }
+      else { setCustomAlert({ show: true, message: '삭제되었거나 존재하지 않는 게시글입니다.', type: 'alert' }); return; }
     }
     setSelectedNotice(notice);
     setNoticeHistory(prev => [...prev, notice]);
@@ -154,7 +152,7 @@ export default function NoticeList() {
       if (!part) return null;
       if (part.startsWith('{') && part.endsWith('}')) {
         const url = part.slice(1, -1);
-        return <img key={index} src={url} alt="공지 이미지" className="my-2 rounded-xl border border-[#333538] max-w-full block" />;
+        return <img key={index} src={url} alt="공지 이미지" className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
       } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
         return <LinkedNoticeCard key={index} id={id} onLinkClick={handleNoticeLinkClick} isRecent={isRecent} />;
@@ -193,7 +191,7 @@ export default function NoticeList() {
         if (error || !userData) {
           await supabase.auth.signOut();
           setSession(null);
-          setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
+          setCustomAlert({ show: true, message: '시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.', type: 'alert' });
           setIsAuthLoading(false);
           return;
         }
@@ -262,11 +260,6 @@ export default function NoticeList() {
     setPenaltiesList(data || []);
   };
 
-  const handleLogoClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    window.location.href = '/';
-  };
-
   let isRestricted = false;
   let restrictedDateString = '';
   if (userInfo?.penaltyEndDate) {
@@ -302,16 +295,42 @@ export default function NoticeList() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
+        
+        {customAlert.show && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
+              <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">
+                {customAlert.type === 'confirm' ? '❓' : '💡'}
+              </div>
+              <p className="text-base text-gray-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
+              <div className="flex gap-3 w-full">
+                {customAlert.type === 'confirm' && (
+                  <button 
+                    onClick={() => setCustomAlert({ ...customAlert, show: false })}
+                    className="flex-1 py-3 rounded-xl bg-[#131314] hover:bg-[#282A2C] border border-[#333538] text-gray-400 font-bold transition"
+                  >
+                    아니요
+                  </button>
+                )}
+                <button 
+                  onClick={() => {
+                    if (customAlert.type === 'confirm' && customAlert.onConfirm) {
+                      customAlert.onConfirm();
+                    }
+                    setCustomAlert({ ...customAlert, show: false });
+                  }}
+                  className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-lg shadow-blue-900/20"
+                >
+                  {customAlert.type === 'confirm' ? '예' : '확인'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
-          
           <h1 className="text-xl md:text-2xl font-bold text-gray-100 mb-8">신구대학교 사진영상콘텐츠과</h1>
-
-          {loginError && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
-              <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">{loginError}</p>
-            </div>
-          )}
           
           <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm md:text-base py-3.5 px-4 rounded-xl transition duration-200 mb-6">
             신구대학교 G-Workspace 계정으로 로그인
@@ -334,6 +353,46 @@ export default function NoticeList() {
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #1E1F22; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #4A4D51; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+      `}}/>
+
+      {customAlert.show && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">
+              {customAlert.type === 'confirm' ? '❓' : '💡'}
+            </div>
+            <p className="text-base text-gray-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
+            <div className="flex gap-3 w-full">
+              {customAlert.type === 'confirm' && (
+                <button 
+                  onClick={() => setCustomAlert({ ...customAlert, show: false })}
+                  className="flex-1 py-3 rounded-xl bg-[#131314] hover:bg-[#282A2C] border border-[#333538] text-gray-400 font-bold transition"
+                >
+                  아니요
+                </button>
+              )}
+              <button 
+                onClick={() => {
+                  if (customAlert.type === 'confirm' && customAlert.onConfirm) {
+                    customAlert.onConfirm();
+                  }
+                  setCustomAlert({ ...customAlert, show: false });
+                }}
+                className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-lg shadow-blue-900/20"
+              >
+                {customAlert.type === 'confirm' ? '예' : '확인'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
@@ -341,7 +400,7 @@ export default function NoticeList() {
             <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
             <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
             
-            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
               {penaltiesList.length === 0 ? (
                 <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center">
                   <p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p>
@@ -360,9 +419,9 @@ export default function NoticeList() {
       )}
 
       {selectedNotice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={handleCloseAllNotice}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={handleCloseAllNotice}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button onClick={handleCloseAllNotice} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            <button onClick={handleCloseAllNotice} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
               {selectedNotice.is_urgent ? (
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0 mt-1 sm:mt-0">중요</span>

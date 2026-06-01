@@ -4,6 +4,59 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트 (공지사항 페이지와 동일)
+const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
+  const [notice, setNotice] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchNotice = async () => {
+      const { data } = await supabase.from('notices').select('*').eq('id', id).single();
+      if (data) setNotice(data);
+      setLoading(false);
+    };
+    fetchNotice();
+  }, [id]);
+
+  if (loading) return <div className="w-full p-4 my-2 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">게시글을 불러오는 중...</div>;
+  if (!notice) return null;
+
+  return (
+    <button
+      onClick={() => onLinkClick(id)}
+      className={`w-full text-left p-3.5 my-2 border rounded-xl flex items-start justify-between gap-4 transition group ${
+        notice.is_urgent 
+          ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30' 
+          : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
+      }`}
+    >
+      <div className="flex items-start gap-3 overflow-hidden">
+        {notice.is_urgent ? (
+          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">중요</span>
+        ) : (
+          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
+        )}
+        <div className="overflow-hidden">
+          <div className="flex items-center gap-2">
+            <span className="text-xs md:text-sm font-medium text-gray-200 group-hover:underline block truncate">{notice.title}</span>
+            {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
+            {(notice.content || '').replace(/\{([^}]+)\}/g, '').replace(/\[게시글:\d+\]/g, '[연관 공지사항]').trim().split('\n')[0]}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+         <div className="text-right hidden sm:block">
+           <span className="text-[10px] text-gray-500 block">{new Date(notice.created_at).toLocaleDateString('ko-KR')}</span>
+           <span className="text-[10px] text-gray-400 block mt-1 font-medium">{notice.author || '관리자'}</span>
+         </div>
+         <span className="text-[10px] font-bold text-gray-400 bg-[#1E1F22] px-2.5 py-1.5 rounded-lg border border-[#333538] group-hover:text-white transition">이동</span>
+      </div>
+    </button>
+  );
+};
+
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -49,6 +102,11 @@ export default function Dashboard() {
     }
     return () => { document.body.style.overflow = ''; };
   }, [showPenaltyModal, customAlert.show, selectedNotice, selectedReservationDetail]);
+
+  const isRecent = (dateString: string) => {
+    const noticeDate = new Date(dateString).getTime();
+    return (now.getTime() - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
 
   const fetchMyPenalties = async (studentId: string) => {
     try {
@@ -241,37 +299,41 @@ export default function Dashboard() {
     const usageEnd = scheduleObj?.usage_end_time ? new Date(scheduleObj.usage_end_time).getTime() : 0;
     const isPast = usageEnd > 0 && now.getTime() > usageEnd;
     let statusText = rental.status || '대기중';
-    if (statusText === '대기중') statusText = '예약 승인 대기';
+    if (statusText === '대기중') statusText = '예약 신청';
     if (statusText === '승인됨') statusText = '예약 승인';
-    if (statusText === '거절됨') statusText = '예약 거절';
     if (isPast && (statusText === '예약 승인')) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
-    if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
+    if (statusText === '예약 신청') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
     if (statusText === '예약 승인') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
-    if (statusText === '예약 거절') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
+    if (statusText === '거절됨') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
-
-  // 🔥 URL 렌더링 및 게시글 링크 클릭 안정화 (CSS 꼬임 방지)
+  // 🔥 URL 및 연관 게시글 렌더링 엔진 (공지사항 페이지와 완전 동일하게 적용)
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
     const parts = content.split(regex);
+    
     return parts.map((part, index) => {
       if (!part) return null;
       if (part.startsWith('{') && part.endsWith('}')) {
         const url = part.slice(1, -1);
-        return <img key={index} src={url} alt="공지 이미지" className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
-      }
-      if (part.startsWith('[게시글:') && part.endsWith(']')) {
+        return <img key={index} src={url} alt="공지 이미지" className="my-2 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
+      } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
-        return (
-          <button key={index} onClick={() => fetchNoticeById(id)} className="text-blue-400 hover:text-blue-300 font-bold underline underline-offset-4 transition inline-block mx-1">
-            [연관 게시글 바로가기]
-          </button>
-        );
+        return <LinkedNoticeCard key={index} id={id} onLinkClick={fetchNoticeById} isRecent={isRecent} />;
       }
-      return <span key={index}>{part}</span>;
+      
+      let text = part;
+      if (index > 0 && (parts[index - 1].startsWith('{') || parts[index - 1].startsWith('[게시글:'))) {
+        text = text.replace(/^[ \t]*\r?\n/, '');
+      }
+      if (index < parts.length - 1 && (parts[index + 1].startsWith('{') || parts[index + 1].startsWith('[게시글:'))) {
+        text = text.replace(/\r?\n[ \t]*$/, '');
+      }
+      
+      if (!text) return null;
+      return <span key={index}>{text}</span>;
     });
   };
 
@@ -312,11 +374,6 @@ export default function Dashboard() {
         </div>
       </button>
     );
-  };
-
-  const isRecent = (dateString: string) => {
-    const noticeDate = new Date(dateString).getTime();
-    return (now.getTime() - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
   };
 
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
@@ -431,7 +488,6 @@ export default function Dashboard() {
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
             
-            {/* 🔥 다크 테마 커스텀 스크롤 적용 */}
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
               {renderParsedContent(selectedNotice.content)}
             </div>
@@ -443,7 +499,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 🔥 상세 정보 팝업 모달 가로 크기 1.5배 (max-w-3xl) 적용 */}
+      {/* 예약 상세 정보 팝업 모달 */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -578,9 +634,6 @@ export default function Dashboard() {
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
                 <span className="text-lg">📢</span> 최근 공지사항
               </h3>
-              <Link href="/notices" className="text-xs font-medium text-blue-400 hover:text-blue-300 transition underline underline-offset-4 shrink-0">
-                전체 보기
-              </Link>
             </div>
             <div className="space-y-2">
                {notices.length === 0 ? (
