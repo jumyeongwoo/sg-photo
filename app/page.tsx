@@ -241,14 +241,16 @@ export default function Dashboard() {
     const usageEnd = scheduleObj?.usage_end_time ? new Date(scheduleObj.usage_end_time).getTime() : 0;
     const isPast = usageEnd > 0 && now.getTime() > usageEnd;
     let statusText = rental.status || '대기중';
-    if (statusText === '대기중') statusText = '예약 신청';
+    if (statusText === '대기중') statusText = '예약 승인 대기';
     if (statusText === '승인됨') statusText = '예약 승인';
+    if (statusText === '거절됨') statusText = '예약 거절';
     if (isPast && (statusText === '예약 승인')) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
     if (statusText === '예약 신청') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
-    if (statusText === '예약 승인') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
-    if (statusText === '거절됨') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
+    if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
+    if (statusText === '예약 거절') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
+
 
   // 🔥 URL 렌더링 및 게시글 링크 클릭 안정화 (CSS 꼬임 방지)
   const renderParsedContent = (content: string) => {
