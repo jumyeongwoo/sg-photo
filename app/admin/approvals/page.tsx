@@ -16,7 +16,7 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
-// 🔥 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시 - 선착순 판별용)
+// 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시 - 선착순 판별용)
 const formatDateTimeWithSeconds = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -37,9 +37,10 @@ export default function AdminApprovals() {
   const [pendingStudioGroups, setPendingStudioGroups] = useState<any[]>([]);
   const [pendingRentalList, setPendingRentalList] = useState<any[]>([]);
 
-  // 아코디언(폴딩) 상태 관리를 위한 배열 (열려있는 스케줄 ID 저장)
+  // 아코디언(폴딩) 상태 관리를 위한 배열
   const [expandedStudioGroups, setExpandedStudioGroups] = useState<number[]>([]);
 
+  // 일반 알림창 상태
   const [customAlert, setCustomAlert] = useState<{ 
     show: boolean, 
     message: string, 
@@ -47,15 +48,38 @@ export default function AdminApprovals() {
     onConfirm?: () => void 
   }>({ show: false, message: '', type: 'alert' });
 
+  // 🔥 패널티 부여 모달 상태
+  const [penaltyModal, setPenaltyModal] = useState({
+    show: false,
+    targets: [] as { name: string, studentId: string, role: string }[],
+    reason: '',
+    points: 1, // 기본 부여 점수 1점
+    isLoading: false
+  });
+
+  // 🔥 패널티 부여 결과 모달 상태
+  const [penaltyResultModal, setPenaltyResultModal] = useState({
+    show: false,
+    results: [] as { name: string, studentId: string, added: number, total: number }[]
+  });
+
+  const [now, setNow] = useState(new Date());
+
+  // 실시간 타이머
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 10000); 
+    return () => clearInterval(timer);
+  }, []);
+
   // 모달 스크롤 락
   useEffect(() => {
-    if (customAlert.show) {
+    if (customAlert.show || penaltyModal.show || penaltyResultModal.show) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
-  }, [customAlert.show]);
+  }, [customAlert.show, penaltyModal.show, penaltyResultModal.show]);
 
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
@@ -99,7 +123,6 @@ export default function AdminApprovals() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 실시간 동기화
   useEffect(() => {
     if (!userInfo) return;
 
@@ -115,34 +138,32 @@ export default function AdminApprovals() {
 
   const fetchPendingLists = async () => {
     try {
-      // 1. 전체 스케줄을 먼저 안전하게 가져옴
       const { data: allSchedules } = await supabase.from('studio_schedules').select('*');
 
-      // 🔥 2. 스튜디오 예약 승인 대기 리스트 가져오기 및 이름/학번 조인, 그룹핑 처리
       const { data: srData } = await supabase
         .from('studio_reservations')
         .select('*')
         .eq('status', '대기중')
-        .order('created_at', { ascending: true }); // 생성일 기준 오름차순 (선착순 유지)
+        .order('created_at', { ascending: true });
       
       let groupedStudio: any[] = [];
       
       if (srData && srData.length > 0 && allSchedules) {
-        // 예약자들의 이름 정보 가져오기
         const studentIds = [...new Set(srData.map(r => r.student_id))];
         const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
 
         const groupMap = srData.reduce((acc: any, cur: any) => {
           if (!acc[cur.schedule_id]) {
             const matchSched = allSchedules.find(s => s.id === cur.schedule_id);
-            if (!matchSched) return acc; // 스케줄 없으면 무시 (고아 데이터 방지)
+            if (!matchSched) return acc; 
             
             acc[cur.schedule_id] = {
               schedule_id: cur.schedule_id,
               schedule_name: matchSched.schedule_name,
               usage_start_time: matchSched.usage_start_time,
               usage_end_time: matchSched.usage_end_time,
-              studio_room: matchSched.studio_room || '스튜디오',
+              apply_start_time: matchSched.apply_start_time,
+              apply_end_time: matchSched.apply_end_time,
               reservations: []
             };
           }
@@ -157,18 +178,15 @@ export default function AdminApprovals() {
         }, {});
 
         groupedStudio = Object.values(groupMap);
-        // 🔥 스케줄 정렬: 사용 시작 시간이 가장 빠른 순서대로(오름차순) 정렬
         groupedStudio.sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
       }
       
       setPendingStudioGroups(groupedStudio);
 
-      // 첫 렌더링 시 첫 번째 스케줄 박스는 자동으로 열려있게 설정 (선택사항)
       if (groupedStudio.length > 0 && expandedStudioGroups.length === 0) {
         setExpandedStudioGroups([groupedStudio[0].schedule_id]);
       }
       
-      // 3. 외부 반출 승인 대기 리스트
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -197,14 +215,12 @@ export default function AdminApprovals() {
     }
   };
 
-  // 아코디언 토글 핸들러
   const toggleStudioGroup = (id: number) => {
     setExpandedStudioGroups(prev => 
       prev.includes(id) ? prev.filter(groupId => groupId !== id) : [...prev, id]
     );
   };
 
-  // 승인/거절 처리 핸들러
   const handleUpdateStatus = (type: 'studio' | 'rental', id: number, newStatus: '승인됨' | '거절됨') => {
     const targetName = type === 'studio' ? '스튜디오 예약' : '기자재 반출 예약';
     
@@ -220,10 +236,88 @@ export default function AdminApprovals() {
           setCustomAlert({ show: true, message: '상태 업데이트 중 오류가 발생했습니다.', type: 'alert' });
         } else {
           setCustomAlert({ show: true, message: `성공적으로 ${newStatus} 처리되었습니다.`, type: 'alert' });
-          fetchPendingLists(); // 성공 시 새로고침
+          fetchPendingLists(); 
         }
       }
     });
+  };
+
+  // 🔥 패널티 대상 추출 로직 (외부인원 제외)
+  const openPenaltyModal = (item: any) => {
+    const targets: { name: string, studentId: string, role: string }[] = [];
+    
+    // 신청자 추가
+    targets.push({ name: item.user_name, studentId: item.student_id, role: '신청자' });
+
+    // 조원 파싱 (포맷 예시: "홍길동(20231111), 김철수(외부인원)")
+    if (item.team_members) {
+      // 쉼표나 띄어쓰기 기준 대략적 분리 후 괄호 추출
+      const members = item.team_members.split(/[,/]/);
+      members.forEach((m: string) => {
+        const match = m.match(/(.+?)\s*\((.+?)\)/);
+        if (match) {
+          const name = match[1].trim();
+          const id = match[2].trim();
+          // 외부인원 제외 및 중복(신청자가 조원에 또 적은 경우) 방지
+          if (!id.includes('외부') && !targets.some(t => t.studentId === id)) {
+            targets.push({ name, studentId: id, role: '조원' });
+          }
+        }
+      });
+    }
+
+    setPenaltyModal({
+      show: true,
+      targets,
+      reason: '',
+      points: 1,
+      isLoading: false
+    });
+  };
+
+  // 🔥 패널티 DB 부여 실행
+  const executePenalty = async () => {
+    if (!penaltyModal.reason.trim()) {
+      alert("패널티 사유를 입력해주세요.");
+      return;
+    }
+
+    setPenaltyModal(prev => ({ ...prev, isLoading: true }));
+    const results = [];
+
+    for (const target of penaltyModal.targets) {
+      // 1. 현재 패널티 점수 조회 (users 테이블 기준, penalty_points가 있다고 가정)
+      const { data: user, error: fetchError } = await supabase
+        .from('users')
+        .select('penalty_points')
+        .eq('student_id', target.studentId)
+        .single();
+
+      let currentPoints = 0;
+      if (!fetchError && user && typeof user.penalty_points === 'number') {
+        currentPoints = user.penalty_points;
+      }
+
+      const newPoints = currentPoints + Number(penaltyModal.points);
+
+      // 2. 패널티 점수 갱신
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({ penalty_points: newPoints })
+        .eq('student_id', target.studentId);
+
+      if (!updateError) {
+        results.push({
+          name: target.name,
+          studentId: target.studentId,
+          added: Number(penaltyModal.points),
+          total: newPoints
+        });
+      }
+    }
+
+    setPenaltyModal({ show: false, targets: [], reason: '', points: 1, isLoading: false });
+    setPenaltyResultModal({ show: true, results });
   };
 
   const handleLogout = async () => {
@@ -242,7 +336,6 @@ export default function AdminApprovals() {
   if (isAuthLoading) return <div className="min-h-screen bg-neutral-950"></div>;
   if (!session || !userInfo) return <div className="min-h-screen bg-neutral-950"></div>;
 
-  // 전체 스튜디오 대기 건수 계산 (모든 그룹의 예약 수 합산)
   const totalStudioPendingCount = pendingStudioGroups.reduce((acc, group) => acc + group.reservations.length, 0);
   const totalPendingCount = totalStudioPendingCount + pendingRentalList.length;
 
@@ -256,7 +349,7 @@ export default function AdminApprovals() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
       `}}/>
 
-      {/* 커스텀 팝업 */}
+      {/* 기본 팝업 */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
@@ -283,6 +376,112 @@ export default function AdminApprovals() {
                 확인
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🔥 1. 패널티 부여 입력 모달 */}
+      {penaltyModal.show && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
+            <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4">
+              <span className="text-2xl">🚨</span> 패널티 부여
+            </h3>
+            
+            <div className="space-y-5">
+              <div>
+                <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 대상 (외부인원 자동 제외됨)</label>
+                <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                  {penaltyModal.targets.map((t, i) => (
+                    <div key={i} className="flex justify-between items-center bg-neutral-900 p-2 rounded-lg border border-neutral-800/50">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.role === '신청자' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-neutral-800 text-neutral-400 border border-neutral-700'}`}>
+                          {t.role}
+                        </span>
+                        <span className="text-sm text-neutral-200 font-bold">{t.name}</span>
+                      </div>
+                      <span className="text-xs text-neutral-500 font-mono">{t.studentId}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <div className="flex-1">
+                  <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 점수</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      min="1" max="10"
+                      value={penaltyModal.points}
+                      onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})}
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition pr-8"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 text-sm font-medium">점</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-neutral-400 mb-2 block">패널티 부여 사유</label>
+                <textarea 
+                  value={penaltyModal.reason}
+                  onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})}
+                  placeholder="패널티 부여 사유를 구체적으로 작성해주세요."
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 w-full mt-8">
+              <button 
+                onClick={() => setPenaltyModal({ ...penaltyModal, show: false })}
+                className="flex-1 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition"
+              >
+                취소
+              </button>
+              <button 
+                onClick={executePenalty}
+                disabled={penaltyModal.isLoading}
+                className="flex-1 py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50"
+              >
+                {penaltyModal.isLoading ? '부여 중...' : '패널티 부여하기'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🔥 2. 패널티 부여 완료 결과 모달 */}
+      {penaltyResultModal.show && (
+        <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col text-center">
+            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mb-4 mx-auto text-3xl">
+              ✅
+            </div>
+            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
+            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다.</p>
+            
+            <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-8 text-left">
+              {penaltyResultModal.results.map((res, i) => (
+                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500 font-mono font-medium">({res.studentId})</span></span>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="text-[10px] text-red-400 font-bold">+{res.added}점</span>
+                    <span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button 
+              onClick={() => setPenaltyResultModal({ show: false, results: [] })}
+              className="w-full py-3.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700"
+            >
+              닫기
+            </button>
           </div>
         </div>
       )}
@@ -341,10 +540,9 @@ export default function AdminApprovals() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
           
-          {/* 2열 그리드 레이아웃 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 items-start">
             
-            {/* 좌측: 스튜디오 예약 승인 대기 (그룹핑 적용) */}
+            {/* 좌측: 스튜디오 예약 승인 대기 */}
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 md:p-6 flex flex-col shadow-sm">
               <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
@@ -364,10 +562,16 @@ export default function AdminApprovals() {
                 ) : (
                   pendingStudioGroups.map((group) => {
                     const isExpanded = expandedStudioGroups.includes(group.schedule_id);
+                    const currentTime = now.getTime();
+                    const isBookingActive = currentTime <= new Date(group.apply_end_time).getTime();
+                    const bookingStatusText = isBookingActive ? "예약 진행 중" : "예약 마감";
+                    const bookingStatusColor = isBookingActive 
+                      ? "bg-blue-500/10 text-blue-400 border-blue-500/20" 
+                      : "bg-neutral-800 text-neutral-400 border-neutral-700";
 
                     return (
                       <div key={group.schedule_id} className="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden shadow-sm transition hover:border-neutral-700">
-                        {/* 스케줄 그룹 헤더 (클릭 시 펼치기/접기) */}
+                        {/* 스케줄 그룹 헤더 */}
                         <button 
                           onClick={() => toggleStudioGroup(group.schedule_id)}
                           className="w-full p-4 flex items-center justify-between bg-neutral-900/40 hover:bg-neutral-900 border-b border-transparent transition text-left outline-none"
@@ -379,9 +583,12 @@ export default function AdminApprovals() {
                               <span className="text-[10px] font-bold bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded border border-amber-500/20 whitespace-nowrap">
                                 {group.reservations.length}건 대기
                               </span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded border whitespace-nowrap ${bookingStatusColor}`}>
+                                {bookingStatusText}
+                              </span>
                             </div>
-                            <span className="text-[11px] text-neutral-500 font-mono">
-                              사용: {formatDateTimeClean(group.usage_start_time)} ~ {formatDateTimeClean(group.usage_end_time)}
+                            <span className="text-[11px] text-neutral-400 font-medium">
+                              사용일시: {formatDateTimeClean(group.usage_start_time)} ~ {formatDateTimeClean(group.usage_end_time)}
                             </span>
                           </div>
                           <div className="text-neutral-500 bg-neutral-950 p-2 rounded-full border border-neutral-800">
@@ -397,47 +604,66 @@ export default function AdminApprovals() {
                           </div>
                         </button>
 
-                        {/* 스케줄별 내부 예약 신청 리스트 */}
+                        {/* 내부 리스트 */}
                         {isExpanded && (
                           <div className="p-4 space-y-3 bg-neutral-950">
                             {group.reservations.map((item: any, idx: number) => (
                               <div key={item.id} className="p-4 bg-neutral-900/30 border border-neutral-800 rounded-lg flex flex-col gap-3 relative">
-                                {/* 선착순 순위 뱃지 (절대 위치) */}
-                                <div className="absolute top-4 right-4">
+                                
+                                {/* 🔥 선착순 순위 & 패널티 버튼 구역 */}
+                                <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
                                   <span className="px-2.5 py-1 text-[10px] font-bold rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm">
                                     선착순 {idx + 1}위
                                   </span>
+                                  <button 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openPenaltyModal(item);
+                                    }}
+                                    className="w-7 h-7 flex items-center justify-center bg-red-500/10 text-red-500 border border-red-500/20 rounded-md hover:bg-red-500/20 transition shadow-sm"
+                                    title="조원 전체 패널티 부여"
+                                  >
+                                    🚨
+                                  </button>
                                 </div>
 
                                 <div>
                                   <span className="font-bold text-neutral-200 text-[15px] block mb-1 tracking-tight">
                                     {item.user_name} ({item.student_id})
                                   </span>
-                                  {/* 🔥 초 단위까지 표시되는 신청 일시 */}
-                                  <span className="text-[11px] text-neutral-500 font-mono">
-                                    신청: {formatDateTimeWithSeconds(item.created_at)}
+                                  <span className="text-[11px] text-neutral-400 font-medium block">
+                                    신청일시: {formatDateTimeWithSeconds(item.created_at)}
                                   </span>
                                 </div>
 
                                 <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 mt-1">
+                                  <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">호실:</span> <span className="text-neutral-300 font-bold">{item.studio_room}</span></span>
                                   <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">조원:</span> <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members || '없음'}</span></span>
                                   <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">장비:</span> <span className="text-neutral-400 break-keep">{item.camera} / {item.extra_equipment_codes || '추가없음'}</span></span>
                                 </div>
 
-                                <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
-                                  <button 
-                                    onClick={() => handleUpdateStatus('studio', item.id, '승인됨')}
-                                    className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
-                                  >
-                                    승인
-                                  </button>
-                                  <button 
-                                    onClick={() => handleUpdateStatus('studio', item.id, '거절됨')}
-                                    className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition"
-                                  >
-                                    거절
-                                  </button>
-                                </div>
+                                {isBookingActive ? (
+                                  <div className="mt-2 pt-3 border-t border-neutral-800/50 flex justify-center">
+                                    <span className="text-[11px] font-medium text-neutral-500 bg-neutral-900 px-3 py-1.5 rounded-lg border border-neutral-800">
+                                      ⏳ 예약이 마감된 후 승인 및 거절이 가능합니다.
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
+                                    <button 
+                                      onClick={() => handleUpdateStatus('studio', item.id, '승인됨')}
+                                      className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
+                                    >
+                                      승인
+                                    </button>
+                                    <button 
+                                      onClick={() => handleUpdateStatus('studio', item.id, '거절됨')}
+                                      className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition"
+                                    >
+                                      거절
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -475,18 +701,17 @@ export default function AdminApprovals() {
                             <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">반출</span>
                             <span className="font-extrabold text-neutral-200 text-sm break-keep leading-tight">{item.equipment_name || '기자재 이름 없음'}</span>
                           </div>
-                          {/* 기자재 신청일시도 초 단위 헬퍼로 통일 적용 */}
-                          <span className="text-xs text-neutral-500 block mb-1 font-mono">신청일시: {formatDateTimeWithSeconds(item.created_at)}</span>
+                          <span className="text-[11px] text-neutral-400 font-medium block mt-1">신청일시: {formatDateTimeWithSeconds(item.created_at)}</span>
                         </div>
                       </div>
 
-                      <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 bg-neutral-900/50 p-3 rounded-lg border border-neutral-800/50">
+                      <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 bg-neutral-900/50 p-3 rounded-lg border border-neutral-800/50 mt-1">
                         <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">신청자:</span> <span className="text-neutral-300 font-medium break-all">{item.user_name} ({item.student_id})</span></span>
                         <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">대여기간:</span> <span className="text-neutral-400 break-keep">{item.start_date ? formatDateTimeClean(item.start_date) : '-'} ~ {item.end_date ? formatDateTimeClean(item.end_date) : '-'}</span></span>
                         <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">사유:</span> <span className="text-neutral-400 break-keep leading-relaxed">{item.purpose || '미기재'}</span></span>
                       </div>
 
-                      <div className="flex gap-2 mt-2">
+                      <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
                         <button 
                           onClick={() => handleUpdateStatus('rental', item.id, '승인됨')}
                           className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
