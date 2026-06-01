@@ -458,7 +458,7 @@ export default function AdminApprovals() {
                         </span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
-                      <span className="text-xs text-neutral-500 font-mono">{t.studentId}</span>
+                      <span className="text-xs text-neutral-500 font-medium">{t.studentId}</span>
                     </div>
                   ))}
                 </div>
