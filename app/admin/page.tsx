@@ -16,6 +16,15 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
+// 🔥 시간만 추출하는 헬퍼 함수 (오늘 스튜디오 카드용)
+const formatTimeOnly = (dateStr: string) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  const H = String(d.getHours()).padStart(2, '0');
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${H}:${m}`;
+};
+
 export default function AdminDashboard() {
   const [session, setSession] = useState<any>(null);
   const [userInfo, setUserInfo] = useState<any>(null);
@@ -132,7 +141,6 @@ export default function AdminDashboard() {
     try {
       const currentTime = now.getTime();
 
-      // 1. 진행 중인 스튜디오 스케줄 파악
       const { data: allSchedules } = await supabase
         .from('studio_schedules')
         .select('*')
@@ -169,25 +177,40 @@ export default function AdminDashboard() {
           }
         });
       }
+
       setScheduleBreakdown({ waiting, booking, upcoming, using });
       
-      // 🔥 2. 스튜디오 예약 승인 대기 리스트 (DB Join 에러 원천 차단을 위해 수동 매핑)
+      // 🔥 2. 스튜디오 예약 승인 대기 리스트 (스케줄별 그룹핑 및 사용시작시간 기준 임박순 정렬)
       const { data: srData } = await supabase
         .from('studio_reservations')
         .select('id, student_id, created_at, schedule_id')
-        .eq('status', '대기중')
-        .order('created_at', { ascending: true });
+        .eq('status', '대기중');
       
-      const mappedSrData = (srData || []).map(item => {
-        const matchSched = allSchedules?.find(s => s.id === item.schedule_id);
-        return {
-          ...item,
-          studio_schedules: { schedule_name: matchSched?.schedule_name || '알 수 없는 스케줄' }
-        };
-      });
-      setPendingStudioList(mappedSrData);
+      let groupedStudioPending: any[] = [];
+      if (srData && allSchedules) {
+        const groupMap = srData.reduce((acc: any, cur: any) => {
+          if (!acc[cur.schedule_id]) {
+            acc[cur.schedule_id] = { count: 0, schedule_id: cur.schedule_id };
+          }
+          acc[cur.schedule_id].count += 1;
+          return acc;
+        }, {});
+
+        groupedStudioPending = Object.values(groupMap).map((item: any) => {
+          const matchSched = allSchedules.find(s => s.id === item.schedule_id);
+          return {
+            ...item,
+            schedule_name: matchSched?.schedule_name || '알 수 없는 스케줄',
+            usage_start_time: matchSched?.usage_start_time || '9999-12-31'
+          };
+        });
+
+        // 사용 시작 시간이 가장 가까운 순서(오름차순)로 정렬
+        groupedStudioPending.sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
+      }
+      setPendingStudioList(groupedStudioPending);
       
-      // 🔥 3. 기자재 반출 승인 대기 리스트
+      // 🔥 3. 기자재 반출 승인 대기 리스트 (대표자 이름 매핑 추가)
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -195,11 +218,22 @@ export default function AdminDashboard() {
           .select('id, student_id, equipment_name, created_at')
           .eq('status', '대기중')
           .order('created_at', { ascending: true });
-        if (resRental) erData = resRental;
+        
+        if (resRental && resRental.length > 0) {
+          const studentIds = [...new Set(resRental.map(r => r.student_id))];
+          const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
+          
+          erData = resRental.map(rental => {
+            const matchUser = usersData?.find(u => u.student_id === rental.student_id);
+            return {
+              ...rental,
+              user_name: matchUser?.name || '알 수 없음'
+            };
+          });
+        }
       } catch (e) {}
       setPendingRentalList(erData);
 
-      // 🔥 4. 대여 정지 중인 학생 리스트 
       const nowISO = new Date().toISOString();
       const { data: uData } = await supabase
         .from('users')
@@ -208,15 +242,13 @@ export default function AdminDashboard() {
         .order('penalty_end_date', { ascending: false });
       setSuspendedUserList(uData || []);
 
-      // 🔥 통계 상태 한 번에 업데이트 (덮어쓰기 방지)
       setStats({
         schedules: activeSchedulesCount,
-        pendingStudio: mappedSrData.length,
+        pendingStudio: srData?.length || 0, // 실제 대기중인 예약 건수 전체
         pendingRental: erData.length,
         suspendedUsers: (uData || []).length
       });
 
-      // 오늘의 스튜디오 스케줄
       const today = new Date();
       const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
       const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
@@ -248,7 +280,6 @@ export default function AdminDashboard() {
 
       setTodaySchedules(todaySchedList);
 
-      // 기자재 예약 현황
       try {
         const { data: rentOut } = await supabase.from('equipment_rentals').select('*').gte('start_date', startOfDay).lte('start_date', endOfDay);
         setTodayRentalsOut(rentOut || []);
@@ -431,7 +462,6 @@ export default function AdminDashboard() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
           
-          {/* 상단 4개 통계 요약 피드 */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             
             <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
@@ -462,6 +492,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            {/* 🔥 스튜디오 예약 승인 대기 (스케줄명 그룹 및 빠른 순 정렬) */}
             <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
               <div className="mb-1">
                 <span className="text-xs font-semibold text-zinc-400">스튜디오 예약 승인 대기</span>
@@ -476,19 +507,20 @@ export default function AdminDashboard() {
                 ) : (
                   <>
                     {pendingStudioList.slice(0, 3).map((item, i) => (
-                      <div key={item.id || i} className="flex justify-between items-center text-zinc-300">
-                        <span className="truncate pr-2 font-medium">{(item.studio_schedules as any)?.schedule_name || '스튜디오 예약 건'}</span>
-                        <span className="text-zinc-500 shrink-0">{item.student_id}</span>
+                      <div key={item.schedule_id || i} className="flex justify-between items-center text-zinc-300">
+                        <span className="truncate pr-2 font-medium">{item.schedule_name}</span>
+                        <span className="text-[10px] text-indigo-400 font-bold bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 shrink-0">{item.count}건</span>
                       </div>
                     ))}
                     {pendingStudioList.length > 3 && (
-                      <div className="text-center text-zinc-500 pt-1.5 text-[10px] font-medium">그 외 {pendingStudioList.length - 3}건 대기 중</div>
+                      <div className="text-center text-zinc-500 pt-1.5 text-[10px] font-medium">그 외 {pendingStudioList.length - 3}개 스케줄 대기 중</div>
                     )}
                   </>
                 )}
               </div>
             </div>
 
+            {/* 🔥 반출 예약 승인 대기 (이름(학번) 단독 표기) */}
             <div className="bg-zinc-900 border border-zinc-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-zinc-700 transition h-full">
               <div className="mb-1">
                 <span className="text-xs font-semibold text-zinc-400">반출 예약 승인 대기</span>
@@ -504,8 +536,7 @@ export default function AdminDashboard() {
                   <>
                     {pendingRentalList.slice(0, 3).map((item, i) => (
                       <div key={item.id || i} className="flex justify-between items-center text-zinc-300">
-                        <span className="truncate pr-2 font-medium">{item.equipment_name || '기자재 반출 건'}</span>
-                        <span className="text-zinc-500 shrink-0">{item.student_id}</span>
+                        <span className="truncate pr-2 font-medium">{item.user_name}({item.student_id})</span>
                       </div>
                     ))}
                     {pendingRentalList.length > 3 && (
@@ -592,9 +623,9 @@ export default function AdminDashboard() {
                         <span className={`text-xs px-2.5 py-1 rounded-md border shrink-0 font-bold ${badgeColorClass}`}>{statusText}</span>
                       </div>
                       
+                      {/* 🔥 예약 기간 표시 제거, 사용 시간만 N:N ~ N:N 포맷으로 간결하게 노출 */}
                       <div className="flex flex-col gap-1 mt-1 w-full text-[11px] text-zinc-500 bg-zinc-900/60 p-2.5 rounded-lg border border-zinc-800/50 font-sans">
-                        <span className="flex items-start gap-1.5"><span className="text-zinc-600 font-bold shrink-0">⏳ 예약기간 :</span> <span className="text-zinc-400 font-medium break-all">{formatDateTimeClean(sched.apply_start_time)} ~ {formatDateTimeClean(sched.apply_end_time)}</span></span>
-                        <span className="flex items-start gap-1.5"><span className="text-indigo-400/70 font-bold shrink-0">🎬 사용기간 :</span> <span className="text-indigo-300 font-semibold break-all">{formatDateTimeClean(sched.usage_start_time)} ~ {formatDateTimeClean(sched.usage_end_time)}</span></span>
+                        <span className="flex items-center gap-1.5"><span className="text-indigo-400/70 font-bold shrink-0">🎬 사용시간 :</span> <span className="text-indigo-300 font-semibold break-all">{formatTimeOnly(sched.usage_start_time)} ~ {formatTimeOnly(sched.usage_end_time)}</span></span>
                       </div>
                       <div className="mt-3 pt-3 border-t border-zinc-800/50 flex justify-between items-center w-full">
                         <span className="text-[10px] text-zinc-400 font-bold bg-zinc-800 px-2 py-1 rounded">클릭하여 승인 명단 보기</span>
