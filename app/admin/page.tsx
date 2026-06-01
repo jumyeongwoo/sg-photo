@@ -16,15 +16,6 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
-// 🔥 시간만 추출하는 헬퍼 함수
-const formatTimeOnly = (dateStr: string) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  const H = String(d.getHours()).padStart(2, '0');
-  const m = String(d.getMinutes()).padStart(2, '0');
-  return `${H}:${m}`;
-};
-
 export default function AdminDashboard() {
   const [session, setSession] = useState<any>(null);
   const [userInfo, setUserInfo] = useState<any>(null);
@@ -311,11 +302,12 @@ export default function AdminDashboard() {
     window.location.href = '/';
   };
 
+  // 🔥 학생 화면과 완벽하게 동일한 뱃지 색상 테마로 복구
   const getRoleBadge = (role: string) => {
     switch (role) {
-      case '조교': return "bg-amber-500/10 text-amber-500 border-amber-500/20";
-      case '근로': case '근로학생': return "bg-amber-500/10 text-amber-400 border-amber-500/20";
-      default: return "bg-amber-500/10 text-amber-500 border-amber-500/20";
+      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
+      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
 
@@ -442,7 +434,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 rounded-xl hover:bg-amber-500/20 hover:text-amber-400 transition shrink-0 flex items-center gap-1.5 shadow-sm">
+            {/* 🔥 어두운 파란색 계열의 학생 화면 이동 버튼 적용 */}
+            <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-white bg-blue-800 hover:bg-blue-700 border border-blue-700 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
               <span>🎓</span><span>학생</span>
             </Link>
 
@@ -460,6 +453,7 @@ export default function AdminDashboard() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
           
+          {/* 상단 4개 통계 요약 피드 */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             
             <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-neutral-700 transition h-full">
@@ -619,7 +613,6 @@ export default function AdminDashboard() {
                         <span className={`text-xs px-2.5 py-1 rounded-md border shrink-0 font-bold ${badgeColorClass}`}>{statusText}</span>
                       </div>
                       
-                      {/* 🔥 자정 넘김 문제 해결: formatDateTimeClean 적용하여 전체 일시 표시 */}
                       <div className="flex flex-col gap-1 mt-1 w-full text-[11px] text-neutral-500 bg-neutral-900/60 p-2.5 rounded-lg border border-neutral-800/50 font-sans">
                         <span className="flex items-start gap-1.5">
                           <span className="text-amber-500/80 font-bold shrink-0">🎬 사용일시 :</span> 
@@ -672,7 +665,7 @@ export default function AdminDashboard() {
               <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
                   <span className="text-lg">📥</span> 오늘의 기자재 반납 예정
-                  <span className="text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-md text-orange-400 border border-neutral-700 ml-2">
+                  <span className="text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-md text-amber-400 border border-neutral-700 ml-2">
                     {todayRentalsIn.length}건
                   </span>
                 </h3>
