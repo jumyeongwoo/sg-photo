@@ -1106,7 +1106,7 @@ export default function StudioReservation() {
                           <span className="text-gray-200 font-sans tracking-tight break-keep leading-relaxed">{applyStartStr} ~ {applyEndStr}</span>
                         </div>
                         <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2 text-xs md:text-sm text-gray-300">
-                          <span className="shrink-0 text-blue-400/80 font-medium">🎬 사용 :</span>
+                          <span className="shrink-0 text-blue-400/80 font-medium">📷 사용 :</span>
                           <span className="text-blue-400 font-sans tracking-tight font-semibold break-keep leading-relaxed">{usageStartStr} ~ {usageEndStr}</span>
                         </div>
                       </div>

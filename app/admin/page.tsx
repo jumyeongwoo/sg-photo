@@ -606,7 +606,7 @@ export default function AdminDashboard() {
                   <span className="text-neutral-200 font-semibold bg-neutral-800/60 px-1.5 py-0.5 rounded border border-neutral-800/30">{scheduleBreakdown.upcoming}건</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-emerald-400/90">🎬 현재 사용 중</span>
+                  <span className="text-emerald-400/90">📷 현재 사용 중</span>
                   <span className="text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">{scheduleBreakdown.using}건</span>
                 </div>
               </div>
@@ -701,7 +701,7 @@ export default function AdminDashboard() {
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 md:p-6 flex flex-col shadow-sm">
             <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-4">
               <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
-                <span className="text-lg">🎬</span> 오늘의 스튜디오 예약 현황
+                <span className="text-lg">📷</span> 오늘의 스튜디오 예약 현황
                 <span className="text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-md text-neutral-300 border border-neutral-700 ml-2">
                   {todaySchedules.length}건
                 </span>
@@ -743,7 +743,7 @@ export default function AdminDashboard() {
                       
                       <div className="flex flex-col gap-1 mt-1 w-full text-[11px] text-neutral-500 bg-neutral-900/60 p-2.5 rounded-lg border border-neutral-800/50 font-sans">
                         <span className="flex items-start gap-1.5">
-                          <span className="text-amber-500/80 font-bold shrink-0">🎬 사용일시 :</span> 
+                          <span className="text-amber-500/80 font-bold shrink-0">📷 사용일시 :</span> 
                           <span className="text-amber-300 font-semibold break-all">{formatDateTimeClean(sched.usage_start_time)} ~ {formatDateTimeClean(sched.usage_end_time)}</span>
                         </span>
                       </div>

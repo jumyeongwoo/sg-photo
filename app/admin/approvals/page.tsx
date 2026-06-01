@@ -604,7 +604,7 @@ export default function AdminApprovals() {
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 md:p-6 flex flex-col shadow-sm">
               <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
-                  <span className="text-lg">🎬</span> 스튜디오 예약 대기
+                  <span className="text-lg">📷</span> 스튜디오 예약 대기
                   <span className="text-xs font-bold bg-indigo-500/10 px-2 py-0.5 rounded-md text-indigo-400 border border-indigo-500/20 ml-2">
                     총 {totalStudioPendingCount}건
                   </span>
