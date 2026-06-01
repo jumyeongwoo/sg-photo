@@ -89,6 +89,7 @@ export default function StudioReservation() {
 
   const isOwnerOfExisting = existingReservation?.student_id === userInfo?.rawStudentId;
 
+  // 스케줄 변경 시 호실 세팅 로직
   useEffect(() => {
     if (selectedSchedule && selectedSchedule.studio_room) {
       const rooms = String(selectedSchedule.studio_room).split(',').map(r => r.trim()).filter(r => r.length > 0);
@@ -96,22 +97,32 @@ export default function StudioReservation() {
       
       if (existingReservation) {
         setSelectedRoom(existingReservation.studio_room || '');
-      } else {
-        setSelectedRoom((prevRoom) => {
-          const isBooked = bookedReservations.some(b => b.studio_room === prevRoom);
-          const isInvalid = !rooms.includes(prevRoom);
-          if (isBooked || isInvalid) {
-            const available = rooms.find(r => !bookedReservations.some(b => b.studio_room === r));
-            return available || rooms[0];
-          }
-          return prevRoom;
-        });
+      } else if (!selectedRoom || !rooms.includes(selectedRoom)) {
+        // 기존 예약이 없고 방이 아직 선택되지 않았다면 자동 배정
+        const available = rooms.find(r => !bookedReservations.some(b => b.studio_room === r));
+        setSelectedRoom(available || rooms[0] || '');
       }
     } else {
       setAvailableRooms([]);
       setSelectedRoom('');
     }
-  }, [selectedSchedule, bookedReservations, existingReservation]);
+  }, [selectedSchedule, existingReservation]);
+
+  // 실시간 호실 중복 방지 (사용자가 입력 중일 때 누군가 같은 호실 예약 시 팝업 후 변경)
+  useEffect(() => {
+    if (!selectedSchedule || existingReservation || !selectedRoom) return;
+    
+    const isMyRoomBooked = bookedReservations.some(b => b.studio_room === selectedRoom);
+    if (isMyRoomBooked) {
+      setCustomAlert({
+        show: true,
+        message: '이미 예약된 호실입니다.\n남은 호실로 자동 변경됩니다.',
+        type: 'alert'
+      });
+      const available = availableRooms.find(r => !bookedReservations.some(br => br.studio_room === r));
+      setSelectedRoom(available || '');
+    }
+  }, [bookedReservations, selectedRoom, availableRooms, selectedSchedule, existingReservation]);
 
   useEffect(() => {
     if (existingReservation) {
@@ -340,6 +351,7 @@ export default function StudioReservation() {
     return () => { supabase.removeChannel(channel); };
   }, [selectedSchedule, userInfo]);
 
+  // 🔥 폼 제출 시 인원 중복 및 호실 중복을 실시간 DB 조회로 최종 확인
   const handleReservationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSchedule || !selectedRoom) return;
@@ -354,9 +366,65 @@ export default function StudioReservation() {
       return;
     }
 
+    // 1. 해당 스케줄의 최신 전체 예약 명단 조회 (동시 접속 방어)
+    const { data: currentScheduleReservations } = await supabase
+      .from('studio_reservations')
+      .select('id, student_id, team_members')
+      .eq('schedule_id', selectedSchedule.id)
+      .neq('status', '거절됨');
+
+    if (currentScheduleReservations) {
+      // 본인이 기존에 예약/수정 중인 건은 검사에서 제외
+      const otherReservations = currentScheduleReservations.filter(r => r.id !== existingReservation?.id);
+
+      // 1-1. 본인이 다른 사람의 예약에 방금 조원으로 포함되었는지 확인
+      const isUserAlreadyBooked = otherReservations.some(r => 
+        r.student_id === userInfo?.rawStudentId || 
+        (r.team_members && r.team_members.includes(userInfo?.rawStudentId))
+      );
+
+      if (isUserAlreadyBooked) {
+        setCustomAlert({
+          show: true,
+          message: '본인이 이미 이 스케줄의 다른 예약에 포함되어 있습니다.\n페이지를 새로고침합니다.',
+          type: 'alert',
+          onConfirm: () => window.location.reload() // 자동 새로고침
+        });
+        return;
+      }
+
+      // 1-2. 내가 넣은 조원이 다른 예약에 방금 등록되었는지 확인
+      const overlappingAttendees = selectedAttendees.filter(attendee => 
+        otherReservations.some(r => 
+          r.student_id === attendee.student_id || 
+          (r.team_members && r.team_members.includes(attendee.student_id))
+        )
+      );
+
+      if (overlappingAttendees.length > 0) {
+        const overlappingNames = overlappingAttendees.map(a => a.name).join(', ');
+        setCustomAlert({
+          show: true,
+          message: `다음 인원은 이미 이 스케줄에 예약되어 있어 명단에서 자동으로 제외됩니다:\n${overlappingNames}`,
+          type: 'alert',
+          onConfirm: () => {
+            // 중복된 인원만 폼에서 쏙 빼기
+            setSelectedAttendees(prev => prev.filter(a => !overlappingAttendees.some(o => o.student_id === a.student_id)));
+          }
+        });
+        return; // 확인 후 다시 제출하도록 유도
+      }
+    }
+
+    // 2. 호실 중복 체크
     const isSlotBooked = bookedReservations.some(b => b.studio_room === selectedRoom && (!existingReservation || b.id !== existingReservation.id));
     if (isSlotBooked && !existingReservation) {
-      setCustomAlert({ show: true, message: '예약 불가능한 호실입니다.', type: 'alert' });
+      setCustomAlert({ 
+        show: true, 
+        message: '이미 예약된 호실입니다.\n남은 호실로 자동 변경됩니다.', 
+        type: 'alert',
+        onConfirm: () => { fetchBookedSlots(selectedSchedule.id); } 
+      });
       return;
     }
 
@@ -371,6 +439,28 @@ export default function StudioReservation() {
 
   const executeReservationSubmit = async () => {
     setIsSubmitting(true);
+
+    // 🔥 3. 찰나의 순간 더블클릭/동시제출 (Race Condition) 방어를 위한 최종 호실 점검
+    if (!existingReservation) {
+      const { data: collisionCheck } = await supabase
+        .from('studio_reservations')
+        .select('id')
+        .eq('schedule_id', selectedSchedule.id)
+        .eq('studio_room', selectedRoom)
+        .neq('status', '거절됨');
+
+      if (collisionCheck && collisionCheck.length > 0) {
+        setCustomAlert({
+          show: true,
+          message: '방금 다른 사용자가 해당 호실을 예약했습니다.\n남은 호실로 자동 변경됩니다.',
+          type: 'alert',
+          onConfirm: () => { fetchBookedSlots(selectedSchedule.id); }
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     const membersArray = selectedAttendees.map(a => `${a.name}(${a.student_id})`);
     if (extModel > 0) membersArray.push(`외부 모델 ${extModel}명`);
     if (extHair > 0) membersArray.push(`외부 헤어메이크업 ${extHair}명`);
@@ -505,11 +595,11 @@ export default function StudioReservation() {
       isSubmitDisabled = true;
       buttonText = "예약 불가 (패널티)";
     } else if (isAllBooked && !existingReservation) {
-      restrictionReason = "모든 호실이 예약 마감되었습니다.";
+      restrictionReason = "예약 가능한 호실이 없습니다.";
       restrictionIcon = "🛑";
       isFormLocked = true;
       isSubmitDisabled = true;
-      buttonText = "모든 호실 마감됨";
+      buttonText = "예약 가능한 호실 없음";
     } else {
       if (existingReservation) {
         if (!isOwnerOfExisting) {
@@ -564,7 +654,7 @@ export default function StudioReservation() {
     if (statusText === '예약 거절') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
-  
+
   const renderReservationCard = (rental: any) => {
     const safeRoom = rental.studio_room || '호실 없음';
     const scheduleObj = rental.studio_schedules ? (Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules) : null;
@@ -621,7 +711,10 @@ export default function StudioReservation() {
               <p className="text-base text-gray-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
               <div className="flex gap-3 w-full">
                 <button 
-                  onClick={() => setCustomAlert({ ...customAlert, show: false })}
+                  onClick={() => {
+                    if (customAlert.onConfirm) customAlert.onConfirm();
+                    setCustomAlert({ ...customAlert, show: false });
+                  }}
                   className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-lg shadow-blue-900/20"
                 >
                   확인
@@ -663,8 +756,9 @@ export default function StudioReservation() {
         .custom-scrollbar::-webkit-scrollbar-track { background: #1E1F22; border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #4A4D51; border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
-      `}} />
+      `}}/>
 
+      {/* 커스텀 모달창 (확인 및 경고) */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
@@ -683,7 +777,7 @@ export default function StudioReservation() {
               )}
               <button 
                 onClick={() => {
-                  if (customAlert.type === 'confirm' && customAlert.onConfirm) {
+                  if (customAlert.onConfirm) {
                     customAlert.onConfirm();
                   }
                   setCustomAlert({ ...customAlert, show: false });
@@ -697,6 +791,7 @@ export default function StudioReservation() {
         </div>
       )}
 
+      {/* 예약 상세 정보 팝업 모달 */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -837,7 +932,7 @@ export default function StudioReservation() {
           </nav>
         </div>
         
-        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4 flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
             <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
@@ -969,7 +1064,7 @@ export default function StudioReservation() {
             </div>
           </section>
 
-          {/* 🔥 현황판을 오픈된 스케줄 바로 밑, 가로 1자로 배치 (그리드 auto-fit) */}
+          {/* 🔥 현황판을 가로로 길게 배치 */}
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col relative overflow-hidden">
             {!selectedSchedule && !restrictionReason && (
               <div className="absolute inset-0 z-20 bg-[#1E1F22]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
@@ -1269,11 +1364,11 @@ export default function StudioReservation() {
               </form>
             </section>
 
-            {/* 나의 예약 내역 영역 (폼의 우측 배치) */}
+            {/* 나의 예약 내역 영역 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
-                  <span className="text-lg">📁</span> 나의 스튜디오 예약 내역 <span className="text-xs text-gray-500 ml-1 font-normal hidden sm:inline">(최근 5건)</span>
+                  <span className="text-lg">📁</span> 나의 스튜디오 예약 내역 <span className="text-xs text-gray-500 ml-1 font-normal hidden sm:inline">(최근 4건)</span>
                 </h3>
                 {myReservations.length > 0 && (
                   <button 
@@ -1287,12 +1382,12 @@ export default function StudioReservation() {
               
               <div className="space-y-4 flex-1 overflow-y-auto pr-1 custom-scrollbar">
                 {myReservations.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl">
+                  <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl h-full">
                     <span className="text-4xl mb-3 opacity-50">🏢</span>
                     <p>신청한 스튜디오 예약 내역이 없습니다.</p>
                   </div>
                 ) : (
-                  myReservations.slice(0, 5).map(renderReservationCard)
+                  myReservations.slice(0, 4).map(renderReservationCard)
                 )}
               </div>
             </section>
