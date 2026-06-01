@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 
-// 날짜 표시 형식을 YYYY/MM/DD (요일) HH:mm 으로 변환
+// 깔끔한 일시 표시 포맷팅 헬퍼 함수 (YYYY/MM/DD (요일) HH:mm)
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -52,7 +52,7 @@ export default function StudioReservation() {
   const [now, setNow] = useState(new Date());
   const [userInfo, setUserInfo] = useState<any>(null);
 
-  // 1초 단위 타이머
+  // 1초 단위 실시간 카운트다운 타이머 구동
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
@@ -64,17 +64,22 @@ export default function StudioReservation() {
     return () => { document.body.style.overflow = ''; };
   }, [showPenaltyModal, showAllResModal]);
 
-  // 🔥 기존 예약 여부 확인 (스케줄 당 1회 예약 제한 판별)
+  // 🔥 사용자가 선택한 스케줄에 이미 신청 이력이 존재하는지 실시간 메모이제이션 검증
   const existingReservation = useMemo(() => {
-    if (!selectedSchedule || !myReservations.length) return null;
+    if (!selectedSchedule || !myReservations || !myReservations.length) return null;
     return myReservations.find(r => r.schedule_id === selectedSchedule.id && r.status !== '거절됨') || null;
   }, [selectedSchedule, myReservations]);
 
+  // 스케줄 지정 호실 파싱 및 상태 연동
   useEffect(() => {
     if (selectedSchedule && selectedSchedule.studio_room) {
-      const rooms = String(selectedSchedule.studio_room).split(',').map(r => r.trim()).filter(r => r.length > 0);
+      const rooms = String(selectedSchedule.studio_room)
+        .split(',')
+        .map(r => r.trim())
+        .filter(r => r.length > 0);
+      
       setAvailableRooms(rooms);
-      // 기존 예약이 없으면 첫 번째 방을 기본 선택
+      // 기존 예약 내역이 없을 경우에만 첫 번째 호실을 기본값으로 자동 선택 활성화
       if (!existingReservation) {
         setSelectedRoom(prev => rooms.includes(prev) ? prev : (rooms[0] || ''));
       }
@@ -84,10 +89,10 @@ export default function StudioReservation() {
     }
   }, [selectedSchedule, existingReservation]);
 
-  // 🔥 기존 예약이 있으면 폼 데이터 불러오기
+  // 🔥 기존 신청 데이터 로드 및 컴포넌트 자동 기입 제어 파싱 훅
   useEffect(() => {
     if (existingReservation) {
-      setSelectedRoom(existingReservation.studio_room || ''); // 호실 강제 고정
+      setSelectedRoom(existingReservation.studio_room || '');
       setCameraModel(existingReservation.camera || '');
       setExtraEquip(existingReservation.extra_equipment_codes || '');
       setMemo(existingReservation.memo || '');
@@ -112,7 +117,6 @@ export default function StudioReservation() {
       setExtHair(hair);
       setExtAssistant(assistant);
     } else {
-      // 기존 예약이 아닌 다른 스케줄 클릭 시 폼 초기화
       setCameraModel('');
       setExtraEquip('');
       setMemo('');
@@ -162,7 +166,7 @@ export default function StudioReservation() {
     else setBookedReservations([]);
   }, [selectedSchedule]);
 
-  // 🔥 예약 내역 조회를 가장 안전한 방식(명시적 컬럼 선택)으로 복구
+  // 🔥 나의 예약 내역 조회 무결성 조인 쿼리로 완벽 안정화
   const fetchMyReservations = async (studentId: string) => {
     try {
       const { data, error } = await supabase
@@ -181,7 +185,7 @@ export default function StudioReservation() {
       if (error) throw error;
       setMyReservations(data || []);
     } catch (err) {
-      console.error('예약 내역 조회 실패:', err);
+      console.error('예약 내역 로드 오류 실패:', err);
       setMyReservations([]);
     }
   };
@@ -282,6 +286,12 @@ export default function StudioReservation() {
     e.preventDefault();
     if (!selectedSchedule || !selectedRoom) return;
 
+    // 🔥 카메라 기종 하드코딩 유효성 트림 검증 강화
+    if (!cameraModel.trim()) {
+      alert('카메라 기종은 필수 입력 사항입니다.');
+      return;
+    }
+
     if (existingReservation && existingReservation.modified) {
       alert('이미 1회 수정을 완료하여 더 이상 수정할 수 없습니다.');
       return;
@@ -315,9 +325,10 @@ export default function StudioReservation() {
 
     let error;
     if (existingReservation) {
+      // 🔥 수정처리 프로세스 고도화: modified 컬럼을 true 처리하고 수정 기점 타임스탬프로 밀어버림
       const { error: updateError } = await supabase
         .from('studio_reservations')
-        .update({ ...payload, modified: true, created_at: new Date().toISOString() }) // 🔥 수정 시 타임스탬프 갱신 및 modified 트루 처리
+        .update({ ...payload, modified: true, created_at: new Date().toISOString() })
         .eq('id', existingReservation.id);
       error = updateError;
     } else {
@@ -338,24 +349,6 @@ export default function StudioReservation() {
       setSearchResults([]);
       fetchBookedSlots(selectedSchedule.id);
       if (userInfo?.rawStudentId) fetchMyReservations(userInfo.rawStudentId);
-    }
-  };
-
-  const handleLogin = async () => {
-    setLoginError('');
-    await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } }});
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    window.location.href = '/';
-  };
-
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
 
@@ -416,7 +409,7 @@ export default function StudioReservation() {
     }
   }
 
-  // 1회 수정 방어 로직 반영
+  // 🔥 1회 한정 수정 기믹 바인딩 분기 처리
   if (isBookingOpen && existingReservation) {
     if (existingReservation.modified) {
       buttonText = "수정 완료됨 (더 이상 수정 불가)";
@@ -451,7 +444,7 @@ export default function StudioReservation() {
 
   const renderReservationCard = (rental: any) => {
     const safeRoom = rental.studio_room || '호실 없음';
-    const scheduleObj = Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules;
+    const scheduleObj = rental.studio_schedules ? (Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules) : null;
     const scheduleName = scheduleObj?.schedule_name || '알 수 없는 스케줄';
     
     const usageStart = scheduleObj?.usage_start_time ? formatDateTimeClean(scheduleObj.usage_start_time) : '';
@@ -466,7 +459,7 @@ export default function StudioReservation() {
               <span className="px-2 py-0.5 text-[10px] bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-bold shrink-0">{safeRoom}</span>
               <h4 className="text-sm md:text-base font-bold text-gray-100 truncate pr-2 leading-tight">{scheduleName}</h4>
             </div>
-            <p className="text-xs text-gray-400 font-mono tracking-tight bg-[#1E1F22] w-fit px-2 py-1 rounded border border-[#333538]">
+            <p className="text-xs text-gray-400 font-sans tracking-tight bg-[#1E1F22] w-fit px-2 py-1 rounded border border-[#333538]">
               {usageStart && usageEnd ? `${usageStart} ~ ${usageEnd}` : '시간 정보 없음'}
             </p>
           </div>
@@ -477,12 +470,13 @@ export default function StudioReservation() {
           </div>
         </div>
         
+        {/* 요구 명세 컴포넌트 정보 출력 활성화 */}
         <div className="flex flex-col gap-2 text-[12px] text-gray-300 bg-[#1E1F22]/50 p-3 rounded-lg border border-[#333538]/30">
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[70px] shrink-0 font-medium">👑 대표자</span> <span className="font-bold text-gray-200">{userInfo?.name}({rental.student_id})</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[70px] shrink-0 font-medium">👥 추가인원</span> <span className="leading-snug">{rental.team_members || '없음'}</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[70px] shrink-0 font-medium">📷 카메라</span> <span>{rental.camera || '없음'}</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[70px] shrink-0 font-medium">📦 추가기자재</span> <span className="leading-snug">{rental.extra_equipment_codes || '없음'}</span></p>
-          <p className="flex items-start break-keep"><span className="text-gray-500 w-[70px] shrink-0 font-medium">📝 추가사항</span> <span className="leading-snug">{rental.memo || '없음'}</span></p>
+          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">👑 예약 대표자</span> <span className="font-bold text-gray-200">{userInfo?.name}({rental.student_id})</span></p>
+          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">👥 추가인원</span> <span className="leading-snug text-gray-200">{rental.team_members || '없음'}</span></p>
+          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">📷 카메라 기종</span> <span className="text-gray-200 font-semibold">{rental.camera || '미기입'}</span></p>
+          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">📦 추가대여기자재</span> <span className="leading-snug text-gray-200">{rental.extra_equipment_codes || '없음'}</span></p>
+          <p className="flex items-start break-keep"><span className="text-gray-500 w-[85px] shrink-0 font-medium">📝 추가사항</span> <span className="leading-snug text-gray-200">{rental.memo || '없음'}</span></p>
         </div>
       </div>
     );
@@ -524,6 +518,25 @@ export default function StudioReservation() {
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
+      {/* 글로벌 스크롤바 디자인 오버라이딩 스타일태그 추가 */}
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-horizontal-scroll::-webkit-scrollbar {
+          height: 8px;
+        }
+        .custom-horizontal-scroll::-webkit-scrollbar-track {
+          background: #1E1F22;
+          border-radius: 9999px;
+        }
+        .custom-horizontal-scroll::-webkit-scrollbar-thumb {
+          background: #4A4D51;
+          border-radius: 9999px;
+        }
+        .custom-horizontal-scroll::-webkit-scrollbar-thumb:hover {
+          background: #5A5D62;
+        }
+      `}} />
+
+      {/* 패널티 내역 확인 모달 */}
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
@@ -546,6 +559,7 @@ export default function StudioReservation() {
         </div>
       )}
 
+      {/* 전체 예약 내역 팝업 모달 */}
       {showAllResModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col">
@@ -641,8 +655,8 @@ export default function StudioReservation() {
                 <span className="text-lg">📢</span> 오픈된 예약 스케줄 목록
               </h3>
             </div>
-            {/* 🔥 가로 스크롤 레이아웃 & 커스텀 스크롤바 적용 */}
-            <div className="flex overflow-x-auto gap-4 pb-4 w-full [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-[#1E1F22] [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#333538] [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#4A4D51]">
+            {/* 정교한 횡스크롤바 디자인 레이아웃 바인딩 */}
+            <div className="flex overflow-x-auto gap-4 pb-4 w-full custom-horizontal-scroll">
               {sortedSchedules.length === 0 ? (
                 <div className="p-8 bg-[#1E1F22] border border-[#333538] rounded-2xl text-sm text-gray-500 w-full text-center">진행 중이거나 예정된 예약 스케줄이 없습니다.</div>
               ) : (
@@ -701,15 +715,15 @@ export default function StudioReservation() {
 
                       <h4 className="text-base md:text-lg font-extrabold text-gray-100 mb-3 break-keep leading-tight">{schedule.schedule_name || '이름 없음'}</h4>
                       
-                      <div className={`space-y-1.5 w-full p-3 rounded-xl border ${currentTime > applyEnd ? 'bg-[#131314] border-[#333538]/50' : 'bg-[#131314]/60 border-[#333538]/30'}`}>
-                        {/* 🔥 줄바꿈 자연스럽게 처리 (whitespace-nowrap 제거) */}
+                      {/* 🔥 가독성 개선: 이질감을 주던 font-mono 클래스를 전면 제거 및 줄바꿈 최적화 처리 */}
+                      <div className={`space-y-2 w-full p-3 rounded-xl border ${currentTime > applyEnd ? 'bg-[#131314] border-[#333538]/50' : 'bg-[#131314]/60 border-[#333538]/30'}`}>
                         <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2 text-xs md:text-sm text-gray-300">
                           <span className="shrink-0 text-gray-500 font-medium">⏳ 예약 :</span>
-                          <span className="text-gray-200 font-mono tracking-tight break-keep leading-relaxed">{applyStartStr} ~ {applyEndStr}</span>
+                          <span className="text-gray-200 font-sans tracking-tight break-keep leading-relaxed">{applyStartStr} ~ {applyEndStr}</span>
                         </div>
                         <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2 text-xs md:text-sm text-gray-300">
                           <span className="shrink-0 text-blue-400/80 font-medium">🎬 사용 :</span>
-                          <span className="text-blue-400 font-mono tracking-tight font-semibold break-keep leading-relaxed">{usageStartStr} ~ {usageEndStr}</span>
+                          <span className="text-blue-400 font-sans tracking-tight font-semibold break-keep leading-relaxed">{usageStartStr} ~ {usageEndStr}</span>
                         </div>
                       </div>
 
@@ -726,6 +740,7 @@ export default function StudioReservation() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
             
+            {/* 예약 신청 폼 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col relative">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-6 flex items-center gap-2">
                 <span className="text-lg">📝</span> 스튜디오 예약 신청
@@ -760,7 +775,7 @@ export default function StudioReservation() {
                 </div>
 
                 <div>
-                  {/* 🔥 기존 예약이 있을 경우 select 태그를 비활성화하여 호실 변경을 차단 */}
+                  {/* 🔥 중복 신청 예방 잠금 기믹 고도화 (기존 예약 감지 시 완전 비활성화) */}
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">신청 호실 {existingReservation ? '(변경 불가)' : ''}</label>
                   <select 
                     value={selectedRoom}
@@ -862,13 +877,15 @@ export default function StudioReservation() {
                   </div>
                 </div>
 
+                {/* 🔥 카메라 기종 필수 작성(required 지정) 처리 반영 */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1.5">카메라 기종 (선택사항)</label>
+                  <label className="block text-xs font-medium text-gray-400 mb-1.5">카메라 기종 <span className="text-red-400 font-bold">(필수 작성)</span></label>
                   <input 
                     type="text"
+                    required
                     value={cameraModel}
                     onChange={(e) => setCameraModel(e.target.value)}
-                    placeholder="예: Canon EOS R5, Sony A7R5"
+                    placeholder="사용할 카메라 기종을 명확히 입력하세요"
                     className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-[#55585B] transition placeholder:text-gray-600"
                   />
                 </div>
@@ -930,7 +947,6 @@ export default function StudioReservation() {
               ) : (
                 <div className="grid grid-cols-2 gap-3 mt-4 flex-1 overflow-y-auto pr-1 custom-scrollbar">
                   {availableRooms.map(room => {
-                    // 본인의 예약이 아닌 타인의 예약으로 마감되었는지 체크
                     const isBooked = bookedReservations.some(b => (b.studio_room || '') === room && (!existingReservation || b.id !== existingReservation.id));
                     const isSelected = selectedRoom === room;
                     
@@ -953,6 +969,7 @@ export default function StudioReservation() {
                       badgeText = "예약불가";
                     }
 
+                    // 🔥 기예약 감지 혹은 마감 상황일 시 외곽선 강조 이펙트 오버라이드
                     if (isSelected && restrictionReason === '') {
                       boxClass = boxClass.replace(/border-[a-z]+-500\/20/, 'border-blue-500 ring-2 ring-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.15)]');
                     }
@@ -961,7 +978,7 @@ export default function StudioReservation() {
                       <button
                         key={room}
                         type="button"
-                        // 🔥 2. 기존 예약이 있거나 마감된 방은 클릭(호실 변경) 완벽 차단
+                        // 🔥 1회 신청제한 기믹 적용: 기존 예약이 감지되면 현황판 버튼 전면 동결처리
                         disabled={restrictionReason !== '' || !!existingReservation || isBooked}
                         onClick={() => setSelectedRoom(room)}
                         className={`pt-5 px-4 pb-5 rounded-xl border flex flex-col justify-center items-center text-center transition outline-none ${boxClass}`}
@@ -980,6 +997,7 @@ export default function StudioReservation() {
             </section>
           </div>
 
+          {/* 나의 예약 내역 섹션 */}
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
@@ -998,7 +1016,7 @@ export default function StudioReservation() {
               )}
             </div>
 
-            {/* 🔥 3. 하단 전체 내역 확인 버튼 (밑줄 텍스트 형태) */}
+            {/* 🔥 패널티 내역 확인 컴포넌트와 동일한 구조의 하단 밑줄 텍스트형 전체보기 트리거 */}
             {myReservations.length > 5 && (
               <div className="mt-4 pt-3 flex justify-end">
                 <button 
