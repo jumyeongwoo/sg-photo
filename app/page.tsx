@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트 (공지사항 페이지와 동일)
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -308,32 +308,25 @@ export default function Dashboard() {
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
-  // 🔥 URL 및 연관 게시글 렌더링 엔진 (공지사항 페이지와 완전 동일하게 적용)
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
     const parts = content.split(regex);
-    
     return parts.map((part, index) => {
       if (!part) return null;
       if (part.startsWith('{') && part.endsWith('}')) {
         const url = part.slice(1, -1);
-        return <img key={index} src={url} alt="공지 이미지" className="my-2 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
-      } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
+        return <img key={index} src={url} alt="공지 이미지" className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
+      }
+      if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
-        return <LinkedNoticeCard key={index} id={id} onLinkClick={fetchNoticeById} isRecent={isRecent} />;
+        return (
+          <button key={index} onClick={() => fetchNoticeById(id)} className="text-blue-400 hover:text-blue-300 font-bold underline underline-offset-4 transition inline-block mx-1">
+            [연관 게시글 바로가기]
+          </button>
+        );
       }
-      
-      let text = part;
-      if (index > 0 && (parts[index - 1].startsWith('{') || parts[index - 1].startsWith('[게시글:'))) {
-        text = text.replace(/^[ \t]*\r?\n/, '');
-      }
-      if (index < parts.length - 1 && (parts[index + 1].startsWith('{') || parts[index + 1].startsWith('[게시글:'))) {
-        text = text.replace(/\r?\n[ \t]*$/, '');
-      }
-      
-      if (!text) return null;
-      return <span key={index}>{text}</span>;
+      return <span key={index}>{part}</span>;
     });
   };
 
@@ -434,7 +427,6 @@ export default function Dashboard() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
       `}}/>
 
-      {/* 커스텀 모달창 (확인 및 경고) */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
@@ -467,7 +459,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 팝업 모달들 */}
       {selectedNotice && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => { setSelectedNotice(null); setNoticeHistory([]); }}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -499,7 +490,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 예약 상세 정보 팝업 모달 */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -568,6 +558,28 @@ export default function Dashboard() {
         );
       })()}
 
+      {showPenaltyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
+              {penaltiesList.length === 0 ? (
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+              ) : (
+                penaltiesList.map((penalty) => (
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -584,7 +596,7 @@ export default function Dashboard() {
           </nav>
         </div>
         
-        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4 flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
             <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
@@ -634,6 +646,9 @@ export default function Dashboard() {
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
                 <span className="text-lg">📢</span> 최근 공지사항
               </h3>
+              <Link href="/notices" className="text-xs font-medium text-blue-400 hover:text-blue-300 transition underline underline-offset-4 shrink-0">
+                전체 보기
+              </Link>
             </div>
             <div className="space-y-2">
                {notices.length === 0 ? (
@@ -649,7 +664,10 @@ export default function Dashboard() {
                         ) : (
                           <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
                         )}
-                        <span className="text-sm font-medium text-gray-200 group-hover:underline truncate">{notice.title}</span>
+                        <span className="text-sm font-medium text-gray-200 group-hover:underline truncate flex items-center gap-2">
+                          <span className="truncate">{notice.title}</span>
+                          {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
+                        </span>
                      </div>
                      <span className="text-xs text-gray-500 shrink-0 hidden sm:block">
                        {new Date(notice.created_at).toLocaleDateString('ko-KR')}
