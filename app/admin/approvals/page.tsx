@@ -48,7 +48,7 @@ export default function AdminApprovals() {
     onConfirm?: () => void 
   }>({ show: false, message: '', type: 'alert' });
 
-  // 🔥 패널티 부여 모달 상태
+  // 패널티 부여 모달 상태
   const [penaltyModal, setPenaltyModal] = useState({
     show: false,
     targets: [] as { name: string, studentId: string, role: string }[],
@@ -57,7 +57,7 @@ export default function AdminApprovals() {
     isLoading: false
   });
 
-  // 🔥 패널티 부여 결과 모달 상태
+  // 패널티 부여 결과 모달 상태
   const [penaltyResultModal, setPenaltyResultModal] = useState({
     show: false,
     results: [] as { name: string, studentId: string, added: number, total: number }[]
@@ -242,23 +242,19 @@ export default function AdminApprovals() {
     });
   };
 
-  // 🔥 패널티 대상 추출 로직 (외부인원 제외)
+  // 패널티 대상 추출 로직
   const openPenaltyModal = (item: any) => {
     const targets: { name: string, studentId: string, role: string }[] = [];
     
-    // 신청자 추가
     targets.push({ name: item.user_name, studentId: item.student_id, role: '신청자' });
 
-    // 조원 파싱 (포맷 예시: "홍길동(20231111), 김철수(외부인원)")
     if (item.team_members) {
-      // 쉼표나 띄어쓰기 기준 대략적 분리 후 괄호 추출
       const members = item.team_members.split(/[,/]/);
       members.forEach((m: string) => {
         const match = m.match(/(.+?)\s*\((.+?)\)/);
         if (match) {
           const name = match[1].trim();
           const id = match[2].trim();
-          // 외부인원 제외 및 중복(신청자가 조원에 또 적은 경우) 방지
           if (!id.includes('외부') && !targets.some(t => t.studentId === id)) {
             targets.push({ name, studentId: id, role: '조원' });
           }
@@ -275,7 +271,7 @@ export default function AdminApprovals() {
     });
   };
 
-  // 🔥 패널티 DB 부여 실행
+  // 패널티 DB 부여 실행
   const executePenalty = async () => {
     if (!penaltyModal.reason.trim()) {
       alert("패널티 사유를 입력해주세요.");
@@ -286,7 +282,6 @@ export default function AdminApprovals() {
     const results = [];
 
     for (const target of penaltyModal.targets) {
-      // 1. 현재 패널티 점수 조회 (users 테이블 기준, penalty_points가 있다고 가정)
       const { data: user, error: fetchError } = await supabase
         .from('users')
         .select('penalty_points')
@@ -300,7 +295,6 @@ export default function AdminApprovals() {
 
       const newPoints = currentPoints + Number(penaltyModal.points);
 
-      // 2. 패널티 점수 갱신
       const { error: updateError } = await supabase
         .from('users')
         .update({ penalty_points: newPoints })
@@ -380,7 +374,7 @@ export default function AdminApprovals() {
         </div>
       )}
 
-      {/* 🔥 1. 패널티 부여 입력 모달 */}
+      {/* 패널티 부여 입력 모달 */}
       {penaltyModal.show && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
@@ -452,7 +446,7 @@ export default function AdminApprovals() {
         </div>
       )}
 
-      {/* 🔥 2. 패널티 부여 완료 결과 모달 */}
+      {/* 패널티 부여 완료 결과 모달 */}
       {penaltyResultModal.show && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col text-center">
@@ -580,9 +574,6 @@ export default function AdminApprovals() {
                           <div className="flex flex-col gap-1.5 pr-4">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-extrabold text-neutral-200 text-sm">{group.schedule_name}</span>
-                              <span className="text-[10px] font-bold bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded border border-amber-500/20 whitespace-nowrap">
-                                {group.reservations.length}건 대기
-                              </span>
                               <span className={`text-[10px] font-bold px-2 py-0.5 rounded border whitespace-nowrap ${bookingStatusColor}`}>
                                 {bookingStatusText}
                               </span>
@@ -591,16 +582,22 @@ export default function AdminApprovals() {
                               사용일시: {formatDateTimeClean(group.usage_start_time)} ~ {formatDateTimeClean(group.usage_end_time)}
                             </span>
                           </div>
-                          <div className="text-neutral-500 bg-neutral-950 p-2 rounded-full border border-neutral-800">
-                            {isExpanded ? (
-                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
-                              </svg>
-                            ) : (
-                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                              </svg>
-                            )}
+                          {/* 🔥 'N건 대기' 뱃지를 화살표 아이콘 좌측으로 이동 */}
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-[11px] font-bold bg-amber-500/10 text-amber-500 px-2.5 py-1 rounded-md border border-amber-500/20 whitespace-nowrap shadow-sm">
+                              {group.reservations.length}건 대기
+                            </span>
+                            <div className="text-neutral-500 bg-neutral-950 p-2 rounded-full border border-neutral-800 flex items-center justify-center">
+                              {isExpanded ? (
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                                </svg>
+                              ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                </svg>
+                              )}
+                            </div>
                           </div>
                         </button>
 
@@ -610,9 +607,9 @@ export default function AdminApprovals() {
                             {group.reservations.map((item: any, idx: number) => (
                               <div key={item.id} className="p-4 bg-neutral-900/30 border border-neutral-800 rounded-lg flex flex-col gap-3 relative">
                                 
-                                {/* 🔥 선착순 순위 & 패널티 버튼 구역 */}
-                                <div className="absolute top-4 right-4 flex flex-col items-end gap-2">
-                                  <span className="px-2.5 py-1 text-[10px] font-bold rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm">
+                                {/* 🔥 선착순 뱃지와 패널티 버튼을 나란히 배치 */}
+                                <div className="absolute top-4 right-4 flex items-center gap-2">
+                                  <span className="px-2.5 py-1.5 text-[10px] font-bold rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm">
                                     선착순 {idx + 1}위
                                   </span>
                                   <button 
@@ -620,7 +617,7 @@ export default function AdminApprovals() {
                                       e.stopPropagation();
                                       openPenaltyModal(item);
                                     }}
-                                    className="w-7 h-7 flex items-center justify-center bg-red-500/10 text-red-500 border border-red-500/20 rounded-md hover:bg-red-500/20 transition shadow-sm"
+                                    className="w-7 h-7 flex items-center justify-center bg-red-500/10 text-red-500 border border-red-500/20 rounded-md hover:bg-red-500/20 transition shadow-sm text-sm"
                                     title="조원 전체 패널티 부여"
                                   >
                                     🚨
