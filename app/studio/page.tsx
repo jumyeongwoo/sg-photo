@@ -192,7 +192,7 @@ export default function StudioReservation() {
     }
   };
 
-  // 🔥 student_id 와 team_members 도 가져와서 중복 예약 여부를 판별
+  // 🔥 학생의 중복 예약 여부 판별을 위해 예약 정보 전체(team_members 포함) 조회
   const fetchBookedSlots = async (scheduleId: number) => {
     if (!scheduleId) return;
     try {
@@ -469,10 +469,10 @@ export default function StudioReservation() {
     return availableRooms.every(room => bookedReservations.some(b => b.studio_room === room));
   }, [availableRooms, bookedReservations]);
 
-  // 🔥 폼 제어 및 버튼 텍스트 로직 고도화
+  // 🔥 폼 입력 잠금 및 버튼 제어 로직 고도화
   let isFormLocked = false;
   let isSubmitDisabled = false;
-  let buttonText = "예약 신청하기";
+  let buttonText = "예약 대기중";
   let restrictionReason = "";
   let restrictionIcon = "🚫";
 
@@ -502,9 +502,10 @@ export default function StudioReservation() {
       buttonText = "예약 마감됨";
     } else if (hasPenalty) {
       restrictionReason = `패널티로 인해 ${new Date(userInfo.penaltyEndDate!).toLocaleDateString()}까지 예약이 제한됩니다.`;
+      restrictionIcon = "🚨";
       isFormLocked = true;
       isSubmitDisabled = true;
-      buttonText = "예약 제한됨";
+      buttonText = "예약 불가 (패널티)";
     } else if (isAllBooked && !existingReservation) {
       restrictionReason = "모든 호실이 예약 마감되었습니다.";
       restrictionIcon = "🛑";
@@ -512,7 +513,6 @@ export default function StudioReservation() {
       isSubmitDisabled = true;
       buttonText = "모든 호실 마감됨";
     } else {
-      // 폼을 열 수 있는 상태
       if (existingReservation) {
         if (!isOwnerOfExisting) {
           isFormLocked = true;
@@ -528,9 +528,8 @@ export default function StudioReservation() {
           buttonText = "예약 수정하기 (1회 한정)";
         }
       } else {
-        // 기존 예약 없음
         if (currentTime < applyStart) {
-          // 예약 오픈 전: 폼 작성은 가능하되 버튼은 비활성화
+          // 예약 예정: 입력칸은 열리지만 제출은 차단
           isFormLocked = false;
           isSubmitDisabled = true;
           const diff = Math.floor((applyStart - currentTime) / 1000);
@@ -548,7 +547,6 @@ export default function StudioReservation() {
   } else {
     isFormLocked = true;
     isSubmitDisabled = true;
-    buttonText = "예약 대기중";
   }
 
   const hasRecentPenalty = penaltiesList.some(p => {
@@ -702,7 +700,7 @@ export default function StudioReservation() {
         </div>
       )}
 
-      {/* 예약 내역 클릭 시 상세 정보 팝업 모달 (가로 크기 max-w-3xl 로 대폭 확장) */}
+      {/* 예약 내역 클릭 시 상세 정보 팝업 모달 (가로 크기 max-w-3xl) */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -843,7 +841,7 @@ export default function StudioReservation() {
           </nav>
         </div>
         
-        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4">
+        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4 flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
             <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
@@ -981,7 +979,7 @@ export default function StudioReservation() {
               <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-6 flex items-center gap-2">
                 <span className="text-lg">📝</span> 스튜디오 예약 신청
               </h3>
-              
+
               {!selectedSchedule && !restrictionReason && (
                 <div className="absolute inset-0 z-10 bg-[#1E1F22]/80 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center">
                   <p className="text-sm font-medium text-gray-400 break-keep leading-relaxed">
@@ -1048,7 +1046,6 @@ export default function StudioReservation() {
                       {searchResults.map(user => {
                         const isSuspended = user.penalty_end_date && new Date(user.penalty_end_date) > now;
                         
-                        // 🔥 검색된 학생이 이미 이 스케줄에 대표자이거나 조원인지 판별
                         const isAlreadyBooked = bookedReservations.some(b => {
                           if (b.student_id === user.student_id) return true;
                           if (b.team_members && b.team_members.includes(user.student_id)) return true;
