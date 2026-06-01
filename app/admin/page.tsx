@@ -482,12 +482,12 @@ export default function AdminDashboard() {
                         {/* 패널티 인원이 포함된 경우 뱃지 노출 */}
                         {res.hasPenalty && (
                           <span className="text-[11px] font-bold px-2 py-0.5 bg-red-500/10 text-red-500 rounded border border-red-500/20">
-                            패널티 후순위
+                            🚨
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] text-neutral-500 font-mono">
-                        신청: {formatDateTimeWithSeconds(res.created_at)}
+                      <span className="text-[11px] text-neutral-500 font-medium">
+                        {formatDateTimeWithSeconds(res.created_at)}
                       </span>
                     </div>
 
