@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 날짜 포맷팅 헬퍼
+// 날짜 포맷팅 헬퍼 (분까지만)
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -14,6 +14,19 @@ const formatDateTimeClean = (dateStr: string) => {
   const H = String(d.getHours()).padStart(2, '0');
   const m = String(d.getMinutes()).padStart(2, '0');
   return `${Y}/${M}/${D} ${H}:${m}`;
+};
+
+// 🔥 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시)
+const formatDateTimeWithSeconds = (dateStr: string) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  const Y = d.getFullYear();
+  const M = String(d.getMonth() + 1).padStart(2, '0');
+  const D = String(d.getDate()).padStart(2, '0');
+  const H = String(d.getHours()).padStart(2, '0');
+  const m = String(d.getMinutes()).padStart(2, '0');
+  const s = String(d.getSeconds()).padStart(2, '0');
+  return `${Y}/${M}/${D} ${H}:${m}:${s}`;
 };
 
 export default function AdminDashboard() {
@@ -171,7 +184,6 @@ export default function AdminDashboard() {
 
       setScheduleBreakdown({ waiting, booking, upcoming, using });
       
-      // 스튜디오 예약 승인 대기 리스트
       const { data: srData } = await supabase
         .from('studio_reservations')
         .select('id, student_id, created_at, schedule_id')
@@ -200,7 +212,6 @@ export default function AdminDashboard() {
       }
       setPendingStudioList(groupedStudioPending);
       
-      // 외부 반출 승인 대기 리스트
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -224,7 +235,6 @@ export default function AdminDashboard() {
       } catch (e) {}
       setPendingRentalList(erData);
 
-      // 패널티 대상 리스트
       const nowISO = new Date().toISOString();
       const { data: uData } = await supabase
         .from('users')
@@ -240,7 +250,6 @@ export default function AdminDashboard() {
         suspendedUsers: (uData || []).length
       });
 
-      // 오늘의 스튜디오
       const today = new Date();
       const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
       const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
@@ -287,17 +296,107 @@ export default function AdminDashboard() {
     }
   };
 
+  // 🔥 승인된 스케줄 명단 조회 로직 (패널티 검출 및 조원 파싱 추가)
   const openScheduleDetail = async (schedule: any) => {
     setSelectedSchedule(schedule);
     setIsResLoading(true);
     
-    const { data } = await supabase.from('studio_reservations')
-      .select('*')
-      .eq('schedule_id', schedule.id)
-      .eq('status', '승인됨')
-      .order('created_at', { ascending: true });
-      
-    setScheduleReservations(data || []);
+    try {
+      const { data } = await supabase.from('studio_reservations')
+        .select('*')
+        .eq('schedule_id', schedule.id)
+        .eq('status', '승인됨')
+        .order('created_at', { ascending: true }); // 기본적으로 신청순 정렬
+
+      if (!data || data.length === 0) {
+        setScheduleReservations([]);
+        setIsResLoading(false);
+        return;
+      }
+
+      // 예약에 포함된 모든 학번 추출 (대표자 + 내부 조원)
+      const allStudentIds = new Set<string>();
+      data.forEach(res => {
+        if (res.student_id) allStudentIds.add(res.student_id);
+        if (res.team_members) {
+          const members = res.team_members.split(/[,/]/);
+          members.forEach((m: string) => {
+            const match = m.match(/(.+?)\s*\((.+?)\)/);
+            if (match) {
+              const id = match[2].trim();
+              if (!id.includes('외부')) allStudentIds.add(id); // 외부인원 제외
+            }
+          });
+        }
+      });
+
+      // 추출한 학번들의 패널티 상태 및 이름 조회
+      const { data: usersData } = await supabase.from('users')
+        .select('student_id, name, penalty_end_date')
+        .in('student_id', Array.from(allStudentIds));
+
+      const nowISO = new Date().toISOString();
+
+      const processedReservations = data.map(res => {
+        let hasPenalty = false;
+
+        // 대표자 확인
+        const repUser = usersData?.find(u => u.student_id === res.student_id);
+        if (repUser && repUser.penalty_end_date && repUser.penalty_end_date > nowISO) {
+          hasPenalty = true;
+        }
+        const repName = repUser ? repUser.name : '알 수 없음';
+        const repString = `${repName}(${res.student_id})`;
+
+        // 조원 확인 및 파싱
+        let teamString = '';
+        if (res.team_members) {
+          const members = res.team_members.split(/[,/]/);
+          const parsedMembers = members.map((m: string) => {
+            const match = m.match(/(.+?)\s*\((.+?)\)/);
+            if (match) {
+              const name = match[1].trim();
+              const id = match[2].trim();
+              if (id.includes('외부')) {
+                return m.trim(); // 외부 인원은 원래 문자열 유지
+              } else {
+                const tUser = usersData?.find(u => u.student_id === id);
+                if (tUser && tUser.penalty_end_date && tUser.penalty_end_date > nowISO) {
+                  hasPenalty = true;
+                }
+                const tName = tUser ? tUser.name : name;
+                return `${tName}(${id})`;
+              }
+            }
+            return m.trim();
+          });
+          teamString = parsedMembers.join(', ');
+        }
+
+        const allMembersString = teamString ? `${repString}, ${teamString}` : repString;
+
+        return {
+          ...res,
+          hasPenalty,
+          allMembersString,
+          roomName: res.studio_room || schedule.studio_room || '스튜디오'
+        };
+      });
+
+      // 🔥 정렬: 일반 신청자 먼저 -> 패널티 인원은 밑으로 강등
+      processedReservations.sort((a, b) => {
+        if (a.hasPenalty === b.hasPenalty) {
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        }
+        return a.hasPenalty ? 1 : -1;
+      });
+
+      setScheduleReservations(processedReservations);
+    } catch (err) {
+      console.error(err);
+      setScheduleReservations([]);
+    }
+    
     setIsResLoading(false);
   };
 
@@ -306,7 +405,6 @@ export default function AdminDashboard() {
     window.location.href = '/';
   };
 
-  // 🔥 학생 화면과 완벽하게 동일한 뱃지 색상 체계로 동기화 완료
   const getRoleBadge = (role: string) => {
     switch (role) {
       case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -360,9 +458,10 @@ export default function AdminDashboard() {
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[85vh] flex flex-col text-left" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSelectedSchedule(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800">✕</button>
             
-            <h3 className="text-lg md:text-xl font-bold text-neutral-100 flex flex-col gap-1 border-b border-neutral-800 pb-4 mb-4 pr-8">
-              <span className="flex items-center gap-2"><span className="text-2xl">📋</span> 승인된 예약 명단 (선착순 순위)</span>
-              <span className="text-sm text-amber-500 font-medium mt-1">{selectedSchedule.schedule_name}</span>
+            {/* 🔥 제목부: 주황색 박스 + 스케줄명 */}
+            <h3 className="text-lg md:text-xl font-bold text-neutral-100 flex items-center gap-3 border-b border-neutral-800 pb-4 mb-4 pr-8">
+              <span className="bg-amber-500 text-white px-2.5 py-1 rounded-md text-sm font-extrabold shadow-sm">예약 명단</span>
+              <span className="text-neutral-200">{selectedSchedule.schedule_name}</span>
             </h3>
 
             <div className="overflow-y-auto custom-scrollbar pr-2 flex-1 space-y-3">
@@ -371,19 +470,46 @@ export default function AdminDashboard() {
               ) : scheduleReservations.length === 0 ? (
                 <div className="py-12 text-center text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">현재 승인 완료된 배정 내역이 없습니다.</div>
               ) : (
-                scheduleReservations.map((res, idx) => (
-                  <div key={res.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-2">
+                scheduleReservations.map((res) => (
+                  <div key={res.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-3">
+                    
+                    {/* 상단: 호실명, 패널티 경고, 신청시각 */}
                     <div className="flex justify-between items-center border-b border-neutral-800/50 pb-2 mb-1">
-                      <span className="text-xs font-bold px-2 py-1 bg-amber-500/10 text-amber-500 rounded-md border border-amber-500/20">
-                        선착순 {idx + 1}위
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold px-2.5 py-1 bg-amber-500/10 text-amber-500 rounded-md border border-amber-500/20 shadow-sm">
+                          {res.roomName}
+                        </span>
+                        {/* 패널티 인원이 포함된 경우 뱃지 노출 */}
+                        {res.hasPenalty && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 bg-red-500/10 text-red-500 rounded border border-red-500/20">
+                            패널티 후순위
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-neutral-500 font-mono">
+                        신청: {formatDateTimeWithSeconds(res.created_at)}
                       </span>
-                      <span className="text-xs text-neutral-500">신청시각: {formatDateTimeClean(res.created_at)}</span>
                     </div>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-1">
-                      <span className="text-sm font-extrabold text-neutral-200 min-w-[60px]">{res.studio_room}</span>
-                      <span className="text-sm text-neutral-300 flex-1 break-keep">{res.team_members}</span>
+
+                    {/* 하단: 신청 상세 정보 포맷팅 */}
+                    <div className="flex flex-col gap-1.5 text-xs text-neutral-300">
+                      <div className="flex items-start gap-2">
+                        <span className="font-semibold text-neutral-500 shrink-0 w-24">신청 인원:</span>
+                        <span className="break-keep leading-relaxed font-medium">{res.allMembersString}</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-semibold text-neutral-500 shrink-0 w-24">카메라 기종:</span>
+                        <span className="break-keep">{res.camera || '없음'}</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-semibold text-neutral-500 shrink-0 w-24">추가 대여 기자재:</span>
+                        <span className="break-keep">{res.extra_equipment_codes || '없음'}</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-semibold text-neutral-500 shrink-0 w-24">메모:</span>
+                        <span className="break-keep">{res.memo || res.purpose || '없음'}</span>
+                      </div>
                     </div>
-                    <p className="text-xs text-neutral-500 line-clamp-1 mt-1 font-mono">{res.camera} / {res.extra_equipment_codes}</p>
                   </div>
                 ))
               )}
@@ -403,6 +529,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* 왼쪽 사이드바 */}
       <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -437,7 +564,6 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            {/* 🔥 학생 화면 이동 버튼: 튀지 않는 투명 블루 톤으로 동기화 */}
             <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
               <span>🎓</span><span>학생</span>
             </Link>
