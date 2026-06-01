@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 날짜 포맷팅 헬퍼
+// 날짜 포맷팅 헬퍼 (분까지만)
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -16,13 +16,29 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
+// 🔥 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시 - 선착순 판별용)
+const formatDateTimeWithSeconds = (dateStr: string) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  const Y = d.getFullYear();
+  const M = String(d.getMonth() + 1).padStart(2, '0');
+  const D = String(d.getDate()).padStart(2, '0');
+  const H = String(d.getHours()).padStart(2, '0');
+  const m = String(d.getMinutes()).padStart(2, '0');
+  const s = String(d.getSeconds()).padStart(2, '0');
+  return `${Y}/${M}/${D} ${H}:${m}:${s}`;
+};
+
 export default function AdminApprovals() {
   const [session, setSession] = useState<any>(null);
   const [userInfo, setUserInfo] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   
-  const [pendingStudioList, setPendingStudioList] = useState<any[]>([]);
+  const [pendingStudioGroups, setPendingStudioGroups] = useState<any[]>([]);
   const [pendingRentalList, setPendingRentalList] = useState<any[]>([]);
+
+  // 아코디언(폴딩) 상태 관리를 위한 배열 (열려있는 스케줄 ID 저장)
+  const [expandedStudioGroups, setExpandedStudioGroups] = useState<number[]>([]);
 
   const [customAlert, setCustomAlert] = useState<{ 
     show: boolean, 
@@ -99,27 +115,58 @@ export default function AdminApprovals() {
 
   const fetchPendingLists = async () => {
     try {
-      // 1. 에러를 유발하는 Supabase Join을 피하기 위해 전체 스케줄을 먼저 안전하게 가져옴
+      // 1. 전체 스케줄을 먼저 안전하게 가져옴
       const { data: allSchedules } = await supabase.from('studio_schedules').select('*');
 
-      // 2. 스튜디오 예약 승인 대기 리스트 가져오기
+      // 🔥 2. 스튜디오 예약 승인 대기 리스트 가져오기 및 이름/학번 조인, 그룹핑 처리
       const { data: srData } = await supabase
         .from('studio_reservations')
         .select('*')
         .eq('status', '대기중')
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true }); // 생성일 기준 오름차순 (선착순 유지)
       
-      // 수동 데이터 매핑(Mapping) 진행
-      const mappedSr = (srData || []).map(item => {
-        const matchSched = (allSchedules || []).find(s => s.id === item.schedule_id);
-        return {
-          ...item,
-          schedule_name: matchSched?.schedule_name || '알 수 없는 스케줄',
-          usage_start: matchSched?.usage_start_time,
-          usage_end: matchSched?.usage_end_time,
-        };
-      });
-      setPendingStudioList(mappedSr);
+      let groupedStudio: any[] = [];
+      
+      if (srData && srData.length > 0 && allSchedules) {
+        // 예약자들의 이름 정보 가져오기
+        const studentIds = [...new Set(srData.map(r => r.student_id))];
+        const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
+
+        const groupMap = srData.reduce((acc: any, cur: any) => {
+          if (!acc[cur.schedule_id]) {
+            const matchSched = allSchedules.find(s => s.id === cur.schedule_id);
+            if (!matchSched) return acc; // 스케줄 없으면 무시 (고아 데이터 방지)
+            
+            acc[cur.schedule_id] = {
+              schedule_id: cur.schedule_id,
+              schedule_name: matchSched.schedule_name,
+              usage_start_time: matchSched.usage_start_time,
+              usage_end_time: matchSched.usage_end_time,
+              studio_room: matchSched.studio_room || '스튜디오',
+              reservations: []
+            };
+          }
+
+          const matchUser = usersData?.find(u => u.student_id === cur.student_id);
+          acc[cur.schedule_id].reservations.push({
+            ...cur,
+            user_name: matchUser?.name || '알 수 없음'
+          });
+
+          return acc;
+        }, {});
+
+        groupedStudio = Object.values(groupMap);
+        // 🔥 스케줄 정렬: 사용 시작 시간이 가장 빠른 순서대로(오름차순) 정렬
+        groupedStudio.sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
+      }
+      
+      setPendingStudioGroups(groupedStudio);
+
+      // 첫 렌더링 시 첫 번째 스케줄 박스는 자동으로 열려있게 설정 (선택사항)
+      if (groupedStudio.length > 0 && expandedStudioGroups.length === 0) {
+        setExpandedStudioGroups([groupedStudio[0].schedule_id]);
+      }
       
       // 3. 외부 반출 승인 대기 리스트
       let erData: any[] = [];
@@ -131,11 +178,11 @@ export default function AdminApprovals() {
           .order('created_at', { ascending: true });
         
         if (resRental && resRental.length > 0) {
-          const studentIds = [...new Set(resRental.map(r => r.student_id))];
-          const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
+          const rentalStudentIds = [...new Set(resRental.map(r => r.student_id))];
+          const { data: rentalUsersData } = await supabase.from('users').select('name, student_id').in('student_id', rentalStudentIds);
           
           erData = resRental.map(rental => {
-            const matchUser = usersData?.find(u => u.student_id === rental.student_id);
+            const matchUser = rentalUsersData?.find(u => u.student_id === rental.student_id);
             return {
               ...rental,
               user_name: matchUser?.name || '알 수 없음'
@@ -148,6 +195,13 @@ export default function AdminApprovals() {
     } catch (error) {
       console.error('대기 목록 데이터 로드 오류:', error);
     }
+  };
+
+  // 아코디언 토글 핸들러
+  const toggleStudioGroup = (id: number) => {
+    setExpandedStudioGroups(prev => 
+      prev.includes(id) ? prev.filter(groupId => groupId !== id) : [...prev, id]
+    );
   };
 
   // 승인/거절 처리 핸들러
@@ -166,7 +220,7 @@ export default function AdminApprovals() {
           setCustomAlert({ show: true, message: '상태 업데이트 중 오류가 발생했습니다.', type: 'alert' });
         } else {
           setCustomAlert({ show: true, message: `성공적으로 ${newStatus} 처리되었습니다.`, type: 'alert' });
-          fetchPendingLists(); // 새로고침
+          fetchPendingLists(); // 성공 시 새로고침
         }
       }
     });
@@ -188,7 +242,9 @@ export default function AdminApprovals() {
   if (isAuthLoading) return <div className="min-h-screen bg-neutral-950"></div>;
   if (!session || !userInfo) return <div className="min-h-screen bg-neutral-950"></div>;
 
-  const totalPendingCount = pendingStudioList.length + pendingRentalList.length;
+  // 전체 스튜디오 대기 건수 계산 (모든 그룹의 예약 수 합산)
+  const totalStudioPendingCount = pendingStudioGroups.reduce((acc, group) => acc + group.reservations.length, 0);
+  const totalPendingCount = totalStudioPendingCount + pendingRentalList.length;
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-200 flex flex-col md:flex-row font-sans">
@@ -267,7 +323,6 @@ export default function AdminApprovals() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            {/* 🔥 학생 화면 버튼: 차분한 블루 톤(배경 투명도 + 텍스트 색상)으로 변경 */}
             <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
               <span>🎓</span><span>학생</span>
             </Link>
@@ -289,58 +344,107 @@ export default function AdminApprovals() {
           {/* 2열 그리드 레이아웃 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 items-start">
             
-            {/* 좌측: 스튜디오 예약 승인 대기 */}
+            {/* 좌측: 스튜디오 예약 승인 대기 (그룹핑 적용) */}
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 md:p-6 flex flex-col shadow-sm">
               <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
                   <span className="text-lg">🎬</span> 스튜디오 예약 대기
                   <span className="text-xs font-bold bg-indigo-500/10 px-2 py-0.5 rounded-md text-indigo-400 border border-indigo-500/20 ml-2">
-                    총 {pendingStudioList.length}건
+                    총 {totalStudioPendingCount}건
                   </span>
                 </h3>
               </div>
 
               <div className="space-y-4">
-                {pendingStudioList.length === 0 ? (
+                {pendingStudioGroups.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">
                     <span className="text-4xl mb-3 opacity-30">✨</span>
                     <p>현재 스튜디오 승인 대기 건이 없습니다.</p>
                   </div>
                 ) : (
-                  pendingStudioList.map((item) => (
-                    <div key={item.id} className="p-5 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-3 shadow-sm hover:border-neutral-700 transition">
-                      <div className="flex justify-between items-start w-full gap-2">
-                        <div>
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">{item.studio_room}</span>
-                            <span className="font-extrabold text-neutral-200 text-sm break-keep leading-tight">{item.schedule_name}</span>
+                  pendingStudioGroups.map((group) => {
+                    const isExpanded = expandedStudioGroups.includes(group.schedule_id);
+
+                    return (
+                      <div key={group.schedule_id} className="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden shadow-sm transition hover:border-neutral-700">
+                        {/* 스케줄 그룹 헤더 (클릭 시 펼치기/접기) */}
+                        <button 
+                          onClick={() => toggleStudioGroup(group.schedule_id)}
+                          className="w-full p-4 flex items-center justify-between bg-neutral-900/40 hover:bg-neutral-900 border-b border-transparent transition text-left outline-none"
+                          style={{ borderBottomColor: isExpanded ? '#262626' : 'transparent' }}
+                        >
+                          <div className="flex flex-col gap-1.5 pr-4">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-extrabold text-neutral-200 text-sm">{group.schedule_name}</span>
+                              <span className="text-[10px] font-bold bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded border border-amber-500/20 whitespace-nowrap">
+                                {group.reservations.length}건 대기
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-neutral-500 font-mono">
+                              사용: {formatDateTimeClean(group.usage_start_time)} ~ {formatDateTimeClean(group.usage_end_time)}
+                            </span>
                           </div>
-                          <span className="text-xs text-neutral-500 block mb-1 font-mono">신청일시: {formatDateTimeClean(item.created_at)}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 bg-neutral-900/50 p-3 rounded-lg border border-neutral-800/50">
-                        <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">신청자:</span> <span className="text-neutral-300 font-medium break-all">{item.student_id}</span></span>
-                        <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">조원:</span> <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members || '없음'}</span></span>
-                        <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">장비:</span> <span className="text-neutral-400 break-keep">{item.camera} / {item.extra_equipment_codes || '추가없음'}</span></span>
-                      </div>
-
-                      <div className="flex gap-2 mt-2">
-                        <button 
-                          onClick={() => handleUpdateStatus('studio', item.id, '승인됨')}
-                          className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
-                        >
-                          승인
+                          <div className="text-neutral-500 bg-neutral-950 p-2 rounded-full border border-neutral-800">
+                            {isExpanded ? (
+                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                              </svg>
+                            ) : (
+                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                              </svg>
+                            )}
+                          </div>
                         </button>
-                        <button 
-                          onClick={() => handleUpdateStatus('studio', item.id, '거절됨')}
-                          className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition"
-                        >
-                          거절
-                        </button>
+
+                        {/* 스케줄별 내부 예약 신청 리스트 */}
+                        {isExpanded && (
+                          <div className="p-4 space-y-3 bg-neutral-950">
+                            {group.reservations.map((item: any, idx: number) => (
+                              <div key={item.id} className="p-4 bg-neutral-900/30 border border-neutral-800 rounded-lg flex flex-col gap-3 relative">
+                                {/* 선착순 순위 뱃지 (절대 위치) */}
+                                <div className="absolute top-4 right-4">
+                                  <span className="px-2.5 py-1 text-[10px] font-bold rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm">
+                                    선착순 {idx + 1}위
+                                  </span>
+                                </div>
+
+                                <div>
+                                  <span className="font-bold text-neutral-200 text-[15px] block mb-1 tracking-tight">
+                                    {item.user_name} ({item.student_id})
+                                  </span>
+                                  {/* 🔥 초 단위까지 표시되는 신청 일시 */}
+                                  <span className="text-[11px] text-neutral-500 font-mono">
+                                    신청: {formatDateTimeWithSeconds(item.created_at)}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 mt-1">
+                                  <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">조원:</span> <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members || '없음'}</span></span>
+                                  <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">장비:</span> <span className="text-neutral-400 break-keep">{item.camera} / {item.extra_equipment_codes || '추가없음'}</span></span>
+                                </div>
+
+                                <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
+                                  <button 
+                                    onClick={() => handleUpdateStatus('studio', item.id, '승인됨')}
+                                    className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition"
+                                  >
+                                    승인
+                                  </button>
+                                  <button 
+                                    onClick={() => handleUpdateStatus('studio', item.id, '거절됨')}
+                                    className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition"
+                                  >
+                                    거절
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </section>
@@ -371,7 +475,8 @@ export default function AdminApprovals() {
                             <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">반출</span>
                             <span className="font-extrabold text-neutral-200 text-sm break-keep leading-tight">{item.equipment_name || '기자재 이름 없음'}</span>
                           </div>
-                          <span className="text-xs text-neutral-500 block mb-1 font-mono">신청일시: {formatDateTimeClean(item.created_at)}</span>
+                          {/* 기자재 신청일시도 초 단위 헬퍼로 통일 적용 */}
+                          <span className="text-xs text-neutral-500 block mb-1 font-mono">신청일시: {formatDateTimeWithSeconds(item.created_at)}</span>
                         </div>
                       </div>
 
