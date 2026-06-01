@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
+// 깔끔한 일시 표시 포맷팅 헬퍼 함수
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -93,11 +94,11 @@ export default function StudioReservation() {
     return availableRooms.every(room => bookedReservations.some(b => b.studio_room === room));
   }, [availableRooms, bookedReservations]);
 
-  // 🔥 1. 스케줄 변경 시 초기화 및 데이터 페칭 (팝업 오류 완벽 차단)
+  // 스케줄 변경 시 초기화 및 데이터 페칭
   useEffect(() => {
     if (selectedSchedule?.id) {
       setBookedReservations([]); 
-      setSelectedRoom(''); // 초기화하여 잘못된 팝업 방지
+      setSelectedRoom('');
       fetchBookedSlots(selectedSchedule.id);
     } else {
       setBookedReservations([]);
@@ -105,7 +106,7 @@ export default function StudioReservation() {
     }
   }, [selectedSchedule]);
 
-  // 🔥 2. 가용한 방 목록(availableRooms) 세팅
+  // 가용한 방 목록 세팅
   useEffect(() => {
     if (selectedSchedule && selectedSchedule.studio_room) {
       const rooms = String(selectedSchedule.studio_room).split(',').map(r => r.trim()).filter(r => r.length > 0);
@@ -115,31 +116,24 @@ export default function StudioReservation() {
     }
   }, [selectedSchedule]);
 
-  // 🔥 3. 호실 자동 배정 및 실시간 중복 알림 (핵심 해결 로직)
+  // 호실 자동 배정 및 실시간 중복 알림
   useEffect(() => {
     if (!selectedSchedule || availableRooms.length === 0) return;
     
-    // 기존 내 예약이 있다면 무조건 내 예약 방으로 고정 (알림 무시)
     if (existingReservation) {
       setSelectedRoom(existingReservation.studio_room || '');
       return;
     }
     
-    // 모두 마감되었다면 알림 무시 (블러 처리가 대신 함)
-    if (isAllBooked) {
-       return;
-    }
+    if (isAllBooked) return;
 
     const isMyRoomBooked = bookedReservations.some(b => b.studio_room === selectedRoom);
     
-    // 방이 아예 선택되지 않았거나(스케줄 첫 로드), 선택했던 방이 방금 남에게 예약된 경우
     if (!selectedRoom || isMyRoomBooked) {
       const available = availableRooms.find(r => !bookedReservations.some(br => br.studio_room === r));
       
       if (available) {
         setSelectedRoom(available);
-        
-        // 초기 세팅(selectedRoom === '')이 아닐 때만 '방금 예약됨' 팝업 띄우기
         if (selectedRoom !== '') {
           setCustomAlert({
             show: true,
@@ -363,7 +357,33 @@ export default function StudioReservation() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 실시간 동기화 완벽 연결 (Real-time)
+  // 🔥 [신규] 스케줄 목록 전체 실시간 감지 (Real-time)
+  useEffect(() => {
+    if (!userInfo) return;
+    
+    const schedulesChannel = supabase.channel('realtime_studio_schedules')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, () => {
+        fetchSchedules(userInfo.grade, userInfo.className);
+      })
+      .subscribe();
+
+    return () => { 
+      supabase.removeChannel(schedulesChannel); 
+    };
+  }, [userInfo]);
+
+  // 🔥 [신규] 스케줄 데이터가 변경되면, 현재 선택된 스케줄 상태와 폼을 즉시 동기화
+  useEffect(() => {
+    setSelectedSchedule((prev: any) => {
+      if (!prev) return prev;
+      const updated = schedules.find(s => s.id === prev.id);
+      if (!updated) return null; // 만약 관리자가 스케줄을 삭제했다면 선택 해제
+      if (JSON.stringify(updated) !== JSON.stringify(prev)) return updated;
+      return prev;
+    });
+  }, [schedules]);
+
+  // 예약 호실 실시간 동기화
   useEffect(() => {
     if (!selectedSchedule?.id || !userInfo?.rawStudentId) return;
     
@@ -1102,7 +1122,6 @@ export default function StudioReservation() {
             </div>
           </section>
 
-          {/* 🔥 현황판을 가로로 길게 배치 */}
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col relative overflow-hidden">
             {!selectedSchedule && !restrictionReason && (
               <div className="absolute inset-0 z-20 bg-[#1E1F22]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
@@ -1185,10 +1204,8 @@ export default function StudioReservation() {
             )}
           </section>
 
-          {/* 🔥 폼과 나의 예약 내역을 2열 그리드로 나란히 배치 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
             
-            {/* 폼 영역 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col relative overflow-hidden">
               {!selectedSchedule && !restrictionReason && (
                 <div className="absolute inset-0 z-20 bg-[#1E1F22]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center"></div>
@@ -1402,7 +1419,6 @@ export default function StudioReservation() {
               </form>
             </section>
 
-            {/* 나의 예약 내역 영역 */}
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">

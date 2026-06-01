@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트
+// 🔥 연관 공지사항 렌더링용 전용 컴포넌트 (배너형)
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -38,7 +38,7 @@ const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkCli
         )}
         <div className="overflow-hidden">
           <div className="flex items-center gap-2">
-            {/* 밑줄 제거 적용 */}
+            {/* 밑줄 제거됨 */}
             <span className="text-xs md:text-sm font-medium text-gray-200 block truncate">{notice.title}</span>
             {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
           </div>
@@ -103,6 +103,11 @@ export default function Dashboard() {
     }
     return () => { document.body.style.overflow = ''; };
   }, [showPenaltyModal, customAlert.show, selectedNotice, selectedReservationDetail]);
+
+  const isRecent = (dateString: string) => {
+    const noticeDate = new Date(dateString).getTime();
+    return (now.getTime() - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
+  };
 
   const fetchMyPenalties = async (studentId: string) => {
     try {
@@ -295,34 +300,44 @@ export default function Dashboard() {
     const usageEnd = scheduleObj?.usage_end_time ? new Date(scheduleObj.usage_end_time).getTime() : 0;
     const isPast = usageEnd > 0 && now.getTime() > usageEnd;
     let statusText = rental.status || '대기중';
-    if (statusText === '대기중') statusText = '예약 신청';
+    if (statusText === '대기중') statusText = '예약 승인 대기';
     if (statusText === '승인됨') statusText = '예약 승인';
+    if (statusText === '거절됨') statusText = '예약 거절';
     if (isPast && (statusText === '예약 승인')) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
-    if (statusText === '예약 신청') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
+    if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
     if (statusText === '예약 승인') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
-    if (statusText === '거절됨') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
+    if (statusText === '예약 거절') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
+  // 🔥 게시글 렌더링 로직 (공지사항 페이지와 동일하게 LinkedNoticeCard 반환)
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
     const parts = content.split(regex);
+    
     return parts.map((part, index) => {
       if (!part) return null;
       if (part.startsWith('{') && part.endsWith('}')) {
         const url = part.slice(1, -1);
         return <img key={index} src={url} alt="공지 이미지" className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
-      }
-      if (part.startsWith('[게시글:') && part.endsWith(']')) {
+      } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
-        return (
-          <button key={index} onClick={() => fetchNoticeById(id)} className="text-blue-400 hover:text-blue-300 font-bold underline underline-offset-4 transition inline-block mx-1">
-            [연관 게시글 바로가기]
-          </button>
-        );
+        // 배너 형태의 컴포넌트로 렌더링
+        return <LinkedNoticeCard key={index} id={id} onLinkClick={fetchNoticeById} isRecent={isRecent} />;
       }
-      return <span key={index}>{part}</span>;
+      
+      let text = part;
+      // 불필요한 개행문자 정리
+      if (index > 0 && (parts[index - 1].startsWith('{') || parts[index - 1].startsWith('[게시글:'))) {
+        text = text.replace(/^[ \t]*\r?\n/, '');
+      }
+      if (index < parts.length - 1 && (parts[index + 1].startsWith('{') || parts[index + 1].startsWith('[게시글:'))) {
+        text = text.replace(/\r?\n[ \t]*$/, '');
+      }
+      
+      if (!text) return null;
+      return <span key={index}>{text}</span>;
     });
   };
 
@@ -363,11 +378,6 @@ export default function Dashboard() {
         </div>
       </button>
     );
-  };
-
-  const isRecent = (dateString: string) => {
-    const noticeDate = new Date(dateString).getTime();
-    return (now.getTime() - noticeDate) <= 3 * 24 * 60 * 60 * 1000;
   };
 
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
@@ -442,7 +452,7 @@ export default function Dashboard() {
               )}
               <button 
                 onClick={() => {
-                  if (customAlert.type === 'confirm' && customAlert.onConfirm) {
+                  if (customAlert.onConfirm) {
                     customAlert.onConfirm();
                   }
                   setCustomAlert({ ...customAlert, show: false });
@@ -477,7 +487,6 @@ export default function Dashboard() {
               <span>작성자: {selectedNotice.author || '관리자'}</span>
             </div>
             
-            {/* 🔥 다크 테마 커스텀 스크롤 적용 */}
             <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
               {renderParsedContent(selectedNotice.content)}
             </div>
@@ -489,7 +498,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 🔥 상세 정보 팝업 모달 가로 크기 1.5배 (max-w-3xl) 적용 */}
+      {/* 상세 정보 팝업 모달 */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -557,6 +566,28 @@ export default function Dashboard() {
           </div>
         );
       })()}
+
+      {showPenaltyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
+            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
+              {penaltiesList.length === 0 ? (
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+              ) : (
+                penaltiesList.map((penalty) => (
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
@@ -642,7 +673,6 @@ export default function Dashboard() {
                         ) : (
                           <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
                         )}
-                        {/* 밑줄 제거: group-hover:underline 클래스를 지움 */}
                         <span className="text-sm font-medium text-gray-200 truncate flex items-center gap-2">
                           <span className="truncate">{notice.title}</span>
                           {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}

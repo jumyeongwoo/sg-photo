@@ -18,7 +18,13 @@ export default function EquipmentList() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   
-  const [loginError, setLoginError] = useState<string>('');
+  // 🔥 커스텀 팝업 상태로 변경
+  const [customAlert, setCustomAlert] = useState<{
+    show: boolean;
+    message: string;
+    type?: 'alert' | 'confirm';
+    onConfirm?: () => void;
+  }>({ show: false, message: '', type: 'alert' });
   
   const [userInfo, setUserInfo] = useState<{
     prefix: string;
@@ -29,7 +35,8 @@ export default function EquipmentList() {
   } | null>(null);
 
   useEffect(() => {
-    if (showPenaltyModal) {
+    // 🔥 커스텀 팝업이 뜰 때도 배경 스크롤을 막아줍니다
+    if (showPenaltyModal || customAlert.show) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -37,7 +44,7 @@ export default function EquipmentList() {
     return () => {
       document.body.style.overflow = '';
     };
-  }, [showPenaltyModal]);
+  }, [showPenaltyModal, customAlert.show]);
 
   const hasRecentPenalty = penaltiesList.some(p => {
     const penaltyDate = new Date(p.created_at).getTime();
@@ -59,7 +66,8 @@ export default function EquipmentList() {
         if (error || !userData) {
           await supabase.auth.signOut();
           setSession(null);
-          setLoginError('시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.');
+          // 🔥 로그인 에러 시 커스텀 팝업 호출
+          setCustomAlert({ show: true, message: '시스템에 등록되지 않은 이메일입니다.\n관리자에게 문의해주세요.', type: 'alert' });
           setIsAuthLoading(false);
           return;
         }
@@ -119,7 +127,6 @@ export default function EquipmentList() {
   };
 
   const handleLogin = async () => {
-    setLoginError('');
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -204,23 +211,37 @@ export default function EquipmentList() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
-        {/* 🔥 max-w-lg 로 변경하여 적절한 너비 유지 */}
+        
+        {/* 🔥 로그인 실패 커스텀 팝업 적용 */}
+        {customAlert.show && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
+              <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">💡</div>
+              <p className="text-base text-gray-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
+              <div className="flex gap-3 w-full">
+                <button 
+                  onClick={() => {
+                    if (customAlert.onConfirm) customAlert.onConfirm();
+                    setCustomAlert({ ...customAlert, show: false });
+                  }}
+                  className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-lg shadow-blue-900/20"
+                >
+                  확인
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-4 opacity-90" />
           
           <h1 className="text-xl md:text-2xl font-bold text-gray-100 mb-8">신구대학교 사진영상콘텐츠과</h1>
-
-          {loginError && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex justify-center">
-              <p className="text-sm text-red-400 font-medium leading-relaxed whitespace-pre-wrap break-keep text-center">{loginError}</p>
-            </div>
-          )}
           
           <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm md:text-base py-3.5 px-4 rounded-xl transition duration-200 mb-6">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
 
-          {/* 🔥 글자가 삐져나가지 않도록 nowrap 속성을 제거하고 지정된 곳에만 줄바꿈 적용 */}
           <p className="text-xs md:text-[13px] text-gray-400 leading-relaxed break-keep">
             본 사이트는 신구대학교 사진영상콘텐츠과 재학생의<br />
             원활한 기자재 대여 및 스튜디오 예약을 목적으로 운영되는 공식 시스템입니다.
@@ -238,6 +259,39 @@ export default function EquipmentList() {
   return (
     <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       
+      {/* 🔥 커스텀 모달 (로그인 후 화면용) */}
+      {customAlert.show && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 bg-[#282A2C] border border-[#333538] rounded-full flex items-center justify-center mb-4 text-xl">
+              {customAlert.type === 'confirm' ? '❓' : '💡'}
+            </div>
+            <p className="text-base text-gray-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
+            <div className="flex gap-3 w-full">
+              {customAlert.type === 'confirm' && (
+                <button 
+                  onClick={() => setCustomAlert({ ...customAlert, show: false })}
+                  className="flex-1 py-3 rounded-xl bg-[#131314] hover:bg-[#282A2C] border border-[#333538] text-gray-400 font-bold transition"
+                >
+                  아니요
+                </button>
+              )}
+              <button 
+                onClick={() => {
+                  if (customAlert.onConfirm) {
+                    customAlert.onConfirm();
+                  }
+                  setCustomAlert({ ...customAlert, show: false });
+                }}
+                className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-lg shadow-blue-900/20"
+              >
+                {customAlert.type === 'confirm' ? '예' : '확인'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showPenaltyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
