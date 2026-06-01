@@ -614,7 +614,6 @@ export default function AdminApprovals() {
               <div className="space-y-4">
                 {pendingStudioGroups.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">
-                    <span className="text-4xl mb-3 opacity-30">✨</span>
                     <p>현재 스튜디오 승인 대기 건이 없습니다.</p>
                   </div>
                 ) : (
@@ -759,7 +758,6 @@ export default function AdminApprovals() {
               <div className="space-y-4">
                 {pendingRentalList.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">
-                    <span className="text-4xl mb-3 opacity-30">✨</span>
                     <p>현재 기자재 반출 승인 대기 건이 없습니다.</p>
                   </div>
                 ) : (
