@@ -559,12 +559,12 @@ export default function StudioReservation() {
     if (statusText === '승인됨') statusText = '예약 승인';
     if (statusText === '거절됨') statusText = '예약 거절';
     if (isPast && (statusText === '예약 승인')) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
-    if (statusText === '예약 신청') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
-    if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
+    if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
+    if (statusText === '예약 승인') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
     if (statusText === '예약 거절') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
-
+  
   const renderReservationCard = (rental: any) => {
     const safeRoom = rental.studio_room || '호실 없음';
     const scheduleObj = rental.studio_schedules ? (Array.isArray(rental.studio_schedules) ? rental.studio_schedules[0] : rental.studio_schedules) : null;
