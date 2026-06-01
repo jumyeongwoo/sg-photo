@@ -99,22 +99,29 @@ export default function AdminApprovals() {
 
   const fetchPendingLists = async () => {
     try {
-      // 1. 스튜디오 승인 대기 리스트
+      // 1. 에러를 유발하는 Supabase Join을 피하기 위해 전체 스케줄을 먼저 안전하게 가져옴
+      const { data: allSchedules } = await supabase.from('studio_schedules').select('*');
+
+      // 2. 스튜디오 예약 승인 대기 리스트 가져오기
       const { data: srData } = await supabase
         .from('studio_reservations')
-        .select('*, studio_schedules(schedule_name, usage_start_time, usage_end_time)')
+        .select('*')
         .eq('status', '대기중')
         .order('created_at', { ascending: true });
       
-      const mappedSr = (srData || []).map(item => ({
-        ...item,
-        schedule_name: (item.studio_schedules as any)?.schedule_name || '알 수 없는 스케줄',
-        usage_start: (item.studio_schedules as any)?.usage_start_time,
-        usage_end: (item.studio_schedules as any)?.usage_end_time,
-      }));
+      // 수동 데이터 매핑(Mapping) 진행
+      const mappedSr = (srData || []).map(item => {
+        const matchSched = (allSchedules || []).find(s => s.id === item.schedule_id);
+        return {
+          ...item,
+          schedule_name: matchSched?.schedule_name || '알 수 없는 스케줄',
+          usage_start: matchSched?.usage_start_time,
+          usage_end: matchSched?.usage_end_time,
+        };
+      });
       setPendingStudioList(mappedSr);
       
-      // 2. 외부 반출 승인 대기 리스트
+      // 3. 외부 반출 승인 대기 리스트
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -174,7 +181,7 @@ export default function AdminApprovals() {
     switch (role) {
       case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
       case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default: return "bg-indigo-500/10 text-indigo-400 border-indigo-500/20";
+      default: return "bg-green-500/10 text-green-400 border-green-500/20";
     }
   };
 
@@ -260,7 +267,8 @@ export default function AdminApprovals() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-white bg-blue-800 hover:bg-blue-700 border border-blue-700 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+            {/* 🔥 학생 화면 버튼: 차분한 블루 톤(배경 투명도 + 텍스트 색상)으로 변경 */}
+            <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
               <span>🎓</span><span>학생</span>
             </Link>
 
