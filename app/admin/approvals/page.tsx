@@ -16,7 +16,7 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
-// 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시)
+// 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시 - 선착순 판별용)
 const formatDateTimeWithSeconds = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -39,7 +39,6 @@ export default function AdminApprovals() {
 
   const [expandedStudioGroups, setExpandedStudioGroups] = useState<number[]>([]);
 
-  // 🔥 알림창 상태 타입을 JSX(ReactNode)도 받을 수 있도록 확장
   const [customAlert, setCustomAlert] = useState<{ 
     show: boolean, 
     message: React.ReactNode | string, 
@@ -170,7 +169,6 @@ export default function AdminApprovals() {
           acc[cur.schedule_id].reservations.push({
             ...cur,
             user_name: matchUser?.name || '알 수 없음',
-            // 🔥 팝업에서 사용하기 위해 부모 스케줄의 호실 정보를 각각의 예약건에도 명시적으로 저장
             studio_room: allSchedules.find(s => s.id === cur.schedule_id)?.studio_room || '스튜디오'
           });
 
@@ -221,18 +219,15 @@ export default function AdminApprovals() {
     );
   };
 
-  // 🔥 승인/거절 처리 핸들러 (팝업 UI 대폭 강화)
   const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인됨' | '거절됨') => {
     const isApprove = newStatus === '승인됨';
     
-    // 승인/거절 상태에 따른 색상 및 텍스트 컴포넌트 생성
     const actionNode = isApprove 
       ? <span className="text-emerald-400 font-extrabold text-lg">승인</span> 
       : <span className="text-red-400 font-extrabold text-lg">거절</span>;
     
     const targetName = type === 'studio' ? '스튜디오 예약' : '기자재 반출 예약';
     
-    // 세부 정보 박스 렌더링
     let detailBox = null;
     if (type === 'studio') {
       detailBox = (
@@ -410,7 +405,7 @@ export default function AdminApprovals() {
         }
       `}}/>
 
-      {/* 기본 팝업 (ReactNode 렌더링을 위해 div 구조로 변경) */}
+      {/* 기본 팝업 */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
@@ -698,10 +693,23 @@ export default function AdminApprovals() {
                                   </span>
                                 </div>
 
+                                {/* 🔥 신청 인원 및 기자재 내역 포맷팅 최적화 적용 */}
                                 <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 mt-1">
-                                  <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">대표자:</span> <span className="text-neutral-300 font-bold">{item.user_name} ({item.student_id})</span></span>
-                                  <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">인원:</span> <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members || '없음'}</span></span>
-                                  <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-8">장비:</span> <span className="text-neutral-400 break-keep">{item.camera} / {item.extra_equipment_codes || '추가없음'}</span></span>
+                                  <span className="flex items-start gap-2">
+                                    <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-24">신청 인원:</span> 
+                                    <span className="text-neutral-300 break-keep leading-relaxed">
+                                      <span className="text-amber-400 font-bold">{item.user_name}({item.student_id})</span>
+                                      {item.team_members && <span>, {item.team_members}</span>}
+                                    </span>
+                                  </span>
+                                  <span className="flex items-start gap-2">
+                                    <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-24">카메라 기종:</span> 
+                                    <span className="text-neutral-400 break-keep">{item.camera || '없음'}</span>
+                                  </span>
+                                  <span className="flex items-start gap-2">
+                                    <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-24">추가 대여 기자재:</span> 
+                                    <span className="text-neutral-400 break-keep">{item.extra_equipment_codes || '없음'}</span>
+                                  </span>
                                 </div>
 
                                 {isBookingActive ? (
@@ -767,10 +775,20 @@ export default function AdminApprovals() {
                         </div>
                       </div>
 
+                      {/* 🔥 기자재 신청 내역 포맷팅 최적화 적용 (줄바꿈 방지) */}
                       <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 bg-neutral-900/50 p-3 rounded-lg border border-neutral-800/50 mt-1">
-                        <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">신청자:</span> <span className="text-neutral-300 font-medium break-all">{item.user_name} ({item.student_id})</span></span>
-                        <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">대여기간:</span> <span className="text-neutral-400 break-keep">{item.start_date ? formatDateTimeClean(item.start_date) : '-'} ~ {item.end_date ? formatDateTimeClean(item.end_date) : '-'}</span></span>
-                        <span className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-12">사유:</span> <span className="text-neutral-400 break-keep leading-relaxed">{item.purpose || '미기재'}</span></span>
+                        <span className="flex items-start gap-2">
+                          <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-16">신청자:</span> 
+                          <span className="text-neutral-300 font-medium break-all">{item.user_name}({item.student_id})</span>
+                        </span>
+                        <span className="flex items-start gap-2">
+                          <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-16">대여기간:</span> 
+                          <span className="text-neutral-400 break-keep">{item.start_date ? formatDateTimeClean(item.start_date) : '-'} ~ {item.end_date ? formatDateTimeClean(item.end_date) : '-'}</span>
+                        </span>
+                        <span className="flex items-start gap-2">
+                          <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-16">사유:</span> 
+                          <span className="text-neutral-400 break-keep leading-relaxed">{item.purpose || '미기재'}</span>
+                        </span>
                       </div>
 
                       <div className="flex gap-2 mt-2 pt-3 border-t border-neutral-800/50">
