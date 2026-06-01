@@ -171,6 +171,7 @@ export default function AdminDashboard() {
 
       setScheduleBreakdown({ waiting, booking, upcoming, using });
       
+      // 스튜디오 예약 승인 대기 리스트
       const { data: srData } = await supabase
         .from('studio_reservations')
         .select('id, student_id, created_at, schedule_id')
@@ -199,6 +200,7 @@ export default function AdminDashboard() {
       }
       setPendingStudioList(groupedStudioPending);
       
+      // 외부 반출 승인 대기 리스트
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -222,6 +224,7 @@ export default function AdminDashboard() {
       } catch (e) {}
       setPendingRentalList(erData);
 
+      // 패널티 대상 리스트
       const nowISO = new Date().toISOString();
       const { data: uData } = await supabase
         .from('users')
@@ -237,6 +240,7 @@ export default function AdminDashboard() {
         suspendedUsers: (uData || []).length
       });
 
+      // 오늘의 스튜디오
       const today = new Date();
       const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
       const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
@@ -302,7 +306,7 @@ export default function AdminDashboard() {
     window.location.href = '/';
   };
 
-  // 🔥 학생 화면과 완벽하게 동일한 뱃지 색상 테마로 복구
+  // 🔥 학생 화면과 완벽하게 동일한 뱃지 색상 체계로 동기화 완료
   const getRoleBadge = (role: string) => {
     switch (role) {
       case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -399,7 +403,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* 왼쪽 사이드바 */}
       <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -434,8 +437,8 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
             
-            {/* 🔥 어두운 파란색 계열의 학생 화면 이동 버튼 적용 */}
-            <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-white bg-blue-800 hover:bg-blue-700 border border-blue-700 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+            {/* 🔥 학생 화면 이동 버튼: 튀지 않는 투명 블루 톤으로 동기화 */}
+            <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
               <span>🎓</span><span>학생</span>
             </Link>
 
@@ -453,7 +456,6 @@ export default function AdminDashboard() {
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
           
-          {/* 상단 4개 통계 요약 피드 */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             
             <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-neutral-700 transition h-full">
@@ -592,7 +594,7 @@ export default function AdminDashboard() {
                   const usageEnd = new Date(sched.usage_end_time).getTime();
 
                   let statusText = "사용 예정";
-                  let badgeColorClass = "bg-blue-500/10 text-blue-400 border-blue-500/20"; // 테마와 잘 어울리는 블루 포인트 사용
+                  let badgeColorClass = "bg-blue-500/10 text-blue-400 border-blue-500/20"; 
 
                   if (currentTime >= usageStart && currentTime <= usageEnd) {
                     statusText = "사용 중";
@@ -665,7 +667,7 @@ export default function AdminDashboard() {
               <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
                   <span className="text-lg">📥</span> 오늘의 기자재 반납 예정
-                  <span className="text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-md text-amber-400 border border-neutral-700 ml-2">
+                  <span className="text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-md text-orange-400 border border-neutral-700 ml-2">
                     {todayRentalsIn.length}건
                   </span>
                 </h3>
