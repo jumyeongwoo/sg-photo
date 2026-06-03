@@ -53,11 +53,34 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
 
   return (
     <>
-      {/* (패널티 모달 코드는 동일하게 유지) */}
-      
+      {showPenaltyModal && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"><X className="w-4 h-4" /></button>
+            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-red-400" /> 패널티 상세 내역
+            </h3>
+            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
+              {penaltiesList.length === 0 ? (
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+              ) : (
+                penaltiesList.map((penalty) => (
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 사이드바 고정 레이아웃 */}
       <aside className="w-full md:w-72 bg-[#1E1F22] border-r border-[#333538] p-6 flex flex-col shrink-0 h-screen sticky top-0">
         
-        {/* 1. 상단 영역: 로고 및 메뉴 */}
+        {/* 1. 상단: 로고 + 메뉴 영역 */}
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           <div className="mb-8 flex justify-center md:justify-start">
             <Link href="/">
@@ -77,7 +100,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
             })}
           </nav>
 
-          {/* 🔥 수정된 연락처 박스: 메뉴들 아래에 위치 */}
+          {/* 🔥 연락처 박스: 메뉴 바로 아래 */}
           <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
             <h4 className="text-[10px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
               <Phone className="w-3 h-3" /> 학과 연락처
@@ -86,17 +109,17 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
               {contacts.map((c) => (
                 <div key={c.id} className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-2">
-                    {c.role_name && <span className="text-[10px] font-bold bg-gray-700/50 text-gray-300 px-1.5 py-0.5 rounded">{c.role_name}</span>}
+                    {c.role_name && <span className="text-[10px] font-bold bg-gray-700/50 text-gray-300 px-1.5 py-0.5 rounded w-12 text-center shrink-0">{c.role_name}</span>}
                     <span className="text-xs font-bold text-gray-200">{c.name}</span>
                   </div>
-                  <a href={`tel:${c.phone_number}`} className="text-xs text-blue-400 font-mono hover:text-blue-300 transition">{c.phone_number}</a>
+                  <a href={`tel:${c.phone_number}`} className="text-xs text-blue-400 font-mono hover:text-blue-300 transition pl-0.5">{c.phone_number}</a>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* 2. 하단 영역: 패널티 박스 (항상 맨 아래에 위치) */}
+        {/* 🔥 하단: 패널티 현황 박스 (연락처 바로 아래 고정) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4 shrink-0">
           <h4 className="text-[10px] font-bold text-gray-500 mb-2 flex items-center gap-1.5">
             <AlertTriangle className="w-3 h-3" /> 패널티 현황
