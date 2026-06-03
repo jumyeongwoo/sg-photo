@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 🔥 연관 공지사항 렌더링용 전용 컴포넌트 (배너형)
+// 연관 공지사항 렌더링용 전용 컴포넌트 (배너형)
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -38,7 +38,6 @@ const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkCli
         )}
         <div className="overflow-hidden">
           <div className="flex items-center gap-2">
-            {/* 밑줄 제거됨 */}
             <span className="text-xs md:text-sm font-medium text-gray-200 block truncate">{notice.title}</span>
             {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
           </div>
@@ -310,7 +309,6 @@ export default function Dashboard() {
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
-  // 🔥 게시글 렌더링 로직 (공지사항 페이지와 동일하게 LinkedNoticeCard 반환)
   const renderParsedContent = (content: string) => {
     if (!content) return null;
     const regex = /(\{[^}]+\}|\[게시글:\d+\])/g;
@@ -323,12 +321,10 @@ export default function Dashboard() {
         return <img key={index} src={url} alt="공지 이미지" className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
       } else if (part.startsWith('[게시글:') && part.endsWith(']')) {
         const id = parseInt(part.replace(/[^0-9]/g, ''), 10);
-        // 배너 형태의 컴포넌트로 렌더링
         return <LinkedNoticeCard key={index} id={id} onLinkClick={fetchNoticeById} isRecent={isRecent} />;
       }
       
       let text = part;
-      // 불필요한 개행문자 정리
       if (index > 0 && (parts[index - 1].startsWith('{') || parts[index - 1].startsWith('[게시글:'))) {
         text = text.replace(/^[ \t]*\r?\n/, '');
       }
@@ -433,7 +429,6 @@ export default function Dashboard() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #5A5D62; }
       `}}/>
 
-      {/* 커스텀 모달창 (확인 및 경고) */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
@@ -466,10 +461,9 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 팝업 모달들 */}
       {selectedNotice && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => { setSelectedNotice(null); setNoticeHistory([]); }}>
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <button onClick={() => { setSelectedNotice(null); setNoticeHistory([]); }} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-start sm:items-center gap-3 flex-col sm:flex-row">
               {selectedNotice.is_urgent ? (
@@ -498,7 +492,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 상세 정보 팝업 모달 */}
       {selectedReservationDetail && (() => {
         const rental = selectedReservationDetail;
         const safeRoom = rental.studio_room || '호실 없음';
@@ -589,6 +582,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* 🔥 사이드바 메뉴 배치 압축 및 하이라이트 순서 최적화 동기화 완료 */}
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
           <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
@@ -598,10 +592,9 @@ export default function Dashboard() {
           </div>
           <nav className="flex overflow-x-auto md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 scrollbar-hide">
             <Link href="/" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] whitespace-nowrap shrink-0">📊 대시보드</Link>
-            <Link href="/notices" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📢 공지사항</Link>
-            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📦 기자재 목록</Link>
             <Link href="/studio" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">🏢 스튜디오 예약</Link>
             <Link href="/rental" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📝 외부 반출 예약</Link>
+            <Link href="/equipments" className="flex items-center px-4 py-2.5 md:py-3 text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition whitespace-nowrap shrink-0">📦 기자재 목록</Link>
           </nav>
         </div>
         
@@ -652,8 +645,9 @@ export default function Dashboard() {
           
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
             <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
+              {/* 🔥 "최근 공지사항" -> "공지사항"으로 제목 변경 완료 */}
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
-                <span className="text-lg">📢</span> 최근 공지사항
+                <span className="text-lg">📢</span> 공지사항
               </h3>
               <Link href="/notices" className="text-xs font-medium text-blue-400 hover:text-blue-300 transition underline underline-offset-4 shrink-0">
                 전체 보기

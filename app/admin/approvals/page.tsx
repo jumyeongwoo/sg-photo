@@ -160,7 +160,6 @@ export default function AdminApprovals() {
               usage_end_time: matchSched.usage_end_time,
               apply_start_time: matchSched.apply_start_time,
               apply_end_time: matchSched.apply_end_time,
-              studio_room: matchSched.studio_room || '스튜디오',
               reservations: []
             };
           }
@@ -169,7 +168,8 @@ export default function AdminApprovals() {
           acc[cur.schedule_id].reservations.push({
             ...cur,
             user_name: matchUser?.name || '알 수 없음',
-            studio_room: allSchedules.find(s => s.id === cur.schedule_id)?.studio_room || '스튜디오'
+            // 🔥 버그 수정 완료: 스케줄 전체 호실이 아닌 학생이 선택한 실제 예약 호실(cur.studio_room)을 매핑합니다.
+            studio_room: cur.studio_room || '스튜디오'
           });
 
           return acc;
@@ -181,10 +181,6 @@ export default function AdminApprovals() {
       
       setPendingStudioGroups(groupedStudio);
 
-      if (groupedStudio.length > 0 && expandedStudioGroups.length === 0) {
-        setExpandedStudioGroups([groupedStudio[0].schedule_id]);
-      }
-      
       let erData: any[] = [];
       try {
         const { data: resRental } = await supabase
@@ -458,7 +454,7 @@ export default function AdminApprovals() {
                         </span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
-                      <span className="text-xs text-neutral-500 font-medium">{t.studentId}</span>
+                      <span className="text-xs text-neutral-500 font-mono">{t.studentId}</span>
                     </div>
                   ))}
                 </div>
@@ -604,7 +600,7 @@ export default function AdminApprovals() {
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 md:p-6 flex flex-col shadow-sm">
               <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
-                  <span className="text-lg">📷</span> 스튜디오 예약 대기
+                  <span className="text-lg">🎬</span> 스튜디오 예약 대기
                   <span className="text-xs font-bold bg-indigo-500/10 px-2 py-0.5 rounded-md text-indigo-400 border border-indigo-500/20 ml-2">
                     총 {totalStudioPendingCount}건
                   </span>
@@ -614,6 +610,7 @@ export default function AdminApprovals() {
               <div className="space-y-4">
                 {pendingStudioGroups.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">
+                    <span className="text-4xl mb-3 opacity-30">✨</span>
                     <p>현재 스튜디오 승인 대기 건이 없습니다.</p>
                   </div>
                 ) : (
@@ -692,7 +689,6 @@ export default function AdminApprovals() {
                                   </span>
                                 </div>
 
-                                {/* 🔥 신청 인원 및 기자재 내역 포맷팅 최적화 적용 */}
                                 <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 mt-1">
                                   <span className="flex items-start gap-2">
                                     <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-24">신청 인원:</span> 
@@ -758,6 +754,7 @@ export default function AdminApprovals() {
               <div className="space-y-4">
                 {pendingRentalList.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">
+                    <span className="text-4xl mb-3 opacity-30">✨</span>
                     <p>현재 기자재 반출 승인 대기 건이 없습니다.</p>
                   </div>
                 ) : (
@@ -773,7 +770,6 @@ export default function AdminApprovals() {
                         </div>
                       </div>
 
-                      {/* 🔥 기자재 신청 내역 포맷팅 최적화 적용 (줄바꿈 방지) */}
                       <div className="flex flex-col gap-1.5 text-[11px] text-neutral-400 bg-neutral-900/50 p-3 rounded-lg border border-neutral-800/50 mt-1">
                         <span className="flex items-start gap-2">
                           <span className="font-semibold text-neutral-500 shrink-0 whitespace-nowrap w-16">신청자:</span> 
