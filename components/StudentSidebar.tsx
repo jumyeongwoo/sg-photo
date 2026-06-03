@@ -1,10 +1,11 @@
-// components/StudentSidebar.tsx
 "use client";
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+// 🔥 lucide-react 아이콘 임포트 추가
+import { LayoutDashboard, Camera, Truck, Package } from 'lucide-react';
 
 export default function StudentSidebar({ userInfo }: { userInfo: any }) {
   const pathname = usePathname();
@@ -33,11 +34,12 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
     }
   }, [userInfo]);
 
+  // 🔥 이모지를 제거하고 아이콘 컴포넌트를 매핑
   const navLinks = [
-    { href: '/', label: '📊 대시보드' },
-    { href: '/studio', label: '🏢 스튜디오 예약' },
-    { href: '/rental', label: '📝 외부 반출 예약' },
-    { href: '/equipments', label: '📦 기자재 목록' }
+    { href: '/', label: '대시보드', icon: LayoutDashboard },
+    { href: '/studio', label: '스튜디오 예약', icon: Camera },
+    { href: '/rental', label: '외부 반출 예약', icon: Truck },
+    { href: '/equipments', label: '기자재 목록', icon: Package }
   ];
 
   const hasRecentPenalty = penaltiesList.some(p => (now.getTime() - new Date(p.created_at).getTime()) <= 7 * 24 * 60 * 60 * 1000);
@@ -77,9 +79,12 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
           
           <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
             {navLinks.map((link) => {
+              const Icon = link.icon;
               const isActive = pathname === link.href;
               return (
-                <Link key={link.href} href={link.href} className={`flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep ${isActive ? 'bg-[#282A2C] text-gray-100 border border-[#333538] shadow-sm' : 'text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 border border-transparent hover:border-[#333538]'}`}>
+                <Link key={link.href} href={link.href} className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep ${isActive ? 'bg-[#282A2C] text-gray-100 border border-[#333538] shadow-sm' : 'text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 border border-transparent hover:border-[#333538]'}`}>
+                  {/* 🔥 매핑된 아이콘 출력 */}
+                  <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
                   {link.label}
                 </Link>
               )
@@ -100,7 +105,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
           <button onClick={() => setShowPenaltyModal(true)} className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group">
             <span className="flex items-center gap-1.5">
               <span className="underline underline-offset-4 group-hover:text-gray-200 transition">패널티 내역 확인</span>
-              {hasRecentPenalty && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
+              {hasRecentPenalty && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-50 text-white shrink-0 leading-none">N</span>}
             </span>
           </button>
         </div>
