@@ -19,10 +19,11 @@ export default function PushNotificationManager() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
 
-        // 3. 서비스 워커 등록
         const registration = await navigator.serviceWorker.register('/sw.js');
+
+        // 서비스 워커가 완전히 활성화될 때까지 기다림
+        await navigator.serviceWorker.ready;
         
-        // 4. 푸시 구독 생성 (이미 있다면 가져오고, 없으면 새로 생성)
         let subscription = await registration.pushManager.getSubscription();
         if (!subscription) {
           subscription = await registration.pushManager.subscribe({
