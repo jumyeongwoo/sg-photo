@@ -331,22 +331,37 @@ export default function StudioReservation() {
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <span className="px-3 py-1.5 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-extrabold shrink-0">{rental.studio_room || '호실 없음'}</span>
-                    <h4 className="text-xl md:text-2xl font-extrabold text-gray-100">{scheduleObj?.schedule_name || '스케줄'}</h4>
+                    <h4 className="text-xl md:text-2xl font-extrabold text-gray-100">{scheduleObj?.schedule_name || '알 수 없는 스케줄'}</h4>
                   </div>
                   <p className="text-xs md:text-sm text-gray-400 bg-[#131314] w-fit px-3 py-1.5 rounded border border-[#333538]">
                     {formatDateTimeClean(scheduleObj?.usage_start_time)} ~ {formatDateTimeClean(scheduleObj?.usage_end_time)}
                   </p>
                 </div>
-                <div className="flex items-center justify-between bg-[#131314] p-4 rounded-xl border border-[#333538]">
-                  <span className="text-sm text-gray-400">예약 상태</span>
+                <div className="flex items-center justify-between bg-[#131314] p-4 md:p-5 rounded-xl border border-[#333538]">
+                  <span className="text-sm text-gray-400 font-medium">예약 상태</span>
                   <span className={`px-4 py-2 text-sm font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                 </div>
-                <div className="flex flex-col gap-5 text-sm text-gray-300 bg-[#131314] p-5 rounded-xl border border-[#333538]">
-                  <p><span className="text-gray-500 font-medium inline-block w-24">대표자</span> {isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">추가 인원</span> {rental.team_members || '없음'}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">카메라 기종</span> {rental.camera}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">추가 기자재</span> {rental.extra_equipment_codes}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">메모</span> {rental.memo}</p>
+                <div className="flex flex-col gap-5 text-sm md:text-base text-gray-300 bg-[#131314] p-5 md:p-6 rounded-xl border border-[#333538]">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
+                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">👑 예약 대표자</span>
+                    <span className="font-bold text-gray-200">{isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
+                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">👥 추가 인원</span>
+                    <span className="text-gray-200">{rental.team_members || '없음'}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
+                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">📷 카메라 기종</span>
+                    <span className="text-gray-200 font-semibold">{rental.camera || '미기입'}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
+                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">📦 추가 기자재</span>
+                    <span className="text-gray-200">{rental.extra_equipment_codes || '없음'}</span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">📝 추가사항</span>
+                    <span className="text-gray-200">{rental.memo || '없음'}</span>
+                  </div>
                 </div>
               </div>
               <button onClick={() => setSelectedReservationDetail(null)} className="w-full py-4 mt-6 bg-[#282A2C] hover:bg-[#333538] text-gray-200 font-bold rounded-xl border border-[#333538]">닫기</button>
@@ -389,8 +404,13 @@ export default function StudioReservation() {
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">스튜디오 예약</h2><p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요.</p></div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로') && (<Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">⚙️ 관리자</Link>)}
-            <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3"><span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span><span className="text-sm font-medium text-gray-300">{userInfo?.name}</span></div>
+            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (<Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">⚙️ 관리자</Link>)}
+            <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
+              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
+              <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
+                {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
+              </span>
+            </div>
             <button onClick={handleLogout} className="px-3 py-2 text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl">로그아웃</button>
           </div>
         </header>
@@ -500,7 +520,9 @@ export default function StudioReservation() {
                           onClick={() => handleAddAttendee(user)} 
                           className="px-4 py-3 border-b border-[#333538]/50 hover:bg-[#282A2C] cursor-pointer flex justify-between items-center group transition"
                         >
-                          <span className="font-bold text-gray-100">{user.name} <span className="text-gray-400 text-xs font-normal">({user.student_id})</span></span>
+                          <span className="font-bold text-gray-100">
+                            {user.class_name ? `[${user.grade}학년/${user.class_name}반] ` : ''}{user.name} <span className="text-gray-400 text-xs font-normal">({user.student_id})</span>
+                          </span>
                           <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-md border border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-500 transition">
                             + 추가
                           </span>
@@ -512,7 +534,7 @@ export default function StudioReservation() {
                     <div className="mt-2.5 bg-[#131314] p-3 rounded-xl border border-[#333538] space-y-2">
                       {selectedAttendees.map(a => (
                         <div key={a.student_id} className="flex justify-between items-center text-xs text-gray-300 bg-[#1E1F22] p-2.5 rounded border border-[#333538]">
-                          <span>{a.name}({a.student_id})</span>
+                          <span>{a.class_name ? `[${a.grade}학년/${a.class_name}반] ` : ''}{a.name}({a.student_id})</span>
                           <button type="button" disabled={isFormLocked} onClick={() => removeAttendee(a.student_id)} className="text-red-400 font-bold hover:text-red-300 px-2 py-1 bg-red-500/10 rounded">삭제</button>
                         </div>
                       ))}
