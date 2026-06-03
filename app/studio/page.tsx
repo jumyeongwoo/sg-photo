@@ -331,37 +331,22 @@ export default function StudioReservation() {
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <span className="px-3 py-1.5 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-extrabold shrink-0">{rental.studio_room || '호실 없음'}</span>
-                    <h4 className="text-xl md:text-2xl font-extrabold text-gray-100">{scheduleObj?.schedule_name || '알 수 없는 스케줄'}</h4>
+                    <h4 className="text-xl md:text-2xl font-extrabold text-gray-100">{scheduleObj?.schedule_name || '스케줄'}</h4>
                   </div>
                   <p className="text-xs md:text-sm text-gray-400 bg-[#131314] w-fit px-3 py-1.5 rounded border border-[#333538]">
                     {formatDateTimeClean(scheduleObj?.usage_start_time)} ~ {formatDateTimeClean(scheduleObj?.usage_end_time)}
                   </p>
                 </div>
-                <div className="flex items-center justify-between bg-[#131314] p-4 md:p-5 rounded-xl border border-[#333538]">
-                  <span className="text-sm text-gray-400 font-medium">예약 상태</span>
+                <div className="flex items-center justify-between bg-[#131314] p-4 rounded-xl border border-[#333538]">
+                  <span className="text-sm text-gray-400">예약 상태</span>
                   <span className={`px-4 py-2 text-sm font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                 </div>
-                <div className="flex flex-col gap-5 text-sm md:text-base text-gray-300 bg-[#131314] p-5 md:p-6 rounded-xl border border-[#333538]">
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
-                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">👑 예약 대표자</span>
-                    <span className="font-bold text-gray-200">{isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</span>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
-                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">👥 추가 인원</span>
-                    <span className="text-gray-200">{rental.team_members || '없음'}</span>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
-                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">📷 카메라 기종</span>
-                    <span className="text-gray-200 font-semibold">{rental.camera || '미기입'}</span>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 border-b border-[#333538]/50 pb-4">
-                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">📦 추가 기자재</span>
-                    <span className="text-gray-200">{rental.extra_equipment_codes || '없음'}</span>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                    <span className="text-gray-500 w-[100px] shrink-0 font-medium">📝 추가사항</span>
-                    <span className="text-gray-200">{rental.memo || '없음'}</span>
-                  </div>
+                <div className="flex flex-col gap-5 text-sm text-gray-300 bg-[#131314] p-5 rounded-xl border border-[#333538]">
+                  <p><span className="text-gray-500 font-medium inline-block w-24">대표자</span> {isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</p>
+                  <p><span className="text-gray-500 font-medium inline-block w-24">추가 인원</span> {rental.team_members || '없음'}</p>
+                  <p><span className="text-gray-500 font-medium inline-block w-24">카메라 기종</span> {rental.camera}</p>
+                  <p><span className="text-gray-500 font-medium inline-block w-24">추가 기자재</span> {rental.extra_equipment_codes}</p>
+                  <p><span className="text-gray-500 font-medium inline-block w-24">메모</span> {rental.memo}</p>
                 </div>
               </div>
               <button onClick={() => setSelectedReservationDetail(null)} className="w-full py-4 mt-6 bg-[#282A2C] hover:bg-[#333538] text-gray-200 font-bold rounded-xl border border-[#333538]">닫기</button>
@@ -436,9 +421,23 @@ export default function StudioReservation() {
                       {schedule.ignore_penalty && <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-400 border border-purple-500/30">패널티 무시</span>}
                     </div>
                     <h4 className="text-lg font-extrabold text-gray-100 mb-3">{schedule.schedule_name}</h4>
-                    <div className="space-y-1.5 p-3 rounded-xl border bg-[#131314]/60 border-[#333538]/30">
-                      <div className="text-sm text-gray-300"><span className="text-gray-500 font-medium">⏳ 예약:</span> {formatDateTimeClean(schedule.apply_start_time)} ~ {formatDateTimeClean(schedule.apply_end_time)}</div>
-                      <div className="text-sm text-gray-300"><span className="text-blue-400/80 font-medium">📷 사용:</span> {formatDateTimeClean(schedule.usage_start_time)} ~ {formatDateTimeClean(schedule.usage_end_time)}</div>
+                    
+                    {/* 🔥 텍스트 들여쓰기 정렬을 위한 Flex 구조 적용 */}
+                    <div className="space-y-2 p-3.5 rounded-xl border bg-[#131314]/60 border-[#333538]/30">
+                      <div className="flex items-start gap-2 text-sm text-gray-300">
+                        <span className="text-gray-500 font-medium shrink-0">⏳ 예약:</span>
+                        <div className="leading-relaxed tracking-tight">
+                          {formatDateTimeClean(schedule.apply_start_time)} ~<br />
+                          {formatDateTimeClean(schedule.apply_end_time)}
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2 text-sm text-gray-300">
+                        <span className="text-blue-400/80 font-medium shrink-0">📷 사용:</span>
+                        <div className="leading-relaxed tracking-tight font-semibold text-blue-400">
+                          {formatDateTimeClean(schedule.usage_start_time)} ~<br />
+                          {formatDateTimeClean(schedule.usage_end_time)}
+                        </div>
+                      </div>
                     </div>
                   </button>
                 );
