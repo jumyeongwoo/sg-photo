@@ -1,46 +1,67 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
 
 export default function PushNotificationManager() {
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      console.error("이 브라우저는 푸시 알림을 지원하지 않습니다.");
+      return;
+    }
 
     const setupPush = async () => {
-      // 1. 현재 로그인한 사용자 정보 가져오기
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+      try {
+        // 1. 세션 확인
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
 
-      const { data: userData } = await supabase
-        .from('users')
-        .select('student_id')
-        .eq('email', session.user.email)
-        .single();
+        // 2. 서비스 워커 등록
+        const registration = await navigator.serviceWorker.register('/sw.js');
+        console.log("서비스 워커 등록 완료:", registration);
 
-      if (!userData?.student_id) return;
+        // 3. 푸시 구독 (이미 구독 중인지 확인)
+        let subscription = await registration.pushManager.getSubscription();
+        
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+          });
+          console.log("새로운 푸시 구독 생성됨:", subscription);
+        }
 
-      // 2. 서비스 워커 등록
-      const registration = await navigator.serviceWorker.register('/sw.js');
-      
-      // 3. 구독 생성
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-      });
+        // 4. Supabase에 저장
+        const { data: userData } = await supabase
+          .from('users')
+          .select('student_id')
+          .eq('email', session.user.email)
+          .single();
 
-      // 4. DB에 저장
-      await supabase.from('push_subscriptions').upsert({
-        student_id: userData.student_id,
-        subscription: subscription
-      }, { onConflict: 'student_id, subscription' });
+        if (userData?.student_id) {
+          const { error } = await supabase.from('push_subscriptions').upsert({
+            student_id: userData.student_id,
+            subscription: JSON.parse(JSON.stringify(subscription)) // 객체 형태 보장
+          }, { onConflict: 'student_id' }); // student_id가 PK 혹은 유니크라면 onConflict 지정
+
+          if (error) console.error("DB 저장 에러:", error);
+          else console.log("DB 저장 성공!");
+        }
+      } catch (err) {
+        console.error("푸시 알림 설정 중 에러:", err);
+      }
     };
 
-    Notification.requestPermission().then(permission => {
-      if (permission === 'granted') setupPush();
-    });
+    // 알림 권한 확인
+    if (Notification.permission === 'granted') {
+      setupPush();
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') setupPush();
+      });
+    }
   }, []);
 
   return null;
