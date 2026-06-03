@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-// 🔥 lucide-react 아이콘 임포트
 import { 
   GraduationCap, Clapperboard, Package, Sparkles, Crown, 
   AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass 
@@ -107,7 +106,11 @@ export default function AdminApprovals() {
           acc[cur.schedule_id].reservations.push({ ...cur, user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || '알 수 없음', studio_room: cur.studio_room || '스튜디오' });
           return acc;
         }, {});
-        groupedStudio = Object.values(groupMap).sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
+        
+        // 🔥 확실한 에러 픽스: (Object.values(...) as any[])를 사용하여 강제로 any 배열로 캐스팅합니다.
+        groupedStudio = (Object.values(groupMap) as any[]).sort((a, b) => 
+          new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime()
+        );
       }
       setPendingStudioGroups(groupedStudio);
 
