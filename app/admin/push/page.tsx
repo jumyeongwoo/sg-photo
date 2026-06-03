@@ -55,12 +55,16 @@ export default function PushNotificationPage() {
     }
   };
 
+  // 🔥 체크박스 토글 로직
   const handleToggle = (item: string, selected: string[], setSelected: React.Dispatch<React.SetStateAction<string[]>>) => {
-    if (item === "전체") setSelected(["전체"]);
-    else {
-      let newSelected = selected.filter((s) => s !== "전체");
+    if (item === "전체") {
+      setSelected(["전체"]);
+    } else {
+      let newSelected = selected.filter((s) => s !== "전체"); // '전체'가 있었다면 제거
       if (newSelected.includes(item)) newSelected = newSelected.filter((s) => s !== item);
       else newSelected.push(item);
+      
+      // 모두 해제되었을 경우 다시 '전체'로 복귀
       if (newSelected.length === 0) newSelected = ["전체"];
       setSelected(newSelected);
     }
@@ -93,6 +97,50 @@ export default function PushNotificationPage() {
     }
   };
 
+  // 🔥 체크박스 렌더링 헬퍼 함수 (디자인 분기 처리)
+  const renderCheckboxes = (
+    items: string[], 
+    selectedItems: string[], 
+    setSelected: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    const isAllSelected = selectedItems.includes("전체");
+
+    return items.map((item) => {
+      const isThisAllBox = item === "전체";
+      // '전체'가 켜져있으면 시각적으로는 전부 체크된 상태로 보이게 함
+      const isChecked = isThisAllBox ? isAllSelected : (isAllSelected || selectedItems.includes(item));
+
+      // 기본 스타일
+      let bgClass = "bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700";
+      let checkClass = "text-amber-500 focus:ring-amber-500";
+      
+      if (isThisAllBox && isAllSelected) {
+        // 1. '전체'가 눌린 상태의 '전체' 박스 (특수 컬러: 보라/파랑 톤)
+        bgClass = "bg-indigo-500/10 border-indigo-500/40 text-indigo-400 font-bold shadow-sm";
+        checkClass = "text-indigo-500 focus:ring-indigo-500";
+      } else if (isAllSelected && !isThisAllBox) {
+        // 2. '전체'가 눌려있을 때 나머지 박스들 (연한 색상 자동 체크)
+        bgClass = "bg-neutral-900 border-neutral-800/50 text-neutral-600 opacity-60";
+        checkClass = "text-neutral-600 focus:ring-neutral-500 opacity-50";
+      } else if (selectedItems.includes(item)) {
+        // 3. 개별적으로 체크된 박스들 (기본 Amber 컬러)
+        bgClass = "bg-amber-500/10 border-amber-500/30 text-amber-500 font-bold shadow-sm";
+      }
+
+      return (
+        <label key={item} className={`flex items-center gap-2 cursor-pointer px-3 py-2.5 rounded-lg border transition-all duration-200 ${bgClass}`}>
+          <input 
+            type="checkbox" 
+            checked={isChecked} 
+            onChange={() => handleToggle(item, selectedItems, setSelected)} 
+            className={`w-4 h-4 rounded bg-neutral-900 border-neutral-700 ${checkClass} transition-all`} 
+          />
+          <span className="text-sm">{item}</span>
+        </label>
+      );
+    });
+  };
+
   if (isAuthLoading) return null;
 
   return (
@@ -105,7 +153,7 @@ export default function PushNotificationPage() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
       `}}/>
 
-      {/* 🚨 커스텀 기본 알림창 */}
+      {/* 커스텀 기본 알림창 */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
@@ -116,39 +164,36 @@ export default function PushNotificationPage() {
         </div>
       )}
 
-      {/* 🚨 전송 재확인 모달 (정렬 및 짤림 현상 개선) */}
+      {/* 🔥 전송 재확인 모달 (창 크기 확대 & Grid 완벽 정렬 적용) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] backdrop-blur-sm p-4">
-          <div className="bg-neutral-900 p-6 md:p-8 rounded-2xl border border-neutral-800 w-full max-w-md shadow-2xl">
+          <div className="bg-neutral-900 p-6 md:p-8 rounded-2xl border border-neutral-800 w-full max-w-lg shadow-2xl">
+            
             <div className="flex items-center gap-3 mb-2">
               <span className="w-10 h-10 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center text-xl border border-amber-500/20">🔔</span>
               <h3 className="text-xl font-bold text-neutral-100">알림을 전송하시겠습니까?</h3>
             </div>
             
-            {/* 데이터 표시 영역 */}
-            <div className="bg-neutral-950 rounded-xl p-5 mb-8 mt-6 border border-neutral-800 flex flex-col gap-4">
-              
-              <div className="flex items-start gap-2 text-sm">
-                <span className="text-neutral-500 font-semibold w-10 shrink-0 mt-0.5">대상:</span>
-                <span className="text-neutral-300 break-keep flex-1 leading-relaxed">
+            {/* Grid 레이아웃으로 라벨(왼쪽)과 내용(오른쪽)의 완벽한 세로 정렬 맞춤 */}
+            <div className="bg-neutral-950 rounded-xl p-5 md:p-6 mb-8 mt-6 border border-neutral-800">
+              <div className="grid grid-cols-[45px_1fr] gap-x-2 gap-y-4 text-sm">
+                
+                <span className="text-neutral-500 font-semibold pt-0.5">대상:</span>
+                <span className="text-neutral-300 break-keep leading-relaxed pt-0.5">
                   {selectedGrades.join(", ")} / {selectedClasses.join(", ")}
                 </span>
-              </div>
-              
-              <div className="flex items-start gap-2 text-sm">
-                <span className="text-neutral-500 font-semibold w-10 shrink-0 mt-0.5">제목:</span>
-                <span className="text-neutral-200 font-bold break-keep flex-1 leading-relaxed">
+                
+                <span className="text-neutral-500 font-semibold pt-0.5">제목:</span>
+                <span className="text-neutral-200 font-bold break-words whitespace-pre-wrap leading-relaxed pt-0.5">
                   {title}
                 </span>
-              </div>
-              
-              <div className="flex items-start gap-2 text-sm">
-                <span className="text-neutral-500 font-semibold w-10 shrink-0 mt-0.5">내용:</span>
-                <div className="text-neutral-400 whitespace-pre-wrap break-keep max-h-40 overflow-y-auto custom-scrollbar pr-2 flex-1 leading-relaxed">
+                
+                <span className="text-neutral-500 font-semibold pt-0.5">내용:</span>
+                <div className="text-neutral-400 whitespace-pre-wrap break-words max-h-48 overflow-y-auto custom-scrollbar pr-2 leading-relaxed pt-0.5">
                   {body}
                 </div>
-              </div>
 
+              </div>
             </div>
             
             <div className="flex gap-3">
@@ -157,6 +202,7 @@ export default function PushNotificationPage() {
                 {isSending ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> : "실제 전송"}
               </button>
             </div>
+
           </div>
         </div>
       )}
@@ -192,23 +238,13 @@ export default function PushNotificationPage() {
           <div>
             <label className="block text-sm font-medium text-neutral-400 mb-3">학년</label>
             <div className="flex flex-wrap gap-2 md:gap-3">
-              {GRADES.map((grade) => (
-                <label key={grade} className="flex items-center gap-2 cursor-pointer bg-neutral-950 px-3 py-2 rounded-lg border border-neutral-800 hover:border-neutral-700 transition">
-                  <input type="checkbox" checked={selectedGrades.includes(grade)} onChange={() => handleToggle(grade, selectedGrades, setSelectedGrades)} className="w-4 h-4 rounded border-neutral-700 text-amber-500 bg-neutral-900 focus:ring-amber-500 focus:ring-offset-neutral-900" />
-                  <span className="text-sm text-neutral-300 font-medium">{grade}</span>
-                </label>
-              ))}
+              {renderCheckboxes(GRADES, selectedGrades, setSelectedGrades)}
             </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-400 mb-3">반</label>
             <div className="flex flex-wrap gap-2 md:gap-3">
-              {CLASSES.map((cls) => (
-                <label key={cls} className="flex items-center gap-2 cursor-pointer bg-neutral-950 px-3 py-2 rounded-lg border border-neutral-800 hover:border-neutral-700 transition">
-                  <input type="checkbox" checked={selectedClasses.includes(cls)} onChange={() => handleToggle(cls, selectedClasses, setSelectedClasses)} className="w-4 h-4 rounded border-neutral-700 text-amber-500 bg-neutral-900 focus:ring-amber-500 focus:ring-offset-neutral-900" />
-                  <span className="text-sm text-neutral-300 font-medium">{cls}</span>
-                </label>
-              ))}
+              {renderCheckboxes(CLASSES, selectedClasses, setSelectedClasses)}
             </div>
           </div>
         </div>
@@ -220,17 +256,17 @@ export default function PushNotificationPage() {
           </h2>
           <div>
             <label className="block text-sm font-medium text-neutral-400 mb-2">알림 제목</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="알림 제목을 입력하세요" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition" />
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예) 내일(금요일) 스튜디오 청소 안내" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition" />
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-400 mb-2">알림 내용</label>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="알림 상세 내용을 입력하세요" rows={4} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none custom-scrollbar transition" />
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="알림에 들어갈 상세 내용을 입력하세요." rows={5} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none custom-scrollbar transition" />
           </div>
         </div>
 
         <div className="pt-6 flex justify-end border-t border-neutral-800">
           <button onClick={handleSendClick} className="w-full md:w-auto bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-xl font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2">
-            전송하기
+            선택한 대상에게 전송하기 🚀
           </button>
         </div>
 
