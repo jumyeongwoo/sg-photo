@@ -43,9 +43,9 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
 
   const navLinks = [
     { href: '/', label: '대시보드', icon: LayoutDashboard },
-    { href: '/studio', label: '스튜디오', icon: Camera },
-    { href: '/rental', label: '외부 반출', icon: Truck },
-    { href: '/equipments', label: '기자재', icon: Package }
+    { href: '/studio', label: '스튜디오 예약', icon: Camera },
+    { href: '/rental', label: '외부 반출 예약', icon: Truck },
+    { href: '/equipments', label: '기자재 목록', icon: Package }
   ];
 
   const hasRecentPenalty = penaltiesList.some(p => (now.getTime() - new Date(p.created_at).getTime()) <= 7 * 24 * 60 * 60 * 1000);
