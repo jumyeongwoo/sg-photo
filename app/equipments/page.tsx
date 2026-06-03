@@ -6,6 +6,7 @@ import { getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
+import { Settings, Search, Image as ImageIcon } from 'lucide-react';
 
 export default function EquipmentList() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -56,7 +57,6 @@ export default function EquipmentList() {
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
-      {/* 🔥 이 부분의 overflow-x-hidden 을 overflow-y-auto 로 수정하여 다른 페이지와 통일! */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
@@ -64,7 +64,11 @@ export default function EquipmentList() {
             <p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 보유 중인 모든 기자재의 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (<Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">⚙️ 관리자</Link>)}
+            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
+              <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
+                <Settings className="w-3.5 h-3.5" /> 관리자
+              </Link>
+            )}
             <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
               <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
               <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
@@ -82,8 +86,8 @@ export default function EquipmentList() {
             ))}
           </div>
           <div className="w-full sm:w-64 relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2">🔍</span>
-            <input type="text" placeholder="기자재명 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#1E1F22] border border-[#333538] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none" />
+            <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input type="text" placeholder="기자재명 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#1E1F22] border border-[#333538] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-[#55585B] transition" />
           </div>
         </div>
 
@@ -102,7 +106,7 @@ export default function EquipmentList() {
                       <tr key={item.id} className="hover:bg-[#282A2C]/50 transition">
                         <td className="p-4 text-center">
                           <div className="w-24 h-24 bg-[#131314] border border-[#333538] rounded-lg flex items-center justify-center p-1 mx-auto">
-                            {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <span className="opacity-30">📷</span>}
+                            {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-8 h-8 text-gray-600 opacity-50" />}
                           </div>
                         </td>
                         <td className="p-4 font-semibold">{item.name}</td>
