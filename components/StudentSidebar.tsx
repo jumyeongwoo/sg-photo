@@ -79,20 +79,25 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
           </nav>
 
           {/* 🔥 위치 수정: 메뉴 아래, 패널티 위 */}
-          <div className="bg-[#131314] border border-[#333538] rounded-xl p-4 mt-auto">
-            <h4 className="text-[11px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
-              <Phone className="w-3 h-3" /> 학과 연락처
-            </h4>
-            <div className="space-y-2">
-              {contacts.map((c) => (
-                <div key={c.id} className="flex justify-between items-center text-xs">
-                  <span className="text-gray-400 font-bold">{c.role_name}</span>
-                  <span className="text-gray-300">{c.name}</span>
-                </div>
-              ))}
+          <div className="bg-[#131314] border border-[#333538] rounded-xl p-4 mb-6">
+              <h4 className="text-[11px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
+                <Phone className="w-3 h-3" /> 학과 연락처
+              </h4>
+              <div className="space-y-3">
+                {contacts.map((c) => (
+                  <div key={c.id} className="flex flex-col text-xs gap-0.5">
+                    <div className="flex justify-between items-center">
+                      {c.role_name && <span className="text-gray-400 font-bold">{c.role_name}</span>}
+                      <span className="text-gray-300 font-medium">{c.name}</span>
+                    </div>
+                    {/* 🔥 여기서 전화번호를 확실하게 출력합니다! */}
+                    <a href={`tel:${c.phone_number}`} className="text-blue-400 hover:text-blue-300 font-mono transition">
+                      {c.phone_number}
+                    </a>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
 
         {/* 하단: 패널티 박스 (항상 하단에 고정) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4">
