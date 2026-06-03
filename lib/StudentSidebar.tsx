@@ -1,0 +1,110 @@
+// components/StudentSidebar.tsx
+"use client";
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+
+export default function StudentSidebar({ userInfo }: { userInfo: any }) {
+  const pathname = usePathname();
+  const [penaltiesList, setPenaltiesList] = useState<any[]>([]);
+  const [showPenaltyModal, setShowPenaltyModal] = useState(false);
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000); 
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (showPenaltyModal) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = '';
+    return () => { document.body.style.overflow = ''; };
+  }, [showPenaltyModal]);
+
+  useEffect(() => {
+    if (userInfo?.rawStudentId) {
+      const fetchMyPenalties = async () => {
+        const { data } = await supabase.from('penalties').select('*').eq('student_id', userInfo.rawStudentId).order('created_at', { ascending: false });
+        setPenaltiesList(data || []);
+      };
+      fetchMyPenalties();
+    }
+  }, [userInfo]);
+
+  const navLinks = [
+    { href: '/', label: '📊 대시보드' },
+    { href: '/studio', label: '🏢 스튜디오 예약' },
+    { href: '/rental', label: '📝 외부 반출 예약' },
+    { href: '/equipments', label: '📦 기자재 목록' }
+  ];
+
+  const hasRecentPenalty = penaltiesList.some(p => (now.getTime() - new Date(p.created_at).getTime()) <= 7 * 24 * 60 * 60 * 1000);
+  const isUserSuspended = userInfo?.penaltyEndDate && new Date(userInfo.penaltyEndDate) > now;
+
+  return (
+    <>
+      {showPenaltyModal && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
+            <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">⚠️ 패널티 상세 내역</h3>
+            <p className="text-xs text-gray-400 mb-4">패널티는 매 학기 초기화됩니다.</p>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
+              {penaltiesList.length === 0 ? (
+                <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+              ) : (
+                penaltiesList.map((penalty) => (
+                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
+                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
+                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
+        <div>
+          <div className="mb-4 md:mb-6 pb-4 md:pb-6 border-b border-[#333538] flex justify-center md:justify-start">
+            <Link href="/">
+              <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
+            </Link>
+          </div>
+          
+          <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
+            {navLinks.map((link) => {
+              const isActive = pathname === link.href;
+              return (
+                <Link key={link.href} href={link.href} className={`flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep ${isActive ? 'bg-[#282A2C] text-gray-100 border border-[#333538] shadow-sm' : 'text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 border border-transparent hover:border-[#333538]'}`}>
+                  {link.label}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+        
+        <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4 flex flex-col">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm text-gray-300 font-bold">패널티 현황</span>
+            <span className="text-sm text-gray-400 font-medium">누적 {penaltiesList.length}회</span>
+          </div>
+          {isUserSuspended && (
+            <p className="text-sm font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center">
+              {new Date(userInfo.penaltyEndDate).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}까지<br/>대여 제한
+            </p>
+          )}
+          <button onClick={() => setShowPenaltyModal(true)} className="text-sm font-medium text-gray-400 transition w-full text-left mt-1 py-1 flex items-center justify-between group">
+            <span className="flex items-center gap-1.5">
+              <span className="underline underline-offset-4 group-hover:text-gray-200 transition">패널티 내역 확인</span>
+              {hasRecentPenalty && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
+            </span>
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
