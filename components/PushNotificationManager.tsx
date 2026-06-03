@@ -42,8 +42,30 @@ export default function PushNotificationManager() {
 
         if (userData?.student_id) {
           const { error } = await supabase.from('push_subscriptions').upsert({
-            student_id: userData.student_id,
-            subscription: JSON.parse(JSON.stringify(subscription)) // 객체 형태 보장
+        if (userData?.student_id) {
+  // 1. 기존 데이터가 있는지 먼저 확인 (수동 방식)
+  const { data: existing } = await supabase
+    .from('push_subscriptions')
+    .select('id')
+    .eq('student_id', userData.student_id)
+    .single();
+
+  if (existing) {
+    // 2. 이미 있으면 업데이트
+    await supabase
+      .from('push_subscriptions')
+      .update({ subscription: subscription })
+      .eq('student_id', userData.student_id);
+  } else {
+    // 3. 없으면 삽입
+    await supabase
+      .from('push_subscriptions')
+      .insert({
+        student_id: userData.student_id,
+        subscription: subscription
+      });
+  }
+}
           }, { onConflict: 'student_id' }); // student_id가 PK 혹은 유니크라면 onConflict 지정
 
           if (error) console.error("DB 저장 에러:", error);
