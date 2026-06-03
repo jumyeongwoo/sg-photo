@@ -1,5 +1,6 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
@@ -9,8 +10,44 @@ import StudentSidebar from '@/components/StudentSidebar';
 export default function EquipmentList() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
   const { session, userInfo, isAuthLoading } = useStudentAuth(setCustomAlert);
+  
+  const [equipmentList, setEquipmentList] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState('전체');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  useEffect(() => {
+    const fetchEquipment = async () => {
+      setLoading(true);
+      const { data } = await supabase.from('equipments').select('id, name, category, status, total_count, image_url').order('id', { ascending: true });
+      setEquipmentList(data || []);
+      setLoading(false);
+    };
+    if (session) fetchEquipment();
+  }, [session]);
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+
+  const getCategoryStats = () => {
+    const stats: Record<string, number> = {};
+    let totalCount = 0;
+    equipmentList.forEach(item => { const cat = item.category || '기타'; stats[cat] = (stats[cat] || 0) + 1; totalCount++; });
+    const sortedCategories = Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([cat, count]) => ({ name: cat, count, label: `${cat}(${count})` }));
+    return [ { name: '전체', count: totalCount, label: `전체(${totalCount})` }, ...sortedCategories ];
+  };
+
+  useEffect(() => { setCurrentPage(1); }, [searchQuery, activeCategory]);
+
+  const filteredEquipment = equipmentList.filter(item => {
+    const matchesCategory = activeCategory === '전체' || item.category === activeCategory;
+    const matchesSearch = item.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
+  const totalPages = Math.ceil(filteredEquipment.length / itemsPerPage);
+  const paginatedEquipment = filteredEquipment.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
 
@@ -19,20 +56,66 @@ export default function EquipmentList() {
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-x-hidden selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2></div>
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
+            {(userInfo?.role === '조교' || userInfo?.role === '근로') && (<Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">⚙️ 관리자</Link>)}
             <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3"><span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span><span className="text-sm font-medium text-gray-300">{userInfo?.name}</span></div>
             <button onClick={handleLogout} className="px-3 py-2 text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl">로그아웃</button>
           </div>
         </header>
 
-        <div className="w-full max-w-7xl flex flex-col items-center justify-center p-12 bg-[#1E1F22] border border-[#333538] rounded-2xl min-h-[50vh] text-center shadow-lg">
-          <span className="text-6xl mb-6">🚧</span>
-          <h3 className="text-xl font-bold text-gray-100 mb-4">현재 준비 중인 서비스입니다</h3>
-          <p className="text-gray-400">기자재 목록 시스템은 현재 개발 진행 중에 있습니다.</p>
+        <div className="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+          <div className="flex overflow-x-auto gap-2 w-full sm:w-auto scrollbar-hide">
+            {getCategoryStats().map(cat => (
+              <button key={cat.name} onClick={() => setActiveCategory(cat.name)} className={`px-4 py-2 rounded-xl text-sm font-medium transition ${activeCategory === cat.name ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]' : 'bg-[#1E1F22] text-gray-400 border border-[#333538]'}`}>{cat.label}</button>
+            ))}
+          </div>
+          <div className="w-full sm:w-64 relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2">🔍</span>
+            <input type="text" placeholder="기자재명 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#1E1F22] border border-[#333538] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none" />
+          </div>
         </div>
+
+        {loading ? <div className="py-20 text-center text-gray-500">불러오는 중입니다...</div> : paginatedEquipment.length === 0 ? <div className="p-12 text-center text-gray-500 bg-[#1E1F22] rounded-2xl">데이터가 없습니다.</div> : (
+          <>
+            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#333538] bg-[#282A2C] text-xs md:text-sm text-gray-400">
+                      <th className="p-4 w-32 text-center">이미지</th><th className="p-4">기자재명</th><th className="p-4 w-28 text-center">보유 개수</th><th className="p-4 w-52 text-center">상태</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#333538] text-sm">
+                    {paginatedEquipment.map((item) => (
+                      <tr key={item.id} className="hover:bg-[#282A2C]/50 transition">
+                        <td className="p-4 text-center">
+                          <div className="w-24 h-24 bg-[#131314] border border-[#333538] rounded-lg flex items-center justify-center p-1 mx-auto">
+                            {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <span className="opacity-30">📷</span>}
+                          </div>
+                        </td>
+                        <td className="p-4 font-semibold">{item.name}</td>
+                        <td className="p-4 text-center text-gray-300 font-mono">{item.total_count || '-'}</td>
+                        <td className="p-4 text-center">
+                          <span className={`px-2.5 py-1 text-xs font-bold rounded-full border inline-block ${item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' : item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'}`}>{item.status || '미상'}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {totalPages > 1 && (
+              <div className="flex justify-center items-center gap-2 mt-6">
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-50">이전</button>
+                <span className="text-gray-400 text-sm font-bold">{currentPage} / {totalPages}</span>
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-50">다음</button>
+              </div>
+            )}
+          </>
+        )}
       </main>
     </div>
   );
