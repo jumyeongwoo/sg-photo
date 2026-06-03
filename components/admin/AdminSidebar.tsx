@@ -7,16 +7,16 @@ import {
   Users, BellRing, Package, Megaphone 
 } from "lucide-react";
 
-// 관리자 메뉴 목록
+// 🔥 원래 사용하시던 순서 그대로 원상복구!
 const ADMIN_MENUS = [
   { name: "관리자 대시보드", href: "/admin", icon: LayoutDashboard },
-  { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
   { name: "승인 대기 목록", href: "/admin/approvals", icon: ClipboardCheck },
-  { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "스튜디오 예약 관리", href: "/admin/studio", icon: Camera },
   { name: "외부 반출 예약 관리", href: "/admin/rental", icon: Truck },
   { name: "사용자 및 패널티 관리", href: "/admin/users", icon: Users },
   { name: "푸시 알림 전송", href: "/admin/push", icon: BellRing },
+  { name: "기자재 관리", href: "/admin/equipments", icon: Package },
+  { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
 ];
 
 export default function AdminSidebar() {
@@ -25,7 +25,7 @@ export default function AdminSidebar() {
   return (
     <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
       <div>
-        {/* 상단 로고 (모바일에서는 로고 밑에 살짝 선이 그어집니다) */}
+        {/* 상단 로고 */}
         <div className="mb-4 md:mb-6 pb-4 md:pb-6 border-b border-neutral-800 md:border-transparent flex justify-center md:justify-start">
           <Link href="/admin">
             <img 
@@ -36,11 +36,11 @@ export default function AdminSidebar() {
           </Link>
         </div>
         
-        {/* 🔥 메뉴 리스트 (모바일: 2열 그리드 / PC: 세로 정렬) */}
+        {/* 메뉴 리스트 (모바일: 2열 그리드 / PC: 세로 정렬) */}
         <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
           {ADMIN_MENUS.map((menu) => {
             const Icon = menu.icon;
-            // 현재 경로가 정확히 일치하거나, 하위 경로일 때 활성화
+            // 현재 경로가 정확히 일치하거나, 하위 경로일 때 활성화 (단, /admin 루트는 예외 처리)
             const isActive = pathname === menu.href || (pathname.startsWith(menu.href) && menu.href !== '/admin');
             
             return (
