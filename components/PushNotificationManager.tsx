@@ -7,18 +7,22 @@ const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
 
 export default function PushNotificationManager() {
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    // 1. 서비스 워커와 푸시 매니저 지원 여부 확인
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      console.warn("이 브라우저는 푸시 알림을 지원하지 않습니다.");
+      return;
+    }
 
     const setupPush = async () => {
       try {
-        // 1. 현재 로그인한 사용자 세션 확인
+        // 2. 현재 로그인한 사용자 세션 확인
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
 
-        // 2. 서비스 워커 등록
+        // 3. 서비스 워커 등록
         const registration = await navigator.serviceWorker.register('/sw.js');
         
-        // 3. 푸시 구독 생성 (이미 있다면 가져오고, 없으면 새로 생성)
+        // 4. 푸시 구독 생성 (이미 있다면 가져오고, 없으면 새로 생성)
         let subscription = await registration.pushManager.getSubscription();
         if (!subscription) {
           subscription = await registration.pushManager.subscribe({
@@ -27,7 +31,7 @@ export default function PushNotificationManager() {
           });
         }
 
-        // 4. DB에서 학번 찾기
+        // 5. DB에서 학번 찾기
         const { data: userData } = await supabase
           .from('users')
           .select('student_id')
@@ -35,19 +39,29 @@ export default function PushNotificationManager() {
           .single();
 
         if (userData?.student_id) {
-          // 5. DB에 구독 정보 저장 (upsert 사용)
-          // onConflict를 사용하려면 해당 컬럼이 UNIQUE 제약조건이 있어야 합니다.
-          const { error } = await supabase
+          // 6. [방법 2] 수동으로 기존 데이터 확인 후 업데이트 또는 삽입
+          const { data: existing } = await supabase
             .from('push_subscriptions')
-            .upsert({
-              student_id: userData.student_id,
-              subscription: JSON.parse(JSON.stringify(subscription))
-            }, { onConflict: 'student_id' });
+            .select('id')
+            .eq('student_id', userData.student_id)
+            .maybeSingle();
 
-          if (error) {
-            console.error("DB 저장 에러:", error);
+          if (existing) {
+            // 이미 있으면 업데이트
+            await supabase
+              .from('push_subscriptions')
+              .update({ subscription: JSON.parse(JSON.stringify(subscription)) })
+              .eq('student_id', userData.student_id);
+            console.log("기존 구독 정보 업데이트 완료");
           } else {
-            console.log("푸시 알림 구독 및 DB 저장 완료!");
+            // 없으면 삽입
+            await supabase
+              .from('push_subscriptions')
+              .insert({
+                student_id: userData.student_id,
+                subscription: JSON.parse(JSON.stringify(subscription))
+              });
+            console.log("새로운 구독 정보 저장 완료");
           }
         }
       } catch (err) {
@@ -68,6 +82,7 @@ export default function PushNotificationManager() {
   return null;
 }
 
+// VAPID 키 변환 도우미 함수
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
