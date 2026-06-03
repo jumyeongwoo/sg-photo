@@ -4,7 +4,6 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 연관 공지사항 렌더링용 전용 컴포넌트 (배너형)
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -582,28 +581,29 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 🔥 사이드바 메뉴 배치 압축 및 하이라이트 순서 최적화 동기화 완료 */}
       <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
         <div>
-          <div className="mb-4 md:mb-8 flex justify-center md:justify-start">
+          {/* 🔥 로고 아래에 확실한 구분선과 여백을 주어 시각적으로 분리 */}
+          <div className="mb-4 md:mb-6 pb-4 md:pb-6 border-b border-[#333538] flex justify-center md:justify-start">
             <Link href="/">
               <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
             </Link>
           </div>
-<nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
-  <Link href="/" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] transition shadow-sm break-keep">
-    📊 대시보드
-  </Link>
-  <Link href="/studio" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition border border-transparent hover:border-[#333538] break-keep">
-    🏢 스튜디오 예약
-  </Link>
-  <Link href="/rental" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition border border-transparent hover:border-[#333538] break-keep">
-    📝 외부 반출 예약
-  </Link>
-  <Link href="/equipments" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition border border-transparent hover:border-[#333538] break-keep">
-    📦 기자재 목록
-  </Link>
-</nav>
+          
+          <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
+            <Link href="/" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg bg-[#282A2C] text-gray-100 border border-[#333538] transition shadow-sm break-keep">
+              📊 대시보드
+            </Link>
+            <Link href="/studio" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition border border-transparent hover:border-[#333538] break-keep">
+              🏢 스튜디오 예약
+            </Link>
+            <Link href="/rental" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition border border-transparent hover:border-[#333538] break-keep">
+              📝 외부 반출 예약
+            </Link>
+            <Link href="/equipments" className="flex justify-center md:justify-start items-center px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg text-gray-400 hover:bg-[#282A2C] hover:text-gray-200 transition border border-transparent hover:border-[#333538] break-keep">
+              📦 기자재 목록
+            </Link>
+          </nav>
         </div>
         
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 mt-4 flex flex-col">
@@ -653,7 +653,6 @@ export default function Dashboard() {
           
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
             <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-              {/* 🔥 "최근 공지사항" -> "공지사항"으로 제목 변경 완료 */}
               <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
                 <span className="text-lg">📢</span> 공지사항
               </h3>
@@ -693,7 +692,7 @@ export default function Dashboard() {
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
-                  <span className="text-lg">📷</span> 나의 스튜디오 대여
+                  <span className="text-lg">🎬</span> 스튜디오 대여
                 </h3>
               </div>
               
@@ -712,7 +711,7 @@ export default function Dashboard() {
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
-                  <span className="text-lg">📦</span> 나의 기자재 대여
+                  <span className="text-lg">📦</span> 기자재 대여
                 </h3>
               </div>
               
