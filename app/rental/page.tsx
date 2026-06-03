@@ -1,5 +1,6 @@
 "use client";
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
@@ -21,8 +22,18 @@ export default function RentalReservation() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
-          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">외부 반출 예약</h2></div>
+          <div>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100">외부 반출 예약</h2>
+            {/* 🔥 설명 문구 추가 완료 */}
+            <p className="text-xs md:text-sm text-gray-400 mt-1">학과 외부로 반출할 기자재를 예약하고 관리하세요.</p>
+          </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
+            {/* 🔥 누락되었던 관리자 버튼 복구 완료 */}
+            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
+              <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">
+                ⚙️ 관리자
+              </Link>
+            )}
             <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
               <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
               <span className="text-xs md:text-sm font-medium text-gray-300 truncate">

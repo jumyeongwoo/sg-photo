@@ -58,7 +58,11 @@ export default function EquipmentList() {
 
       <main className="flex-1 p-4 md:p-8 overflow-x-hidden selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
-          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2></div>
+          <div>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2>
+            {/* 🔥 설명 문구 추가 완료 */}
+            <p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 보유 중인 모든 기자재의 현황을 확인하세요.</p>
+          </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
             {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (<Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">⚙️ 관리자</Link>)}
             <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
