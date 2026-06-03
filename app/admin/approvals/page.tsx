@@ -380,7 +380,8 @@ export default function AdminApprovals() {
   const totalStudioPendingCount = pendingStudioGroups.reduce((acc, group) => acc + group.reservations.length, 0);
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 md:p-8 font-sans selection:bg-amber-500/30">
+    // 🔥 mx-auto, max-w-7xl 제거 (좌측 정렬 100% 채움)
+    <div className="w-full p-4 md:p-8 font-sans selection:bg-amber-500/30">
       
       <style dangerouslySetInnerHTML={{__html: `
         .custom-scrollbar::-webkit-scrollbar { width: 8px; }
