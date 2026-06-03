@@ -685,7 +685,7 @@ export default function Dashboard() {
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
-                  <span className="text-lg">🎬</span> 스튜디오 대여
+                  <span className="text-lg">📷</span> 나의 스튜디오 대여
                 </h3>
               </div>
               
@@ -704,7 +704,7 @@ export default function Dashboard() {
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
                 <h3 className="text-sm md:text-base font-semibold text-gray-100 flex items-center gap-2">
-                  <span className="text-lg">📦</span> 기자재 대여
+                  <span className="text-lg">📦</span> 나의 기자재 대여
                 </h3>
               </div>
               
