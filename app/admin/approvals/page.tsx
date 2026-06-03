@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { 
-  GraduationCap, Clapperboard, Package, Sparkles, Crown, 
+  GraduationCap, Clapperboard, Package, Sparkles, Crown, Camera,
   AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass 
 } from 'lucide-react';
 
@@ -306,7 +306,7 @@ export default function AdminApprovals() {
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 md:p-6 flex flex-col shadow-sm">
             <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
               <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
-                <Clapperboard className="w-5 h-5 text-indigo-400" /> 스튜디오 예약 대기
+                <Camera className="w-5 h-5 text-indigo-400" /> 스튜디오 예약 대기
                 <span className="text-xs font-bold bg-indigo-500/10 px-2 py-0.5 rounded-md text-indigo-400 border border-indigo-500/20 ml-2">총 {totalStudioPendingCount}건</span>
               </h3>
             </div>
