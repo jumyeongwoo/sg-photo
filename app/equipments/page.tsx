@@ -56,11 +56,11 @@ export default function EquipmentList() {
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
-      <main className="flex-1 p-4 md:p-8 overflow-x-hidden selection:bg-[#333538]">
+      {/* 🔥 이 부분의 overflow-x-hidden 을 overflow-y-auto 로 수정하여 다른 페이지와 통일! */}
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
             <h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2>
-            {/* 🔥 설명 문구 추가 완료 */}
             <p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 보유 중인 모든 기자재의 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
