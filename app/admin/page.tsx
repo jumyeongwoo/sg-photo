@@ -33,7 +33,6 @@ export default function AdminDashboard() {
   const [scheduleReservations, setScheduleReservations] = useState<any[]>([]);
   const [isResLoading, setIsResLoading] = useState(false);
   const [selectedRental, setSelectedRental] = useState<any>(null);
-  const [customAlert, setCustomAlert] = useState<{ show: boolean, message: string, onConfirm?: () => void }>({ show: false, message: '' });
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -42,17 +41,15 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (customAlert.show || selectedSchedule || selectedRental) document.body.style.overflow = 'hidden';
+    if (selectedSchedule || selectedRental) document.body.style.overflow = 'hidden';
     else document.body.style.overflow = '';
     return () => { document.body.style.overflow = ''; };
-  }, [customAlert.show, selectedSchedule, selectedRental]);
+  }, [selectedSchedule, selectedRental]);
 
   useEffect(() => {
-    const validateSessionAndFetchData = async (currentSession: any) => {
+    const fetchUserInfo = async (currentSession: any) => {
       if (!currentSession) return;
-      const userEmail = currentSession.user.email;
-      const { data: userData } = await supabase.from('users').select('*').eq('email', userEmail).single();
-
+      const { data: userData } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
       if (userData) {
         setUserInfo({
           prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `,
@@ -66,7 +63,7 @@ export default function AdminDashboard() {
       setIsAuthLoading(false);
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => { validateSessionAndFetchData(session); });
+    supabase.auth.getSession().then(({ data: { session } }) => fetchUserInfo(session));
   }, [now]);
 
   useEffect(() => {
@@ -108,7 +105,6 @@ export default function AdminDashboard() {
       setScheduleBreakdown({ waiting, booking, upcoming, using });
       
       const { data: srData } = await supabase.from('studio_reservations').select('id, student_id, created_at, schedule_id').eq('status', '대기중');
-      
       let groupedStudioPending: any[] = [];
       if (srData && allSchedules) {
         const groupMap = srData.reduce((acc: any, cur: any) => {
@@ -123,8 +119,8 @@ export default function AdminDashboard() {
       }
       setPendingStudioList(groupedStudioPending);
       
-      let erData: any[] = [];
       const { data: resRental } = await supabase.from('equipment_rentals').select('id, student_id, equipment_name, created_at').eq('status', '대기중').order('created_at', { ascending: true });
+      let erData: any[] = [];
       if (resRental && resRental.length > 0) {
         const studentIds = [...new Set(resRental.map(r => r.student_id))];
         const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
@@ -177,7 +173,6 @@ export default function AdminDashboard() {
         let hasPenalty = false;
         const repUser = usersData?.find(u => u.student_id === res.student_id);
         if (repUser?.penalty_end_date && repUser.penalty_end_date > nowISO) hasPenalty = true;
-        
         let teamString = '';
         if (res.team_members) {
           teamString = res.team_members.split(/[,/]/).map((m: string) => {
@@ -200,6 +195,11 @@ export default function AdminDashboard() {
     setIsResLoading(false);
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/';
+  };
+
   const getRoleBadge = (role: string) => {
     switch (role) {
       case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -213,9 +213,7 @@ export default function AdminDashboard() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 md:p-8 font-sans selection:bg-amber-500/30">
-      
-      {/* 커스텀 스크롤바 */}
+    <div className="w-full p-4 md:p-8 font-sans">
       <style dangerouslySetInnerHTML={{__html: `
         .custom-scrollbar::-webkit-scrollbar { width: 8px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; }
@@ -223,6 +221,27 @@ export default function AdminDashboard() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
       `}}/>
 
+      {/* 통일된 공통 헤더 */}
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-neutral-100">관리자 대시보드</h2>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 시스템의 전반적인 현황을 관리하고 모니터링합니다.</p>
+        </div>
+        <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+          <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+            <span>🎓</span><span>학생</span>
+          </Link>
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
+            <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
+          </div>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">
+            로그아웃
+          </button>
+        </div>
+      </header>
+
+      {/* 모달 영역들 (승인명단, 반출 상세 등 기존과 동일하게 유지) */}
       {selectedSchedule && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedSchedule(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[85vh] flex flex-col text-left" onClick={e => e.stopPropagation()}>
@@ -255,25 +274,18 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* 헤더 영역 */}
-      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-neutral-100">관리자 대시보드</h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 시스템의 전반적인 현황을 관리하고 모니터링합니다.</p>
+      {selectedRental && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRental(null)}>
+           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setSelectedRental(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition">✕</button>
+            <h3 className="text-lg font-bold text-neutral-100 mb-4">예약 상세 정보</h3>
+            <div className="p-4 bg-neutral-950 rounded-xl text-sm text-neutral-400 border border-neutral-800">상세 정보가 곧 연동될 예정입니다.</div>
+           </div>
         </div>
-        <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
-            <span>🎓</span><span>학생 뷰로 전환</span>
-          </Link>
-          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
-            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
-            <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
-          </div>
-        </div>
-      </header>
+      )}
 
       {/* 대시보드 메인 그리드 */}
-      <div className="w-full flex flex-col gap-6 md:gap-8 min-w-0">
+      <div className="w-full flex flex-col gap-6 md:gap-8 min-w-0 max-w-7xl">
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
           <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-2xl flex flex-col shadow-sm hover:border-neutral-700 transition h-full">
             <div className="mb-1">
