@@ -47,20 +47,42 @@ export default function PushNotificationPage() {
 
   const handleConfirmSend = async () => {
     setIsSending(true);
-    // TODO: 백엔드 API 연결 (선택된 학년, 반, 제목, 내용 전송)
-    console.log("전송 대상 학년:", selectedGrades);
-    console.log("전송 대상 반:", selectedClasses);
-    console.log("내용:", { title, body });
-
-    // 임시 지연 효과
-    await new Promise((resolve) => setTimeout(resolve, 1000));
     
-    setIsSending(false);
-    setIsModalOpen(false);
-    setTitle("");
-    setBody("");
-    alert("알림이 전송되었습니다.");
+    try {
+      // 위에서 만든 백엔드 API로 데이터 쏘기
+      const response = await fetch('/api/send-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          body,
+          grades: selectedGrades,
+          classes: selectedClasses
+        })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        if (data.sentCount === 0) {
+          alert(`조건에 맞는 사용자 중 알림을 허용한 기기가 없습니다.`);
+        } else {
+          alert(`🚀 전송 성공! 총 ${data.sentCount}대의 기기에 알림이 발송되었습니다.`);
+          setTitle("");
+          setBody("");
+        }
+      } else {
+        alert("알림 전송에 실패했습니다.");
+      }
+    } catch (error) {
+      console.error(error);
+      alert("서버와 통신 중 오류가 발생했습니다.");
+    } finally {
+      setIsSending(false);
+      setIsModalOpen(false);
+    }
   };
+
 
   return (
     <div className="max-w-3xl">
