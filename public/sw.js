@@ -1,15 +1,17 @@
 // public/sw.js
 self.addEventListener('push', function(event) {
-  const data = event.data.json();
-  const options = {
-    body: data.body,
-    icon: '/icon-192x192.png', // 프로젝트에 있는 아이콘 경로로 수정 가능
-    badge: '/badge-96.png'
-  };
-  event.waitUntil(self.registration.showNotification(data.title, options));
-});
+  if (!(self.Notification && self.Notification.permission === 'granted')) {
+    return;
+  }
 
-self.addEventListener('notificationclick', function(event) {
-  event.notification.close();
-  event.waitUntil(clients.openWindow('/')); // 알림 클릭 시 대시보드로 이동
+  const data = event.data ? event.data.json() : {};
+  const options = {
+    body: data.body || '새로운 알림이 도착했습니다.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png'
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(data.title || '알림', options)
+  );
 });

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import webpush from 'web-push';
 
 webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT || 'mailto:admin@shingu.ac.kr',
+  process.env.VAPID_SUBJECT || 'mailto:jumyeongwoo@gmail.com',
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '',
   process.env.VAPID_PRIVATE_KEY || ''
 );
