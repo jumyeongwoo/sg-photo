@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import PushNotificationManager from '@/components/PushNotificationManager';
 
 const inter = Inter({
   variable: "--font-inter",
@@ -19,19 +20,26 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="ko"
-      className={`${inter.variable} h-full antialiased`}
-    >
+    <html lang="ko" className={`${inter.variable} h-full antialiased`}>
       <head>
-        {/* 🔥 사파리용 아이콘 및 앱 설정 */}
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        {/* 1. 애플(iOS)용 PWA 설정 */}
+        <link rel="apple-touch-icon" href="/icon-192.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="신구대학교 사진영상콘텐츠과" />
+        
+        {/* 2. 안드로이드용 PWA 및 전체화면 설정 */}
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#131314" />
+        <meta name="mobile-web-app-capable" content="yes" />
       </head>
-      {/* 🔥 기존 body 클래스 유지 */}
-      <body className="min-h-full flex flex-col">{children}</body>
+      
+      <body className="min-h-full flex flex-col">
+        {/* 모든 페이지에서 알림 구독을 관리하는 매니저 컴포넌트 */}
+        <PushNotificationManager />
+        
+        {children}
+      </body>
     </html>
   );
 }
