@@ -151,6 +151,17 @@ export default function StudioReservation() {
     setMyReservations(resData.map(r => ({ ...r, studio_schedules: schedData?.find(s => s.id === r.schedule_id) || null })));
   };
 
+  // 🔥 누락되었던 조원 추가 / 삭제 함수 복구
+  const handleAddAttendee = (user: any) => {
+    setSelectedAttendees(prev => [...prev, user]);
+    setSearchUserQuery('');
+    setSearchResults([]);
+  };
+
+  const removeAttendee = (studentId: string) => {
+    setSelectedAttendees(prev => prev.filter(a => a.student_id !== studentId));
+  };
+
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
       const query = searchUserQuery.trim();
@@ -511,7 +522,19 @@ export default function StudioReservation() {
                 {myReservations.length > 0 && <button onClick={() => setShowAllResModal(true)} className="text-xs text-gray-400 underline">전체 보기</button>}
               </div>
               <div className="space-y-4">
-                {myReservations.length === 0 ? <div className="text-center py-12 text-gray-500">내역이 없습니다.</div> : myReservations.slice(0, 4).map(renderReservationCard)}
+                {myReservations.length === 0 ? <div className="text-center py-12 text-gray-500">내역이 없습니다.</div> : myReservations.slice(0, 4).map(rental => {
+                  const scheduleObj = rental.studio_schedules || {};
+                  const statusInfo = getReservationStatus(rental, scheduleObj);
+                  return (
+                    <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3">
+                      <div className="flex justify-between items-start border-b border-[#333538]/50 pb-3">
+                        <h4 className="font-extrabold text-gray-100">{scheduleObj.schedule_name}</h4>
+                        <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
+                      </div>
+                      <p className="text-xs text-gray-400 bg-[#1E1F22] w-fit px-2 py-1 rounded">{formatDateTimeClean(scheduleObj.usage_start_time)} ~ {formatDateTimeClean(scheduleObj.usage_end_time)}</p>
+                    </button>
+                  )
+                })}
               </div>
             </section>
           </div>
