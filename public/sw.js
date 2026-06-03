@@ -8,7 +8,7 @@ self.addEventListener('push', function(event) {
   const options = {
     body: data.body || '새로운 알림이 도착했습니다.',
     icon: '/icon-192-alert.png',
-    badge: '/badge-92.png'
+    badge: '/badge-96.png'
   };
 
   event.waitUntil(
