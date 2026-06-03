@@ -80,19 +80,34 @@ export default function StudioReservation() {
     }
   }, [selectedSchedule]);
 
+  // 🔥 오류 수정 완료: 자동 방 변경 로직 개선
   useEffect(() => {
     if (!selectedSchedule || availableRooms.length === 0) return;
     if (existingReservation) { setSelectedRoom(existingReservation.studio_room || ''); return; }
     if (isAllBooked) return;
+    if (isSubmitting) return; // 제출 중일 때는 동작 방지
+
+    // 🔥 방금 내가(또는 팀원이) 예약해서 DB에 반영된 호실인지 체크
+    const isMyNewlyBookedRoom = bookedReservations.some(b => 
+      b.studio_room === selectedRoom && 
+      (b.student_id === userInfo?.rawStudentId || (b.team_members && b.team_members.includes(userInfo?.rawStudentId)))
+    );
+    
+    // 내가 예약한 거라면 남이 예약한 게 아니므로 경고창 띄우지 않고 종료!
+    if (isMyNewlyBookedRoom) return; 
 
     if (!selectedRoom || bookedReservations.some(b => b.studio_room === selectedRoom)) {
       const available = availableRooms.find(r => !bookedReservations.some(br => br.studio_room === r));
       if (available) {
+        const previousRoom = selectedRoom;
         setSelectedRoom(available);
-        if (selectedRoom !== '') setCustomAlert({ show: true, message: '다른 사용자에 의해 예약되어 남은 호실로 자동 변경됩니다.', type: 'alert' });
+        // 초기 렌더링이 아닐 때만 타인이 예약했다고 알림
+        if (previousRoom !== '') {
+          setCustomAlert({ show: true, message: '다른 사용자에 의해 예약되어 남은 호실로 자동 변경됩니다.', type: 'alert' });
+        }
       }
     }
-  }, [bookedReservations, availableRooms, selectedSchedule, existingReservation, isAllBooked, selectedRoom]);
+  }, [bookedReservations, availableRooms, selectedSchedule, existingReservation, isAllBooked, selectedRoom, isSubmitting, userInfo]);
 
   useEffect(() => {
     if (existingReservation) {
@@ -301,7 +316,7 @@ export default function StudioReservation() {
     if (statusText === '대기중') return { text: '예약 승인 대기', colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
     if (statusText === '승인됨' && isPast) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
     if (statusText === '승인됨') return { text: '예약 승인', colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
-    return { text: '예약 거절', colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
+    return { text: '예약 거절', colorClass: 'bg-red-500/10 text-red-400 border-red-red-500/20' };
   };
 
   const totalPages = Math.max(1, Math.ceil(myReservations.length / 5));
@@ -422,7 +437,6 @@ export default function StudioReservation() {
                     </div>
                     <h4 className="text-lg font-extrabold text-gray-100 mb-3">{schedule.schedule_name}</h4>
                     
-                    {/* 🔥 텍스트 들여쓰기 정렬을 위한 Flex 구조 적용 */}
                     <div className="space-y-2 p-3.5 rounded-xl border bg-[#131314]/60 border-[#333538]/30">
                       <div className="flex items-start gap-2 text-sm text-gray-300">
                         <span className="text-gray-500 font-medium shrink-0">⏳ 예약:</span>
