@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
-// 날짜 포맷팅 헬퍼 (분까지만)
 const formatDateTimeClean = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -16,7 +15,6 @@ const formatDateTimeClean = (dateStr: string) => {
   return `${Y}/${M}/${D} ${H}:${m}`;
 };
 
-// 날짜 포맷팅 헬퍼 (초 단위까지 상세 표시 - 선착순 판별용)
 const formatDateTimeWithSeconds = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -47,16 +45,12 @@ export default function AdminApprovals() {
   }>({ show: false, message: '', type: 'alert' });
 
   const [penaltyModal, setPenaltyModal] = useState({
-    show: false,
-    targets: [] as { name: string, studentId: string, role: string, deptInfo: string }[],
-    reason: '',
-    points: 1,
-    isLoading: false
+    show: false, targets: [] as { name: string, studentId: string, role: string, deptInfo: string }[],
+    reason: '', points: 1, isLoading: false
   });
 
   const [penaltyResultModal, setPenaltyResultModal] = useState({
-    show: false,
-    results: [] as { name: string, studentId: string, added: number, total: number }[]
+    show: false, results: [] as { name: string, studentId: string, added: number, total: number }[]
   });
 
   const [now, setNow] = useState(new Date());
@@ -77,10 +71,7 @@ export default function AdminApprovals() {
 
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
-      if (!currentSession) {
-        window.location.href = '/';
-        return;
-      }
+      if (!currentSession) return window.location.href = '/';
 
       const userEmail = currentSession.user.email;
       const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
@@ -113,8 +104,6 @@ export default function AdminApprovals() {
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => { validateSessionAndFetchData(session); });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => { validateSessionAndFetchData(session); });
-    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -127,20 +116,14 @@ export default function AdminApprovals() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, () => { fetchPendingLists(); })
       .subscribe();
 
-    return () => { 
-      supabase.removeChannel(adminChannel); 
-    };
+    return () => { supabase.removeChannel(adminChannel); };
   }, [userInfo]);
 
   const fetchPendingLists = async () => {
     try {
       const { data: allSchedules } = await supabase.from('studio_schedules').select('*');
 
-      const { data: srData } = await supabase
-        .from('studio_reservations')
-        .select('*')
-        .eq('status', '대기중')
-        .order('created_at', { ascending: true });
+      const { data: srData } = await supabase.from('studio_reservations').select('*').eq('status', '대기중').order('created_at', { ascending: true });
       
       let groupedStudio: any[] = [];
       
@@ -182,11 +165,7 @@ export default function AdminApprovals() {
 
       let erData: any[] = [];
       try {
-        const { data: resRental } = await supabase
-          .from('equipment_rentals')
-          .select('*')
-          .eq('status', '대기중')
-          .order('created_at', { ascending: true });
+        const { data: resRental } = await supabase.from('equipment_rentals').select('*').eq('status', '대기중').order('created_at', { ascending: true });
         
         if (resRental && resRental.length > 0) {
           const rentalStudentIds = [...new Set(resRental.map(r => r.student_id))];
@@ -216,31 +195,16 @@ export default function AdminApprovals() {
 
   const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인됨' | '거절됨') => {
     const isApprove = newStatus === '승인됨';
-    
-    const actionNode = isApprove 
-      ? <span className="text-emerald-400 font-extrabold text-lg">승인</span> 
-      : <span className="text-red-400 font-extrabold text-lg">거절</span>;
-    
+    const actionNode = isApprove ? <span className="text-emerald-400 font-extrabold text-lg">승인</span> : <span className="text-red-400 font-extrabold text-lg">거절</span>;
     const targetName = type === 'studio' ? '스튜디오 예약' : '기자재 반출 예약';
     
-    let detailBox = null;
-    if (type === 'studio') {
-      detailBox = (
-        <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
-          <span className="font-extrabold text-neutral-200">[{item.studio_room}]</span>
-          <span className="text-amber-500 text-lg leading-none mt-[-2px]">👑</span> 
-          <span className="font-medium">{item.user_name}({item.student_id})</span>
-        </div>
-      );
-    } else {
-      detailBox = (
-        <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
-          <span className="font-extrabold text-neutral-200">[{item.equipment_name || '기자재'}]</span>
-          <span className="text-amber-500 text-lg leading-none mt-[-2px]">👑</span> 
-          <span className="font-medium">{item.user_name}({item.student_id})</span>
-        </div>
-      );
-    }
+    let detailBox = (
+      <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
+        <span className="font-extrabold text-neutral-200">[{type === 'studio' ? item.studio_room : (item.equipment_name || '기자재')}]</span>
+        <span className="text-amber-500 text-lg leading-none mt-[-2px]">👑</span> 
+        <span className="font-medium">{item.user_name}({item.student_id})</span>
+      </div>
+    );
 
     const messageContent = (
       <div className="flex flex-col text-center">
@@ -262,12 +226,46 @@ export default function AdminApprovals() {
         if (error) {
           setCustomAlert({ show: true, message: '상태 업데이트 중 오류가 발생했습니다.', type: 'alert' });
         } else {
-          setCustomAlert({ 
-            show: true, 
-            message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, 
-            type: 'alert' 
-          });
+          setCustomAlert({ show: true, message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, type: 'alert' });
           fetchPendingLists(); 
+
+          // 🔥 상태 변경 시 대표자 및 조원 모두에게 푸시 알림 발송
+          try {
+            const itemName = type === 'studio' ? item.studio_room : (item.equipment_name || '기자재');
+            const notiTitle = type === 'studio' ? `🏢 스튜디오 예약 ${newStatus}` : `📦 기자재 반출 ${newStatus}`;
+            const notiBody = `신청하신 [${itemName}] 예약이 ${newStatus} 처리되었습니다.`;
+
+            // 1. 대표자 학번 추가
+            const targetIds = [item.student_id];
+
+            // 2. 조원이 있다면 파싱해서 추가 (외부인은 제외)
+            if (item.team_members) {
+              const members = item.team_members.split(/[,/]/);
+              members.forEach((m: string) => {
+                const match = m.match(/(.+?)\s*\((.+?)\)/);
+                if (match) {
+                  const id = match[2].trim();
+                  // 배열에 중복으로 들어가지 않도록 필터링
+                  if (!id.includes('외부') && !targetIds.includes(id)) {
+                    targetIds.push(id);
+                  }
+                }
+              });
+            }
+
+            // 3. API 호출
+            await fetch('/api/send-notification', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: notiTitle,
+                body: notiBody,
+                targetStudentIds: targetIds // 여러 명의 학번이 담긴 배열 전송
+              })
+            });
+          } catch (err) {
+            console.error("자동 푸시 알림 전송 실패:", err);
+          }
         }
       }
     });
@@ -275,7 +273,6 @@ export default function AdminApprovals() {
 
   const openPenaltyModal = async (item: any) => {
     const rawTargets: { name: string, studentId: string, role: string }[] = [];
-    
     rawTargets.push({ name: item.user_name, studentId: item.student_id, role: '신청자' });
 
     if (item.team_members) {
@@ -293,10 +290,7 @@ export default function AdminApprovals() {
     }
 
     const studentIds = rawTargets.map(t => t.studentId);
-    const { data: usersData } = await supabase
-      .from('users')
-      .select('student_id, grade, class_name')
-      .in('student_id', studentIds);
+    const { data: usersData } = await supabase.from('users').select('student_id, grade, class_name').in('student_id', studentIds);
 
     const enrichedTargets = rawTargets.map(t => {
       const matchUser = usersData?.find(u => u.student_id === t.studentId);
@@ -311,50 +305,24 @@ export default function AdminApprovals() {
       return { ...t, deptInfo };
     });
 
-    setPenaltyModal({
-      show: true,
-      targets: enrichedTargets,
-      reason: '',
-      points: 1,
-      isLoading: false
-    });
+    setPenaltyModal({ show: true, targets: enrichedTargets, reason: '', points: 1, isLoading: false });
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) {
-      alert("패널티 사유를 입력해주세요.");
-      return;
-    }
+    if (!penaltyModal.reason.trim()) return alert("패널티 사유를 입력해주세요.");
 
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
     const results = [];
 
     for (const target of penaltyModal.targets) {
-      const { data: user, error: fetchError } = await supabase
-        .from('users')
-        .select('penalty_points')
-        .eq('student_id', target.studentId)
-        .single();
-
-      let currentPoints = 0;
-      if (!fetchError && user && typeof user.penalty_points === 'number') {
-        currentPoints = user.penalty_points;
-      }
-
+      const { data: user } = await supabase.from('users').select('penalty_points').eq('student_id', target.studentId).single();
+      const currentPoints = user?.penalty_points || 0;
       const newPoints = currentPoints + Number(penaltyModal.points);
 
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ penalty_points: newPoints })
-        .eq('student_id', target.studentId);
+      const { error: updateError } = await supabase.from('users').update({ penalty_points: newPoints }).eq('student_id', target.studentId);
 
       if (!updateError) {
-        results.push({
-          name: target.name,
-          studentId: target.studentId,
-          added: Number(penaltyModal.points),
-          total: newPoints
-        });
+        results.push({ name: target.name, studentId: target.studentId, added: Number(penaltyModal.points), total: newPoints });
       }
     }
 
@@ -380,7 +348,6 @@ export default function AdminApprovals() {
   const totalStudioPendingCount = pendingStudioGroups.reduce((acc, group) => acc + group.reservations.length, 0);
 
   return (
-    // 🔥 mx-auto, max-w-7xl 제거 (좌측 정렬 100% 채움)
     <div className="w-full p-4 md:p-8 font-sans selection:bg-amber-500/30">
       
       <style dangerouslySetInnerHTML={{__html: `
@@ -388,15 +355,8 @@ export default function AdminApprovals() {
         .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
-        
-        .no-spinner::-webkit-inner-spin-button,
-        .no-spinner::-webkit-outer-spin-button {
-          -webkit-appearance: none;
-          margin: 0;
-        }
-        .no-spinner {
-          -moz-appearance: textfield;
-        }
+        .no-spinner::-webkit-inner-spin-button, .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .no-spinner { -moz-appearance: textfield; }
       `}}/>
 
       {/* 기본 팝업 */}
@@ -406,25 +366,14 @@ export default function AdminApprovals() {
             <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5 text-xl">
               {customAlert.type === 'confirm' ? '❓' : '💡'}
             </div>
-            <div className="w-full mb-8">
-              {customAlert.message}
-            </div>
+            <div className="w-full mb-8">{customAlert.message}</div>
             <div className="flex gap-3 w-full">
               {customAlert.type === 'confirm' && (
-                <button 
-                  onClick={() => setCustomAlert({ ...customAlert, show: false })}
-                  className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-400 font-bold transition"
-                >
+                <button onClick={() => setCustomAlert({ ...customAlert, show: false })} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-400 font-bold transition">
                   취소
                 </button>
               )}
-              <button 
-                onClick={() => {
-                  if (customAlert.onConfirm) customAlert.onConfirm();
-                  if (customAlert.type === 'alert') setCustomAlert({ ...customAlert, show: false });
-                }}
-                className="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-lg shadow-amber-900/20"
-              >
+              <button onClick={() => { if (customAlert.onConfirm) customAlert.onConfirm(); if (customAlert.type === 'alert') setCustomAlert({ ...customAlert, show: false }); }} className="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-lg shadow-amber-900/20">
                 확인
               </button>
             </div>
@@ -462,13 +411,7 @@ export default function AdminApprovals() {
                 <div className="flex-1">
                   <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 점수</label>
                   <div className="relative">
-                    <input 
-                      type="number" 
-                      min="1" max="10"
-                      value={penaltyModal.points}
-                      onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})}
-                      className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition pr-8 no-spinner"
-                    />
+                    <input type="number" min="1" max="10" value={penaltyModal.points} onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition pr-8 no-spinner" />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 text-sm font-medium pointer-events-none">점</span>
                   </div>
                 </div>
@@ -476,27 +419,13 @@ export default function AdminApprovals() {
 
               <div>
                 <label className="text-xs font-bold text-neutral-400 mb-2 block">패널티 부여 사유</label>
-                <textarea 
-                  value={penaltyModal.reason}
-                  onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})}
-                  placeholder="패널티 부여 사유를 구체적으로 작성해주세요."
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar"
-                />
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
               </div>
             </div>
 
             <div className="flex gap-3 w-full mt-8">
-              <button 
-                onClick={() => setPenaltyModal({ ...penaltyModal, show: false })}
-                className="flex-1 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition"
-              >
-                취소
-              </button>
-              <button 
-                onClick={executePenalty}
-                disabled={penaltyModal.isLoading}
-                className="flex-1 py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50"
-              >
+              <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50">
                 {penaltyModal.isLoading ? '부여 중...' : '패널티 부여하기'}
               </button>
             </div>
@@ -508,9 +437,7 @@ export default function AdminApprovals() {
       {penaltyResultModal.show && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col text-center">
-            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mb-4 mx-auto text-3xl">
-              ✅
-            </div>
+            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mb-4 mx-auto text-3xl">✅</div>
             <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
             <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다.</p>
             
@@ -528,12 +455,7 @@ export default function AdminApprovals() {
               ))}
             </div>
 
-            <button 
-              onClick={() => setPenaltyResultModal({ show: false, results: [] })}
-              className="w-full py-3.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700"
-            >
-              닫기
-            </button>
+            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
           </div>
         </div>
       )}
@@ -545,11 +467,9 @@ export default function AdminApprovals() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들이 신청한 스튜디오 및 기자재 반출 예약을 검토하고 승인합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          
           <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <span>🎓</span><span>학생</span>
           </Link>
-
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">
@@ -640,10 +560,7 @@ export default function AdminApprovals() {
                                   선착순 {idx + 1}위
                                 </span>
                                 <button 
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openPenaltyModal(item);
-                                  }}
+                                  onClick={(e) => { e.stopPropagation(); openPenaltyModal(item); }}
                                   className="w-7 h-7 flex items-center justify-center bg-red-500/10 text-red-500 border border-red-500/20 rounded-md hover:bg-red-500/20 transition shadow-sm text-sm"
                                   title="인원 전체 패널티 부여"
                                 >
