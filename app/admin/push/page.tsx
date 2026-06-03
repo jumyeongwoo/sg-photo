@@ -98,6 +98,13 @@ export default function PushNotificationPage() {
   return (
     <div className="w-full p-4 md:p-8 font-sans">
       
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
+      `}}/>
+
       {/* 🚨 커스텀 기본 알림창 */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -109,7 +116,7 @@ export default function PushNotificationPage() {
         </div>
       )}
 
-      {/* 🚨 전송 재확인 모달 */}
+      {/* 🚨 전송 재확인 모달 (정렬 및 짤림 현상 개선) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] backdrop-blur-sm p-4">
           <div className="bg-neutral-900 p-6 md:p-8 rounded-2xl border border-neutral-800 w-full max-w-md shadow-2xl">
@@ -117,11 +124,33 @@ export default function PushNotificationPage() {
               <span className="w-10 h-10 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center text-xl border border-amber-500/20">🔔</span>
               <h3 className="text-xl font-bold text-neutral-100">알림을 전송하시겠습니까?</h3>
             </div>
-            <div className="bg-neutral-950 rounded-xl p-5 mb-8 mt-6 border border-neutral-800 flex flex-col gap-3">
-              <div className="flex items-start gap-2 text-sm"><span className="text-neutral-500 font-semibold w-12 shrink-0">대상:</span><span className="text-neutral-300 break-keep">{selectedGrades.join(", ")} / {selectedClasses.join(", ")}</span></div>
-              <div className="flex items-start gap-2 text-sm"><span className="text-neutral-500 font-semibold w-12 shrink-0">제목:</span><span className="text-neutral-200 font-bold break-keep">{title}</span></div>
-              <div className="flex items-start gap-2 text-sm"><span className="text-neutral-500 font-semibold w-12 shrink-0">내용:</span><span className="text-neutral-400 break-keep line-clamp-3">{body}</span></div>
+            
+            {/* 데이터 표시 영역 */}
+            <div className="bg-neutral-950 rounded-xl p-5 mb-8 mt-6 border border-neutral-800 flex flex-col gap-4">
+              
+              <div className="flex items-start gap-2 text-sm">
+                <span className="text-neutral-500 font-semibold w-10 shrink-0 mt-0.5">대상:</span>
+                <span className="text-neutral-300 break-keep flex-1 leading-relaxed">
+                  {selectedGrades.join(", ")} / {selectedClasses.join(", ")}
+                </span>
+              </div>
+              
+              <div className="flex items-start gap-2 text-sm">
+                <span className="text-neutral-500 font-semibold w-10 shrink-0 mt-0.5">제목:</span>
+                <span className="text-neutral-200 font-bold break-keep flex-1 leading-relaxed">
+                  {title}
+                </span>
+              </div>
+              
+              <div className="flex items-start gap-2 text-sm">
+                <span className="text-neutral-500 font-semibold w-10 shrink-0 mt-0.5">내용:</span>
+                <div className="text-neutral-400 whitespace-pre-wrap break-keep max-h-40 overflow-y-auto custom-scrollbar pr-2 flex-1 leading-relaxed">
+                  {body}
+                </div>
+              </div>
+
             </div>
+            
             <div className="flex gap-3">
               <button onClick={() => setIsModalOpen(false)} disabled={isSending} className="flex-1 py-3 text-neutral-400 font-medium hover:text-white hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 rounded-xl transition-colors">취소</button>
               <button onClick={handleConfirmSend} disabled={isSending} className="flex-1 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-amber-800 text-white font-bold rounded-xl transition-colors flex justify-center items-center shadow-lg shadow-amber-900/20">
@@ -191,17 +220,17 @@ export default function PushNotificationPage() {
           </h2>
           <div>
             <label className="block text-sm font-medium text-neutral-400 mb-2">알림 제목</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예) 내일(금요일) 스튜디오 청소 안내" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition" />
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="알림 제목을 입력하세요" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition" />
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-400 mb-2">알림 내용</label>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="알림에 들어갈 상세 내용을 입력하세요." rows={4} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none transition" />
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="알림 상세 내용을 입력하세요" rows={4} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none custom-scrollbar transition" />
           </div>
         </div>
 
         <div className="pt-6 flex justify-end border-t border-neutral-800">
           <button onClick={handleSendClick} className="w-full md:w-auto bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-xl font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2">
-            선택한 대상에게 전송하기 🚀
+            전송하기
           </button>
         </div>
 
