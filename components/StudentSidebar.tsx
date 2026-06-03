@@ -98,6 +98,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
                 ))}
               </div>
             </div>
+        </div>
 
         {/* 하단: 패널티 박스 (항상 하단에 고정) */}
         <div className="bg-[#131314] border border-[#333538] rounded-xl p-4 mt-4">
