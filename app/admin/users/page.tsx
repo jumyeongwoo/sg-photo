@@ -17,7 +17,6 @@ export default function UsersManager() {
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // 필터 및 검색 상태
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('전체');
   const [selectedClass, setSelectedClass] = useState('전체');
@@ -26,19 +25,14 @@ export default function UsersManager() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10); 
 
-  // 확인 팝업 상태
   const [confirmAlert, setConfirmAlert] = useState<{ show: boolean, title: string, message: React.ReactNode | string, onConfirm: () => void, isDanger?: boolean }>({ show: false, title: '', message: '', onConfirm: () => {} });
-
-  // 작업 모달 상태
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
-  // 🔥 폼 상태들 (penaltyForm에 reason 추가)
   const [userForm, setUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
   const [roleForm, setRoleForm] = useState('학생');
   const [penaltyForm, setPenaltyForm] = useState({ points: 0, action: 'add', reason: '' }); 
   const [suspendForm, setSuspendForm] = useState(''); 
 
-  // 1. 세션 및 권한 체크
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
       if (!currentSession) return window.location.href = '/';
@@ -57,22 +51,36 @@ export default function UsersManager() {
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
   const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
-  // 2. 데이터 로드
+  // 🔥 데이터 로드 (새로운 points 컬럼 합산 방식 적용)
   useEffect(() => {
     fetchUsers();
-    const channel = supabase.channel('realtime_users').on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchUsers).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    const uChannel = supabase.channel('rt_users').on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchUsers).subscribe();
+    const pChannel = supabase.channel('rt_penalties').on('postgres_changes', { event: '*', schema: 'public', table: 'penalties' }, fetchUsers).subscribe();
+    return () => { supabase.removeChannel(uChannel); supabase.removeChannel(pChannel); };
   }, []);
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data, error } = await supabase.from('users').select('*');
-    if (error) console.error("데이터 로드 오류:", error);
-    setUsersList(data || []);
+    const [usersRes, penaltiesRes] = await Promise.all([
+      supabase.from('users').select('*'),
+      supabase.from('penalties').select('*')
+    ]);
+
+    const uData = usersRes.data || [];
+    const pData = penaltiesRes.data || [];
+
+    const usersWithScore = uData.map(u => {
+      const myPenalties = pData.filter(p => p.student_id === u.student_id);
+      // 🔥 이제 개수가 아니라 points 컬럼의 숫자들을 합산합니다 (+와 - 모두 포함)
+      const totalScore = myPenalties.reduce((sum, p) => sum + (Number(p.points) || 0), 0);
+      
+      return { ...u, calculated_penalty: Math.max(0, totalScore) };
+    });
+
+    setUsersList(usersWithScore);
     setLoading(false);
   };
 
-  // 화면 세로 사이즈에 맞춰 itemsPerPage 자동 계산
   useEffect(() => {
     const calculateItemsPerPage = () => {
       const availableHeight = window.innerHeight - 360; 
@@ -86,13 +94,11 @@ export default function UsersManager() {
     return () => window.removeEventListener('resize', calculateItemsPerPage);
   }, []);
 
-  // 3. 검색, 다중 필터링 및 맞춤 정렬 적용
   const filteredUsers = useMemo(() => {
     let filtered = usersList.filter(u => {
       const matchGrade = selectedGrade === '전체' || String(u.grade) === selectedGrade;
       const matchClass = selectedClass === '전체' || u.class_name === selectedClass;
       const matchRole = selectedRole === '전체' || (u.role || '학생') === selectedRole;
-      
       const q = searchQuery.toLowerCase();
       const matchSearch = q === '' || (u.name?.toLowerCase().includes(q) || u.student_id?.includes(q) || u.email?.toLowerCase().includes(q));
 
@@ -114,7 +120,6 @@ export default function UsersManager() {
         const bClass = b.class_name || '';
         return aClass.localeCompare(bClass); 
       }
-      
       return (a.name || '').localeCompare(b.name || '');
     });
 
@@ -130,7 +135,6 @@ export default function UsersManager() {
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [totalPages, currentPage]);
 
-  // 4. 액션 핸들러
   const openModal = (type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user: any = null) => {
     if (type === 'role' && userInfo?.role !== '조교') {
       alert('권한 변경은 조교만 가능합니다.');
@@ -152,7 +156,7 @@ export default function UsersManager() {
 
     if (user) {
       if (type === 'role') setRoleForm(user.role || '학생');
-      if (type === 'penalty') setPenaltyForm({ points: 1, action: 'add', reason: '' }); // 🔥 사유 초기화
+      if (type === 'penalty') setPenaltyForm({ points: 1, action: 'add', reason: '' }); 
       if (type === 'suspend') setSuspendForm(user.penalty_end_date ? new Date(user.penalty_end_date).toISOString().split('T')[0] : '');
     }
     
@@ -213,25 +217,39 @@ export default function UsersManager() {
     }
     else if (type === 'penalty') {
       const isAdd = penaltyForm.action === 'add';
-      const currentPts = user.penalty_points || 0;
-      const targetPts = isAdd ? currentPts + penaltyForm.points : Math.max(0, currentPts - penaltyForm.points);
+      // 🔥 차감일 경우 마이너스(-) 부호로 변경
+      const pointsToApply = isAdd ? penaltyForm.points : -penaltyForm.points;
+      const currentPts = user.calculated_penalty || 0;
+      const targetPts = Math.max(0, currentPts + pointsToApply);
       
       setConfirmAlert({
         show: true, title: '패널티 점수 조정', isDanger: !isAdd,
         message: <><span className="text-amber-400 font-bold">{user.name}</span>님의 패널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
         onConfirm: async () => {
-          // 1. users 테이블의 점수 업데이트
-          await supabase.from('users').update({ penalty_points: targetPts }).eq('student_id', user.student_id);
-          
-          // 2. 🔥 penalties 테이블에 패널티 내역 및 사유 기록
           const reasonText = penaltyForm.reason.trim() 
             ? penaltyForm.reason.trim() 
-            : (isAdd ? `임의 ${penaltyForm.points}점 부여` : `임의 ${penaltyForm.points}점 차감`);
+            : (isAdd ? `패널티 부여` : `패널티 차감 (관리자 직권)`);
 
-          await supabase.from('penalties').insert([{
-            student_id: user.student_id,
-            reason: reasonText
-          }]);
+          try {
+            // 🔥 API 호출 방식으로 분리
+            const response = await fetch('/api/penalties', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                student_id: user.student_id,
+                points: pointsToApply, // 차감이면 음수가 전송됨
+                reason: reasonText
+              })
+            });
+
+            if (!response.ok) {
+              const errorData = await response.json();
+              throw new Error(errorData.error || 'API 요청 실패');
+            }
+          } catch (error) {
+            console.error(error);
+            alert("패널티 처리에 실패했습니다.");
+          }
 
           closeModals(); fetchUsers();
         }
@@ -289,7 +307,6 @@ export default function UsersManager() {
         </div>
       </header>
         
-      {/* 필터 및 검색 툴바 */}
       <div className="flex flex-wrap lg:flex-nowrap w-full mb-6 gap-3 shrink-0">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
@@ -321,7 +338,6 @@ export default function UsersManager() {
         </button>
       </div>
 
-      {/* 사용자 목록 테이블 */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col flex-1 min-h-0">
         <div className="overflow-x-auto custom-scrollbar flex-1">
           <table className="w-full text-left whitespace-nowrap table-fixed min-w-[1000px]">
@@ -345,7 +361,7 @@ export default function UsersManager() {
               ) : (
                 paginatedUsers.map(user => {
                   const isSuspended = user.penalty_end_date && new Date(user.penalty_end_date).getTime() > Date.now();
-                  const pPoints = user.penalty_points || 0;
+                  const pPoints = user.calculated_penalty || 0;
 
                   return (
                     <tr key={user.student_id} className="hover:bg-neutral-800/40 transition">
@@ -406,9 +422,6 @@ export default function UsersManager() {
         </div>
       </div>
 
-      {/* ---------------------------------------------------------------------- */}
-      {/* 🔥 작업 모달 팝업들 */}
-      {/* ---------------------------------------------------------------------- */}
       {actionModal.show && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={closeModals}>
           <form onSubmit={handleModalSubmit} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
@@ -432,12 +445,10 @@ export default function UsersManager() {
                 </div>
               )}
 
-              {/* 1. 사용자 추가 및 수정 폼 공통 UI */}
               {(actionModal.type === 'add' || actionModal.type === 'edit') && (
                 <>
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={userForm.name} onChange={e=>setUserForm({...userForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="홍길동" /></div>
                   
-                  {/* 학번은 수정 시 비활성화 */}
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" disabled={actionModal.type === 'edit'} value={userForm.student_id} onChange={e=>setUserForm({...userForm, student_id: e.target.value})} className={`w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm focus:outline-none focus:border-amber-500 ${actionModal.type === 'edit' ? 'text-neutral-500 cursor-not-allowed' : 'text-white'}`} placeholder="2024108000" /></div>
                   
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={userForm.email} onChange={e=>setUserForm({...userForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
@@ -480,7 +491,6 @@ export default function UsersManager() {
                 </div>
               )}
 
-              {/* 🔥 3. 패널티 조정 폼 (사유 입력 추가) */}
               {actionModal.type === 'penalty' && (
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-2">점수 조정 방식</label>
@@ -490,7 +500,7 @@ export default function UsersManager() {
                   </div>
                   
                   <div className="mb-5">
-                    <label className="block text-xs font-bold text-neutral-400 mb-2">적용할 점수 (현재: {actionModal.user?.penalty_points || 0}점)</label>
+                    <label className="block text-xs font-bold text-neutral-400 mb-2">적용할 점수 (현재: {actionModal.user?.calculated_penalty || 0}점)</label>
                     <input type="number" min="1" max="100" required value={penaltyForm.points} onChange={e=>setPenaltyForm(p => ({...p, points: parseInt(e.target.value) || 0}))} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-center text-xl font-bold text-white focus:outline-none focus:border-red-500 transition" />
                   </div>
 
@@ -527,9 +537,6 @@ export default function UsersManager() {
         </div>
       )}
 
-      {/* ---------------------------------------------------------------------- */}
-      {/* 🔥 커스텀 컨펌 경고창 (z-[100] 가장 위) */}
-      {/* ---------------------------------------------------------------------- */}
       {confirmAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
