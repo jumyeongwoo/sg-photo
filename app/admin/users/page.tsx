@@ -7,7 +7,7 @@ import {
   Users, Search, ChevronLeft, ChevronRight, UserPlus, 
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
   GraduationCap, AlertTriangle, CalendarX, CheckCircle, HelpCircle,
-  Filter, FileText // 🔥 FileText 아이콘 추가
+  Filter, FileText
 } from 'lucide-react';
 
 export default function UsersManager() {
@@ -28,7 +28,6 @@ export default function UsersManager() {
   const [confirmAlert, setConfirmAlert] = useState<{ show: boolean, title: string, message: React.ReactNode | string, onConfirm: () => void, isDanger?: boolean }>({ show: false, title: '', message: '', onConfirm: () => {} });
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
-  // 🔥 패널티 내역 확인 모달 상태 추가
   const [historyModal, setHistoryModal] = useState<{ show: boolean, user: any, penalties: any[], isLoading: boolean }>({ show: false, user: null, penalties: [], isLoading: false });
 
   const [userForm, setUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
@@ -163,7 +162,6 @@ export default function UsersManager() {
     setActionModal({ show: true, type, user });
   };
 
-  // 🔥 내역 확인 팝업 열기
   const openHistoryModal = async (user: any) => {
     setHistoryModal({ show: true, user, penalties: [], isLoading: true });
     const { data, error } = await supabase
@@ -393,7 +391,6 @@ export default function UsersManager() {
                             <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
                             <span className="font-bold">{pPoints}점</span>
                           </button>
-                          {/* 🔥 내역 확인 버튼 추가 */}
                           <button onClick={() => openHistoryModal(user)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="패널티 내역 확인">
                             <FileText size={16} />
                           </button>
@@ -456,7 +453,7 @@ export default function UsersManager() {
             <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
               <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-4">
                 <span className="text-sm font-bold text-amber-500">{historyModal.user?.name}</span>
-                <span className="text-xs text-neutral-400">({historyModal.user?.student_id})</span>
+                <span className="text-xs text-neutral-400 font-medium">({historyModal.user?.student_id})</span>
               </div>
               
               {historyModal.isLoading ? (
@@ -476,7 +473,7 @@ export default function UsersManager() {
                             {isAdd ? `+${pts}점` : `${pts}점`}
                           </span>
                         </div>
-                        <span className="text-[11px] text-neutral-500 font-mono">처리일: {new Date(p.created_at).toLocaleDateString('ko-KR')}</span>
+                        <span className="text-[11px] text-neutral-500 font-medium">처리일: {new Date(p.created_at).toLocaleDateString('ko-KR')}</span>
                       </div>
                     )
                   })}
@@ -509,7 +506,7 @@ export default function UsersManager() {
               {actionModal.user && actionModal.type !== 'edit' && (
                 <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-2">
                   <span className="text-sm font-bold text-amber-500">{actionModal.user.name}</span>
-                  <span className="text-xs text-neutral-400">({actionModal.user.student_id})</span>
+                  <span className="text-xs text-neutral-400 font-medium">({actionModal.user.student_id})</span>
                 </div>
               )}
 
@@ -605,7 +602,6 @@ export default function UsersManager() {
         </div>
       )}
 
-      {/* 커스텀 컨펌 창 */}
       {confirmAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
