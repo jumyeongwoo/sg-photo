@@ -103,11 +103,16 @@ export default function AdminApprovals() {
             if (!matchSched) return acc; 
             acc[cur.schedule_id] = { schedule_id: cur.schedule_id, schedule_name: matchSched.schedule_name, usage_start_time: matchSched.usage_start_time, usage_end_time: matchSched.usage_end_time, apply_start_time: matchSched.apply_start_time, apply_end_time: matchSched.apply_end_time, reservations: [] };
           }
-          acc[cur.schedule_id].reservations.push({ ...cur, user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || '알 수 없음', studio_room: cur.studio_room || '스튜디오' });
+          // 🔥 알림에 쓰기 위해 개별 예약 내역에도 schedule_name을 함께 담아줍니다.
+          acc[cur.schedule_id].reservations.push({ 
+            ...cur, 
+            user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || '알 수 없음', 
+            studio_room: cur.studio_room || '스튜디오',
+            schedule_name: allSchedules.find(s => s.id === cur.schedule_id)?.schedule_name || '스케줄'
+          });
           return acc;
         }, {});
         
-        // 🔥 확실한 에러 픽스: (Object.values(...) as any[])를 사용하여 강제로 any 배열로 캐스팅합니다.
         groupedStudio = (Object.values(groupMap) as any[]).sort((a, b) => 
           new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime()
         );
@@ -152,7 +157,10 @@ export default function AdminApprovals() {
           setCustomAlert({ show: true, message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, type: 'alert' });
           fetchPendingLists(); 
           try {
-            const itemName = type === 'studio' ? item.studio_room : (item.equipment_name || '기자재');
+            // 🔥 알림 포맷 변경 로직
+            const itemName = type === 'studio' ? `${item.schedule_name}/${item.studio_room}` : (item.equipment_name || '기자재');
+            const displayStatus = newStatus.replace('됨', ''); // '승인됨' -> '승인' / '거절됨' -> '거절'
+
             const targetIds = [item.student_id];
             if (item.team_members) {
               item.team_members.split(/[,/]/).forEach((m: string) => {
@@ -160,7 +168,15 @@ export default function AdminApprovals() {
                 if (match && !match[2].trim().includes('외부') && !targetIds.includes(match[2].trim())) targetIds.push(match[2].trim());
               });
             }
-            await fetch('/api/send-notification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: type === 'studio' ? `🏢 스튜디오 예약 ${newStatus}` : `📦 기자재 반출 ${newStatus}`, body: `신청하신 [${itemName}] 예약이 ${newStatus} 처리되었습니다.`, targetStudentIds: targetIds }) });
+            await fetch('/api/send-notification', { 
+              method: 'POST', 
+              headers: { 'Content-Type': 'application/json' }, 
+              body: JSON.stringify({ 
+                title: type === 'studio' ? `🏢 스튜디오 예약 ${displayStatus}` : `📦 기자재 반출 ${displayStatus}`, 
+                body: `신청하신 [${itemName}] 예약이 ${displayStatus} 처리되었습니다.`, 
+                targetStudentIds: targetIds 
+              }) 
+            });
           } catch (err) {}
         }
       }

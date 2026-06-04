@@ -49,6 +49,7 @@ export default function StudioAdmin() {
 
   const [now, setNow] = useState(new Date());
 
+  // 1. 사용자 인증 및 프로필 로드
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
       if (!currentSession) return window.location.href = '/';
@@ -67,11 +68,13 @@ export default function StudioAdmin() {
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
   const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
+  // 시간 갱신
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 10000);
     return () => clearInterval(timer);
   }, []);
 
+  // 2. 데이터 로드 및 리얼타임 동기화
   useEffect(() => {
     fetchData();
     const resChannel = supabase.channel('admin_realtime_studio_res').on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, fetchData).subscribe();
@@ -93,6 +96,7 @@ export default function StudioAdmin() {
     setLoading(false);
   };
 
+  // 뱃지 및 상태 계산 유틸
   const getScheduleStatus = (sch: any) => {
     const tNow = now.getTime();
     const aStart = new Date(sch.apply_start_time).getTime();
@@ -112,6 +116,7 @@ export default function StudioAdmin() {
     return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
   };
 
+  // 검색 및 필터링
   const ongoingSchedules = useMemo(() => schedules.filter(s => new Date(s.usage_end_time).getTime() > now.getTime()), [schedules, now]);
   const filteredSchedules = useMemo(() => {
     return schedules.filter(sch => {
@@ -127,6 +132,8 @@ export default function StudioAdmin() {
   useEffect(() => { setCurrentPage(1); }, [searchQuery]);
 
   const parseMulti = (val: string) => val ? val.split(',').map(s => s.trim()).filter(Boolean) : ['전체'];
+
+  // 3. 스케줄 제어 및 🔥 푸시 알림 발송 로직 포함
   const handleOpenSchForm = (sch: any = null) => {
     if (sch) {
       setSchFormData({ id: sch.id, schedule_name: sch.schedule_name, apply_start_time: toDatetimeLocal(sch.apply_start_time), apply_end_time: toDatetimeLocal(sch.apply_end_time), usage_start_time: toDatetimeLocal(sch.usage_start_time), usage_end_time: toDatetimeLocal(sch.usage_end_time), studio_room: sch.studio_room || '', allowed_grade: parseMulti(sch.allowed_grade), allowed_class: parseMulti(sch.allowed_class), ignore_penalty: sch.ignore_penalty || false });
@@ -142,9 +149,54 @@ export default function StudioAdmin() {
   const handleSaveSch = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const payload = { schedule_name: schFormData.schedule_name, apply_start_time: new Date(schFormData.apply_start_time).toISOString(), apply_end_time: new Date(schFormData.apply_end_time).toISOString(), usage_start_time: new Date(schFormData.usage_start_time).toISOString(), usage_end_time: new Date(schFormData.usage_end_time).toISOString(), studio_room: schFormData.studio_room, allowed_grade: schFormData.allowed_grade.join(', '), allowed_class: schFormData.allowed_class.join(', '), ignore_penalty: schFormData.ignore_penalty };
-    if (schFormData.id) await supabase.from('studio_schedules').update(payload).eq('id', schFormData.id);
-    else await supabase.from('studio_schedules').insert([payload]);
+    
+    const payload = { 
+      schedule_name: schFormData.schedule_name, 
+      apply_start_time: new Date(schFormData.apply_start_time).toISOString(), 
+      apply_end_time: new Date(schFormData.apply_end_time).toISOString(), 
+      usage_start_time: new Date(schFormData.usage_start_time).toISOString(), 
+      usage_end_time: new Date(schFormData.usage_end_time).toISOString(), 
+      studio_room: schFormData.studio_room, 
+      allowed_grade: schFormData.allowed_grade.join(', '), 
+      allowed_class: schFormData.allowed_class.join(', '), 
+      ignore_penalty: schFormData.ignore_penalty 
+    };
+
+    if (schFormData.id) {
+      // 수정 시
+      await supabase.from('studio_schedules').update(payload).eq('id', schFormData.id);
+    } else {
+      // 신규 생성 시
+      await supabase.from('studio_schedules').insert([payload]);
+
+      // 🔥 신규 생성 시 푸시 알림 발송 (대상자 필터링 적용)
+      try {
+        let targetUsers = usersCache;
+        if (!schFormData.allowed_grade.includes('전체')) {
+          targetUsers = targetUsers.filter(u => schFormData.allowed_grade.includes(String(u.grade)));
+        }
+        if (!schFormData.allowed_class.includes('전체')) {
+          targetUsers = targetUsers.filter(u => schFormData.allowed_class.includes(String(u.class_name)));
+        }
+        
+        const targetIds = targetUsers.map(u => u.student_id);
+
+        if (targetIds.length > 0) {
+          await fetch('/api/send-notification', { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify({ 
+              title: "🗓️ 새 스튜디오 예약 스케줄 오픈", 
+              body: `[${schFormData.schedule_name}] 스케줄이 등록되었습니다. 앱에서 예약 신청 기간을 확인해주세요!`, 
+              targetStudentIds: targetIds 
+            }) 
+          });
+        }
+      } catch (err) {
+        console.error("푸시 알림 발송 중 오류 발생:", err);
+      }
+    }
+
     setIsSubmitting(false); setIsSchFormOpen(false); fetchData();
   };
 
@@ -153,6 +205,7 @@ export default function StudioAdmin() {
     await supabase.from('studio_schedules').delete().eq('id', id); fetchData();
   };
 
+  // 4. 예약 폼 및 제어
   const handleOpenResForm = (res: any = null, defaultSchId: string | number = '') => {
     setSearchUserQuery(''); setSearchResults([]);
     if (res) {
@@ -216,11 +269,17 @@ export default function StudioAdmin() {
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
-      
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; } 
+        .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } 
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } 
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
+      `}}/>
+
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <Camera className="w-6 h-6 text-amber-500" /> 스튜디오 예약 관리
+            <CalendarDays className="w-6 h-6 text-amber-500" /> 스튜디오 예약 대장
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">스튜디오 스케줄을 열고 학생들의 예약 현황을 관리합니다.</p>
         </div>
@@ -314,17 +373,10 @@ export default function StudioAdmin() {
                     <button onClick={() => handleDeleteSch(sch.id)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
-                
-                {/* 🔥 table-fixed 및 열 너비(%) 지정으로 깔끔한 정렬 적용 */}
                 <div className="overflow-x-auto custom-scrollbar">
                   <table className="w-full text-sm text-left whitespace-nowrap table-fixed min-w-[700px]">
                     <thead className="bg-neutral-900 text-neutral-400 border-b border-neutral-800 text-xs">
-                      <tr>
-                        <th className="p-3 pl-5 w-[15%]">호실</th>
-                        <th className="p-3 w-[30%]">신청자 (학번)</th>
-                        <th className="p-3 w-[40%]">사용 카메라</th>
-                        <th className="p-3 text-center w-[15%]">상태</th>
-                      </tr>
+                      <tr><th className="p-3 pl-5 w-[15%]">호실</th><th className="p-3 w-[30%]">신청자 (학번)</th><th className="p-3 w-[40%]">사용 카메라</th><th className="p-3 text-center w-[15%]">상태</th></tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-800/50">
                       {schReservations.length === 0 ? (
@@ -335,9 +387,7 @@ export default function StudioAdmin() {
                             <td className="p-3 pl-5 font-bold text-blue-400 text-xs truncate">{res.studio_room}</td>
                             <td className="p-3 text-neutral-300 truncate">{res.user?.name || '정보없음'} <span className="text-xs text-neutral-500">({res.student_id})</span></td>
                             <td className="p-3 text-neutral-400 text-xs truncate pr-4">{res.camera}</td>
-                            <td className="p-3 text-center">
-                              <span className={`text-[11px] px-2 py-1 rounded font-bold border ${getResStatusBadge(res.status)}`}>{res.status}</span>
-                            </td>
+                            <td className="p-3 text-center"><span className={`text-[11px] px-2 py-1 rounded font-bold border ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
                           </tr>
                         ))
                       )}
