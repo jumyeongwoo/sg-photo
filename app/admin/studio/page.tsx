@@ -96,16 +96,18 @@ export default function StudioAdmin() {
     setLoading(false);
   };
 
-  // 뱃지 및 상태 계산 유틸
+  // 🔥 수정된 스케줄 상태 계산 유틸
   const getScheduleStatus = (sch: any) => {
     const tNow = now.getTime();
     const aStart = new Date(sch.apply_start_time).getTime();
     const aEnd = new Date(sch.apply_end_time).getTime();
     const uStart = new Date(sch.usage_start_time).getTime();
+    const uEnd = new Date(sch.usage_end_time).getTime(); // 사용 종료 시간 추가
     
     if (tNow < aStart) return { text: '예약 대기중', color: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/40' };
     if (tNow >= aStart && tNow <= aEnd) return { text: '예약 진행중', color: 'bg-green-500/20 text-green-400 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' };
     if (tNow > aEnd && tNow < uStart) return { text: '예약 마감', color: 'bg-amber-500/20 text-amber-400 border-amber-500/40' };
+    if (tNow > uEnd) return { text: '사용 종료', color: 'bg-red-500/10 text-red-400 border-red-500/30' }; // 🔥 종료 시 빨간색 뱃지 반환
     return { text: '사용 진행중', color: 'bg-blue-500/20 text-blue-400 border-blue-500/40 shadow-[0_0_10px_rgba(59,130,246,0.2)]' };
   };
 
@@ -133,7 +135,7 @@ export default function StudioAdmin() {
 
   const parseMulti = (val: string) => val ? val.split(',').map(s => s.trim()).filter(Boolean) : ['전체'];
 
-  // 3. 스케줄 제어 및 푸시 알림 발송 로직 포함
+  // 3. 스케줄 제어
   const handleOpenSchForm = (sch: any = null) => {
     if (sch) {
       setSchFormData({ id: sch.id, schedule_name: sch.schedule_name, apply_start_time: toDatetimeLocal(sch.apply_start_time), apply_end_time: toDatetimeLocal(sch.apply_end_time), usage_start_time: toDatetimeLocal(sch.usage_start_time), usage_end_time: toDatetimeLocal(sch.usage_end_time), studio_room: sch.studio_room || '', allowed_grade: parseMulti(sch.allowed_grade), allowed_class: parseMulti(sch.allowed_class), ignore_penalty: sch.ignore_penalty || false });
@@ -273,7 +275,6 @@ export default function StudioAdmin() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
       `}}/>
 
-      {/* 🔥 제목 텍스트 및 아이콘 변경 */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
@@ -432,7 +433,6 @@ export default function StudioAdmin() {
                       <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded border border-blue-500/20">{res.studio_room}</span>
                       <span className="text-sm font-bold text-neutral-200">{res.user?.name || '정보없음'} <span className="text-xs font-normal text-neutral-500">({res.student_id})</span></span>
                     </div>
-                    {/* 🔥 개별 삭제 휴지통 버튼 추가 */}
                     <div className="flex items-center gap-2.5 ml-7 sm:ml-0">
                       <span className="text-xs text-neutral-400 truncate max-w-[150px]">{res.camera}</span>
                       <span className={`text-[11px] px-2 py-1 rounded font-bold border shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
