@@ -199,7 +199,6 @@ export default function StudioAdmin() {
     fetchData();
   };
 
-  // 🔥 예약 폼 열기 (스케줄 자동 지정 기능 추가)
   const handleOpenResForm = (res: any = null, defaultSchId: string | number = '') => {
     setSearchUserQuery(''); setSearchResults([]);
     if (res) {
@@ -388,7 +387,6 @@ export default function StudioAdmin() {
                     </div>
                   </div>
                   <div className="flex gap-2 w-full xl:w-auto shrink-0 mt-2 xl:mt-0">
-                    {/* 🔥 스케줄에 종속된 '예약 추가' 버튼 */}
                     <button onClick={() => handleOpenResForm(null, sch.id)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 rounded-lg transition border border-amber-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
                     <button onClick={() => handleOpenSchForm(sch)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
                     <button onClick={() => handleDeleteSch(sch.id)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
@@ -442,7 +440,7 @@ export default function StudioAdmin() {
         )}
       </div>
 
-      {/* 모달: 특정 스케줄 신청내역 확인 팝업 (선착순) */}
+      {/* 🔥 모달: 특정 스케줄 신청내역 확인 팝업 (버튼 순서 변경) */}
       {schApplicantsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSchApplicantsModal(null)}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
@@ -451,12 +449,15 @@ export default function StudioAdmin() {
                 <Users className="text-amber-500 w-5 h-5 shrink-0" /> [{schApplicantsModal.schedule_name}] 신청 내역
               </h3>
               
-              {/* 🔥 팝업 내 예약 추가 버튼 */}
-              <div className="flex items-center gap-3 shrink-0">
+              {/* 예약추가 -> 스케줄수정 -> X 닫기 버튼 순서 */}
+              <div className="flex items-center gap-2 shrink-0">
                 <button onClick={() => handleOpenResForm(null, schApplicantsModal.id)} className="px-3 py-1.5 text-xs font-bold bg-amber-500 text-neutral-950 rounded hover:bg-amber-400 transition flex items-center gap-1">
                   <Plus size={14}/> 예약 추가
                 </button>
-                <button onClick={() => setSchApplicantsModal(null)} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+                <button onClick={() => handleOpenSchForm(schApplicantsModal)} className="px-3 py-1.5 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded transition border border-neutral-600 flex items-center gap-1">
+                  <Edit size={14}/> 스케줄 수정
+                </button>
+                <button onClick={() => setSchApplicantsModal(null)} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full shrink-0 ml-1"><X size={16} /></button>
               </div>
             </div>
             
