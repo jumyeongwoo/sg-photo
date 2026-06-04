@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { formatDateTimeClean } from '@/lib/utils';
 import { 
   Users, Search, ChevronLeft, ChevronRight, UserPlus, 
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
@@ -28,11 +29,11 @@ export default function UsersManager() {
   // 확인 팝업 상태
   const [confirmAlert, setConfirmAlert] = useState<{ show: boolean, title: string, message: React.ReactNode | string, onConfirm: () => void, isDanger?: boolean }>({ show: false, title: '', message: '', onConfirm: () => {} });
 
-  // 작업 모달 상태
-  const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
+  // 작업 모달 상태 (🔥 'edit' 타입 추가)
+  const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
-  // 폼 상태들 (C반, 근로 제거 적용)
-  const [addUserForm, setAddUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
+  // 폼 상태들
+  const [userForm, setUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
   const [roleForm, setRoleForm] = useState('학생');
   const [penaltyForm, setPenaltyForm] = useState({ points: 0, action: 'add' }); 
   const [suspendForm, setSuspendForm] = useState(''); 
@@ -56,7 +57,7 @@ export default function UsersManager() {
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
   const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
-  // 2. 데이터 로드 (🔥 created_at 에러 수정 및 student_id 정렬)
+  // 2. 데이터 로드
   useEffect(() => {
     fetchUsers();
     const channel = supabase.channel('realtime_users').on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchUsers).subscribe();
@@ -65,16 +66,15 @@ export default function UsersManager() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    // created_at 컬럼이 없으므로 student_id(학번) 기준으로 정렬하도록 수정
-    const { data, error } = await supabase.from('users').select('*').order('student_id', { ascending: true });
+    const { data, error } = await supabase.from('users').select('*');
     if (error) console.error("데이터 로드 오류:", error);
     setUsersList(data || []);
     setLoading(false);
   };
 
-  // 3. 검색 및 다중 필터링 적용
+  // 3. 검색, 다중 필터링 및 🔥 맞춤 정렬 적용
   const filteredUsers = useMemo(() => {
-    return usersList.filter(u => {
+    let filtered = usersList.filter(u => {
       const matchGrade = selectedGrade === '전체' || String(u.grade) === selectedGrade;
       const matchClass = selectedClass === '전체' || u.class_name === selectedClass;
       const matchRole = selectedRole === '전체' || (u.role || '학생') === selectedRole;
@@ -84,6 +84,29 @@ export default function UsersManager() {
 
       return matchGrade && matchClass && matchRole && matchSearch;
     });
+
+    // 🔥 정렬 로직 (비숫자 학년 먼저 -> 3,2,1 학년 내림차순 -> A,B,Y 반 오름차순)
+    filtered.sort((a, b) => {
+      const aGradeNum = parseInt(a.grade);
+      const bGradeNum = parseInt(b.grade);
+      const aIsNum = !isNaN(aGradeNum);
+      const bIsNum = !isNaN(bGradeNum);
+
+      if (!aIsNum && bIsNum) return -1;
+      if (aIsNum && !bIsNum) return 1;
+
+      if (aIsNum && bIsNum) {
+        if (aGradeNum !== bGradeNum) return bGradeNum - aGradeNum; // 학년 내림차순 (3->2->1)
+        const aClass = a.class_name || '';
+        const bClass = b.class_name || '';
+        return aClass.localeCompare(bClass); // 반 오름차순 (A->B->Y)
+      }
+      
+      // 둘 다 숫자가 아닌 경우 (예: 조교 등) 이름순 정렬
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    return filtered;
   }, [usersList, searchQuery, selectedGrade, selectedClass, selectedRole]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
@@ -91,19 +114,32 @@ export default function UsersManager() {
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedGrade, selectedClass, selectedRole]);
 
-  // 4. 액션 핸들러 (🔥 모든 업데이트/삭제 시 기준을 user.id에서 user.student_id로 변경)
-  const openModal = (type: 'add' | 'role' | 'penalty' | 'suspend', user: any = null) => {
+  // 4. 액션 핸들러
+  const openModal = (type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user: any = null) => {
     if (type === 'role' && userInfo?.role !== '조교') {
       alert('권한 변경은 조교만 가능합니다.');
       return;
     }
+
+    if (type === 'edit' && user) {
+      setUserForm({ 
+        name: user.name || '', 
+        student_id: user.student_id || '', 
+        email: user.email || '', 
+        grade: String(user.grade || '1'), 
+        class_name: user.class_name || 'A', 
+        role: user.role || '학생' 
+      });
+    } else if (type === 'add') {
+      setUserForm({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
+    }
+
     if (user) {
       if (type === 'role') setRoleForm(user.role || '학생');
       if (type === 'penalty') setPenaltyForm({ points: 1, action: 'add' });
       if (type === 'suspend') setSuspendForm(user.penalty_end_date ? new Date(user.penalty_end_date).toISOString().split('T')[0] : '');
-    } else {
-      setAddUserForm({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
     }
+    
     setActionModal({ show: true, type, user });
   };
 
@@ -126,13 +162,30 @@ export default function UsersManager() {
     if (type === 'add') {
       setConfirmAlert({
         show: true, title: '사용자 등록',
-        message: <><span className="text-amber-400 font-bold">{addUserForm.name}</span> 사용자를 시스템에 등록하시겠습니까?</>,
+        message: <><span className="text-amber-400 font-bold">{userForm.name}</span> 사용자를 시스템에 등록하시겠습니까?</>,
         onConfirm: async () => {
-          await supabase.from('users').insert([{ ...addUserForm }]);
+          await supabase.from('users').insert([{ ...userForm }]);
           closeModals(); fetchUsers();
         }
       });
     } 
+    else if (type === 'edit') {
+      setConfirmAlert({
+        show: true, title: '사용자 수정',
+        message: <><span className="text-amber-400 font-bold">{userForm.name}</span> 사용자의 정보를 수정하시겠습니까?</>,
+        onConfirm: async () => {
+          // 학번(PK)은 수정 불가능하게 막아두었으므로, 나머지 정보만 업데이트
+          await supabase.from('users').update({ 
+            name: userForm.name,
+            email: userForm.email,
+            grade: userForm.grade,
+            class_name: userForm.class_name,
+            role: userForm.role
+          }).eq('student_id', user.student_id);
+          closeModals(); fetchUsers();
+        }
+      });
+    }
     else if (type === 'role') {
       setConfirmAlert({
         show: true, title: '권한 변경',
@@ -209,7 +262,7 @@ export default function UsersManager() {
         </div>
       </header>
         
-      {/* 🔥 필터 및 검색 툴바 */}
+      {/* 필터 및 검색 툴바 */}
       <div className="flex flex-wrap lg:flex-nowrap w-full mb-6 gap-3 shrink-0">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
@@ -241,55 +294,55 @@ export default function UsersManager() {
         </button>
       </div>
 
-      {/* 사용자 목록 테이블 (재물조사 디자인 통일 적용) */}
+      {/* 사용자 목록 테이블 */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col flex-1">
         <div className="overflow-x-auto custom-scrollbar flex-1">
-          <table className="w-full text-xs md:text-sm text-left whitespace-nowrap table-fixed min-w-[900px]">
-            <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
+          {/* 🔥 min-w를 1000px로 늘리고 열 분리 및 비율 조정 */}
+          <table className="w-full text-left whitespace-nowrap table-fixed min-w-[1000px]">
+            <thead className="bg-neutral-800 text-neutral-400 border-b border-neutral-700 text-sm">
               <tr>
-                <th className="p-3 pl-4 w-[12%] font-semibold">이름</th>
-                <th className="p-3 w-[15%] font-semibold">학번</th>
-                <th className="p-3 w-[12%] font-semibold">소속</th>
-                <th className="p-3 text-center w-[12%] font-semibold">권한</th>
-                <th className="p-3 text-center w-[14%] font-semibold">패널티 점수</th>
-                <th className="p-3 text-center w-[20%] font-semibold">대여/예약 정지</th>
-                <th className="p-3 text-center w-[15%] font-semibold">관리</th>
+                <th className="p-4 pl-6 w-[12%] font-bold">이름</th>
+                <th className="p-4 w-[12%] font-bold">학번</th>
+                <th className="p-4 w-[18%] font-bold">이메일</th>
+                <th className="p-4 w-[12%] font-bold">소속</th>
+                <th className="p-4 w-[10%] text-center font-bold">권한</th>
+                <th className="p-4 w-[11%] text-center font-bold">패널티 점수</th>
+                <th className="p-4 w-[13%] text-center font-bold">대여/예약 정지</th>
+                <th className="p-4 w-[12%] text-center font-bold">관리</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-800">
+            <tbody className="divide-y divide-neutral-800/50">
               {loading ? (
-                <tr><td colSpan={7} className="p-8 text-center text-neutral-500">데이터를 불러오는 중입니다...</td></tr>
+                <tr><td colSpan={8} className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</td></tr>
               ) : paginatedUsers.length === 0 ? (
-                <tr><td colSpan={7} className="p-8 text-center text-neutral-500">검색된 사용자가 없습니다.</td></tr>
+                <tr><td colSpan={8} className="p-12 text-center text-neutral-500 border border-dashed border-neutral-800 m-4 rounded-xl">검색된 사용자가 없습니다.</td></tr>
               ) : (
                 paginatedUsers.map(user => {
                   const isSuspended = user.penalty_end_date && new Date(user.penalty_end_date).getTime() > Date.now();
                   const pPoints = user.penalty_points || 0;
 
                   return (
-                    <tr key={user.student_id} className="hover:bg-neutral-800/50 transition">
-                      <td className="p-3 pl-4">
-                        <div className="font-bold text-neutral-100">{user.name}</div>
-                        <div className="text-[10px] text-neutral-500 truncate mt-0.5">{user.email || '-'}</div>
+                    <tr key={user.student_id} className="hover:bg-neutral-800/40 transition">
+                      <td className="p-4 pl-6 font-bold text-base text-neutral-100">{user.name}</td>
+                      {/* 🔥 폰트 모노 제거 및 통일, 글자 크기 증가 */}
+                      <td className="p-4 text-sm font-medium text-neutral-300">{user.student_id || '학번없음'}</td>
+                      {/* 🔥 이메일 열 추가 */}
+                      <td className="p-4 text-sm text-neutral-400 truncate">{user.email || '-'}</td>
+                      <td className="p-4 text-sm font-medium text-neutral-300">
+                        {user.grade && !isNaN(parseInt(user.grade)) ? `${user.grade}학년` : (user.grade || '')} {user.class_name ? `${user.class_name}반` : ''}
                       </td>
-                      <td className="p-3">
-                        <span className="text-sm font-mono text-neutral-300 tracking-tight">{user.student_id || '학번없음'}</span>
-                      </td>
-                      <td className="p-3 text-neutral-300">
-                        {user.grade ? `${user.grade}학년` : ''} {user.class_name ? `${user.class_name}반` : ''}
-                      </td>
-                      <td className="p-3 text-center">
+                      <td className="p-4 text-center">
                         <button onClick={() => openModal('role', user)} className={`px-2.5 py-1 rounded text-xs font-bold border transition hover:opacity-80 ${getRoleBadge(user.role || '학생')}`}>
                           {user.role || '학생'}
                         </button>
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-4 text-center">
                         <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 mx-auto px-3 py-1.5 rounded-lg border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-950 text-neutral-400 border-neutral-700 hover:bg-neutral-800'}`}>
                           <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
                           <span className="font-bold">{pPoints}점</span>
                         </button>
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-4 text-center">
                         <button onClick={() => openModal('suspend', user)} className={`flex flex-col items-center justify-center mx-auto px-3 py-1.5 rounded-lg border transition w-[110px] ${isSuspended ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20' : 'bg-neutral-950 border-neutral-700 hover:bg-neutral-800 text-neutral-400'}`}>
                           {isSuspended ? (
                             <>
@@ -301,10 +354,16 @@ export default function UsersManager() {
                           )}
                         </button>
                       </td>
-                      <td className="p-3 text-center">
-                        <button onClick={() => handleDeleteUser(user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="사용자 삭제">
-                          <Trash2 size={16} />
-                        </button>
+                      <td className="p-4 text-center">
+                        {/* 🔥 관리 열: 수정(Edit) 버튼 추가 */}
+                        <div className="flex items-center justify-center gap-2">
+                          <button onClick={() => openModal('edit', user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="사용자 수정">
+                            <Edit size={16} />
+                          </button>
+                          <button onClick={() => handleDeleteUser(user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="사용자 삭제">
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -314,7 +373,6 @@ export default function UsersManager() {
           </table>
         </div>
 
-        {/* 하단 페이징 컨트롤 (조건 없이 항상 표시) */}
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
           <span className="text-xs text-neutral-400 font-medium">총 {filteredUsers.length}명</span>
           <div className="flex items-center gap-4">
@@ -339,6 +397,7 @@ export default function UsersManager() {
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-2xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 {actionModal.type === 'add' && <><UserPlus className="text-amber-500 w-5 h-5"/> 사용자 등록</>}
+                {actionModal.type === 'edit' && <><Edit className="text-blue-500 w-5 h-5"/> 사용자 수정</>}
                 {actionModal.type === 'role' && <><Shield className="text-blue-500 w-5 h-5"/> 권한 변경</>}
                 {actionModal.type === 'penalty' && <><AlertTriangle className="text-red-500 w-5 h-5"/> 패널티 점수 관리</>}
                 {actionModal.type === 'suspend' && <><CalendarX className="text-rose-500 w-5 h-5"/> 정지 기간 설정</>}
@@ -347,35 +406,41 @@ export default function UsersManager() {
             </div>
 
             <div className="p-6 space-y-5">
-              {actionModal.user && (
+              {actionModal.user && actionModal.type !== 'edit' && (
                 <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-2">
                   <span className="text-sm font-bold text-amber-500">{actionModal.user.name}</span>
-                  <span className="text-xs text-neutral-400 font-mono">({actionModal.user.student_id})</span>
+                  <span className="text-xs text-neutral-400">({actionModal.user.student_id})</span>
                 </div>
               )}
 
-              {actionModal.type === 'add' && (
+              {/* 1. 사용자 추가 및 수정 폼 공통 UI */}
+              {(actionModal.type === 'add' || actionModal.type === 'edit') && (
                 <>
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={addUserForm.name} onChange={e=>setAddUserForm({...addUserForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="홍길동" /></div>
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" value={addUserForm.student_id} onChange={e=>setAddUserForm({...addUserForm, student_id: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500 font-mono" placeholder="2024108000" /></div>
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={addUserForm.email} onChange={e=>setAddUserForm({...addUserForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={userForm.name} onChange={e=>setUserForm({...userForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="홍길동" /></div>
+                  
+                  {/* 학번은 수정 시 비활성화 */}
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" disabled={actionModal.type === 'edit'} value={userForm.student_id} onChange={e=>setUserForm({...userForm, student_id: e.target.value})} className={`w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm focus:outline-none focus:border-amber-500 ${actionModal.type === 'edit' ? 'text-neutral-500 cursor-not-allowed' : 'text-white'}`} placeholder="2024108000" /></div>
+                  
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={userForm.email} onChange={e=>setUserForm({...userForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-neutral-400 mb-1.5">학년</label>
-                      <select value={addUserForm.grade} onChange={e=>setAddUserForm({...addUserForm, grade: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
+                      <select value={userForm.grade} onChange={e=>setUserForm({...userForm, grade: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
                         {['1','2','3','4'].map(g => <option key={g} value={g}>{g}학년</option>)}
+                        <option value="조교">기타(조교 등)</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-neutral-400 mb-1.5">반</label>
-                      <select value={addUserForm.class_name} onChange={e=>setAddUserForm({...addUserForm, class_name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
+                      <select value={userForm.class_name} onChange={e=>setUserForm({...userForm, class_name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
                         {['A','B','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
+                        <option value="">해당없음</option>
                       </select>
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-neutral-400 mb-1.5">권한</label>
-                    <select value={addUserForm.role} onChange={e=>setAddUserForm({...addUserForm, role: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
+                    <select value={userForm.role} onChange={e=>setUserForm({...userForm, role: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
                       {['학생', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </div>
