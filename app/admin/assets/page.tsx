@@ -1,39 +1,53 @@
 "use client";
 import React, { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { 
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
-  Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash
+  Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
+  GraduationCap
 } from 'lucide-react';
 
 export default function AssetManager() {
+  const [userInfo, setUserInfo] = useState<any>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // 필터 및 검색 상태
   const [selectedLocation, setSelectedLocation] = useState<string>('전체');
   const [selectedStatus, setSelectedStatus] = useState<string>('전체');
   const [selectedMatch, setSelectedMatch] = useState<string>('전체'); 
   const [searchQuery, setSearchQuery] = useState<string>('');
   
-  // 페이징 상태
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
+  // 🔥 사용자 인증 및 프로필 로드
+  useEffect(() => {
+    const validateSessionAndFetchData = async (currentSession: any) => {
+      if (!currentSession) return window.location.href = '/';
+      const userEmail = currentSession.user.email;
+      const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
+
+      if (error || !userData) { await supabase.auth.signOut(); window.location.href = '/'; return; }
+      if (userData.role !== '조교' && userData.role !== '근로' && userData.role !== '근로학생') { window.location.href = '/'; return; }
+      
+      setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, role: userData.role || '조교' });
+      setIsAuthLoading(false);
+    };
+    supabase.auth.getSession().then(({ data: { session } }) => { validateSessionAndFetchData(session); });
+  }, []);
+
+  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+  const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
+
   useEffect(() => {
     fetchAssets();
-
-    const channel = supabase
-      .channel('realtime_assets')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, (payload) => {
-        if (payload.eventType === 'UPDATE') {
-          setAssets(prev => prev.map(a => a.id === payload.new.id ? payload.new : a));
-        } else {
-          fetchAssets();
-        }
-      })
-      .subscribe();
-
+    const channel = supabase.channel('realtime_assets').on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, (payload) => {
+        if (payload.eventType === 'UPDATE') { setAssets(prev => prev.map(a => a.id === payload.new.id ? payload.new : a)); } 
+        else { fetchAssets(); }
+      }).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
 
@@ -49,25 +63,17 @@ export default function AssetManager() {
     return ['전체', ...Array.from(new Set(locs))];
   }, [assets]);
 
-  // 검색 및 필터링
   const filteredAssets = useMemo(() => {
     return assets.filter(a => {
       const matchLocation = selectedLocation === '전체' || a.location === selectedLocation;
-      
       let matchStatus = true;
-      if (selectedStatus === '미확인') {
-        matchStatus = !a.status;
-      } else if (selectedStatus !== '전체') {
-        matchStatus = a.status === selectedStatus;
-      }
+      if (selectedStatus === '미확인') { matchStatus = !a.status; } 
+      else if (selectedStatus !== '전체') { matchStatus = a.status === selectedStatus; }
 
       const currentActual = a.actual_quantity ?? a.quantity;
       let matchQuantity = true;
-      if (selectedMatch === '불일치') {
-        matchQuantity = currentActual !== a.quantity;
-      } else if (selectedMatch === '일치') {
-        matchQuantity = currentActual === a.quantity;
-      }
+      if (selectedMatch === '불일치') { matchQuantity = currentActual !== a.quantity; } 
+      else if (selectedMatch === '일치') { matchQuantity = currentActual === a.quantity; }
 
       const query = searchQuery.toLowerCase();
       const matchSearch = query === '' || 
@@ -80,26 +86,18 @@ export default function AssetManager() {
     });
   }, [assets, selectedLocation, selectedStatus, selectedMatch, searchQuery]);
 
-  // 🔥 총 페이지가 0이 되는 것을 방지
   const totalPages = Math.max(1, Math.ceil(filteredAssets.length / ITEMS_PER_PAGE));
   const paginatedAssets = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
     return filteredAssets.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredAssets, currentPage]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedLocation, selectedStatus, selectedMatch, searchQuery]);
+  useEffect(() => { setCurrentPage(1); }, [selectedLocation, selectedStatus, selectedMatch, searchQuery]);
 
   const handleStatusClick = async (asset: any, clickedStatus: string) => {
     const newStatus = asset.status === clickedStatus ? null : clickedStatus;
     setAssets(prev => prev.map(a => a.id === asset.id ? { ...a, status: newStatus, is_checked: newStatus !== null } : a));
-    
-    await supabase.from('assets').update({ 
-      status: newStatus,
-      is_checked: newStatus !== null, 
-      checked_at: newStatus !== null ? new Date() : null
-    }).eq('id', asset.id);
+    await supabase.from('assets').update({ status: newStatus, is_checked: newStatus !== null, checked_at: newStatus !== null ? new Date() : null }).eq('id', asset.id);
   };
 
   const updateQuantity = async (id: number, value: any) => {
@@ -109,50 +107,64 @@ export default function AssetManager() {
     await supabase.from('assets').update({ actual_quantity: numValue }).eq('id', id);
   };
 
+  if (isAuthLoading) return null;
+
   const totalCount = assets.length;
   const checkedCount = assets.filter(a => a.status).length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4">
-        <h1 className="text-2xl font-bold flex items-center gap-2 whitespace-nowrap">
-          <Package className="text-amber-500" /> 재물조사 대장 관리
-        </h1>
-        
-        <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full xl:w-auto">
-          <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
-            <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-            <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
-              {locations.map(loc => <option key={loc} value={loc}>{loc === '전체' ? '장소 전체' : loc}</option>)}
-            </select>
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+      
+      {/* 🔥 공통 헤더 복구 */}
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
+            <Package className="w-6 h-6 text-amber-500" /> 재물조사 대장 관리
+          </h2>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 자산 및 재물조사 대장을 관리하고 실사 현황을 파악합니다.</p>
+        </div>
+        <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+          <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+            <GraduationCap className="w-4 h-4" /><span>학생</span>
+          </Link>
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
+            <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+        </div>
+      </header>
 
-          <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
-            <CheckSquare className="absolute left-3 w-4 h-4 text-neutral-400" />
-            <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
-              <option value="전체">상태 전체</option>
-              <option value="미확인">미확인 (체크전)</option>
-              <option value="정상">정상</option>
-              <option value="수량부족">수량부족</option>
-              <option value="스티커 필요">스티커 필요</option>
-              <option value="없음">없음</option>
-            </select>
-          </div>
-
-          <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
-            <Hash className="absolute left-3 w-4 h-4 text-neutral-400" />
-            <select value={selectedMatch} onChange={(e) => setSelectedMatch(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
-              <option value="전체">수량 전체</option>
-              <option value="불일치">수량 불일치</option>
-              <option value="일치">수량 일치</option>
-            </select>
-          </div>
-
-          <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
-            <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-            <input type="text" placeholder="관리번호, 품명, 규격 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
-          </div>
+      <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full mb-6">
+        <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
+          <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
+          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+            {locations.map(loc => <option key={loc} value={loc}>{loc === '전체' ? '장소 전체' : loc}</option>)}
+          </select>
+        </div>
+        <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
+          <CheckSquare className="absolute left-3 w-4 h-4 text-neutral-400" />
+          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+            <option value="전체">상태 전체</option>
+            <option value="미확인">미확인 (체크전)</option>
+            <option value="정상">정상</option>
+            <option value="수량부족">수량부족</option>
+            <option value="스티커 필요">스티커 필요</option>
+            <option value="없음">없음</option>
+          </select>
+        </div>
+        <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
+          <Hash className="absolute left-3 w-4 h-4 text-neutral-400" />
+          <select value={selectedMatch} onChange={(e) => setSelectedMatch(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+            <option value="전체">수량 전체</option>
+            <option value="불일치">수량 불일치</option>
+            <option value="일치">수량 일치</option>
+          </select>
+        </div>
+        <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
+          <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
+          <input type="text" placeholder="관리번호, 품명, 규격 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
       </div>
 
@@ -251,27 +263,14 @@ export default function AssetManager() {
           </table>
         </div>
 
-        {/* 🔥 하단 페이징 컨트롤: 조건문을 제거하여 페이지가 1개라도 항상 표시됨 */}
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700">
-          <span className="text-xs text-neutral-400 font-medium">
-            총 {filteredAssets.length}건
-          </span>
+          <span className="text-xs text-neutral-400 font-medium">총 {filteredAssets.length}건</span>
           <div className="flex items-center gap-4">
-            <button 
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
-              disabled={currentPage === 1}
-              className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
-            >
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
               <ChevronLeft size={16} />
             </button>
-            <span className="text-sm font-bold text-neutral-200">
-              {currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span>
-            </span>
-            <button 
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} 
-              disabled={currentPage === totalPages}
-              className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
-            >
+            <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span></span>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
               <ChevronRight size={16} />
             </button>
           </div>
