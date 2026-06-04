@@ -23,7 +23,7 @@ export default function AssetManager() {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  // 🔥 사용자 인증 및 프로필 로드
+  // 사용자 인증 및 프로필 로드
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
       if (!currentSession) return window.location.href = '/';
@@ -116,7 +116,6 @@ export default function AssetManager() {
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
       
-      {/* 🔥 공통 헤더 복구 */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
@@ -180,8 +179,8 @@ export default function AssetManager() {
         </div>
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl">
-        <div className="overflow-x-auto custom-scrollbar">
+      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
+        <div className="overflow-x-auto custom-scrollbar flex-1">
           <table className="w-full text-xs md:text-sm whitespace-nowrap">
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
@@ -263,7 +262,8 @@ export default function AssetManager() {
           </table>
         </div>
 
-        <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700">
+        {/* 🔥 하단 페이징 컨트롤: 조건문을 제거하여 무조건 렌더링되게 수정! */}
+        <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
           <span className="text-xs text-neutral-400 font-medium">총 {filteredAssets.length}건</span>
           <div className="flex items-center gap-4">
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
