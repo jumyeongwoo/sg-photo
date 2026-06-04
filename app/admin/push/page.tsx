@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 // 🔥 lucide-react 아이콘 임포트
-import { GraduationCap, Lightbulb, Bell, Rocket, X, Loader2 } from 'lucide-react';
+import { GraduationCap, Lightbulb, Bell, Rocket, X, Loader2, BellRing } from 'lucide-react';
 
 const GRADES = ["전체", "1학년", "2학년", "3학년", "4학년"];
 const CLASSES = ["전체", "A반", "B반", "Y반"];
@@ -163,7 +163,9 @@ export default function PushNotificationPage() {
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
-          <h2 className="text-xl md:text-2xl font-bold text-neutral-100">푸시 알림 전송</h2>
+           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
+                      <BellRing className="w-6 h-6 text-amber-500" /> 푸시 알림 전송
+          </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들에게 스튜디오 청소, 기자재 안내 등 실시간 웹 푸시 알림을 발송합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">

@@ -49,7 +49,6 @@ export default function StudioAdmin() {
 
   const [now, setNow] = useState(new Date());
 
-  // 🔥 사용자 인증 및 프로필 로드
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
       if (!currentSession) return window.location.href = '/';
@@ -218,11 +217,10 @@ export default function StudioAdmin() {
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
       
-      {/* 🔥 공통 헤더 복구 */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <CalendarDays className="w-6 h-6 text-amber-500" /> 스튜디오 예약 대장
+            <Camera className="w-6 h-6 text-amber-500" /> 스튜디오 예약 관리
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">스튜디오 스케줄을 열고 학생들의 예약 현황을 관리합니다.</p>
         </div>
@@ -316,17 +314,30 @@ export default function StudioAdmin() {
                     <button onClick={() => handleDeleteSch(sch.id)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
+                
+                {/* 🔥 table-fixed 및 열 너비(%) 지정으로 깔끔한 정렬 적용 */}
                 <div className="overflow-x-auto custom-scrollbar">
-                  <table className="w-full text-sm text-left whitespace-nowrap">
-                    <thead className="bg-neutral-900 text-neutral-400 border-b border-neutral-800 text-xs"><tr><th className="p-3 pl-4">호실</th><th className="p-3">신청자 (학번)</th><th className="p-3">사용 카메라</th><th className="p-3">상태</th></tr></thead>
+                  <table className="w-full text-sm text-left whitespace-nowrap table-fixed min-w-[700px]">
+                    <thead className="bg-neutral-900 text-neutral-400 border-b border-neutral-800 text-xs">
+                      <tr>
+                        <th className="p-3 pl-5 w-[15%]">호실</th>
+                        <th className="p-3 w-[30%]">신청자 (학번)</th>
+                        <th className="p-3 w-[40%]">사용 카메라</th>
+                        <th className="p-3 text-center w-[15%]">상태</th>
+                      </tr>
+                    </thead>
                     <tbody className="divide-y divide-neutral-800/50">
-                      {schReservations.length === 0 ? (<tr><td colSpan={4} className="p-6 text-center text-neutral-600 text-xs">등록된 예약이 없습니다.</td></tr>) : (
+                      {schReservations.length === 0 ? (
+                        <tr><td colSpan={4} className="p-6 text-center text-neutral-600 text-xs">등록된 예약이 없습니다.</td></tr>
+                      ) : (
                         schReservations.map(res => (
                           <tr key={res.id} onClick={() => setSelectedRes(res)} className="hover:bg-neutral-800/50 cursor-pointer transition">
-                            <td className="p-3 pl-4 font-bold text-blue-400 text-xs">{res.studio_room}</td>
-                            <td className="p-3 text-neutral-300">{res.user?.name || '정보없음'} <span className="text-xs text-neutral-500">({res.student_id})</span></td>
-                            <td className="p-3 text-neutral-400 truncate max-w-[200px] text-xs">{res.camera}</td>
-                            <td className="p-3"><span className={`text-[11px] px-2 py-1 rounded font-bold border ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
+                            <td className="p-3 pl-5 font-bold text-blue-400 text-xs truncate">{res.studio_room}</td>
+                            <td className="p-3 text-neutral-300 truncate">{res.user?.name || '정보없음'} <span className="text-xs text-neutral-500">({res.student_id})</span></td>
+                            <td className="p-3 text-neutral-400 text-xs truncate pr-4">{res.camera}</td>
+                            <td className="p-3 text-center">
+                              <span className={`text-[11px] px-2 py-1 rounded font-bold border ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                            </td>
                           </tr>
                         ))
                       )}

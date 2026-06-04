@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { 
   GraduationCap, Clapperboard, Package, Sparkles, Crown, Camera,
-  AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass 
+  AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass, ClipboardCheck
 } from 'lucide-react';
 
 const formatDateTimeClean = (dateStr: string) => {
@@ -286,7 +286,9 @@ export default function AdminApprovals() {
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
-          <h2 className="text-xl md:text-2xl font-bold text-neutral-100">승인 대기 목록</h2>
+            <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
+            <ClipboardCheck className="w-6 h-6 text-amber-500" /> 승인 대기 목록
+          </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들이 신청한 스튜디오 및 기자재 반출 예약을 검토하고 승인합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
