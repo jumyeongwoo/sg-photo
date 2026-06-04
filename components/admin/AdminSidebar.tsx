@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
   LayoutDashboard, ClipboardCheck, Camera, Truck, 
-  Users, BellRing, Package, Megaphone 
+  Users, BellRing, Package, Megaphone, ScanBarcode
 } from "lucide-react";
 
 // 🔥 원래 사용하시던 순서 그대로 원상복구!
@@ -17,7 +17,7 @@ const ADMIN_MENUS = [
   { name: "푸시 알림 전송", href: "/admin/push", icon: BellRing },
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
-  { name: "재물조사 관리", href: "/admin/assets", icon: Package },
+  { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
 ];
 
 export default function AdminSidebar() {

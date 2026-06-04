@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
-  Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash
+  Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash, ScanBarcode
 } from 'lucide-react';
 
 export default function AssetManager() {
@@ -117,7 +117,7 @@ export default function AssetManager() {
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4">
         <h1 className="text-2xl font-bold flex items-center gap-2 whitespace-nowrap">
-          <Package className="text-amber-500" /> 재물조사 대장 관리
+          <ScanBarcode className="text-amber-500" /> 재물조사 관리
         </h1>
         
         {/* 상단 컨트롤 패널 */}
