@@ -1,13 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
   LayoutDashboard, ClipboardCheck, Camera, Truck, 
-  Users, BellRing, Package, Megaphone, ScanBarcode
+  Users, BellRing, Package, Megaphone, ScanBarcode,
+  Menu, X // 🔥 모바일 토글용 아이콘 추가
 } from "lucide-react";
 
-// 🔥 원래 사용하시던 순서 그대로 원상복구!
+// 원래 사용하시던 순서 그대로 유지
 const ADMIN_MENUS = [
   { name: "관리자 대시보드", href: "/admin", icon: LayoutDashboard },
   { name: "승인 대기 목록", href: "/admin/approvals", icon: ClipboardCheck },
@@ -22,44 +24,60 @@ const ADMIN_MENUS = [
 
 export default function AdminSidebar() {
   const pathname = usePathname();
+  // 🔥 모바일 메뉴 열림/닫힘 상태 관리
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 p-4 md:p-6 flex flex-col justify-between shrink-0 z-10 md:sticky md:top-0 md:h-screen overflow-y-auto">
-      <div>
-        {/* 상단 로고 */}
-        <div className="mb-4 md:mb-6 pb-4 md:pb-6 border-b border-neutral-800 md:border-transparent flex justify-center md:justify-start">
-          <Link href="/admin">
+    <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 flex flex-col shrink-0 z-50 md:sticky md:top-0 md:h-screen overflow-y-auto">
+      <div className="p-4 md:p-6 flex flex-col h-full">
+        
+        {/* 상단 로고 및 햄버거 버튼 영역 */}
+        <div className="flex justify-between items-center md:mb-6 md:pb-6 border-b border-transparent md:border-neutral-800 transition-all">
+          <Link href="/admin" onClick={() => setIsOpen(false)}>
             <img 
               src="/logo_photo.png" 
               alt="로고" 
               className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" 
             />
           </Link>
+          
+          {/* 🔥 모바일 햄버거 토글 버튼 */}
+          <button 
+            onClick={() => setIsOpen(!isOpen)}
+            className="md:hidden p-2 -mr-2 text-neutral-400 hover:text-white transition"
+            aria-label="메뉴 토글"
+          >
+            {isOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
         </div>
         
-        {/* 메뉴 리스트 (모바일: 2열 그리드 / PC: 세로 정렬) */}
-        <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
-          {ADMIN_MENUS.map((menu) => {
-            const Icon = menu.icon;
-            // 현재 경로가 정확히 일치하거나, 하위 경로일 때 활성화 (단, /admin 루트는 예외 처리)
-            const isActive = pathname === menu.href || (pathname.startsWith(menu.href) && menu.href !== '/admin');
-            
-            return (
-              <Link
-                key={menu.href}
-                href={menu.href}
-                className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
-                  isActive 
-                    ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm" 
-                    : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 border border-transparent hover:border-neutral-800"
-                }`}
-              >
-                <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
-                {menu.name}
-              </Link>
-            );
-          })}
-        </nav>
+        {/* 메뉴 리스트 (모바일: isOpen 상태에 따라 숨김/표시, PC: 항상 표시) */}
+        <div className={`${isOpen ? "block mt-4" : "hidden"} md:block transition-all duration-300`}>
+          <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0">
+            {ADMIN_MENUS.map((menu) => {
+              const Icon = menu.icon;
+              // 현재 경로가 정확히 일치하거나, 하위 경로일 때 활성화 (단, /admin 루트는 예외 처리)
+              const isActive = pathname === menu.href || (pathname.startsWith(menu.href) && menu.href !== '/admin');
+              
+              return (
+                <Link
+                  key={menu.href}
+                  href={menu.href}
+                  onClick={() => setIsOpen(false)} // 🔥 클릭 시 모바일 메뉴 자동 닫힘
+                  className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
+                    isActive 
+                      ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm" 
+                      : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 border border-transparent hover:border-neutral-800"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+                  {menu.name}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
       </div>
     </aside>
   );
