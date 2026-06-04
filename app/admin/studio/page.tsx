@@ -133,7 +133,7 @@ export default function StudioAdmin() {
 
   const parseMulti = (val: string) => val ? val.split(',').map(s => s.trim()).filter(Boolean) : ['전체'];
 
-  // 3. 스케줄 제어 및 🔥 푸시 알림 발송 로직 포함
+  // 3. 스케줄 제어 및 푸시 알림 발송 로직 포함
   const handleOpenSchForm = (sch: any = null) => {
     if (sch) {
       setSchFormData({ id: sch.id, schedule_name: sch.schedule_name, apply_start_time: toDatetimeLocal(sch.apply_start_time), apply_end_time: toDatetimeLocal(sch.apply_end_time), usage_start_time: toDatetimeLocal(sch.usage_start_time), usage_end_time: toDatetimeLocal(sch.usage_end_time), studio_room: sch.studio_room || '', allowed_grade: parseMulti(sch.allowed_grade), allowed_class: parseMulti(sch.allowed_class), ignore_penalty: sch.ignore_penalty || false });
@@ -163,13 +163,10 @@ export default function StudioAdmin() {
     };
 
     if (schFormData.id) {
-      // 수정 시
       await supabase.from('studio_schedules').update(payload).eq('id', schFormData.id);
     } else {
-      // 신규 생성 시
       await supabase.from('studio_schedules').insert([payload]);
 
-      // 🔥 신규 생성 시 푸시 알림 발송 (대상자 필터링 적용)
       try {
         let targetUsers = usersCache;
         if (!schFormData.allowed_grade.includes('전체')) {
@@ -276,10 +273,11 @@ export default function StudioAdmin() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
       `}}/>
 
+      {/* 🔥 제목 텍스트 및 아이콘 변경 */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <CalendarDays className="w-6 h-6 text-amber-500" /> 스튜디오 예약 대장
+            <Camera className="w-6 h-6 text-amber-500" /> 스튜디오 예약 관리
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">스튜디오 스케줄을 열고 학생들의 예약 현황을 관리합니다.</p>
         </div>
@@ -434,9 +432,17 @@ export default function StudioAdmin() {
                       <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded border border-blue-500/20">{res.studio_room}</span>
                       <span className="text-sm font-bold text-neutral-200">{res.user?.name || '정보없음'} <span className="text-xs font-normal text-neutral-500">({res.student_id})</span></span>
                     </div>
-                    <div className="flex items-center gap-3 ml-7 sm:ml-0">
+                    {/* 🔥 개별 삭제 휴지통 버튼 추가 */}
+                    <div className="flex items-center gap-2.5 ml-7 sm:ml-0">
                       <span className="text-xs text-neutral-400 truncate max-w-[150px]">{res.camera}</span>
                       <span className={`text-[11px] px-2 py-1 rounded font-bold border shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} 
+                        className="p-1.5 text-red-500 bg-red-500/10 hover:bg-red-500/20 rounded border border-transparent hover:border-red-500/20 transition" 
+                        title="예약 삭제"
+                      >
+                        <Trash2 size={14}/>
+                      </button>
                     </div>
                   </div>
                 ));

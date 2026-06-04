@@ -233,7 +233,7 @@ export default function StudioReservation() {
     setCustomAlert({ show: true, message: existingReservation ? '예약을 수정하시겠습니까?' : '예약을 신청하시겠습니까?', type: 'confirm', onConfirm: executeReservationSubmit });
   };
 
-  const executeReservationSubmit = async () => {
+const executeReservationSubmit = async () => {
     setIsSubmitting(true);
     if (!existingReservation) {
       const { data: collisionCheck } = await supabase.from('studio_reservations').select('id').eq('schedule_id', selectedSchedule.id).eq('studio_room', selectedRoom).neq('status', '거절됨');
@@ -264,9 +264,31 @@ export default function StudioReservation() {
     }
 
     setIsSubmitting(false);
-    if (error) setCustomAlert({ show: true, message: '처리 중 오류가 발생했습니다.', type: 'alert' });
-    else {
+    if (error) {
+      setCustomAlert({ show: true, message: '처리 중 오류가 발생했습니다.', type: 'alert' });
+    } else {
       setCustomAlert({ show: true, message: existingReservation ? '예약이 수정되었습니다.' : '신청되었습니다.', type: 'alert' });
+      
+      // 🔥 푸시 알림 발송 로직 (신규 예약 시에만)
+      if (!existingReservation) {
+        try {
+          const targetIds = [userInfo?.rawStudentId]; // 대표자
+          selectedAttendees.forEach(a => targetIds.push(a.student_id)); // 조원 추가
+
+          await fetch('/api/send-notification', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: "🏢 스튜디오 예약 신청 완료",
+              body: `[${selectedSchedule.schedule_name}/${selectedRoom}]이 예약 신청되었습니다.\n신청 대표자: ${userInfo?.name}(${userInfo?.rawStudentId})`,
+              targetStudentIds: targetIds
+            })
+          });
+        } catch (err) {
+          console.error("푸시 알림 발송 실패:", err);
+        }
+      }
+
       setSearchUserQuery(''); setSearchResults([]); fetchBookedSlots(selectedSchedule.id); fetchMyReservations(userInfo.rawStudentId);
     }
   };
