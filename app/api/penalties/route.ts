@@ -14,13 +14,13 @@ export async function POST(request: Request) {
       .from('penalties')
       .insert([{ 
         student_id, 
-        points, // 데이터베이스에 points 컬럼이 있어야 합니다!
+        points,
         reason 
       }]);
 
     if (insertError) throw insertError;
 
-    // 2. 해당 학생의 모든 패널티 점수 합산
+    // 2. 해당 학생의 모든 패널티 점수 합산하여 프론트로 반환 (users 테이블 업데이트 삭제!)
     const { data: penaltiesData, error: fetchError } = await supabase
       .from('penalties')
       .select('points')
@@ -28,21 +28,15 @@ export async function POST(request: Request) {
 
     if (fetchError) throw fetchError;
 
-    // 전체 점수 합산 (DB에 있는 모든 +와 -를 더함)
+    // 전체 점수 합산
     const totalPoints = penaltiesData.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0);
-    const finalPoints = Math.max(0, totalPoints); // 총점이 0점 미만으로 내려가지 않도록 방어
+    const finalPoints = Math.max(0, totalPoints); 
 
-    // 3. users 테이블의 penalty_points 동기화 업데이트
-    const { error: updateError } = await supabase
-      .from('users')
-      .update({ penalty_points: finalPoints })
-      .eq('student_id', student_id);
-
-    if (updateError) throw updateError;
-
+    // 성공 응답 전송
     return NextResponse.json({ success: true, finalPoints });
+    
   } catch (error: any) {
     console.error("패널티 API 에러:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'API 처리 중 오류가 발생했습니다.' }, { status: 500 });
   }
 }

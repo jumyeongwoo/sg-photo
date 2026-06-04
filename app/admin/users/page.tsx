@@ -7,7 +7,7 @@ import {
   Users, Search, ChevronLeft, ChevronRight, UserPlus, 
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
   GraduationCap, AlertTriangle, CalendarX, CheckCircle, HelpCircle,
-  Filter
+  Filter, FileText // 🔥 FileText 아이콘 추가
 } from 'lucide-react';
 
 export default function UsersManager() {
@@ -27,6 +27,9 @@ export default function UsersManager() {
 
   const [confirmAlert, setConfirmAlert] = useState<{ show: boolean, title: string, message: React.ReactNode | string, onConfirm: () => void, isDanger?: boolean }>({ show: false, title: '', message: '', onConfirm: () => {} });
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
+
+  // 🔥 패널티 내역 확인 모달 상태 추가
+  const [historyModal, setHistoryModal] = useState<{ show: boolean, user: any, penalties: any[], isLoading: boolean }>({ show: false, user: null, penalties: [], isLoading: false });
 
   const [userForm, setUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
   const [roleForm, setRoleForm] = useState('학생');
@@ -51,7 +54,6 @@ export default function UsersManager() {
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
   const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
-  // 🔥 데이터 로드 (새로운 points 컬럼 합산 방식 적용)
   useEffect(() => {
     fetchUsers();
     const uChannel = supabase.channel('rt_users').on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchUsers).subscribe();
@@ -71,9 +73,7 @@ export default function UsersManager() {
 
     const usersWithScore = uData.map(u => {
       const myPenalties = pData.filter(p => p.student_id === u.student_id);
-      // 🔥 이제 개수가 아니라 points 컬럼의 숫자들을 합산합니다 (+와 - 모두 포함)
       const totalScore = myPenalties.reduce((sum, p) => sum + (Number(p.points) || 0), 0);
-      
       return { ...u, calculated_penalty: Math.max(0, totalScore) };
     });
 
@@ -163,6 +163,19 @@ export default function UsersManager() {
     setActionModal({ show: true, type, user });
   };
 
+  // 🔥 내역 확인 팝업 열기
+  const openHistoryModal = async (user: any) => {
+    setHistoryModal({ show: true, user, penalties: [], isLoading: true });
+    const { data, error } = await supabase
+      .from('penalties')
+      .select('*')
+      .eq('student_id', user.student_id)
+      .order('created_at', { ascending: false });
+      
+    if (error) console.error(error);
+    setHistoryModal({ show: true, user, penalties: data || [], isLoading: false });
+  };
+
   const handleDeleteUser = (user: any) => {
     setConfirmAlert({
       show: true, title: '사용자 삭제', isDanger: true,
@@ -175,7 +188,7 @@ export default function UsersManager() {
     });
   };
 
-  const handleModalSubmit = (e: React.FormEvent) => {
+  const handleModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { type, user } = actionModal;
 
@@ -217,7 +230,6 @@ export default function UsersManager() {
     }
     else if (type === 'penalty') {
       const isAdd = penaltyForm.action === 'add';
-      // 🔥 차감일 경우 마이너스(-) 부호로 변경
       const pointsToApply = isAdd ? penaltyForm.points : -penaltyForm.points;
       const currentPts = user.calculated_penalty || 0;
       const targetPts = Math.max(0, currentPts + pointsToApply);
@@ -231,13 +243,12 @@ export default function UsersManager() {
             : (isAdd ? `패널티 부여` : `패널티 차감 (관리자 직권)`);
 
           try {
-            // 🔥 API 호출 방식으로 분리
             const response = await fetch('/api/penalties', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 student_id: user.student_id,
-                points: pointsToApply, // 차감이면 음수가 전송됨
+                points: pointsToApply, 
                 reason: reasonText
               })
             });
@@ -348,8 +359,8 @@ export default function UsersManager() {
                 <th className="p-4 w-[18%] font-bold">이메일</th>
                 <th className="p-4 w-[12%] font-bold">소속</th>
                 <th className="p-4 w-[10%] text-center font-bold">권한</th>
-                <th className="p-4 w-[11%] text-center font-bold">패널티 점수</th>
-                <th className="p-4 w-[13%] text-center font-bold">대여/예약 정지</th>
+                <th className="p-4 w-[13%] text-center font-bold">패널티 점수</th>
+                <th className="p-4 w-[11%] text-center font-bold">대여/예약 정지</th>
                 <th className="p-4 w-[12%] text-center font-bold">관리</th>
               </tr>
             </thead>
@@ -377,10 +388,16 @@ export default function UsersManager() {
                         </button>
                       </td>
                       <td className="p-4 text-center">
-                        <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 mx-auto px-3 py-1.5 rounded-lg border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-950 text-neutral-400 border-neutral-700 hover:bg-neutral-800'}`}>
-                          <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
-                          <span className="font-bold">{pPoints}점</span>
-                        </button>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-950 text-neutral-400 border-neutral-700 hover:bg-neutral-800'}`} title="패널티 점수 조정">
+                            <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
+                            <span className="font-bold">{pPoints}점</span>
+                          </button>
+                          {/* 🔥 내역 확인 버튼 추가 */}
+                          <button onClick={() => openHistoryModal(user)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="패널티 내역 확인">
+                            <FileText size={16} />
+                          </button>
+                        </div>
                       </td>
                       <td className="p-4 text-center">
                         <button onClick={() => openModal('suspend', user)} className={`flex flex-col items-center justify-center mx-auto px-3 py-1.5 rounded-lg border transition w-[110px] ${isSuspended ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20' : 'bg-neutral-950 border-neutral-700 hover:bg-neutral-800 text-neutral-400'}`}>
@@ -422,6 +439,57 @@ export default function UsersManager() {
         </div>
       </div>
 
+      {/* ---------------------------------------------------------------------- */}
+      {/* 🔥 모달 팝업들 */}
+      {/* ---------------------------------------------------------------------- */}
+      
+      {/* 내역 확인 모달 */}
+      {historyModal.show && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
+            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-2xl">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <FileText className="text-amber-500 w-5 h-5"/> 패널티 상세 내역
+              </h3>
+              <button type="button" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+            </div>
+            <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
+              <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-4">
+                <span className="text-sm font-bold text-amber-500">{historyModal.user?.name}</span>
+                <span className="text-xs text-neutral-400">({historyModal.user?.student_id})</span>
+              </div>
+              
+              {historyModal.isLoading ? (
+                <div className="text-center py-8 text-neutral-500 text-sm">내역을 불러오는 중...</div>
+              ) : historyModal.penalties.length === 0 ? (
+                <div className="text-center py-8 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">기록된 패널티 내역이 없습니다.</div>
+              ) : (
+                <div className="space-y-3">
+                  {historyModal.penalties.map(p => {
+                    const pts = Number(p.points) || 0;
+                    const isAdd = pts > 0;
+                    return (
+                      <div key={p.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-2">
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="text-sm font-medium text-neutral-200 leading-snug break-keep">{p.reason}</span>
+                          <span className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded border ${isAdd ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
+                            {isAdd ? `+${pts}점` : `${pts}점`}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-neutral-500 font-mono">처리일: {new Date(p.created_at).toLocaleDateString('ko-KR')}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end rounded-b-2xl">
+              <button type="button" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })} className="px-5 py-2.5 bg-neutral-800 text-white text-sm font-bold rounded-lg hover:bg-neutral-700 transition border border-neutral-700">닫기</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {actionModal.show && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={closeModals}>
           <form onSubmit={handleModalSubmit} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
@@ -441,7 +509,7 @@ export default function UsersManager() {
               {actionModal.user && actionModal.type !== 'edit' && (
                 <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-2">
                   <span className="text-sm font-bold text-amber-500">{actionModal.user.name}</span>
-                  <span className="text-xs text-neutral-400 font-mono">({actionModal.user.student_id})</span>
+                  <span className="text-xs text-neutral-400">({actionModal.user.student_id})</span>
                 </div>
               )}
 
@@ -537,6 +605,7 @@ export default function UsersManager() {
         </div>
       )}
 
+      {/* 커스텀 컨펌 창 */}
       {confirmAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
