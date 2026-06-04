@@ -112,7 +112,6 @@ export default function AssetManager() {
   const checkedCount = assets.filter(a => a.status).length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
 
-  // 🔥 상태 버튼 설정 배열 (아이콘, 라벨, 색상 등)
   const STATUS_CONFIG = [
     { label: '정상', icon: CheckCircle, activeClass: 'text-green-400 bg-green-500/20 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' },
     { label: '수량부족', icon: MinusCircle, activeClass: 'text-blue-400 bg-blue-500/20 border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.2)]' },
@@ -200,14 +199,14 @@ export default function AssetManager() {
       </div>
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
-        <div className="overflow-x-auto custom-scrollbar flex-1">
-          {/* 🔥 표 너비 고정 및 가로 스크롤 안전성 확보 (min-w 설정) */}
-          <table className="w-full text-xs md:text-sm whitespace-nowrap table-fixed min-w-[1000px]">
+        
+        {/* 🔥 PC 화면용 테이블 레이아웃 (md 이상에서만 보임) */}
+        <div className="hidden md:block overflow-x-auto custom-scrollbar flex-1">
+          <table className="w-full text-sm whitespace-nowrap table-fixed min-w-[1000px]">
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
                 <th className="p-3 text-left w-[12%]">위치</th>
                 <th className="p-3 text-left w-[15%]">관리번호</th>
-                {/* 🔥 품명 비율 축소 (이전보다 좁게 처리) */}
                 <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격</th>
                 <th className="p-3 text-center w-[8%]">장부수량</th>
                 <th className="p-3 text-center w-[8%]">있는수량</th>
@@ -250,7 +249,6 @@ export default function AssetManager() {
                         />
                       </td>
                       <td className="p-3">
-                        {/* 🔥 텍스트 라벨이 추가된 버튼 그룹 */}
                         <div className="flex justify-center gap-1.5 flex-wrap">
                           {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                             const isActive = asset.status === label;
@@ -275,6 +273,83 @@ export default function AssetManager() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* 🔥 모바일 화면용 카드 레이아웃 (md 미만에서만 보임) */}
+        <div className="md:hidden flex flex-col p-3 gap-3 bg-neutral-950">
+          {loading ? (
+            <div className="p-8 text-center text-neutral-500">데이터를 불러오는 중입니다...</div>
+          ) : paginatedAssets.length === 0 ? (
+            <div className="p-8 text-center text-neutral-500">검색 결과가 없습니다.</div>
+          ) : (
+            paginatedAssets.map((asset) => {
+              const currentActual = asset.actual_quantity ?? asset.quantity;
+              const isMismatch = currentActual !== asset.quantity;
+              const isStatusChecked = asset.status !== null;
+
+              return (
+                <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-4">
+                  {/* 행 1: 위치, 번호, 수량입력 */}
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded w-fit border border-amber-500/20">{asset.location}</span>
+                      <span className="text-xs font-mono text-neutral-300 font-medium tracking-tight">{asset.managed_id}</span>
+                    </div>
+                    
+                    <div className="flex items-center gap-2 bg-neutral-950 px-3 py-2 rounded-xl border border-neutral-800 shrink-0">
+                      <div className="flex flex-col items-center">
+                        <span className="text-[10px] text-neutral-500 mb-0.5">장부</span>
+                        <span className="text-sm font-bold text-neutral-300">{asset.quantity}</span>
+                      </div>
+                      <span className="text-neutral-700 font-light mx-1">/</span>
+                      <div className="flex flex-col items-center">
+                        <span className="text-[10px] text-neutral-500 mb-0.5">실사</span>
+                        <input 
+                          type="number" 
+                          defaultValue={currentActual}
+                          disabled={isStatusChecked}
+                          className={`w-12 h-6 text-center text-sm font-bold rounded focus:outline-none transition-colors no-spinner
+                            ${isStatusChecked ? 'opacity-50 cursor-not-allowed bg-transparent text-neutral-500' : 
+                              isMismatch 
+                                ? 'bg-red-500/10 text-red-400 border border-red-500/30' 
+                                : 'bg-transparent text-amber-500 border border-transparent border-b-amber-500/50'
+                            }`}
+                          onBlur={(e) => updateQuantity(asset.id, e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 행 2: 품명 및 규격 */}
+                  <div className="bg-neutral-950/50 p-3 rounded-lg border border-neutral-800/50">
+                    <div className="text-sm font-extrabold text-neutral-100 leading-snug">{asset.name}</div>
+                    <div className="text-[11px] text-neutral-400 mt-1.5 flex flex-col gap-0.5">
+                      <span><span className="text-neutral-600 font-medium mr-1">모델명:</span>{asset.model_name || '-'}</span>
+                      <span><span className="text-neutral-600 font-medium mr-1">규격:</span>{asset.specification || '-'}</span>
+                    </div>
+                  </div>
+
+                  {/* 행 3: 상태 버튼 그리드 (3x2 배열) */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
+                      const isActive = asset.status === label;
+                      return (
+                        <button 
+                          key={label}
+                          onClick={() => handleStatusClick(asset, label)} 
+                          className={`flex flex-col items-center justify-center p-2.5 rounded-lg transition-all border 
+                            ${isActive ? activeClass : 'border-neutral-800 bg-neutral-950/50 text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'}`}
+                        >
+                          <Icon size={16} className="mb-1.5" />
+                          <span className="text-[10px] font-bold leading-none">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
 
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
