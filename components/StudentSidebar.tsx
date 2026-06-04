@@ -51,11 +51,14 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
   const hasRecentPenalty = penaltiesList.some(p => (now.getTime() - new Date(p.created_at).getTime()) <= 7 * 24 * 60 * 60 * 1000);
   const isUserSuspended = userInfo?.penaltyEndDate && new Date(userInfo.penaltyEndDate) > now;
 
+  // 🔥 points 컬럼을 모두 합산하여 누적 점수 계산 (0점 밑으로는 안 내려가게 방어)
+  const totalPenaltyPoints = Math.max(0, penaltiesList.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0));
+
   return (
     <>
       {showPenaltyModal && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowPenaltyModal(false)}>
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"><X className="w-4 h-4" /></button>
             <h3 className="text-lg font-bold text-gray-100 mb-1 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-red-400" /> 패널티 상세 내역
@@ -65,20 +68,30 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
               {penaltiesList.length === 0 ? (
                 <div className="p-5 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
               ) : (
-                penaltiesList.map((penalty) => (
-                  <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-1.5">
-                    <span className="text-base font-medium text-gray-200">{penalty.reason}</span>
-                    <span className="text-xs text-gray-500">부여일: {new Date(penalty.created_at).toLocaleDateString()}</span>
-                  </div>
-                ))
+                penaltiesList.map((penalty) => {
+                  // 🔥 점수(+, -)에 따른 색상 및 기호 표시 로직
+                  const pts = Number(penalty.points) || 0;
+                  const isAdd = pts > 0;
+
+                  return (
+                    <div key={penalty.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2">
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="text-sm font-medium text-gray-200 leading-snug break-keep">{penalty.reason}</span>
+                        <span className={`shrink-0 text-[10px] font-bold px-2 py-1 rounded border ${isAdd ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
+                          {isAdd ? `+${pts}점` : `${pts}점`}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-gray-500 font-mono">처리일: {new Date(penalty.created_at).toLocaleDateString('ko-KR')}</span>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* [수정] 모바일에서는 w-full로 메뉴만 보이게, md에서는 h-screen으로 사이드바 고정 */}
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0">
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-40">
         
         {/* 상단: 로고 및 메뉴 */}
         <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
@@ -104,7 +117,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
         {/* 하단 컨테이너: 연락처 박스 + 패널티 박스 (항상 패널티 위로 고정) */}
         <div className="flex flex-col gap-4 mt-auto shrink-0">
           
-          {/* 🔥 연락처 박스: 한 줄로 깔끔하게 수정 */}
+          {/* 연락처 박스 */}
           <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
             <h4 className="text-[10px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
               <Phone className="w-3 h-3" /> 학과 연락처
@@ -129,14 +142,15 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
             </h4>
             <div className="flex justify-between items-center mb-3">
               <span className="text-xs text-gray-400">누적 점수</span>
-              <span className="text-sm font-bold text-gray-200">{penaltiesList.length}회</span>
+              {/* 🔥 누적 합산된 점수로 표시 변경 */}
+              <span className="text-sm font-bold text-gray-200">{totalPenaltyPoints}점</span>
             </div>
             {isUserSuspended && (
               <p className="text-xs font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center bg-red-500/10 py-2 rounded">
                 {new Date(userInfo.penaltyEndDate).toLocaleDateString('ko-KR')}까지 대여 제한
               </p>
             )}
-            <button onClick={() => setShowPenaltyModal(true)} className="text-xs font-medium text-gray-400 w-full text-left py-1 flex items-center justify-between group">
+            <button onClick={() => setShowPenaltyModal(true)} className="text-xs font-medium text-gray-400 w-full text-left py-1 flex items-center justify-between group outline-none">
               <span className="flex items-center gap-1.5 underline underline-offset-4 group-hover:text-gray-200">
                 <Info className="w-3 h-3" /> 패널티 내역 확인
                 {hasRecentPenalty && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white leading-none">N</span>}
