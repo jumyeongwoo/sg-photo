@@ -6,7 +6,7 @@ import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
-import { Settings, Megaphone, Camera, Package, FileText, FolderOpen } from 'lucide-react';
+import { Settings, Megaphone, Camera, Package, FileText, FolderOpen, LayoutDashboard } from 'lucide-react';
 
 const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
   const [notice, setNotice] = useState<any>(null);
