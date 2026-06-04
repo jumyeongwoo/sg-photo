@@ -103,7 +103,6 @@ export default function AdminApprovals() {
             if (!matchSched) return acc; 
             acc[cur.schedule_id] = { schedule_id: cur.schedule_id, schedule_name: matchSched.schedule_name, usage_start_time: matchSched.usage_start_time, usage_end_time: matchSched.usage_end_time, apply_start_time: matchSched.apply_start_time, apply_end_time: matchSched.apply_end_time, reservations: [] };
           }
-          // 🔥 알림에 쓰기 위해 개별 예약 내역에도 schedule_name을 함께 담아줍니다.
           acc[cur.schedule_id].reservations.push({ 
             ...cur, 
             user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || '알 수 없음', 
@@ -157,9 +156,8 @@ export default function AdminApprovals() {
           setCustomAlert({ show: true, message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, type: 'alert' });
           fetchPendingLists(); 
           try {
-            // 🔥 알림 포맷 변경 로직
             const itemName = type === 'studio' ? `${item.schedule_name}/${item.studio_room}` : (item.equipment_name || '기자재');
-            const displayStatus = newStatus.replace('됨', ''); // '승인됨' -> '승인' / '거절됨' -> '거절'
+            const displayStatus = newStatus.replace('됨', ''); 
 
             const targetIds = [item.student_id];
             if (item.team_members) {
@@ -195,16 +193,41 @@ export default function AdminApprovals() {
     setPenaltyModal({ show: true, reason: '', points: 1, isLoading: false, targets: rawTargets.map(t => { const matchUser = usersData?.find(u => u.student_id === t.studentId); return { ...t, deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음' }; }) });
   };
 
+  // 🔥 API를 활용하여 패널티 부과 (penalties 테이블 인서트 & 총점 업데이트 병행)
   const executePenalty = async () => {
     if (!penaltyModal.reason.trim()) return alert("패널티 사유를 입력해주세요.");
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
+    
     const results = [];
+    
     for (const target of penaltyModal.targets) {
-      const { data: user } = await supabase.from('users').select('penalty_points').eq('student_id', target.studentId).single();
-      const newPoints = (user?.penalty_points || 0) + Number(penaltyModal.points);
-      const { error } = await supabase.from('users').update({ penalty_points: newPoints }).eq('student_id', target.studentId);
-      if (!error) results.push({ name: target.name, studentId: target.studentId, added: Number(penaltyModal.points), total: newPoints });
+      try {
+        const response = await fetch('/api/penalties', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            student_id: target.studentId,
+            points: Number(penaltyModal.points),
+            reason: penaltyModal.reason.trim()
+          })
+        });
+
+        if (response.ok) {
+          const resData = await response.json();
+          results.push({ 
+            name: target.name, 
+            studentId: target.studentId, 
+            added: Number(penaltyModal.points), 
+            total: resData.finalPoints 
+          });
+        } else {
+          console.error(`학번 ${target.studentId} 패널티 부과 실패`);
+        }
+      } catch (err) {
+        console.error(err);
+      }
     }
+    
     setPenaltyModal({ show: false, targets: [], reason: '', points: 1, isLoading: false });
     setPenaltyResultModal({ show: true, results });
   };
@@ -269,7 +292,7 @@ export default function AdminApprovals() {
                 </div>
               </div>
               <div>
-                <label className="text-xs font-bold text-neutral-400 mb-2 block">패널티 부여 사유</label>
+                <label className="block text-xs font-bold text-neutral-400 mb-2 block">패널티 부여 사유</label>
                 <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
               </div>
             </div>
