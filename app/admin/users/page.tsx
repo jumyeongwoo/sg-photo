@@ -24,8 +24,6 @@ export default function UsersManager() {
   const [selectedRole, setSelectedRole] = useState('전체');
   
   const [currentPage, setCurrentPage] = useState(1);
-  
-  // 🔥 화면 크기에 따른 동적 표시 개수 상태
   const [itemsPerPage, setItemsPerPage] = useState(10); 
 
   // 확인 팝업 상태
@@ -34,10 +32,10 @@ export default function UsersManager() {
   // 작업 모달 상태
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
-  // 폼 상태들
+  // 🔥 폼 상태들 (penaltyForm에 reason 추가)
   const [userForm, setUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
   const [roleForm, setRoleForm] = useState('학생');
-  const [penaltyForm, setPenaltyForm] = useState({ points: 0, action: 'add' }); 
+  const [penaltyForm, setPenaltyForm] = useState({ points: 0, action: 'add', reason: '' }); 
   const [suspendForm, setSuspendForm] = useState(''); 
 
   // 1. 세션 및 권한 체크
@@ -74,19 +72,16 @@ export default function UsersManager() {
     setLoading(false);
   };
 
-  // 🔥 화면 세로 사이즈에 맞춰 itemsPerPage 자동 계산
+  // 화면 세로 사이즈에 맞춰 itemsPerPage 자동 계산
   useEffect(() => {
     const calculateItemsPerPage = () => {
-      // 상단 헤더, 검색바, 테이블 헤더, 하단 페이징 영역 등을 제외한 순수 테이블 영역 높이 추정 (약 360px 제외)
       const availableHeight = window.innerHeight - 360; 
-      const rowHeight = 70; // 테이블 한 줄(tr)의 예상 픽셀 높이
+      const rowHeight = 70; 
       const calculatedItems = Math.floor(availableHeight / rowHeight);
-      
-      // 최소 5개, 최대 30개로 제한
       setItemsPerPage(Math.max(5, Math.min(calculatedItems, 30)));
     };
 
-    calculateItemsPerPage(); // 최초 실행
+    calculateItemsPerPage();
     window.addEventListener('resize', calculateItemsPerPage);
     return () => window.removeEventListener('resize', calculateItemsPerPage);
   }, []);
@@ -104,7 +99,6 @@ export default function UsersManager() {
       return matchGrade && matchClass && matchRole && matchSearch;
     });
 
-    // 정렬 로직 (비숫자 학년 먼저 -> 3,2,1 학년 내림차순 -> A,B,Y 반 오름차순)
     filtered.sort((a, b) => {
       const aGradeNum = parseInt(a.grade);
       const bGradeNum = parseInt(b.grade);
@@ -132,7 +126,6 @@ export default function UsersManager() {
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedGrade, selectedClass, selectedRole]);
 
-  // 아이템 수가 변해서 현재 페이지가 전체 페이지 수를 넘어가면 보정
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [totalPages, currentPage]);
@@ -159,7 +152,7 @@ export default function UsersManager() {
 
     if (user) {
       if (type === 'role') setRoleForm(user.role || '학생');
-      if (type === 'penalty') setPenaltyForm({ points: 1, action: 'add' });
+      if (type === 'penalty') setPenaltyForm({ points: 1, action: 'add', reason: '' }); // 🔥 사유 초기화
       if (type === 'suspend') setSuspendForm(user.penalty_end_date ? new Date(user.penalty_end_date).toISOString().split('T')[0] : '');
     }
     
@@ -227,7 +220,19 @@ export default function UsersManager() {
         show: true, title: '패널티 점수 조정', isDanger: !isAdd,
         message: <><span className="text-amber-400 font-bold">{user.name}</span>님의 패널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
         onConfirm: async () => {
+          // 1. users 테이블의 점수 업데이트
           await supabase.from('users').update({ penalty_points: targetPts }).eq('student_id', user.student_id);
+          
+          // 2. 🔥 penalties 테이블에 패널티 내역 및 사유 기록
+          const reasonText = penaltyForm.reason.trim() 
+            ? penaltyForm.reason.trim() 
+            : (isAdd ? `임의 ${penaltyForm.points}점 부여` : `임의 ${penaltyForm.points}점 차감`);
+
+          await supabase.from('penalties').insert([{
+            student_id: user.student_id,
+            reason: reasonText
+          }]);
+
           closeModals(); fetchUsers();
         }
       });
@@ -391,7 +396,6 @@ export default function UsersManager() {
           </table>
         </div>
 
-        {/* 하단 페이징 영역 */}
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
           <span className="text-xs text-neutral-500 font-medium">총 {filteredUsers.length}명</span>
           <div className="flex items-center gap-4">
@@ -433,6 +437,7 @@ export default function UsersManager() {
                 <>
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={userForm.name} onChange={e=>setUserForm({...userForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="홍길동" /></div>
                   
+                  {/* 학번은 수정 시 비활성화 */}
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" disabled={actionModal.type === 'edit'} value={userForm.student_id} onChange={e=>setUserForm({...userForm, student_id: e.target.value})} className={`w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm focus:outline-none focus:border-amber-500 ${actionModal.type === 'edit' ? 'text-neutral-500 cursor-not-allowed' : 'text-white'}`} placeholder="2024108000" /></div>
                   
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={userForm.email} onChange={e=>setUserForm({...userForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
@@ -475,6 +480,7 @@ export default function UsersManager() {
                 </div>
               )}
 
+              {/* 🔥 3. 패널티 조정 폼 (사유 입력 추가) */}
               {actionModal.type === 'penalty' && (
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-2">점수 조정 방식</label>
@@ -482,8 +488,21 @@ export default function UsersManager() {
                     <button type="button" onClick={() => setPenaltyForm(p => ({...p, action: 'add'}))} className={`flex-1 p-2.5 rounded-lg border text-sm font-bold transition ${penaltyForm.action === 'add' ? 'bg-red-500/20 border-red-500 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600'}`}>+ 점수 부여</button>
                     <button type="button" onClick={() => setPenaltyForm(p => ({...p, action: 'sub'}))} className={`flex-1 p-2.5 rounded-lg border text-sm font-bold transition ${penaltyForm.action === 'sub' ? 'bg-green-500/20 border-green-500 text-green-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600'}`}>- 점수 차감</button>
                   </div>
-                  <label className="block text-xs font-bold text-neutral-400 mb-2">적용할 점수 (현재: {actionModal.user?.penalty_points || 0}점)</label>
-                  <input type="number" min="1" max="100" required value={penaltyForm.points} onChange={e=>setPenaltyForm(p => ({...p, points: parseInt(e.target.value) || 0}))} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-center text-xl font-bold text-white focus:outline-none focus:border-red-500 transition" />
+                  
+                  <div className="mb-5">
+                    <label className="block text-xs font-bold text-neutral-400 mb-2">적용할 점수 (현재: {actionModal.user?.penalty_points || 0}점)</label>
+                    <input type="number" min="1" max="100" required value={penaltyForm.points} onChange={e=>setPenaltyForm(p => ({...p, points: parseInt(e.target.value) || 0}))} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-center text-xl font-bold text-white focus:outline-none focus:border-red-500 transition" />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-neutral-400 mb-2">사유 (선택사항)</label>
+                    <textarea 
+                      value={penaltyForm.reason} 
+                      onChange={e => setPenaltyForm(p => ({...p, reason: e.target.value}))} 
+                      className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-red-500 transition h-20 resize-none custom-scrollbar" 
+                      placeholder="예: 사용 시간 미준수, 야간 스튜디오 미출석 등" 
+                    />
+                  </div>
                 </div>
               )}
 
