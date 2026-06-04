@@ -2,7 +2,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { formatDateTimeClean } from '@/lib/utils';
 import { 
   Users, Search, ChevronLeft, ChevronRight, UserPlus, 
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
@@ -17,7 +16,7 @@ export default function UsersManager() {
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // 🔥 필터 및 검색 상태 추가
+  // 필터 및 검색 상태
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('전체');
   const [selectedClass, setSelectedClass] = useState('전체');
@@ -32,7 +31,7 @@ export default function UsersManager() {
   // 작업 모달 상태
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
-  // 폼 상태들
+  // 폼 상태들 (C반, 근로 제거 적용)
   const [addUserForm, setAddUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
   const [roleForm, setRoleForm] = useState('학생');
   const [penaltyForm, setPenaltyForm] = useState({ points: 0, action: 'add' }); 
@@ -46,7 +45,7 @@ export default function UsersManager() {
       const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
 
       if (error || !userData) { await supabase.auth.signOut(); window.location.href = '/'; return; }
-      if (userData.role !== '조교' && userData.role !== '근로' && userData.role !== '근로학생') { window.location.href = '/'; return; }
+      if (userData.role !== '조교' && userData.role !== '근로학생') { window.location.href = '/'; return; }
       
       setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, role: userData.role || '조교' });
       setIsAuthLoading(false);
@@ -55,9 +54,9 @@ export default function UsersManager() {
   }, []);
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
-  const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
+  const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
-  // 2. 데이터 로드
+  // 2. 데이터 로드 (🔥 created_at 에러 수정 및 student_id 정렬)
   useEffect(() => {
     fetchUsers();
     const channel = supabase.channel('realtime_users').on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchUsers).subscribe();
@@ -66,12 +65,14 @@ export default function UsersManager() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data } = await supabase.from('users').select('*').order('created_at', { ascending: false });
+    // created_at 컬럼이 없으므로 student_id(학번) 기준으로 정렬하도록 수정
+    const { data, error } = await supabase.from('users').select('*').order('student_id', { ascending: true });
+    if (error) console.error("데이터 로드 오류:", error);
     setUsersList(data || []);
     setLoading(false);
   };
 
-  // 3. 🔥 검색 및 다중 필터링 적용
+  // 3. 검색 및 다중 필터링 적용
   const filteredUsers = useMemo(() => {
     return usersList.filter(u => {
       const matchGrade = selectedGrade === '전체' || String(u.grade) === selectedGrade;
@@ -90,7 +91,7 @@ export default function UsersManager() {
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedGrade, selectedClass, selectedRole]);
 
-  // 4. 액션 핸들러
+  // 4. 액션 핸들러 (🔥 모든 업데이트/삭제 시 기준을 user.id에서 user.student_id로 변경)
   const openModal = (type: 'add' | 'role' | 'penalty' | 'suspend', user: any = null) => {
     if (type === 'role' && userInfo?.role !== '조교') {
       alert('권한 변경은 조교만 가능합니다.');
@@ -111,7 +112,7 @@ export default function UsersManager() {
       show: true, title: '사용자 삭제', isDanger: true,
       message: <><span className="text-amber-400 font-bold">{user.name}({user.student_id})</span> 사용자를 데이터베이스에서 완전히 삭제하시겠습니까?<br/>이 작업은 되돌릴 수 없습니다.</>,
       onConfirm: async () => {
-        await supabase.from('users').delete().eq('id', user.id);
+        await supabase.from('users').delete().eq('student_id', user.student_id);
         setConfirmAlert(prev => ({ ...prev, show: false }));
         fetchUsers();
       }
@@ -137,7 +138,7 @@ export default function UsersManager() {
         show: true, title: '권한 변경',
         message: <><span className="text-amber-400 font-bold">{user.name}</span>님의 권한을 <span className="text-blue-400 font-bold">[{roleForm}]</span>(으)로 변경하시겠습니까?</>,
         onConfirm: async () => {
-          await supabase.from('users').update({ role: roleForm }).eq('id', user.id);
+          await supabase.from('users').update({ role: roleForm }).eq('student_id', user.student_id);
           closeModals(); fetchUsers();
         }
       });
@@ -151,7 +152,7 @@ export default function UsersManager() {
         show: true, title: '패널티 점수 조정', isDanger: !isAdd,
         message: <><span className="text-amber-400 font-bold">{user.name}</span>님의 패널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
         onConfirm: async () => {
-          await supabase.from('users').update({ penalty_points: targetPts }).eq('id', user.id);
+          await supabase.from('users').update({ penalty_points: targetPts }).eq('student_id', user.student_id);
           closeModals(); fetchUsers();
         }
       });
@@ -165,7 +166,7 @@ export default function UsersManager() {
           : <><span className="text-amber-400 font-bold">{user.name}</span>님을 <span className="text-red-400 font-bold">{suspendForm}</span>일까지 대여 및 예약 정지 처리하시겠습니까?</>,
         onConfirm: async () => {
           const targetDate = isClearing ? null : new Date(suspendForm + 'T23:59:59').toISOString();
-          await supabase.from('users').update({ penalty_end_date: targetDate }).eq('id', user.id);
+          await supabase.from('users').update({ penalty_end_date: targetDate }).eq('student_id', user.student_id);
           closeModals(); fetchUsers();
         }
       });
@@ -180,7 +181,7 @@ export default function UsersManager() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30 flex flex-col">
       
       <style dangerouslySetInnerHTML={{__html: `
         .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; } 
@@ -189,12 +190,12 @@ export default function UsersManager() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
       `}}/>
 
-      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4 shrink-0">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
             <Users className="w-6 h-6 text-amber-500" /> 사용자 및 패널티 관리
           </h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">학생, 근로, 조교의 권한을 관리하고 패널티 및 대여 정지 상태를 제어합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">학생, 근로학생, 조교의 권한을 관리하고 패널티 및 대여 정지 상태를 제어합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
@@ -209,7 +210,7 @@ export default function UsersManager() {
       </header>
         
       {/* 🔥 필터 및 검색 툴바 */}
-      <div className="flex flex-wrap lg:flex-nowrap w-full mb-6 gap-3">
+      <div className="flex flex-wrap lg:flex-nowrap w-full mb-6 gap-3 shrink-0">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
           <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
@@ -221,14 +222,14 @@ export default function UsersManager() {
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
           <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="전체">반 전체</option>
-            {['A', 'B', 'C', 'Y'].map(c => <option key={c} value={c}>{c}반</option>)}
+            {['A', 'B', 'Y'].map(c => <option key={c} value={c}>{c}반</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-36 shrink-0">
           <Shield className="absolute left-3 w-4 h-4 text-neutral-400" />
           <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="전체">역할 전체</option>
-            {['학생', '근로', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
+            {['학생', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
@@ -240,57 +241,56 @@ export default function UsersManager() {
         </button>
       </div>
 
-      {/* 사용자 목록 테이블 */}
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
+      {/* 사용자 목록 테이블 (재물조사 디자인 통일 적용) */}
+      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col flex-1">
         <div className="overflow-x-auto custom-scrollbar flex-1">
-          <table className="w-full text-sm text-left whitespace-nowrap table-fixed min-w-[900px]">
-            <thead className="bg-neutral-800 text-neutral-400 border-b border-neutral-700 text-xs">
-              {/* 🔥 이름과 학번 열(Column)을 분리 */}
+          <table className="w-full text-xs md:text-sm text-left whitespace-nowrap table-fixed min-w-[900px]">
+            <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
-                <th className="p-4 w-[12%] font-semibold">이름</th>
-                <th className="p-4 w-[15%] font-semibold">학번</th>
-                <th className="p-4 w-[12%] font-semibold">소속</th>
-                <th className="p-4 w-[12%] text-center font-semibold">권한</th>
-                <th className="p-4 w-[14%] text-center font-semibold">패널티 점수</th>
-                <th className="p-4 w-[20%] text-center font-semibold">대여/예약 정지</th>
-                <th className="p-4 w-[15%] text-center font-semibold">관리</th>
+                <th className="p-3 pl-4 w-[12%] font-semibold">이름</th>
+                <th className="p-3 w-[15%] font-semibold">학번</th>
+                <th className="p-3 w-[12%] font-semibold">소속</th>
+                <th className="p-3 text-center w-[12%] font-semibold">권한</th>
+                <th className="p-3 text-center w-[14%] font-semibold">패널티 점수</th>
+                <th className="p-3 text-center w-[20%] font-semibold">대여/예약 정지</th>
+                <th className="p-3 text-center w-[15%] font-semibold">관리</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-800/50">
+            <tbody className="divide-y divide-neutral-800">
               {loading ? (
-                <tr><td colSpan={7} className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-neutral-500">데이터를 불러오는 중입니다...</td></tr>
               ) : paginatedUsers.length === 0 ? (
-                <tr><td colSpan={7} className="p-12 text-center text-neutral-500 border border-dashed border-neutral-800 m-4 rounded-xl">검색된 사용자가 없습니다.</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-neutral-500">검색된 사용자가 없습니다.</td></tr>
               ) : (
                 paginatedUsers.map(user => {
                   const isSuspended = user.penalty_end_date && new Date(user.penalty_end_date).getTime() > Date.now();
                   const pPoints = user.penalty_points || 0;
 
                   return (
-                    <tr key={user.id} className="hover:bg-neutral-800/40 transition">
-                      <td className="p-4">
+                    <tr key={user.student_id} className="hover:bg-neutral-800/50 transition">
+                      <td className="p-3 pl-4">
                         <div className="font-bold text-neutral-100">{user.name}</div>
-                        <div className="text-[10px] text-neutral-600 truncate mt-0.5">{user.email || '-'}</div>
+                        <div className="text-[10px] text-neutral-500 truncate mt-0.5">{user.email || '-'}</div>
                       </td>
-                      <td className="p-4">
+                      <td className="p-3">
                         <span className="text-sm font-mono text-neutral-300 tracking-tight">{user.student_id || '학번없음'}</span>
                       </td>
-                      <td className="p-4 text-neutral-300 text-sm">
+                      <td className="p-3 text-neutral-300">
                         {user.grade ? `${user.grade}학년` : ''} {user.class_name ? `${user.class_name}반` : ''}
                       </td>
-                      <td className="p-4 text-center">
+                      <td className="p-3 text-center">
                         <button onClick={() => openModal('role', user)} className={`px-2.5 py-1 rounded text-xs font-bold border transition hover:opacity-80 ${getRoleBadge(user.role || '학생')}`}>
                           {user.role || '학생'}
                         </button>
                       </td>
-                      <td className="p-4 text-center">
-                        <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 mx-auto px-3 py-1.5 rounded-lg border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:bg-neutral-700'}`}>
+                      <td className="p-3 text-center">
+                        <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 mx-auto px-3 py-1.5 rounded-lg border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-950 text-neutral-400 border-neutral-700 hover:bg-neutral-800'}`}>
                           <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
                           <span className="font-bold">{pPoints}점</span>
                         </button>
                       </td>
-                      <td className="p-4 text-center">
-                        <button onClick={() => openModal('suspend', user)} className={`flex flex-col items-center justify-center mx-auto px-3 py-1.5 rounded-lg border transition ${isSuspended ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20' : 'bg-neutral-800 border-neutral-700 hover:bg-neutral-700 text-neutral-400'}`}>
+                      <td className="p-3 text-center">
+                        <button onClick={() => openModal('suspend', user)} className={`flex flex-col items-center justify-center mx-auto px-3 py-1.5 rounded-lg border transition w-[110px] ${isSuspended ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20' : 'bg-neutral-950 border-neutral-700 hover:bg-neutral-800 text-neutral-400'}`}>
                           {isSuspended ? (
                             <>
                               <span className="text-[10px] font-bold text-rose-500 flex items-center gap-1"><CalendarX size={12}/> 정지 중</span>
@@ -301,8 +301,8 @@ export default function UsersManager() {
                           )}
                         </button>
                       </td>
-                      <td className="p-4 text-center">
-                        <button onClick={() => handleDeleteUser(user)} className="p-2 bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="사용자 삭제">
+                      <td className="p-3 text-center">
+                        <button onClick={() => handleDeleteUser(user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="사용자 삭제">
                           <Trash2 size={16} />
                         </button>
                       </td>
@@ -314,16 +314,19 @@ export default function UsersManager() {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 bg-neutral-900 border-t border-neutral-800 shrink-0">
-            <span className="text-xs text-neutral-500 font-medium">총 {filteredUsers.length}명</span>
-            <div className="flex items-center gap-4">
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
-              <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-600 font-normal">/ {totalPages}</span></span>
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
-            </div>
+        {/* 하단 페이징 컨트롤 (조건 없이 항상 표시) */}
+        <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
+          <span className="text-xs text-neutral-400 font-medium">총 {filteredUsers.length}명</span>
+          <div className="flex items-center gap-4">
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+              <ChevronLeft size={16} />
+            </button>
+            <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span></span>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+              <ChevronRight size={16} />
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
       {/* ---------------------------------------------------------------------- */}
@@ -344,7 +347,6 @@ export default function UsersManager() {
             </div>
 
             <div className="p-6 space-y-5">
-              {/* 공통 대상자 표시 (추가 모드가 아닐 때) */}
               {actionModal.user && (
                 <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-2">
                   <span className="text-sm font-bold text-amber-500">{actionModal.user.name}</span>
@@ -352,12 +354,11 @@ export default function UsersManager() {
                 </div>
               )}
 
-              {/* 1. 사용자 추가 폼 */}
               {actionModal.type === 'add' && (
                 <>
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={addUserForm.name} onChange={e=>setAddUserForm({...addUserForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="홍길동" /></div>
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" value={addUserForm.student_id} onChange={e=>setAddUserForm({...addUserForm, student_id: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500 font-mono" placeholder="2024108000" /></div>
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (구글 로그인 연동용)</label><input type="email" value={addUserForm.email} onChange={e=>setAddUserForm({...addUserForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={addUserForm.email} onChange={e=>setAddUserForm({...addUserForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-neutral-400 mb-1.5">학년</label>
@@ -368,25 +369,24 @@ export default function UsersManager() {
                     <div>
                       <label className="block text-xs font-bold text-neutral-400 mb-1.5">반</label>
                       <select value={addUserForm.class_name} onChange={e=>setAddUserForm({...addUserForm, class_name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
-                        {['A','B','C','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
+                        {['A','B','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
                       </select>
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-neutral-400 mb-1.5">권한</label>
                     <select value={addUserForm.role} onChange={e=>setAddUserForm({...addUserForm, role: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500">
-                      {['학생', '근로', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
+                      {['학생', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </div>
                 </>
               )}
 
-              {/* 2. 권한 변경 폼 */}
               {actionModal.type === 'role' && (
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-2">새로운 권한 선택</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {['학생', '근로', '근로학생', '조교'].map(r => (
+                  <div className="grid grid-cols-3 gap-2">
+                    {['학생', '근로학생', '조교'].map(r => (
                       <button key={r} type="button" onClick={() => setRoleForm(r)} className={`p-3 rounded-xl border text-sm font-bold transition ${roleForm === r ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600'}`}>
                         {r}
                       </button>
@@ -396,7 +396,6 @@ export default function UsersManager() {
                 </div>
               )}
 
-              {/* 3. 패널티 조정 폼 */}
               {actionModal.type === 'penalty' && (
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-2">점수 조정 방식</label>
@@ -409,7 +408,6 @@ export default function UsersManager() {
                 </div>
               )}
 
-              {/* 4. 정지 설정 폼 */}
               {actionModal.type === 'suspend' && (
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-2">예약/대여 정지 종료일 설정</label>
