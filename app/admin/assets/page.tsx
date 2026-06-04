@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
-  Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash, ScanBarcode
+  Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash
 } from 'lucide-react';
 
 export default function AssetManager() {
@@ -80,6 +80,7 @@ export default function AssetManager() {
     });
   }, [assets, selectedLocation, selectedStatus, selectedMatch, searchQuery]);
 
+  // 🔥 총 페이지가 0이 되는 것을 방지
   const totalPages = Math.max(1, Math.ceil(filteredAssets.length / ITEMS_PER_PAGE));
   const paginatedAssets = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -108,7 +109,6 @@ export default function AssetManager() {
     await supabase.from('assets').update({ actual_quantity: numValue }).eq('id', id);
   };
 
-  // 🔥 진행 상태 계산 로직
   const totalCount = assets.length;
   const checkedCount = assets.filter(a => a.status).length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
@@ -117,10 +117,9 @@ export default function AssetManager() {
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4">
         <h1 className="text-2xl font-bold flex items-center gap-2 whitespace-nowrap">
-          <ScanBarcode className="text-amber-500" /> 재물조사 관리
+          <Package className="text-amber-500" /> 재물조사 대장 관리
         </h1>
         
-        {/* 상단 컨트롤 패널 */}
         <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full xl:w-auto">
           <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
             <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
@@ -135,7 +134,6 @@ export default function AssetManager() {
               <option value="전체">상태 전체</option>
               <option value="미확인">미확인 (체크전)</option>
               <option value="정상">정상</option>
-              {/* 🔥 수량부족 필터 추가 */}
               <option value="수량부족">수량부족</option>
               <option value="스티커 필요">스티커 필요</option>
               <option value="없음">없음</option>
@@ -158,7 +156,6 @@ export default function AssetManager() {
         </div>
       </div>
 
-      {/* 🔥 진행 상태 프로그래스 바 */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6 shadow-sm">
         <div className="flex justify-between items-end mb-2.5">
           <span className="text-sm font-bold text-neutral-300">재물조사 진행 상태</span>
@@ -167,10 +164,7 @@ export default function AssetManager() {
           </span>
         </div>
         <div className="w-full bg-neutral-950 border border-neutral-800 rounded-full h-3 overflow-hidden">
-          <div 
-            className="bg-gradient-to-r from-amber-600 to-amber-400 h-3 rounded-full transition-all duration-500 ease-out" 
-            style={{ width: `${progressPercent}%` }}
-          ></div>
+          <div className="bg-gradient-to-r from-amber-600 to-amber-400 h-3 rounded-full transition-all duration-500 ease-out" style={{ width: `${progressPercent}%` }}></div>
         </div>
       </div>
 
@@ -196,13 +190,11 @@ export default function AssetManager() {
                 paginatedAssets.map((asset) => {
                   const currentActual = asset.actual_quantity ?? asset.quantity;
                   const isMismatch = currentActual !== asset.quantity;
-                  // 🔥 상태가 체크되어 있으면(null이 아니면) 수량 입력창을 잠금
                   const isStatusChecked = asset.status !== null;
 
                   return (
                     <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
                       <td className="p-3 text-neutral-400">{asset.location}</td>
-                      {/* 🔥 폰트 통일: font-mono 제거하고 일반 텍스트로 통일 */}
                       <td className="p-3 text-neutral-300">{asset.managed_id}</td>
                       <td className="p-3 break-keep whitespace-normal">
                         <div className="font-bold text-neutral-100">{asset.name}</div>
@@ -214,7 +206,7 @@ export default function AssetManager() {
                         <input 
                           type="number" 
                           defaultValue={currentActual}
-                          disabled={isStatusChecked} // 🔥 상태 체크 시 잠금 (입력 불가)
+                          disabled={isStatusChecked}
                           className={`w-16 rounded-md p-1.5 text-center font-bold focus:outline-none transition-colors 
                             ${isStatusChecked ? 'opacity-50 cursor-not-allowed bg-neutral-900 border-neutral-800 text-neutral-500' : 
                               isMismatch 
@@ -226,7 +218,6 @@ export default function AssetManager() {
                       </td>
                       <td className="p-3">
                         <div className="flex justify-center gap-1.5">
-                          {/* 🔥 '수량부족' 상태 추가 */}
                           {['정상', '수량부족', '스티커 필요', '없음'].map(status => {
                             const isActive = asset.status === status;
                             let activeClass = 'bg-neutral-700 text-neutral-500 hover:bg-neutral-600';
@@ -260,20 +251,31 @@ export default function AssetManager() {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700">
-            <span className="text-xs text-neutral-400 font-medium">총 {filteredAssets.length}건</span>
-            <div className="flex items-center gap-4">
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span></span>
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                <ChevronRight size={16} />
-              </button>
-            </div>
+        {/* 🔥 하단 페이징 컨트롤: 조건문을 제거하여 페이지가 1개라도 항상 표시됨 */}
+        <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700">
+          <span className="text-xs text-neutral-400 font-medium">
+            총 {filteredAssets.length}건
+          </span>
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
+              disabled={currentPage === 1}
+              className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="text-sm font-bold text-neutral-200">
+              {currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span>
+            </span>
+            <button 
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} 
+              disabled={currentPage === totalPages}
+              className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
