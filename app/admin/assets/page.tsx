@@ -186,7 +186,7 @@ export default function AssetManager() {
               autoFocus
               value={locationModal.location}
               onChange={e => setLocationModal({...locationModal, location: e.target.value})}
-              placeholder="예: 405호 스튜디오"
+              placeholder="예: 남관 103"
               className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-purple-500 transition"
               onKeyDown={(e) => { if (e.key === 'Enter') handleLocationSubmit(); }}
             />
