@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { 
   LayoutDashboard, ClipboardCheck, Camera, Truck, 
   Users, BellRing, Package, Megaphone, ScanBarcode,
-  Menu, X // 🔥 모바일 토글용 아이콘 추가
+  Menu, X
 } from "lucide-react";
 
 // 원래 사용하시던 순서 그대로 유지
@@ -24,15 +24,14 @@ const ADMIN_MENUS = [
 
 export default function AdminSidebar() {
   const pathname = usePathname();
-  // 🔥 모바일 메뉴 열림/닫힘 상태 관리
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 flex flex-col shrink-0 z-50 md:sticky md:top-0 md:h-screen overflow-y-auto">
       <div className="p-4 md:p-6 flex flex-col h-full">
         
-        {/* 상단 로고 및 햄버거 버튼 영역 */}
-        <div className="flex justify-between items-center md:mb-6 md:pb-6 border-b border-transparent md:border-neutral-800 transition-all">
+        {/* 🔥 상단 로고 및 햄버거 버튼 영역 (로고 가운데 정렬 복구!) */}
+        <div className="relative flex items-center justify-center md:justify-start min-h-[40px] md:mb-6 md:pb-6 border-b border-transparent md:border-neutral-800 transition-all">
           <Link href="/admin" onClick={() => setIsOpen(false)}>
             <img 
               src="/logo_photo.png" 
@@ -41,10 +40,10 @@ export default function AdminSidebar() {
             />
           </Link>
           
-          {/* 🔥 모바일 햄버거 토글 버튼 */}
+          {/* 모바일 햄버거 토글 버튼 (우측 절대 위치로 고정) */}
           <button 
             onClick={() => setIsOpen(!isOpen)}
-            className="md:hidden p-2 -mr-2 text-neutral-400 hover:text-white transition"
+            className="md:hidden absolute right-0 p-2 -mr-2 text-neutral-400 hover:text-white transition"
             aria-label="메뉴 토글"
           >
             {isOpen ? <X size={24} /> : <Menu size={24} />}
@@ -63,7 +62,7 @@ export default function AdminSidebar() {
                 <Link
                   key={menu.href}
                   href={menu.href}
-                  onClick={() => setIsOpen(false)} // 🔥 클릭 시 모바일 메뉴 자동 닫힘
+                  onClick={() => setIsOpen(false)} // 클릭 시 모바일 메뉴 자동 닫힘
                   className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
                     isActive 
                       ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm" 
