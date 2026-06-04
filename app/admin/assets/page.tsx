@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { 
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
-  GraduationCap, ScanBarcode
+  GraduationCap, ScanBarcode, MapPin, Trash2
 } from 'lucide-react';
 
 export default function AssetManager() {
@@ -23,7 +23,6 @@ export default function AssetManager() {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  // 사용자 인증 및 프로필 로드
   useEffect(() => {
     const validateSessionAndFetchData = async (currentSession: any) => {
       if (!currentSession) return window.location.href = '/';
@@ -113,9 +112,28 @@ export default function AssetManager() {
   const checkedCount = assets.filter(a => a.status).length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
 
+  // 🔥 상태 버튼 설정 배열 (아이콘, 라벨, 색상 등)
+  const STATUS_CONFIG = [
+    { label: '정상', icon: CheckCircle, activeClass: 'text-green-400 bg-green-500/20 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' },
+    { label: '수량부족', icon: MinusCircle, activeClass: 'text-blue-400 bg-blue-500/20 border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.2)]' },
+    { label: '위치 다름', icon: MapPin, activeClass: 'text-purple-400 bg-purple-500/20 border-purple-500/50 shadow-[0_0_10px_rgba(168,85,247,0.2)]' },
+    { label: '스티커 필요', icon: AlertTriangle, activeClass: 'text-amber-400 bg-amber-500/20 border-amber-500/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]' },
+    { label: '없음', icon: XCircle, activeClass: 'text-red-400 bg-red-500/20 border-red-500/50 shadow-[0_0_10px_rgba(239,68,68,0.2)]' },
+    { label: '불용예정', icon: Trash2, activeClass: 'text-rose-400 bg-rose-500/20 border-rose-500/50 shadow-[0_0_10px_rgba(244,63,94,0.2)]' }
+  ];
+
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
       
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; } 
+        .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } 
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } 
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
+        .no-spinner::-webkit-inner-spin-button, .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } 
+        .no-spinner { -moz-appearance: textfield; }
+      `}}/>
+
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
@@ -149,8 +167,10 @@ export default function AssetManager() {
             <option value="미확인">미확인 (체크전)</option>
             <option value="정상">정상</option>
             <option value="수량부족">수량부족</option>
+            <option value="위치 다름">위치 다름</option>
             <option value="스티커 필요">스티커 필요</option>
             <option value="없음">없음</option>
+            <option value="불용예정">불용예정</option>
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
@@ -181,15 +201,17 @@ export default function AssetManager() {
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
         <div className="overflow-x-auto custom-scrollbar flex-1">
-          <table className="w-full text-xs md:text-sm whitespace-nowrap">
+          {/* 🔥 표 너비 고정 및 가로 스크롤 안전성 확보 (min-w 설정) */}
+          <table className="w-full text-xs md:text-sm whitespace-nowrap table-fixed min-w-[1000px]">
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
-                <th className="p-3 text-left">위치</th>
-                <th className="p-3 text-left">관리번호</th>
-                <th className="p-3 text-left min-w-[200px]">품명 / 모델명 / 규격</th>
-                <th className="p-3 text-center">장부수량</th>
-                <th className="p-3 text-center">있는수량</th>
-                <th className="p-3 text-center">상태체크</th>
+                <th className="p-3 text-left w-[12%]">위치</th>
+                <th className="p-3 text-left w-[15%]">관리번호</th>
+                {/* 🔥 품명 비율 축소 (이전보다 좁게 처리) */}
+                <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격</th>
+                <th className="p-3 text-center w-[8%]">장부수량</th>
+                <th className="p-3 text-center w-[8%]">있는수량</th>
+                <th className="p-3 text-center w-[37%]">상태체크</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-800">
@@ -205,8 +227,8 @@ export default function AssetManager() {
 
                   return (
                     <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
-                      <td className="p-3 text-neutral-400">{asset.location}</td>
-                      <td className="p-3 text-neutral-300">{asset.managed_id}</td>
+                      <td className="p-3 text-neutral-400 truncate" title={asset.location}>{asset.location}</td>
+                      <td className="p-3 text-neutral-300 truncate">{asset.managed_id}</td>
                       <td className="p-3 break-keep whitespace-normal">
                         <div className="font-bold text-neutral-100">{asset.name}</div>
                         <div className="text-neutral-400 text-[11px] mt-0.5">{asset.model_name || '모델명 없음'}</div>
@@ -218,7 +240,7 @@ export default function AssetManager() {
                           type="number" 
                           defaultValue={currentActual}
                           disabled={isStatusChecked}
-                          className={`w-16 rounded-md p-1.5 text-center font-bold focus:outline-none transition-colors 
+                          className={`w-16 rounded-md p-1.5 text-center font-bold focus:outline-none transition-colors no-spinner
                             ${isStatusChecked ? 'opacity-50 cursor-not-allowed bg-neutral-900 border-neutral-800 text-neutral-500' : 
                               isMismatch 
                                 ? 'bg-red-500/10 border border-red-500/50 text-red-400 focus:border-red-400' 
@@ -228,27 +250,20 @@ export default function AssetManager() {
                         />
                       </td>
                       <td className="p-3">
-                        <div className="flex justify-center gap-1.5">
-                          {['정상', '수량부족', '스티커 필요', '없음'].map(status => {
-                            const isActive = asset.status === status;
-                            let activeClass = 'bg-neutral-700 text-neutral-500 hover:bg-neutral-600';
-                            if (isActive) {
-                              if (status === '정상') activeClass = 'bg-green-500/20 text-green-400 border border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]';
-                              if (status === '수량부족') activeClass = 'bg-blue-500/20 text-blue-400 border border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.2)]';
-                              if (status === '스티커 필요') activeClass = 'bg-amber-500/20 text-amber-400 border border-amber-500/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]';
-                              if (status === '없음') activeClass = 'bg-red-500/20 text-red-400 border border-red-500/50 shadow-[0_0_10px_rgba(239,68,68,0.2)]';
-                            }
+                        {/* 🔥 텍스트 라벨이 추가된 버튼 그룹 */}
+                        <div className="flex justify-center gap-1.5 flex-wrap">
+                          {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
+                            const isActive = asset.status === label;
                             return (
                               <button 
-                                key={status}
-                                onClick={() => handleStatusClick(asset, status)} 
-                                className={`p-2.5 rounded-lg transition-all ${activeClass} ${!isActive && 'border border-transparent'}`}
-                                title={status}
+                                key={label}
+                                onClick={() => handleStatusClick(asset, label)} 
+                                className={`flex flex-col items-center justify-center p-2 min-w-[52px] rounded-lg transition-all border 
+                                  ${isActive ? activeClass : 'border-transparent text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'}`}
+                                title={label}
                               >
-                                {status === '정상' && <CheckCircle size={16}/>}
-                                {status === '수량부족' && <MinusCircle size={16}/>}
-                                {status === '스티커 필요' && <AlertTriangle size={16}/>}
-                                {status === '없음' && <XCircle size={16}/>}
+                                <Icon size={16} className="mb-1" />
+                                <span className="text-[10px] font-medium leading-none whitespace-nowrap">{label}</span>
                               </button>
                             );
                           })}
@@ -262,7 +277,6 @@ export default function AssetManager() {
           </table>
         </div>
 
-        {/* 🔥 하단 페이징 컨트롤: 조건문을 제거하여 무조건 렌더링되게 수정! */}
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
           <span className="text-xs text-neutral-400 font-medium">총 {filteredAssets.length}건</span>
           <div className="flex items-center gap-4">
