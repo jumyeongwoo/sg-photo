@@ -24,12 +24,14 @@ export default function UsersManager() {
   const [selectedRole, setSelectedRole] = useState('전체');
   
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
+  
+  // 🔥 화면 크기에 따른 동적 표시 개수 상태
+  const [itemsPerPage, setItemsPerPage] = useState(10); 
 
   // 확인 팝업 상태
   const [confirmAlert, setConfirmAlert] = useState<{ show: boolean, title: string, message: React.ReactNode | string, onConfirm: () => void, isDanger?: boolean }>({ show: false, title: '', message: '', onConfirm: () => {} });
 
-  // 작업 모달 상태 (🔥 'edit' 타입 추가)
+  // 작업 모달 상태
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
   // 폼 상태들
@@ -72,7 +74,24 @@ export default function UsersManager() {
     setLoading(false);
   };
 
-  // 3. 검색, 다중 필터링 및 🔥 맞춤 정렬 적용
+  // 🔥 화면 세로 사이즈에 맞춰 itemsPerPage 자동 계산
+  useEffect(() => {
+    const calculateItemsPerPage = () => {
+      // 상단 헤더, 검색바, 테이블 헤더, 하단 페이징 영역 등을 제외한 순수 테이블 영역 높이 추정 (약 360px 제외)
+      const availableHeight = window.innerHeight - 360; 
+      const rowHeight = 70; // 테이블 한 줄(tr)의 예상 픽셀 높이
+      const calculatedItems = Math.floor(availableHeight / rowHeight);
+      
+      // 최소 5개, 최대 30개로 제한
+      setItemsPerPage(Math.max(5, Math.min(calculatedItems, 30)));
+    };
+
+    calculateItemsPerPage(); // 최초 실행
+    window.addEventListener('resize', calculateItemsPerPage);
+    return () => window.removeEventListener('resize', calculateItemsPerPage);
+  }, []);
+
+  // 3. 검색, 다중 필터링 및 맞춤 정렬 적용
   const filteredUsers = useMemo(() => {
     let filtered = usersList.filter(u => {
       const matchGrade = selectedGrade === '전체' || String(u.grade) === selectedGrade;
@@ -85,7 +104,7 @@ export default function UsersManager() {
       return matchGrade && matchClass && matchRole && matchSearch;
     });
 
-    // 🔥 정렬 로직 (비숫자 학년 먼저 -> 3,2,1 학년 내림차순 -> A,B,Y 반 오름차순)
+    // 정렬 로직 (비숫자 학년 먼저 -> 3,2,1 학년 내림차순 -> A,B,Y 반 오름차순)
     filtered.sort((a, b) => {
       const aGradeNum = parseInt(a.grade);
       const bGradeNum = parseInt(b.grade);
@@ -96,23 +115,27 @@ export default function UsersManager() {
       if (aIsNum && !bIsNum) return 1;
 
       if (aIsNum && bIsNum) {
-        if (aGradeNum !== bGradeNum) return bGradeNum - aGradeNum; // 학년 내림차순 (3->2->1)
+        if (aGradeNum !== bGradeNum) return bGradeNum - aGradeNum; 
         const aClass = a.class_name || '';
         const bClass = b.class_name || '';
-        return aClass.localeCompare(bClass); // 반 오름차순 (A->B->Y)
+        return aClass.localeCompare(bClass); 
       }
       
-      // 둘 다 숫자가 아닌 경우 (예: 조교 등) 이름순 정렬
       return (a.name || '').localeCompare(b.name || '');
     });
 
     return filtered;
   }, [usersList, searchQuery, selectedGrade, selectedClass, selectedRole]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
-  const paginatedUsers = useMemo(() => filteredUsers.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE), [filteredUsers, currentPage]);
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / itemsPerPage));
+  const paginatedUsers = useMemo(() => filteredUsers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage), [filteredUsers, currentPage, itemsPerPage]);
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedGrade, selectedClass, selectedRole]);
+
+  // 아이템 수가 변해서 현재 페이지가 전체 페이지 수를 넘어가면 보정
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [totalPages, currentPage]);
 
   // 4. 액션 핸들러
   const openModal = (type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user: any = null) => {
@@ -174,7 +197,6 @@ export default function UsersManager() {
         show: true, title: '사용자 수정',
         message: <><span className="text-amber-400 font-bold">{userForm.name}</span> 사용자의 정보를 수정하시겠습니까?</>,
         onConfirm: async () => {
-          // 학번(PK)은 수정 불가능하게 막아두었으므로, 나머지 정보만 업데이트
           await supabase.from('users').update({ 
             name: userForm.name,
             email: userForm.email,
@@ -295,9 +317,8 @@ export default function UsersManager() {
       </div>
 
       {/* 사용자 목록 테이블 */}
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col flex-1">
+      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col flex-1 min-h-0">
         <div className="overflow-x-auto custom-scrollbar flex-1">
-          {/* 🔥 min-w를 1000px로 늘리고 열 분리 및 비율 조정 */}
           <table className="w-full text-left whitespace-nowrap table-fixed min-w-[1000px]">
             <thead className="bg-neutral-800 text-neutral-400 border-b border-neutral-700 text-sm">
               <tr>
@@ -324,9 +345,7 @@ export default function UsersManager() {
                   return (
                     <tr key={user.student_id} className="hover:bg-neutral-800/40 transition">
                       <td className="p-4 pl-6 font-bold text-base text-neutral-100">{user.name}</td>
-                      {/* 🔥 폰트 모노 제거 및 통일, 글자 크기 증가 */}
                       <td className="p-4 text-sm font-medium text-neutral-300">{user.student_id || '학번없음'}</td>
-                      {/* 🔥 이메일 열 추가 */}
                       <td className="p-4 text-sm text-neutral-400 truncate">{user.email || '-'}</td>
                       <td className="p-4 text-sm font-medium text-neutral-300">
                         {user.grade && !isNaN(parseInt(user.grade)) ? `${user.grade}학년` : (user.grade || '')} {user.class_name ? `${user.class_name}반` : ''}
@@ -355,7 +374,6 @@ export default function UsersManager() {
                         </button>
                       </td>
                       <td className="p-4 text-center">
-                        {/* 🔥 관리 열: 수정(Edit) 버튼 추가 */}
                         <div className="flex items-center justify-center gap-2">
                           <button onClick={() => openModal('edit', user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="사용자 수정">
                             <Edit size={16} />
@@ -373,16 +391,13 @@ export default function UsersManager() {
           </table>
         </div>
 
+        {/* 하단 페이징 영역 */}
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
-          <span className="text-xs text-neutral-400 font-medium">총 {filteredUsers.length}명</span>
+          <span className="text-xs text-neutral-500 font-medium">총 {filteredUsers.length}명</span>
           <div className="flex items-center gap-4">
-            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
-              <ChevronLeft size={16} />
-            </button>
-            <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span></span>
-            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
-              <ChevronRight size={16} />
-            </button>
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
+            <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-600 font-normal">/ {totalPages}</span></span>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
           </div>
         </div>
       </div>
@@ -409,7 +424,7 @@ export default function UsersManager() {
               {actionModal.user && actionModal.type !== 'edit' && (
                 <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-2">
                   <span className="text-sm font-bold text-amber-500">{actionModal.user.name}</span>
-                  <span className="text-xs text-neutral-400">({actionModal.user.student_id})</span>
+                  <span className="text-xs text-neutral-400 font-mono">({actionModal.user.student_id})</span>
                 </div>
               )}
 
@@ -418,7 +433,6 @@ export default function UsersManager() {
                 <>
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={userForm.name} onChange={e=>setUserForm({...userForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="홍길동" /></div>
                   
-                  {/* 학번은 수정 시 비활성화 */}
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" disabled={actionModal.type === 'edit'} value={userForm.student_id} onChange={e=>setUserForm({...userForm, student_id: e.target.value})} className={`w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm focus:outline-none focus:border-amber-500 ${actionModal.type === 'edit' ? 'text-neutral-500 cursor-not-allowed' : 'text-white'}`} placeholder="2024108000" /></div>
                   
                   <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={userForm.email} onChange={e=>setUserForm({...userForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-amber-500" placeholder="example@gmail.com" /></div>
