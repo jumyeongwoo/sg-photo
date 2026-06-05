@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase'; // 설정해두신 supabase 클라이언트 경로
+import { supabase } from '@/lib/supabase'; 
 
 export async function POST(request: Request) {
   try {
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 
     if (insertError) throw insertError;
 
-    // 2. 해당 학생의 모든 패널티 점수 합산하여 프론트로 반환 (users 테이블 업데이트 삭제!)
+    // 2. 해당 학생의 모든 패널티 점수 합산
     const { data: penaltiesData, error: fetchError } = await supabase
       .from('penalties')
       .select('points')
@@ -31,6 +31,26 @@ export async function POST(request: Request) {
     // 전체 점수 합산
     const totalPoints = penaltiesData.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0);
     const finalPoints = Math.max(0, totalPoints); 
+
+    // 🔥 3. 중앙화된 푸시 알림 발송 로직
+    // 다른 곳에서 이 API만 호출해도 알림이 자동으로 전송됩니다.
+    try {
+      const baseUrl = new URL(request.url).origin;
+      const statusText = points > 0 ? '부여' : '차감';
+      const signText = points > 0 ? '+' : '';
+      
+      await fetch(`${baseUrl}/api/send-notification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `🚨 패널티 ${statusText} 안내`,
+          body: `관리자에 의해 패널티 점수가 ${statusText}되었습니다. (${signText}${points}점)\n사유: ${reason}`,
+          targetStudentIds: [student_id]
+        })
+      });
+    } catch (notiError) {
+      console.error("푸시 알림 자동 발송 실패 (패널티 기록은 정상):", notiError);
+    }
 
     // 성공 응답 전송
     return NextResponse.json({ success: true, finalPoints });

@@ -6,7 +6,7 @@ import { formatDateTimeClean } from '@/lib/utils';
 import { 
   CalendarDays, Search, ChevronLeft, ChevronRight, 
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
-  GraduationCap
+  GraduationCap, AlertTriangle, CheckCircle // 🔥 아이콘 추가
 } from 'lucide-react';
 
 const toDatetimeLocal = (isoStr: string) => {
@@ -33,6 +33,14 @@ export default function StudioAdmin() {
   const [selectedRes, setSelectedRes] = useState<any | null>(null); 
   const [isResFormOpen, setIsResFormOpen] = useState(false); 
   const [isSchFormOpen, setIsSchFormOpen] = useState(false); 
+
+  // 🔥 패널티 모달 상태 추가
+  const [penaltyModal, setPenaltyModal] = useState({
+    show: false, targets: [] as { name: string, studentId: string, role: string, deptInfo: string }[], reason: '', points: 1, isLoading: false
+  });
+  const [penaltyResultModal, setPenaltyResultModal] = useState({
+    show: false, results: [] as { name: string, studentId: string, added: number, total: number }[]
+  });
 
   const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', camera: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
   const [schFormData, setSchFormData] = useState<any>({ id: null, schedule_name: '', apply_start_time: '', apply_end_time: '', usage_start_time: '', usage_end_time: '', studio_room: '', allowed_grade: ['전체'], allowed_class: ['전체'], ignore_penalty: false });
@@ -74,6 +82,13 @@ export default function StudioAdmin() {
     return () => clearInterval(timer);
   }, []);
 
+  // 모달 스크롤 방지
+  useEffect(() => {
+    if (penaltyModal.show || penaltyResultModal.show) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = '';
+    return () => { document.body.style.overflow = ''; };
+  }, [penaltyModal.show, penaltyResultModal.show]);
+
   // 2. 데이터 로드 및 리얼타임 동기화
   useEffect(() => {
     fetchData();
@@ -96,18 +111,17 @@ export default function StudioAdmin() {
     setLoading(false);
   };
 
-  // 🔥 수정된 스케줄 상태 계산 유틸
   const getScheduleStatus = (sch: any) => {
     const tNow = now.getTime();
     const aStart = new Date(sch.apply_start_time).getTime();
     const aEnd = new Date(sch.apply_end_time).getTime();
     const uStart = new Date(sch.usage_start_time).getTime();
-    const uEnd = new Date(sch.usage_end_time).getTime(); // 사용 종료 시간 추가
+    const uEnd = new Date(sch.usage_end_time).getTime(); 
     
     if (tNow < aStart) return { text: '예약 대기중', color: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/40' };
     if (tNow >= aStart && tNow <= aEnd) return { text: '예약 진행중', color: 'bg-green-500/20 text-green-400 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' };
     if (tNow > aEnd && tNow < uStart) return { text: '예약 마감', color: 'bg-amber-500/20 text-amber-400 border-amber-500/40' };
-    if (tNow > uEnd) return { text: '사용 종료', color: 'bg-red-500/10 text-red-400 border-red-500/30' }; // 🔥 종료 시 빨간색 뱃지 반환
+    if (tNow > uEnd) return { text: '사용 종료', color: 'bg-red-500/10 text-red-400 border-red-500/30' }; 
     return { text: '사용 진행중', color: 'bg-blue-500/20 text-blue-400 border-blue-500/40 shadow-[0_0_10px_rgba(59,130,246,0.2)]' };
   };
 
@@ -134,6 +148,80 @@ export default function StudioAdmin() {
   useEffect(() => { setCurrentPage(1); }, [searchQuery]);
 
   const parseMulti = (val: string) => val ? val.split(',').map(s => s.trim()).filter(Boolean) : ['전체'];
+
+  // 🔥 패널티 제어 로직 추가
+  const openPenaltyModal = async (item: any) => {
+    const rawTargets: { name: string, studentId: string, role: string }[] = [{ name: item.user?.name || '정보 없음', studentId: item.student_id, role: '신청자' }];
+    if (item.team_members) {
+      item.team_members.split(/[,/]/).forEach((m: string) => {
+        const match = m.match(/(.+?)\s*\((.+?)\)/);
+        if (match && !match[2].trim().includes('외부') && !rawTargets.some(t => t.studentId === match[2].trim())) {
+          rawTargets.push({ name: match[1].trim(), studentId: match[2].trim(), role: '인원' });
+        }
+      });
+    }
+    const { data: usersData } = await supabase.from('users').select('student_id, grade, class_name').in('student_id', rawTargets.map(t => t.studentId));
+    setPenaltyModal({ 
+      show: true, reason: '', points: 1, isLoading: false, 
+      targets: rawTargets.map(t => { 
+        const matchUser = usersData?.find(u => u.student_id === t.studentId); 
+        return { 
+          ...t, 
+          deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음' 
+        }; 
+      }) 
+    });
+  };
+
+  const executePenalty = async () => {
+    if (!penaltyModal.reason.trim()) return alert("패널티 사유를 입력해주세요.");
+    setPenaltyModal(prev => ({ ...prev, isLoading: true }));
+    
+    const results = [];
+    const pointsToApply = Number(penaltyModal.points);
+    const reasonText = penaltyModal.reason.trim();
+    
+    for (const target of penaltyModal.targets) {
+      try {
+        const response = await fetch('/api/penalties', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            student_id: target.studentId,
+            points: pointsToApply,
+            reason: reasonText
+          })
+        });
+
+        if (response.ok) {
+          const resData = await response.json();
+          results.push({ 
+            name: target.name, 
+            studentId: target.studentId, 
+            added: pointsToApply, 
+            total: resData.finalPoints 
+          });
+
+          await fetch('/api/send-notification', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: `🚨 패널티 부여 안내`,
+              body: `관리자에 의해 패널티 점수가 부여되었습니다. (+${pointsToApply}점)\n사유: ${reasonText}`,
+              targetStudentIds: [target.studentId]
+            })
+          });
+        } else {
+          console.error(`학번 ${target.studentId} 패널티 부과 실패`);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    
+    setPenaltyModal({ show: false, targets: [], reason: '', points: 1, isLoading: false });
+    setPenaltyResultModal({ show: true, results });
+  };
 
   // 3. 스케줄 제어
   const handleOpenSchForm = (sch: any = null) => {
@@ -273,7 +361,73 @@ export default function StudioAdmin() {
         .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } 
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } 
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
+        .no-spinner::-webkit-inner-spin-button, .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } .no-spinner { -moz-appearance: textfield; }
       `}}/>
+
+      {/* 🔥 패널티 모달 (AdminApprovals와 동일) */}
+      {penaltyModal.show && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
+            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
+            <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4">
+              <AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여
+            </h3>
+            <div className="space-y-5">
+              <div>
+                <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 대상 (총 {penaltyModal.targets.length}명)</label>
+                <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                  {penaltyModal.targets.map((t, i) => (
+                    <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.role === '신청자' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-neutral-800 text-neutral-400 border border-neutral-700'}`}>{t.role}</span>
+                        <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
+                      </div>
+                      <span className="text-xs text-neutral-500">{t.studentId}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="flex gap-4">
+                <div className="flex-1">
+                  <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 점수</label>
+                  <div className="relative">
+                    <input type="number" min="1" max="10" value={penaltyModal.points} onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition pr-8 no-spinner" />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 text-sm font-medium pointer-events-none">점</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-2 block">패널티 부여 사유</label>
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
+              </div>
+            </div>
+            <div className="flex gap-3 w-full mt-8">
+              <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여하기'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🔥 패널티 결과 모달 */}
+      {penaltyResultModal.show && (
+        <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col text-center">
+            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
+            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
+            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다.</p>
+            <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-8 text-left">
+              {penaltyResultModal.results.map((res, i) => (
+                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                  <div className="flex flex-col gap-0.5"><span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500 font-medium">({res.studentId})</span></span></div>
+                  <div className="flex flex-col items-end gap-1"><span className="text-[10px] text-red-400 font-bold">+{res.added}점</span><span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span></div>
+                </div>
+              ))}
+            </div>
+            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
+          </div>
+        </div>
+      )}
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
@@ -436,6 +590,14 @@ export default function StudioAdmin() {
                     <div className="flex items-center gap-2.5 ml-7 sm:ml-0">
                       <span className="text-xs text-neutral-400 truncate max-w-[150px]">{res.camera}</span>
                       <span className={`text-[11px] px-2 py-1 rounded font-bold border shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                      {/* 🔥 패널티 부여 버튼 추가 */}
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} 
+                        className="p-1.5 text-red-500 bg-red-500/10 hover:bg-red-500/20 rounded border border-transparent hover:border-red-500/20 transition" 
+                        title="패널티 부여"
+                      >
+                        <AlertTriangle size={14}/>
+                      </button>
                       <button 
                         onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} 
                         className="p-1.5 text-red-500 bg-red-500/10 hover:bg-red-500/20 rounded border border-transparent hover:border-red-500/20 transition" 
@@ -477,6 +639,8 @@ export default function StudioAdmin() {
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex gap-3">
               <button onClick={() => handleDeleteRes(selectedRes.id)} className="flex-1 py-2.5 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition flex items-center justify-center gap-2"><Trash2 size={16} /> 삭제</button>
+              {/* 🔥 패널티 부여 버튼 추가 */}
+              <button onClick={() => { setSelectedRes(null); openPenaltyModal(selectedRes); }} className="flex-1 py-2.5 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition flex items-center justify-center gap-2"><AlertTriangle size={16} /> 패널티</button>
               <button onClick={() => handleOpenResForm(selectedRes)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-lg hover:bg-neutral-700 transition flex items-center justify-center gap-2 border border-neutral-700"><Edit size={16} /> 수정</button>
             </div>
           </div>

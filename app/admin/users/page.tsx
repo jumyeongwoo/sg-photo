@@ -241,6 +241,7 @@ export default function UsersManager() {
             : (isAdd ? `패널티 부여` : `패널티 차감 (관리자 직권)`);
 
           try {
+            // 🔥 프론트엔드는 이제 API에 넘겨주기만 하면 끝입니다!
             const response = await fetch('/api/penalties', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -602,6 +603,7 @@ export default function UsersManager() {
         </div>
       )}
 
+      {/* 커스텀 컨펌 창 */}
       {confirmAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">

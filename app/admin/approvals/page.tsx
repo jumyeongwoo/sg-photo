@@ -193,22 +193,25 @@ export default function AdminApprovals() {
     setPenaltyModal({ show: true, reason: '', points: 1, isLoading: false, targets: rawTargets.map(t => { const matchUser = usersData?.find(u => u.student_id === t.studentId); return { ...t, deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음' }; }) });
   };
 
-  // 🔥 API를 활용하여 패널티 부과 (penalties 테이블 인서트 & 총점 업데이트 병행)
+  // 🔥 API 호출 및 푸시 알림 발송으로 완벽하게 연동
   const executePenalty = async () => {
     if (!penaltyModal.reason.trim()) return alert("패널티 사유를 입력해주세요.");
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
     
     const results = [];
+    const pointsToApply = Number(penaltyModal.points);
+    const reasonText = penaltyModal.reason.trim();
     
     for (const target of penaltyModal.targets) {
       try {
+        // 1. 패널티 API 호출
         const response = await fetch('/api/penalties', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             student_id: target.studentId,
-            points: Number(penaltyModal.points),
-            reason: penaltyModal.reason.trim()
+            points: pointsToApply,
+            reason: reasonText
           })
         });
 
@@ -217,9 +220,21 @@ export default function AdminApprovals() {
           results.push({ 
             name: target.name, 
             studentId: target.studentId, 
-            added: Number(penaltyModal.points), 
+            added: pointsToApply, 
             total: resData.finalPoints 
           });
+
+          // 2. 푸시 알림 전송 API 호출 (성공한 경우에만 발송)
+          await fetch('/api/send-notification', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: `🚨 패널티 부여 안내`,
+              body: `관리자에 의해 패널티 점수가 부여되었습니다. (+${pointsToApply}점)\n사유: ${reasonText}`,
+              targetStudentIds: [target.studentId]
+            })
+          });
+
         } else {
           console.error(`학번 ${target.studentId} 패널티 부과 실패`);
         }
