@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { 
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
-  GraduationCap, ScanBarcode, MapPin, Trash2
+  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw // 🔥 RefreshCw(초기화) 아이콘 추가
 } from 'lucide-react';
 
 export default function AssetManager() {
@@ -23,7 +23,7 @@ export default function AssetManager() {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  // 🔥 실제 위치 입력 모달 상태
+  // 실제 위치 입력 모달 상태
   const [locationModal, setLocationModal] = useState({ show: false, assetId: null as number | null, location: '' });
 
   useEffect(() => {
@@ -96,7 +96,31 @@ export default function AssetManager() {
 
   useEffect(() => { setCurrentPage(1); }, [selectedLocation, selectedStatus, selectedMatch, searchQuery]);
 
-  // 🔥 상태 클릭 핸들러 (위치다름 팝업 분기 처리 추가)
+  // 🔥 1. 전체 초기화 (Reset) 처리 함수
+  const handleResetData = async () => {
+    if (!window.confirm('정말 모든 재물조사 데이터(상태, 수량, 위치 등)를 모두 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
+    
+    setLoading(true);
+    const { error } = await supabase.from('assets')
+      .update({
+        status: null,
+        is_checked: null,
+        checked_at: null,
+        actual_quantity: null,
+        real_location: null
+      })
+      .gt('id', 0); // 모든 행 업데이트
+      
+    if (error) {
+      console.error('초기화 실패:', error);
+      alert('초기화 중 오류가 발생했습니다.');
+    } else {
+      alert('모든 데이터가 성공적으로 초기화되었습니다.');
+      fetchAssets(); // 데이터 리프레시
+    }
+    setLoading(false);
+  };
+
   const handleStatusClick = async (asset: any, clickedStatus: string) => {
     if (clickedStatus === '위치 다름' && asset.status !== '위치 다름') {
       setLocationModal({ show: true, assetId: asset.id, location: asset.real_location || '' });
@@ -110,7 +134,6 @@ export default function AssetManager() {
       checked_at: newStatus !== null ? new Date() : null 
     };
 
-    // 체크 해제 시 실제 위치 정보 초기화
     if (clickedStatus === '위치 다름' && newStatus === null) {
       payload.real_location = null;
     }
@@ -119,7 +142,6 @@ export default function AssetManager() {
     await supabase.from('assets').update(payload).eq('id', asset.id);
   };
 
-  // 🔥 실제 위치 입력 완료 핸들러
   const handleLocationSubmit = async () => {
     if (!locationModal.location.trim()) {
       alert('실제 위치를 입력해주세요.');
@@ -144,6 +166,12 @@ export default function AssetManager() {
     if (isNaN(numValue)) return;
     setAssets(prev => prev.map(a => a.id === id ? { ...a, actual_quantity: numValue } : a));
     await supabase.from('assets').update({ actual_quantity: numValue }).eq('id', id);
+  };
+
+  // 🔥 2. 메모 업데이트 함수
+  const updateMemo = async (id: number, memoText: string) => {
+    setAssets(prev => prev.map(a => a.id === id ? { ...a, memo: memoText } : a));
+    await supabase.from('assets').update({ memo: memoText }).eq('id', id);
   };
 
   if (isAuthLoading) return null;
@@ -173,7 +201,6 @@ export default function AssetManager() {
         .no-spinner { -moz-appearance: textfield; }
       `}}/>
 
-      {/* 🔥 실제 위치 입력 모달 */}
       {locationModal.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setLocationModal({ show: false, assetId: null, location: '' })}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
@@ -249,6 +276,10 @@ export default function AssetManager() {
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
           <input type="text" placeholder="관리번호, 품명, 규격 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
+        {/* 🔥 초기화 버튼 추가 */}
+        <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm" title="모든 확인 상태 및 입력값을 NULL로 초기화합니다.">
+          <RefreshCw size={16} className="text-amber-500" /> 전체 초기화
+        </button>
       </div>
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6 shadow-sm">
@@ -272,7 +303,7 @@ export default function AssetManager() {
               <tr>
                 <th className="p-3 text-left w-[12%]">위치</th>
                 <th className="p-3 text-left w-[15%]">관리번호</th>
-                <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격</th>
+                <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격 / 메모</th>
                 <th className="p-3 text-center w-[8%]">장부수량</th>
                 <th className="p-3 text-center w-[8%]">있는수량</th>
                 <th className="p-3 text-center w-[37%]">상태체크</th>
@@ -291,9 +322,9 @@ export default function AssetManager() {
 
                   return (
                     <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
-                      <td className="p-3 text-neutral-400 truncate" title={asset.location}>{asset.location}</td>
-                      <td className="p-3 text-neutral-300 truncate">{asset.managed_id}</td>
-                      <td className="p-3 whitespace-normal align-top">
+                      <td className="p-3 text-neutral-400 truncate align-top pt-4" title={asset.location}>{asset.location}</td>
+                      <td className="p-3 text-neutral-300 truncate align-top pt-4">{asset.managed_id}</td>
+                      <td className="p-3 whitespace-normal align-top pt-4 pb-4">
                         <div className="font-bold text-neutral-100">{asset.name}</div>
                         <div className="text-neutral-400 text-[11px] mt-1.5 flex flex-col gap-1">
                           <div className="flex items-start gap-1">
@@ -305,9 +336,19 @@ export default function AssetManager() {
                             <span className="break-words leading-tight">{asset.specification || '-'}</span>
                           </div>
                         </div>
+                        {/* 🔥 PC 메모 입력칸 */}
+                        <div className="mt-3">
+                          <input
+                            type="text"
+                            defaultValue={asset.memo || ''}
+                            onBlur={(e) => updateMemo(asset.id, e.target.value)}
+                            placeholder="특이사항 메모 입력 (수정 시 바깥 클릭하여 저장)"
+                            className="w-full bg-neutral-950 border border-neutral-700/50 rounded p-2 text-xs text-neutral-300 focus:outline-none focus:border-amber-500/50 transition-colors placeholder:text-neutral-600"
+                          />
+                        </div>
                       </td>
-                      <td className="p-3 text-center font-bold text-neutral-300">{asset.quantity}</td>
-                      <td className="p-3 text-center">
+                      <td className="p-3 text-center font-bold text-neutral-300 align-top pt-4">{asset.quantity}</td>
+                      <td className="p-3 text-center align-top pt-3">
                         <input 
                           type="number" 
                           defaultValue={currentActual}
@@ -321,11 +362,10 @@ export default function AssetManager() {
                           onBlur={(e) => updateQuantity(asset.id, e.target.value)}
                         />
                       </td>
-                      <td className="p-3">
+                      <td className="p-3 align-top pt-3">
                         <div className="flex justify-center gap-1.5 flex-wrap">
                           {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                             const isActive = asset.status === label;
-                            // 🔥 '위치 다름'이 활성화되어 있고 실제 위치 정보가 있다면 라벨로 표시
                             const displayLabel = (label === '위치 다름' && isActive && asset.real_location) ? asset.real_location : label;
                             
                             return (
@@ -366,7 +406,7 @@ export default function AssetManager() {
               return (
                 <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-4">
                   
-                  {/* 행 1: 위치, 번호, 수량입력 (폰트 크기 증대 및 정렬 변경) */}
+                  {/* 행 1: 위치, 번호, 수량입력 */}
                   <div className="flex justify-between items-start gap-2">
                     <div className="flex flex-col gap-2">
                       <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded w-fit border border-amber-500/20">{asset.location}</span>
@@ -397,7 +437,7 @@ export default function AssetManager() {
                     </div>
                   </div>
 
-                  {/* 행 2: 품명 및 규격 (플렉스로 줄바꿈 들여쓰기 교정) */}
+                  {/* 행 2: 품명 및 규격 */}
                   <div className="bg-neutral-950/50 p-3 rounded-lg border border-neutral-800/50">
                     <div className="text-sm font-extrabold text-neutral-100 leading-snug">{asset.name}</div>
                     <div className="text-[11px] text-neutral-400 mt-2 flex flex-col gap-1.5">
@@ -412,7 +452,18 @@ export default function AssetManager() {
                     </div>
                   </div>
 
-                  {/* 행 3: 상태 버튼 그리드 */}
+                  {/* 🔥 행 3: 모바일 메모 입력칸 추가 */}
+                  <div>
+                    <input
+                      type="text"
+                      defaultValue={asset.memo || ''}
+                      onBlur={(e) => updateMemo(asset.id, e.target.value)}
+                      placeholder="특이사항 메모 입력 (입력 후 바깥 클릭하여 저장)"
+                      className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-xs text-neutral-300 focus:outline-none focus:border-amber-500/50 transition-colors placeholder:text-neutral-600"
+                    />
+                  </div>
+
+                  {/* 행 4: 상태 버튼 그리드 */}
                   <div className="grid grid-cols-3 gap-2">
                     {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                       const isActive = asset.status === label;
