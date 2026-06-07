@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { 
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
-  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw // 🔥 RefreshCw(초기화) 아이콘 추가
+  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw
 } from 'lucide-react';
 
 export default function AssetManager() {
@@ -96,7 +96,7 @@ export default function AssetManager() {
 
   useEffect(() => { setCurrentPage(1); }, [selectedLocation, selectedStatus, selectedMatch, searchQuery]);
 
-  // 🔥 1. 전체 초기화 (Reset) 처리 함수
+  // 전체 초기화 처리 함수
   const handleResetData = async () => {
     if (!window.confirm('정말 모든 재물조사 데이터(상태, 수량, 위치 등)를 모두 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
     
@@ -168,7 +168,7 @@ export default function AssetManager() {
     await supabase.from('assets').update({ actual_quantity: numValue }).eq('id', id);
   };
 
-  // 🔥 2. 메모 업데이트 함수
+  // 메모 업데이트 함수
   const updateMemo = async (id: number, memoText: string) => {
     setAssets(prev => prev.map(a => a.id === id ? { ...a, memo: memoText } : a));
     await supabase.from('assets').update({ memo: memoText }).eq('id', id);
@@ -276,10 +276,12 @@ export default function AssetManager() {
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
           <input type="text" placeholder="관리번호, 품명, 규격 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
-        {/* 🔥 초기화 버튼 추가 */}
-        <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm" title="모든 확인 상태 및 입력값을 NULL로 초기화합니다.">
-          <RefreshCw size={16} className="text-amber-500" /> 전체 초기화
-        </button>
+        {/* 🔥 초기화 버튼 조건부 렌더링 (조교만 보이도록 수정) */}
+        {userInfo?.role === '조교' && (
+          <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm" title="모든 확인 상태 및 입력값을 NULL로 초기화합니다.">
+            <RefreshCw size={16} className="text-amber-500" /> 전체 초기화
+          </button>
+        )}
       </div>
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6 shadow-sm">
@@ -336,7 +338,7 @@ export default function AssetManager() {
                             <span className="break-words leading-tight">{asset.specification || '-'}</span>
                           </div>
                         </div>
-                        {/* 🔥 PC 메모 입력칸 */}
+                        {/* PC 메모 입력칸 */}
                         <div className="mt-3">
                           <input
                             type="text"
@@ -391,7 +393,7 @@ export default function AssetManager() {
           </table>
         </div>
 
-        {/* 🔥 모바일 화면용 카드 레이아웃 */}
+        {/* 모바일 화면용 카드 레이아웃 */}
         <div className="md:hidden flex flex-col p-3 gap-3 bg-neutral-950">
           {loading ? (
             <div className="p-8 text-center text-neutral-500">데이터를 불러오는 중입니다...</div>
@@ -452,7 +454,7 @@ export default function AssetManager() {
                     </div>
                   </div>
 
-                  {/* 🔥 행 3: 모바일 메모 입력칸 추가 */}
+                  {/* 모바일 메모 입력칸 추가 */}
                   <div>
                     <input
                       type="text"
