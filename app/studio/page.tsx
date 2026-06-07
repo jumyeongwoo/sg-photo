@@ -272,8 +272,9 @@ const executeReservationSubmit = async () => {
       // 🔥 푸시 알림 발송 로직 (신규 예약 시에만)
       if (!existingReservation) {
         try {
-          const targetIds = [userInfo?.rawStudentId]; // 대표자
-          selectedAttendees.forEach(a => targetIds.push(a.student_id)); // 조원 추가
+          // 1. 학생 본인 및 조원들에게 발송
+          const targetIds = [userInfo?.rawStudentId]; 
+          selectedAttendees.forEach(a => targetIds.push(a.student_id)); 
 
           await fetch('/api/send-notification', {
             method: 'POST',
@@ -284,6 +285,25 @@ const executeReservationSubmit = async () => {
               targetStudentIds: targetIds
             })
           });
+
+          // 2. 🔥 관리자(조교, 근로학생)들에게 추가 발송
+          const { data: adminUsers } = await supabase
+            .from('users')
+            .select('student_id')
+            .in('role', ['조교', '근로', '근로학생']); // 관리자 권한 필터링
+
+          if (adminUsers && adminUsers.length > 0) {
+            const adminIds = adminUsers.map(admin => admin.student_id);
+            await fetch('/api/send-notification', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: "🔔 신규 스튜디오 예약 대기",
+                body: `${userInfo?.name}(${userInfo?.rawStudentId}) 학생이 [${selectedSchedule.schedule_name}/${selectedRoom}] 예약을 신청했습니다. 관리자 페이지에서 승인해주세요.`,
+                targetStudentIds: adminIds
+              })
+            });
+          }
         } catch (err) {
           console.error("푸시 알림 발송 실패:", err);
         }
