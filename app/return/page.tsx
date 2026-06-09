@@ -162,11 +162,14 @@ export default function ReturnSurveyPage() {
 
       <div className="w-full max-w-md bg-[#161B28] border border-[#2D3446] rounded-3xl shadow-2xl overflow-hidden flex flex-col mb-6">
         
-        {/* 상단 헤더 */}
-        <div className="bg-[#0B0F19] p-8 text-center border-b border-[#2D3446]">
-          <img src="/logo_photo.png" alt="학과 로고" className="w-20 h-20 mx-auto mb-4 object-contain" />
-          <h1 className="text-lg font-bold text-white tracking-tight">신구대학교 사진영상콘텐츠학과</h1>
-          <p className="text-sm text-amber-400 mt-1 font-medium">2026학년도 2학기 복학 의사 조사</p>
+        {/* 🔥 상단 헤더: 로고 크기 조정 및 중복 텍스트 제거 */}
+        <div className="bg-[#0B0F19] p-6 md:p-8 text-center border-b border-[#2D3446] flex flex-col items-center justify-center">
+          <img 
+            src="/logo_photo.png" 
+            alt="학과 로고" 
+            className="h-10 md:h-12 w-auto mx-auto mb-3 object-contain" 
+          />
+          <p className="text-base text-amber-400 font-bold">2026학년도 2학기 복학 의사 조사</p>
         </div>
 
         <div className="p-6 md:p-8 flex-1 flex flex-col justify-center">
@@ -175,9 +178,11 @@ export default function ReturnSurveyPage() {
           {step === 'search' && (
             <form onSubmit={handleSearch} className="flex flex-col gap-6 animate-in fade-in duration-500">
               <div className="text-center mb-2">
-                <h2 className="text-lg font-bold text-neutral-100">본인 확인</h2>
-                <p className="text-[13px] text-neutral-300 mt-2 break-keep leading-relaxed font-medium">
-                  원활한 2026학년도 2학기 학사 일정을 위해 복학 대상자 분들의 복학 여부를 조사하고 있습니다.
+                <h2 className="text-xl font-bold text-neutral-100">본인 확인</h2>
+                {/* 🔥 깔끔한 줄바꿈 및 폰트 색상(가독성) 개선 */}
+                <p className="text-[13px] text-neutral-400 mt-3 break-keep leading-relaxed font-medium">
+                  원활한 2026학년도 2학기 학사 일정을 위해<br/>
+                  복학 대상자 분들의 복학 여부를 조사하고 있습니다.
                 </p>
               </div>
               <div className="relative">
@@ -205,8 +210,11 @@ export default function ReturnSurveyPage() {
           {step === 'select' && (
             <div className="flex flex-col gap-5 animate-in slide-in-from-right-4 duration-300">
               <div className="text-center mb-2">
-                <h2 className="text-lg font-bold text-neutral-100">동명이인 확인</h2>
-                <p className="text-[13px] text-neutral-300 mt-2 break-keep font-medium">입력하신 이름으로 여러 명이 검색되었습니다.<br/>본인의 학번을 선택해주세요.</p>
+                <h2 className="text-xl font-bold text-neutral-100">동명이인 확인</h2>
+                <p className="text-[13px] text-neutral-400 mt-3 break-keep font-medium leading-relaxed">
+                  입력하신 이름으로 여러 명이 검색되었습니다.<br/>
+                  본인의 학번을 선택해주세요.
+                </p>
               </div>
               <div className="space-y-3">
                 {searchResults.map((res) => (
@@ -298,7 +306,10 @@ export default function ReturnSurveyPage() {
                   {student.can_extend_leave ? (
                     <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-5 flex gap-3 text-sm text-green-400 leading-relaxed font-medium">
                       <CheckCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                      <div>학생분은 아직 휴학 연장 가능 기간이 남아있습니다. 이대로 제출하시면 <strong>[휴학 연장]</strong>으로 자동 처리됩니다.</div>
+                      <div>
+                        학생분은 아직 휴학 연장 가능 기간이 남아있습니다.<br/>
+                        이대로 제출하시면 <strong>[휴학 연장]</strong>으로 자동 처리됩니다.
+                      </div>
                     </div>
                   ) : (
                     <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-5 flex flex-col gap-4">
@@ -426,9 +437,9 @@ export default function ReturnSurveyPage() {
       </div>
 
       {/* 🔥 하단 고정 문의처 푸터 */}
-      <footer className="w-full max-w-md text-center flex flex-col gap-1.5 opacity-80">
-        <p className="text-xs font-bold text-neutral-500 flex items-center justify-center gap-1 mb-1">
-          <Phone className="w-3.5 h-3.5" /> 자세한 문의 및 상담
+      <footer className="w-full max-w-md text-center flex flex-col gap-1.5 opacity-80 mt-2 pb-6">
+        <p className="text-[13px] font-bold text-neutral-500 flex items-center justify-center gap-1.5 mb-1.5">
+          <Phone className="w-4 h-4" /> 자세한 문의 및 상담
         </p>
         <p className="text-[13px] font-medium text-neutral-400">
           학과 사무실 : <a href="tel:031-740-1319" className="text-amber-500 hover:underline">031-740-1319</a>
