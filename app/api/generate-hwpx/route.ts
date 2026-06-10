@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     // XML 내용을 문자열로 가져오기
     let xmlContent = await xmlFile.async('string');
 
-    // 5. 텍스트 바꿔치기 (기존 필드 + 새로 요청하신 필드)
+    // 5. 텍스트 바꿔치기 (기존 필드 + 특수 글자)
     xmlContent = xmlContent.replace(/{{소속}}/g, studentInfo.department || '');
     xmlContent = xmlContent.replace(/{{학년}}/g, studentInfo.grade || '');
     xmlContent = xmlContent.replace(/{{반}}/g, studentInfo.className || '');
@@ -55,7 +55,6 @@ export async function POST(req: Request) {
     xmlContent = xmlContent.replace(/{{시작일}}/g, startDate || '');
     xmlContent = xmlContent.replace(/{{종료일}}/g, endDate || '');
     
-    // 🔥 새롭게 추가된 특수 글자 치환 로직
     xmlContent = xmlContent.replace(/{{일수}}/g, daysCount);
     xmlContent = xmlContent.replace(/{{현재일}}/g, todayFormatted);
     xmlContent = xmlContent.replace(/{{신청자}}/g, studentInfo.name || '');
@@ -63,11 +62,11 @@ export async function POST(req: Request) {
     // 6. 수정된 XML 덮어쓰기
     zip.file('Contents/section0.xml', xmlContent);
 
-    // 7. 다시 압축하여 버퍼(Buffer)로 만들기
-    const generatedBuffer = await zip.generateAsync({ type: 'nodebuffer' });
+    // 7. 다시 압축하여 ArrayBuffer로 만들기 (🔥 nodebuffer 대신 arraybuffer 사용)
+    const generatedArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 
     // 8. 완성된 파일을 클라이언트로 전송 (다운로드 처리)
-    return new NextResponse(generatedBuffer, {
+    return new NextResponse(generatedArrayBuffer, {
       headers: {
         'Content-Type': 'application/haansofthwp',
         'Content-Disposition': `attachment; filename="출석인정허가원_${encodeURIComponent(studentInfo.name)}.hwpx"`,
