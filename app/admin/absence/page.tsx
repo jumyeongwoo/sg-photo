@@ -91,30 +91,52 @@ export default function AdminAbsenceGenerator() {
     setSubjects(subjects.map(s => s.id === id ? { ...s, [field]: value } : s));
   };
 
-  const handleDownloadHWP = async () => {
-    if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className) {
-      return showAlert('학생 정보(이름, 학번, 학년, 반)를 모두 입력해주세요.');
-    }
-    if (!reason) return showAlert('결석 사유를 선택해주세요.');
-    if (!startDate || !endDate) return showAlert('결석 기간을 입력해주세요.');
-    if (subjects.some(s => !s.name || !s.professor)) return showAlert('결석 과목 정보를 모두 입력해주세요.');
+const handleDownloadHWP = async () => {
+  if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className) {
+    return showAlert('학생 정보(이름, 학번, 학년, 반)를 모두 입력해주세요.');
+  }
+  if (!reason) return showAlert('결석 사유를 선택해주세요.');
+  if (!startDate || !endDate) return showAlert('결석 기간을 입력해주세요.');
+  if (subjects.some(s => !s.name || !s.professor)) return showAlert('결석 과목 정보를 모두 입력해주세요.');
 
-    setIsSubmitting(true);
+  setIsSubmitting(true);
 
-    try {
-      // 🚀 백엔드로 데이터를 보내서 HWPX 파일을 생성하고 다운로드하는 API 호출 로직
-      // const response = await fetch('/api/generate-hwp', { ... });
-      
-      // 임시 딜레이 (파일 생성 연출)
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      showAlert('✅ 한글 파일(출석인정허가원.hwpx) 다운로드가 완료되었습니다!');
-    } catch (error) {
-      showAlert('파일 생성 중 오류가 발생했습니다.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  try {
+    // 🔥 Next.js 내부 API로 데이터 전송
+    const response = await fetch('/api/generate-hwpx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        studentInfo, 
+        reason, 
+        startDate, 
+        endDate, 
+        subjects 
+      })
+    });
+
+    if (!response.ok) throw new Error('파일 생성 실패');
+
+    // 🚀 서버가 보내준 완성된 HWPX 파일을 다운로드
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `출석인정허가원_${studentInfo.name}.hwpx`; 
+    document.body.appendChild(a);
+    a.click();
+    
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+
+    showAlert('✅ 한글 파일 자동 완성이 완료되었습니다!');
+  } catch (error) {
+    console.error(error);
+    showAlert('파일 생성 중 오류가 발생했습니다.');
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
