@@ -2,15 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
-  FileText, Download, Info, Search, RotateCcw
+  FileText, Download, Info, Search, RotateCcw, X
 } from 'lucide-react';
 
-// 기본 7개 빈 과목 데이터 셋업
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
 export default function AdminAbsenceGenerator() {
   const [studentInfo, setStudentInfo] = useState({
-    department: '사진영상콘텐츠과', // 기본값 수정
+    department: '사진영상콘텐츠과',
     grade: '',
     className: '',
     studentId: '',
@@ -44,7 +43,6 @@ export default function AdminAbsenceGenerator() {
     { id: '9', text: '기타 총장이 부득이하다고 인정한 경우', doc: '관련서류' }
   ];
 
-  // 학생 검색 실시간 처리
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
       const query = searchUserQuery.trim();
@@ -66,13 +64,13 @@ export default function AdminAbsenceGenerator() {
   }, [searchUserQuery]);
 
   const handleSelectStudent = (user: any) => {
-    setStudentInfo({
-      department: '사진영상콘텐츠과',
+    setStudentInfo(prev => ({
+      ...prev, // 소속은 기존에 입력/수정된 값을 그대로 유지합니다.
       grade: user.grade ? String(user.grade) : '',
       className: user.class_name || '',
       studentId: user.student_id || '',
       name: user.name || ''
-    });
+    }));
     setSearchUserQuery('');
     setSearchResults([]);
   };
@@ -81,14 +79,20 @@ export default function AdminAbsenceGenerator() {
     setSubjects(subjects.map(s => s.id === id ? { ...s, [field]: value } : s));
   };
 
+  const handleClearSubject = (id: number) => {
+    setSubjects(subjects.map(s => s.id === id ? { ...s, name: '', professor: '', date: '', time: '' } : s));
+  };
+
   const handleDownloadHWP = async () => {
     if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className) {
       return showAlert('학생 검색을 통해 대상자를 먼저 선택해주세요.');
     }
+    if (!studentInfo.department) {
+      return showAlert('소속을 입력해주세요.');
+    }
     if (!reason) return showAlert('결석 사유를 선택해주세요.');
     if (!startDate || !endDate) return showAlert('결석 기간을 입력해주세요.');
 
-    // 7개 중 입력값이 하나라도 있는 과목만 필터링해서 검증
     const activeSubjects = subjects.filter(s => s.name || s.professor || s.date || s.time);
     if (activeSubjects.length === 0) {
       return showAlert('최소 1개의 결석 과목 정보를 입력해주세요.');
@@ -214,12 +218,18 @@ export default function AdminAbsenceGenerator() {
               )}
             </div>
 
-            {/* 🔥 소속부터 성명까지 한 줄에 깔끔하게 배치 및 수정 불가 처리 */}
             <div className="flex flex-col md:flex-row gap-3 relative z-10 w-full">
+              {/* 🔥 소속: 수정 가능하도록 readOnly 제거 및 디자인 변경 */}
               <div className="flex-1 min-w-[120px]">
-                <label className="text-[11px] text-neutral-500 font-bold block mb-1.5 ml-1">소속</label>
-                <input readOnly value={studentInfo.department} className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-sm text-neutral-400 font-medium outline-none cursor-not-allowed" />
+                <label className="text-[11px] text-neutral-400 font-bold block mb-1.5 ml-1">소속</label>
+                <input 
+                  type="text" 
+                  value={studentInfo.department} 
+                  onChange={e => setStudentInfo({ ...studentInfo, department: e.target.value })} 
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition" 
+                />
               </div>
+              {/* 나머지 항목: 읽기 전용 유지 */}
               <div className="w-full md:w-16 shrink-0">
                 <label className="text-[11px] text-neutral-500 font-bold block mb-1.5 ml-1">학년</label>
                 <input readOnly value={studentInfo.grade ? `${studentInfo.grade}학년` : ''} className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-sm text-neutral-400 font-medium outline-none cursor-not-allowed text-center" />
@@ -244,18 +254,17 @@ export default function AdminAbsenceGenerator() {
               <span className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs font-bold border border-blue-500/30 shrink-0">2</span>
               결석 사유 선택
             </h2>
-            {/* 🔥 사유 카드 UI 통일 (높이 꽉 채우기) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 auto-rows-fr">
               {REASONS.map((r) => {
                 const isSelected = reason === r.id;
                 return (
-                  <label key={r.id} className={`flex flex-col p-4 rounded-xl border h-full cursor-pointer transition-all duration-200 ${isSelected ? 'bg-amber-500/10 border-amber-500 shadow-sm' : 'bg-neutral-950 border-neutral-800 hover:border-neutral-600'}`}>
-                    <div className="flex items-start gap-3">
-                      <input type="radio" name="reason" value={r.id} checked={isSelected} onChange={(e) => setReason(e.target.value)} className="mt-1 w-4 h-4 accent-amber-500 shrink-0" />
-                      <div className="flex flex-col gap-1.5">
-                        <span className={`text-[13px] font-bold leading-snug break-keep ${isSelected ? 'text-amber-400' : 'text-neutral-300'}`}>{r.id}. {r.text}</span>
-                        <span className="text-[11px] font-medium text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded w-fit border border-blue-500/20 mt-1">증빙: {r.doc}</span>
-                      </div>
+                  <label key={r.id} className={`relative flex items-start gap-3 p-3.5 rounded-xl border h-full cursor-pointer transition-all duration-200 ${isSelected ? 'bg-amber-500/10 border-amber-500 shadow-sm' : 'bg-neutral-950 border-neutral-800 hover:border-neutral-600'}`}>
+                    <div className="flex items-center h-5 mt-0.5 shrink-0">
+                      <input type="radio" name="reason" value={r.id} checked={isSelected} onChange={(e) => setReason(e.target.value)} className="w-4 h-4 accent-amber-500" />
+                    </div>
+                    <div className="flex flex-col flex-1 gap-1">
+                      <span className={`text-[13px] font-bold leading-snug break-keep ${isSelected ? 'text-amber-400' : 'text-neutral-300'}`}>{r.id}. {r.text}</span>
+                      <span className="text-[11px] font-medium text-neutral-500">증빙: <span className={isSelected ? 'text-blue-400' : ''}>{r.doc}</span></span>
                     </div>
                   </label>
                 );
@@ -272,51 +281,54 @@ export default function AdminAbsenceGenerator() {
             <div className="mb-6 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
               <div className="flex justify-between items-end mb-2">
                 <label className="block text-[11px] font-bold text-neutral-400">결석 기간</label>
-                {/* 🔥 기간 초기화 버튼 */}
                 <button onClick={() => { setStartDate(''); setEndDate(''); }} className="flex items-center gap-1 text-[11px] font-bold text-neutral-500 hover:text-neutral-300 transition">
                   <RotateCcw size={12} /> 기간 초기화
                 </button>
               </div>
               <div className="flex items-center gap-3">
-                {/* 🔥 colorScheme: 'dark' 추가로 달력 아이콘 하얗게 표시 */}
-                <input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer"/>
+                <input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer"/>
                 <span className="text-neutral-500 font-bold">~</span>
-                <input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer"/>
+                <input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer"/>
               </div>
             </div>
 
             <div>
-              <div className="flex justify-between items-end mb-3">
+              <div className="flex justify-between items-end mb-2">
                 <label className="block text-[11px] font-bold text-neutral-400 ml-1">결석 과목 정보 (최대 7개)</label>
-                {/* 🔥 과목 초기화 버튼 */}
                 <button onClick={() => setSubjects(defaultSubjects)} className="flex items-center gap-1 text-[11px] font-bold text-neutral-500 hover:text-neutral-300 transition">
-                  <RotateCcw size={12} /> 표 초기화
+                  <RotateCcw size={12} /> 표 전체 초기화
                 </button>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-1.5">
                 {subjects.map((sub, index) => (
-                  <div key={sub.id} className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex items-center gap-3 group">
-                    {/* 🔥 과목명과 수업일을 4 비율, 교수와 시간을 2 비율로 조정 (총 12칸 그리드) */}
-                    <div className="flex-1 grid grid-cols-12 gap-3 items-center">
+                  <div key={sub.id} className="bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800/80 rounded-lg py-1.5 px-3 flex items-center gap-2 group transition">
+                    <div className="flex-1 grid grid-cols-12 gap-2 items-center">
                       
                       <div className="col-span-12 md:col-span-4 flex items-center gap-2">
-                        <span className="w-4 text-[10px] font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
-                        <input type="text" placeholder="과목명 (예: 조명실습)" value={sub.name} onChange={e => handleSubjectChange(sub.id, 'name', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition"/>
+                        <span className="w-3 text-[10px] font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
+                        <input type="text" placeholder="과목명 (예: 조명실습)" value={sub.name} onChange={e => handleSubjectChange(sub.id, 'name', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-1.5 px-2 text-xs text-white font-medium outline-none focus:border-amber-500 transition"/>
                       </div>
 
                       <div className="col-span-4 md:col-span-2">
-                        <input type="text" placeholder="교수명" value={sub.professor} onChange={e => handleSubjectChange(sub.id, 'professor', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition"/>
+                        <input type="text" placeholder="교수명" value={sub.professor} onChange={e => handleSubjectChange(sub.id, 'professor', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-1.5 px-2 text-xs text-white font-medium outline-none focus:border-amber-500 transition"/>
                       </div>
 
                       <div className="col-span-5 md:col-span-4">
-                        <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)} style={{ colorScheme: 'dark' }} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer"/>
+                        <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)} style={{ colorScheme: 'dark' }} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-1.5 px-2 text-xs text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer"/>
                       </div>
 
                       <div className="col-span-3 md:col-span-2">
-                        <input type="text" placeholder="1~4교시" value={sub.time} onChange={e => handleSubjectChange(sub.id, 'time', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white font-medium outline-none focus:border-amber-500 transition"/>
+                        <input type="text" placeholder="1~4교시" value={sub.time} onChange={e => handleSubjectChange(sub.id, 'time', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-1.5 px-2 text-xs text-white font-medium outline-none focus:border-amber-500 transition"/>
                       </div>
-
                     </div>
+                    
+                    <button 
+                      onClick={() => handleClearSubject(sub.id)} 
+                      className="w-7 h-7 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition" 
+                      title="이 줄 초기화"
+                    >
+                      <X size={14} />
+                    </button>
                   </div>
                 ))}
               </div>
