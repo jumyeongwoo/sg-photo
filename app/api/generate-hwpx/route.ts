@@ -64,15 +64,21 @@ export async function POST(req: Request) {
 
     const generatedArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 
+// 8. 완성된 파일을 클라이언트로 전송 (다운로드 처리)
+    // 🔥 한글 파일명 깨짐 및 ByteString 에러 방지를 위한 인코딩 처리
+    const fileName = `출석인정허가원_${studentInfo.name}.hwpx`;
+    const encodedFileName = encodeURIComponent(fileName);
+
     return new NextResponse(generatedArrayBuffer, {
       headers: {
         'Content-Type': 'application/haansofthwp',
-        'Content-Disposition': `attachment; filename="출석인정허가원_${encodeURIComponent(studentInfo.name)}.hwpx"`,
+        // 🔥 filename="..." 대신 filename*=UTF-8''... 형식을 사용해야 한글이 안전하게 전송됩니다.
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodedFileName}`,
       },
     });
 
   } catch (error: any) {
     console.error("HWPX 생성 에러:", error);
-    return NextResponse.json({ error: error.message || '서버 처리 중 알 수 없는 에러가 발생했습니다.' }, { status: 500 });
+    return NextResponse.json({ error: error.message || '파일 생성에 실패했습니다.' }, { status: 500 });
   }
 }
