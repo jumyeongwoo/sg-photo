@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 
 export default function AdminAbsenceGenerator() {
-  // 학생 정보 상태
   const [studentInfo, setStudentInfo] = useState({
     department: '사진영상콘텐츠학과', 
     grade: '',
@@ -15,7 +14,6 @@ export default function AdminAbsenceGenerator() {
     name: ''
   });
 
-  // 검색 관련 상태
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
 
@@ -25,14 +23,12 @@ export default function AdminAbsenceGenerator() {
   const [subjects, setSubjects] = useState([{ id: 1, name: '', professor: '', date: '', time: '' }]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 커스텀 알림창 상태
   const [customAlert, setCustomAlert] = useState<{ show: boolean, message: React.ReactNode | string }>({ show: false, message: '' });
 
   const showAlert = (message: React.ReactNode | string) => {
     setCustomAlert({ show: true, message });
   };
 
-  // 결석 사유 목록
   const REASONS = [
     { id: '1', text: '국가에서 부과된 의무 이행', doc: '관련공문' },
     { id: '2', text: '총장 승인 행사 참여', doc: '관련공문' },
@@ -45,7 +41,7 @@ export default function AdminAbsenceGenerator() {
     { id: '9', text: '기타 총장이 부득이하다고 인정한 경우', doc: '관련서류' }
   ];
 
-  // 학생 검색 실시간 디바운스
+  // 학생 검색 실시간 처리
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
       const query = searchUserQuery.trim();
@@ -66,7 +62,6 @@ export default function AdminAbsenceGenerator() {
     return () => clearTimeout(delayDebounceFn);
   }, [searchUserQuery]);
 
-  // 검색된 학생 선택 시 폼에 자동 입력
   const handleSelectStudent = (user: any) => {
     setStudentInfo(prev => ({
       ...prev,
@@ -91,7 +86,8 @@ export default function AdminAbsenceGenerator() {
     setSubjects(subjects.map(s => s.id === id ? { ...s, [field]: value } : s));
   };
 
-const handleDownloadHWP = async () => {
+  // 🔥 다운로드 핸들러
+  const handleDownloadHWP = async () => {
     if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className) {
       return showAlert('학생 정보(이름, 학번, 학년, 반)를 모두 입력해주세요.');
     }
@@ -105,39 +101,43 @@ const handleDownloadHWP = async () => {
       const response = await fetch('/api/generate-hwpx', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          studentInfo, 
-          reason, 
-          startDate, 
-          endDate, 
-          subjects 
-        })
+        body: JSON.stringify({ studentInfo, reason, startDate, endDate, subjects })
       });
 
-      // 🔥 [핵심] 에러 발생 시 Vercel 서버가 뱉어내는 날것의 데이터를 강제로 읽어옵니다.
+      // 에러 확인
       if (!response.ok) {
-        const errorText = await response.text(); // json이 아닌 text로 강제 읽기
+        const errorText = await response.text(); 
         console.error("🚨 서버 상세 에러 내용:", errorText);
+        let parsedError;
+        try { parsedError = JSON.parse(errorText); } catch(e) { /* ignore */ }
         
-        // 404인지 500인지 화면에 명확하게 띄워줍니다.
-        throw new Error(`[HTTP ${response.status} 에러] 관리자 도구(F12) 콘솔을 확인해주세요.`);
+        throw new Error(parsedError?.error || `[HTTP ${response.status} 에러] 파일 생성 실패`);
       }
 
+      // 정상 다운로드 처리
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `출석인정허가원_${studentInfo.name}.hwpx`; 
+      
+      // 파일명 형태 지정: YYYYMMDD_출석인정허가원_이름(학번).hwpx
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const datePrefix = `${yyyy}${mm}${dd}`;
+      
+      a.download = `${datePrefix}_출석인정허가원_${studentInfo.name}(${studentInfo.studentId}).hwpx`; 
+      
       document.body.appendChild(a);
       a.click();
       
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
 
-      showAlert('✅ 한글 파일 자동 완성이 완료되었습니다!');
+      showAlert('✅ 출석인정허가원 생성이 완료되었습니다!');
     } catch (error: any) {
       console.error("잡힌 에러:", error);
-      // 화면에 에러 내용을 그대로 출력
       showAlert(`❌ 오류 발생: ${error.message}`);
     } finally {
       setIsSubmitting(false);
@@ -147,7 +147,6 @@ const handleDownloadHWP = async () => {
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
       
-      {/* 커스텀 팝업 모달 */}
       {customAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center animate-in zoom-in-95 duration-200">
@@ -167,7 +166,6 @@ const handleDownloadHWP = async () => {
         </div>
       )}
 
-      {/* 헤더 */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
@@ -179,17 +177,13 @@ const handleDownloadHWP = async () => {
 
       <div className="w-full max-w-5xl flex flex-col xl:flex-row gap-6">
         
-        {/* 좌측: 정보 입력 영역 */}
         <div className="flex-1 space-y-6">
-          
-          {/* 1. 대상 학생 정보 */}
           <section className="bg-neutral-900 border border-neutral-800 p-6 rounded-2xl shadow-sm relative z-20">
             <h2 className="text-sm font-bold text-neutral-100 mb-5 flex items-center gap-2">
               <span className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs font-bold border border-blue-500/30 shrink-0">1</span>
               대상 학생 정보 입력
             </h2>
             
-            {/* 학생 검색 영역 */}
             <div className="relative mb-5 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
               <label className="text-[11px] text-neutral-400 font-bold block mb-2">학생 검색 (이름 또는 학번)</label>
               <div className="relative">
@@ -252,7 +246,6 @@ const handleDownloadHWP = async () => {
             </div>
           </section>
 
-          {/* 2. 결석 사유 */}
           <section className="bg-neutral-900 border border-neutral-800 p-6 rounded-2xl shadow-sm relative z-10">
             <h2 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
               <span className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs font-bold border border-blue-500/30 shrink-0">2</span>
@@ -276,7 +269,6 @@ const handleDownloadHWP = async () => {
             </div>
           </section>
 
-          {/* 3. 결석 기간 및 과목 */}
           <section className="bg-neutral-900 border border-neutral-800 p-6 rounded-2xl shadow-sm relative z-10 mb-8 xl:mb-0">
             <h2 className="text-sm font-bold text-white mb-5 flex items-center gap-2">
               <span className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs font-bold border border-blue-500/30 shrink-0">3</span>
@@ -300,7 +292,7 @@ const handleDownloadHWP = async () => {
                 </button>
               </div>
               <div className="space-y-3">
-                {subjects.map((sub, index) => (
+                {subjects.map((sub) => (
                   <div key={sub.id} className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row gap-3 relative group">
                     <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
@@ -332,7 +324,6 @@ const handleDownloadHWP = async () => {
           </section>
         </div>
 
-        {/* 우측: 다운로드 및 액션 패널 */}
         <div className="w-full xl:w-[320px] shrink-0">
           <div className="sticky top-8 bg-neutral-900 border border-neutral-800 p-6 rounded-2xl shadow-sm flex flex-col gap-6">
             <div>
