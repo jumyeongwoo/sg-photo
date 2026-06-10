@@ -60,9 +60,9 @@ export default function AdminAbsenceGenerator() {
       const { data: userData } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
       
       if (userData) {
-        // 숫자인지 확인하여 숫자면 '학년'을 붙이고, 문자면 그대로 출력 (예: 교수, 조교)
-        const gradeStr = userData.grade ? String(userData.grade) : '';
-        const isNumericGrade = !isNaN(Number(gradeStr)) && gradeStr.trim() !== '';
+        // 🔥 오직 숫자로만 이루어져 있을 때만 '학년'을 붙이고, 문자(조교 등)면 그대로 출력
+        const gradeStr = userData.grade ? String(userData.grade).trim() : '';
+        const isNumericGrade = /^\d+$/.test(gradeStr);
         const formattedGrade = isNumericGrade ? `${gradeStr}학년` : gradeStr;
         const formattedClass = userData.class_name ? `${userData.class_name}반` : '';
         
@@ -206,6 +206,12 @@ export default function AdminAbsenceGenerator() {
     }
   };
 
+  // 🔥 대상 학생의 학년 표시(숫자/문자 판별) 헬퍼
+  const getDisplayGrade = (gradeVal: string) => {
+    if (!gradeVal) return '';
+    return /^\d+$/.test(gradeVal.trim()) ? `${gradeVal}학년` : gradeVal;
+  };
+
   if (isAuthLoading) return null;
 
   return (
@@ -234,8 +240,8 @@ export default function AdminAbsenceGenerator() {
         </div>
       )}
 
-      {/* 🔥 mx-auto를 제거하여 좌측 정렬되게 하면서 max-w-7xl 유지 */}
-      <header className="w-full max-w-7xl flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+      {/* 🔥 [수정] max-w-7xl 제거, width 100% 적용하여 푸시알림 페이지처럼 우측 끝에 달라붙게 만듦 */}
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
             <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원 자동 발급
@@ -255,7 +261,7 @@ export default function AdminAbsenceGenerator() {
         </div>
       </header>
 
-      {/* 🔥 mx-auto를 제거하여 좌측 정렬 유지 */}
+      {/* 내부 콘텐츠만 max-w-7xl 유지하여 UI 가독성 확보 */}
       <div className="w-full max-w-7xl flex flex-col xl:flex-row gap-6 lg:gap-8">
         
         <div className="flex-1 space-y-6">
@@ -314,7 +320,8 @@ export default function AdminAbsenceGenerator() {
               </div>
               <div className="w-full md:w-20 shrink-0">
                 <label className="text-xs text-neutral-500 font-bold block mb-1.5 text-center">학년</label>
-                <input readOnly value={studentInfo.grade ? `${studentInfo.grade}학년` : ''} className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-base text-neutral-300 font-medium outline-none cursor-not-allowed text-center" />
+                {/* 🔥 문자/숫자 구별 헬퍼 적용 */}
+                <input readOnly value={getDisplayGrade(studentInfo.grade)} className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-base text-neutral-300 font-medium outline-none cursor-not-allowed text-center" />
               </div>
               <div className="w-full md:w-20 shrink-0">
                 <label className="text-xs text-neutral-500 font-bold block mb-1.5 text-center">반</label>
@@ -430,7 +437,11 @@ export default function AdminAbsenceGenerator() {
                 <span className="text-neutral-500 font-bold flex items-center gap-1.5"><User size={14}/> 대상 학생</span>
                 <span className="text-neutral-200 font-semibold pl-5">
                   {studentInfo.name ? (
-                    <>{studentInfo.name} <span className="text-neutral-400">({studentInfo.studentId})</span><br/><span className="text-xs text-neutral-500 font-normal mt-1 block">{studentInfo.department} · {studentInfo.grade ? `${studentInfo.grade}학년` : ''} {studentInfo.className ? `${studentInfo.className}반` : ''}</span></>
+                    <>{studentInfo.name} <span className="text-neutral-400">({studentInfo.studentId})</span><br/>
+                    {/* 🔥 우측 정보 요약칸에도 숫자/문자 구별 헬퍼 적용 */}
+                    <span className="text-xs text-neutral-500 font-normal mt-1 block">
+                      {studentInfo.department} · {getDisplayGrade(studentInfo.grade)} {studentInfo.className ? `${studentInfo.className}반` : ''}
+                    </span></>
                   ) : <span className="text-neutral-600 font-normal italic">선택된 학생 없음</span>}
                 </span>
               </div>
