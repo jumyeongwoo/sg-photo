@@ -92,51 +92,57 @@ export default function AdminAbsenceGenerator() {
   };
 
 const handleDownloadHWP = async () => {
-  if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className) {
-    return showAlert('학생 정보(이름, 학번, 학년, 반)를 모두 입력해주세요.');
-  }
-  if (!reason) return showAlert('결석 사유를 선택해주세요.');
-  if (!startDate || !endDate) return showAlert('결석 기간을 입력해주세요.');
-  if (subjects.some(s => !s.name || !s.professor)) return showAlert('결석 과목 정보를 모두 입력해주세요.');
+    if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className) {
+      return showAlert('학생 정보(이름, 학번, 학년, 반)를 모두 입력해주세요.');
+    }
+    if (!reason) return showAlert('결석 사유를 선택해주세요.');
+    if (!startDate || !endDate) return showAlert('결석 기간을 입력해주세요.');
+    if (subjects.some(s => !s.name || !s.professor)) return showAlert('결석 과목 정보를 모두 입력해주세요.');
 
-  setIsSubmitting(true);
+    setIsSubmitting(true);
 
-  try {
-    // 🔥 Next.js 내부 API로 데이터 전송
-    const response = await fetch('/api/generate-hwpx', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        studentInfo, 
-        reason, 
-        startDate, 
-        endDate, 
-        subjects 
-      })
-    });
+    try {
+      const response = await fetch('/api/generate-hwpx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          studentInfo, 
+          reason, 
+          startDate, 
+          endDate, 
+          subjects 
+        })
+      });
 
-    if (!response.ok) throw new Error('파일 생성 실패');
+      // 🔥 [핵심] 에러 발생 시 Vercel 서버가 뱉어내는 날것의 데이터를 강제로 읽어옵니다.
+      if (!response.ok) {
+        const errorText = await response.text(); // json이 아닌 text로 강제 읽기
+        console.error("🚨 서버 상세 에러 내용:", errorText);
+        
+        // 404인지 500인지 화면에 명확하게 띄워줍니다.
+        throw new Error(`[HTTP ${response.status} 에러] 관리자 도구(F12) 콘솔을 확인해주세요.`);
+      }
 
-    // 🚀 서버가 보내준 완성된 HWPX 파일을 다운로드
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `출석인정허가원_${studentInfo.name}.hwpx`; 
-    document.body.appendChild(a);
-    a.click();
-    
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `출석인정허가원_${studentInfo.name}.hwpx`; 
+      document.body.appendChild(a);
+      a.click();
+      
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
-    showAlert('✅ 한글 파일 자동 완성이 완료되었습니다!');
-  } catch (error) {
-    console.error(error);
-    showAlert('파일 생성 중 오류가 발생했습니다.');
-  } finally {
-    setIsSubmitting(false);
-  }
-};
+      showAlert('✅ 한글 파일 자동 완성이 완료되었습니다!');
+    } catch (error: any) {
+      console.error("잡힌 에러:", error);
+      // 화면에 에러 내용을 그대로 출력
+      showAlert(`❌ 오류 발생: ${error.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
