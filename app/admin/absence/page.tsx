@@ -1,15 +1,14 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link'; // 🔥 Link 임포트 추가
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { 
-  FileText, Download, Info, Search, RotateCcw, X, User, Calendar, CheckCircle2, ListFilter, GraduationCap // 🔥 GraduationCap 임포트 추가
+  FileText, Download, Info, Search, RotateCcw, X, User, Calendar, CheckCircle2, ListFilter, GraduationCap
 } from 'lucide-react';
 
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
 export default function AdminAbsenceGenerator() {
-  // 🔥 로그인 유저 정보 상태
   const [userInfo, setUserInfo] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
 
@@ -51,7 +50,7 @@ export default function AdminAbsenceGenerator() {
   const activeSubjects = subjects.filter(s => s.name.trim() || s.professor.trim() || s.date || s.time);
   const selectedReasonText = REASONS.find(r => r.id === reason)?.text || '';
 
-  // 🔥 로그인 정보 불러오기 Effect
+  // 🔥 로그인 정보 불러오기 및 학년/직급 텍스트 처리 로직
   useEffect(() => {
     const fetchUserInfo = async (currentSession: any) => {
       if (!currentSession) {
@@ -59,11 +58,27 @@ export default function AdminAbsenceGenerator() {
         return;
       }
       const { data: userData } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
+      
       if (userData) {
+        // 숫자인지 확인하여 숫자면 '학년'을 붙이고, 문자면 그대로 출력 (예: 교수, 조교)
+        const gradeStr = userData.grade ? String(userData.grade) : '';
+        const isNumericGrade = !isNaN(Number(gradeStr)) && gradeStr.trim() !== '';
+        const formattedGrade = isNumericGrade ? `${gradeStr}학년` : gradeStr;
+        const formattedClass = userData.class_name ? `${userData.class_name}반` : '';
+        
+        let prefixStr = '';
+        if (formattedGrade && formattedClass) {
+          prefixStr = `[${formattedGrade}/${formattedClass}] `;
+        } else if (formattedGrade) {
+          prefixStr = `[${formattedGrade}] `;
+        } else if (formattedClass) {
+          prefixStr = `[${formattedClass}] `;
+        }
+
         setUserInfo({
-          prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}학년] `,
+          prefix: prefixStr,
           name: userData.name || '사용자',
-          studentId: ` (${userData.student_id || ''})`,
+          studentId: userData.student_id ? ` (${userData.student_id})` : '',
           role: userData.role || '조교',
         });
       }
@@ -72,13 +87,11 @@ export default function AdminAbsenceGenerator() {
     supabase.auth.getSession().then(({ data: { session } }) => fetchUserInfo(session));
   }, []);
 
-  // 🔥 로그아웃 핸들러
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
   };
 
-  // 🔥 권한별 뱃지 색상 핸들러
   const getRoleBadge = (role: string) => {
     switch (role) {
       case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -193,7 +206,6 @@ export default function AdminAbsenceGenerator() {
     }
   };
 
-  // 🔥 정보 로딩 중일 때는 빈 화면 반환 (깜빡임 방지)
   if (isAuthLoading) return null;
 
   return (
@@ -222,8 +234,8 @@ export default function AdminAbsenceGenerator() {
         </div>
       )}
 
-      {/* 🔥 헤더: 관리자 정보 표시 및 네비게이션 버튼 추가 */}
-      <header className="w-full max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+      {/* 🔥 mx-auto를 제거하여 좌측 정렬되게 하면서 max-w-7xl 유지 */}
+      <header className="w-full max-w-7xl flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
             <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원 자동 발급
@@ -231,7 +243,6 @@ export default function AdminAbsenceGenerator() {
           <p className="text-sm text-neutral-400 mt-1.5">학생 검색 후 정보를 입력하면 HWPX 양식 파일이 생성됩니다.</p>
         </div>
         
-        {/* 🔥 우측 정보 및 로그아웃 버튼 영역 */}
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
@@ -244,7 +255,8 @@ export default function AdminAbsenceGenerator() {
         </div>
       </header>
 
-      <div className="w-full max-w-7xl mx-auto flex flex-col xl:flex-row gap-6 lg:gap-8">
+      {/* 🔥 mx-auto를 제거하여 좌측 정렬 유지 */}
+      <div className="w-full max-w-7xl flex flex-col xl:flex-row gap-6 lg:gap-8">
         
         <div className="flex-1 space-y-6">
           <section className="bg-neutral-900 border border-neutral-800 p-6 rounded-2xl shadow-sm relative z-20">
@@ -418,7 +430,7 @@ export default function AdminAbsenceGenerator() {
                 <span className="text-neutral-500 font-bold flex items-center gap-1.5"><User size={14}/> 대상 학생</span>
                 <span className="text-neutral-200 font-semibold pl-5">
                   {studentInfo.name ? (
-                    <>{studentInfo.name} <span className="text-neutral-400">({studentInfo.studentId})</span><br/><span className="text-xs text-neutral-500 font-normal mt-1 block">{studentInfo.department} · {studentInfo.grade}학년 {studentInfo.className}반</span></>
+                    <>{studentInfo.name} <span className="text-neutral-400">({studentInfo.studentId})</span><br/><span className="text-xs text-neutral-500 font-normal mt-1 block">{studentInfo.department} · {studentInfo.grade ? `${studentInfo.grade}학년` : ''} {studentInfo.className ? `${studentInfo.className}반` : ''}</span></>
                   ) : <span className="text-neutral-600 font-normal italic">선택된 학생 없음</span>}
                 </span>
               </div>
