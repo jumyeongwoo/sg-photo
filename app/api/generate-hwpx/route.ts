@@ -81,12 +81,20 @@ export async function POST(req: Request) {
       xmlContent = xmlContent.replace(new RegExp(`{{사유${i}}}`, 'g'), mark);
     }
 
-    // 과목 목록 (최대 6개)
-    const maxSubjects = 6;
+    // 🔥 과목 목록 치환 (최대 7개 확장 및 수업일 포맷 수정)
+    const maxSubjects = 7;
     for (let i = 0; i < maxSubjects; i++) {
       const sub = subjects && subjects[i] ? subjects[i] : null;
       const idx = i + 1; 
-      const formattedSubDate = sub?.date ? sub.date.replace(/-/g, '.') : '';
+      
+      let formattedSubDate = '';
+      if (sub?.date) {
+        const sd = new Date(sub.date);
+        if (!isNaN(sd.getTime())) {
+          // 🔥 월/일 형식으로 패딩 없이 변환 (예: 6/9)
+          formattedSubDate = `${sd.getMonth() + 1}/${sd.getDate()}`;
+        }
+      }
 
       xmlContent = xmlContent.replace(new RegExp(`{{과목명${idx}}}`, 'g'), sub?.name || '');
       xmlContent = xmlContent.replace(new RegExp(`{{담당교수${idx}}}`, 'g'), sub?.professor || '');
@@ -98,7 +106,7 @@ export async function POST(req: Request) {
     zip.file('Contents/section0.xml', xmlContent);
     const generatedArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 
-    // 파일명 지정: 20260610_출석인정허가원_홍길동(000).hwpx
+    // 파일명 지정: YYYYMMDD_출석인정허가원_이름(학번).hwpx
     const yyyy = today.getFullYear();
     const mm = String(today.getMonth() + 1).padStart(2, '0');
     const dd = String(today.getDate()).padStart(2, '0');
@@ -115,6 +123,6 @@ export async function POST(req: Request) {
 
   } catch (error: any) {
     console.error("HWPX 생성 에러:", error);
-    return NextResponse.json({ error: error.message || '서버 처리 중 알 수 없는 에러가 발생했습니다.' }, { status: 500 });
+    return NextResponse.json({ error: error.message || '파일 생성에 실패했습니다.' }, { status: 500 });
   }
 }
