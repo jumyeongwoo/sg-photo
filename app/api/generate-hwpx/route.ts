@@ -9,43 +9,45 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { studentInfo, startDate, endDate } = body;
 
-    // 2. 날짜 및 일수 계산 로직
+    // 2. 날짜 및 일수 계산
     let daysCount = '';
     if (startDate && endDate) {
       const start = new Date(startDate);
       const end = new Date(endDate);
-      // 날짜 차이 계산 (밀리초 단위 -> 일 단위로 변환 후 +1)
       const diffTime = Math.abs(end.getTime() - start.getTime());
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
       daysCount = String(diffDays);
     }
 
-    // 3. 현재일(오늘 날짜) 포맷팅 (예: 2026년 06월 10일)
     const today = new Date();
     const currentYear = today.getFullYear();
     const currentMonth = String(today.getMonth() + 1).padStart(2, '0');
     const currentDateStr = String(today.getDate()).padStart(2, '0');
     const todayFormatted = `${currentYear}년 ${currentMonth}월 ${currentDateStr}일`;
 
-    // 4. public 폴더에 넣어둔 원본 템플릿 파일 경로
-    const templatePath = path.join(process.cwd(), 'public', '출석인정허가원_템플릿.hwpx');
+    // 3. 템플릿 파일 경로 설정 (🔥 조교님 원본 파일명으로 수정)
+    const templatePath = path.join(process.cwd(), 'public', '출석인정허가원(양식).hwpx');
     
-    // 파일 읽어오기
-    const fileBuffer = await fs.readFile(templatePath);
-
-    // JSZip으로 HWPX(zip) 압축 해제
-    const zip = await JSZip.loadAsync(fileBuffer);
-
-    // HWPX 내부에서 실제 텍스트가 들어있는 파일은 'Contents/section0.xml' 입니다.
-    const xmlFile = zip.file('Contents/section0.xml');
-    if (!xmlFile) {
-      throw new Error('템플릿 파일 내부에 텍스트 영역이 없습니다.');
+    // 🔥 파일이 존재하는지 먼저 검사
+    try {
+      await fs.access(templatePath);
+    } catch (err) {
+      console.error("파일 찾기 실패:", templatePath);
+      return NextResponse.json({ error: '서버의 public 폴더에 [출석인정허가원(양식).hwpx] 파일이 없습니다.' }, { status: 404 });
     }
 
-    // XML 내용을 문자열로 가져오기
+    const fileBuffer = await fs.readFile(templatePath);
+    const zip = await JSZip.loadAsync(fileBuffer);
+
+    // HWPX 텍스트 데이터 위치
+    const xmlFile = zip.file('Contents/section0.xml');
+    if (!xmlFile) {
+      return NextResponse.json({ error: '한글 파일 구조가 올바르지 않습니다. (section0.xml 없음)' }, { status: 400 });
+    }
+
     let xmlContent = await xmlFile.async('string');
 
-    // 5. 텍스트 바꿔치기 (기존 필드 + 특수 글자)
+    // 4. 텍스트 바꿔치기
     xmlContent = xmlContent.replace(/{{소속}}/g, studentInfo.department || '');
     xmlContent = xmlContent.replace(/{{학년}}/g, studentInfo.grade || '');
     xmlContent = xmlContent.replace(/{{반}}/g, studentInfo.className || '');
@@ -54,18 +56,14 @@ export async function POST(req: Request) {
     
     xmlContent = xmlContent.replace(/{{시작일}}/g, startDate || '');
     xmlContent = xmlContent.replace(/{{종료일}}/g, endDate || '');
-    
     xmlContent = xmlContent.replace(/{{일수}}/g, daysCount);
     xmlContent = xmlContent.replace(/{{현재일}}/g, todayFormatted);
     xmlContent = xmlContent.replace(/{{신청자}}/g, studentInfo.name || '');
 
-    // 6. 수정된 XML 덮어쓰기
     zip.file('Contents/section0.xml', xmlContent);
 
-    // 7. 다시 압축하여 ArrayBuffer로 만들기 (🔥 nodebuffer 대신 arraybuffer 사용)
     const generatedArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 
-    // 8. 완성된 파일을 클라이언트로 전송 (다운로드 처리)
     return new NextResponse(generatedArrayBuffer, {
       headers: {
         'Content-Type': 'application/haansofthwp',
@@ -73,8 +71,8 @@ export async function POST(req: Request) {
       },
     });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("HWPX 생성 에러:", error);
-    return NextResponse.json({ error: '파일 생성에 실패했습니다.' }, { status: 500 });
+    return NextResponse.json({ error: error.message || '서버 처리 중 알 수 없는 에러가 발생했습니다.' }, { status: 500 });
   }
 }
