@@ -244,7 +244,7 @@ export default function AdminAbsenceGenerator() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원 자동 발급
+            <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원 발급
           </h2>
           <p className="text-sm text-neutral-400 mt-1.5">학생 검색 후 정보를 입력하면 HWPX 양식 파일이 생성됩니다.</p>
         </div>
