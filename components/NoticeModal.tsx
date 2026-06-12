@@ -2,6 +2,47 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
+const parseInlineFormatting = (text: string): React.ReactNode => {
+  const regex = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|__[^_\n]+?__|~~[^~\n]+?~~|\[[^\]\n]+?\]\(https?:\/\/[^)\n]+?\)|https?:\/\/\S+)/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let k = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(<React.Fragment key={k++}>{text.slice(lastIndex, match.index)}</React.Fragment>);
+    }
+    const token = match[0];
+    const key = k++;
+    if (token.startsWith('**')) {
+      parts.push(<strong key={key} className="font-bold text-gray-100">{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('*')) {
+      parts.push(<em key={key} className="italic">{token.slice(1, -1)}</em>);
+    } else if (token.startsWith('__')) {
+      parts.push(<u key={key}>{token.slice(2, -2)}</u>);
+    } else if (token.startsWith('~~')) {
+      parts.push(<s key={key} className="line-through opacity-70">{token.slice(2, -2)}</s>);
+    } else if (token.startsWith('[')) {
+      const m = token.match(/\[([^\]]+)\]\(([^)]+)\)/);
+      if (m) parts.push(
+        <a key={key} href={m[2]} target="_blank" rel="noopener noreferrer"
+          className="text-blue-400 hover:text-blue-300 underline underline-offset-2 break-all transition">{m[1]}</a>
+      );
+    } else if (token.startsWith('http')) {
+      parts.push(
+        <a key={key} href={token} target="_blank" rel="noopener noreferrer"
+          className="text-blue-400 hover:text-blue-300 underline underline-offset-2 break-all transition">{token}</a>
+      );
+    }
+    lastIndex = match.index + token.length;
+  }
+  if (lastIndex < text.length) {
+    parts.push(<React.Fragment key={k++}>{text.slice(lastIndex)}</React.Fragment>);
+  }
+  return parts.length === 0 ? <>{text}</> : <>{parts}</>;
+};
+
 const LinkedNoticeCard = ({
   id,
   onLinkClick,
@@ -15,21 +56,16 @@ const LinkedNoticeCard = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase
-      .from('notices')
-      .select('*')
-      .eq('id', id)
-      .single()
-      .then(({ data }) => {
-        if (data) setNotice(data);
-        setLoading(false);
-      });
+    supabase.from('notices').select('*').eq('id', id).single().then(({ data }) => {
+      if (data) setNotice(data);
+      setLoading(false);
+    });
   }, [id]);
 
   if (loading)
     return (
-      <div className="w-full p-4 my-2 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">
-        게시글을 불러오는 중...
+      <div className="w-full px-3 py-2 my-1 bg-[#131314] border border-[#333538] rounded-lg text-center text-xs text-gray-500 animate-pulse">
+        불러오는 중...
       </div>
     );
   if (!notice) return null;
@@ -37,7 +73,7 @@ const LinkedNoticeCard = ({
   return (
     <button
       onClick={() => onLinkClick(id)}
-      className={`w-full text-left px-3 py-2 border rounded-lg flex items-center gap-3 transition group ${
+      className={`w-full text-left px-3 py-2 my-1 border rounded-lg flex items-center gap-3 transition group ${
         notice.is_urgent
           ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30'
           : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
@@ -81,7 +117,7 @@ export const renderParsedContent = (
           isRecent={isRecent}
         />
       );
-    return <span key={index}>{part}</span>;
+    return <span key={index}>{parseInlineFormatting(part)}</span>;
   });
 };
 
