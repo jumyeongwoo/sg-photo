@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
-import { GraduationCap, Lightbulb, Bell, Rocket, X, Loader2, BellRing } from 'lucide-react';
+import { GraduationCap, Lightbulb, Rocket, X, Loader2, BellRing, Bell } from 'lucide-react';
 
 const GRADES = ["전체", "1학년", "2학년", "3학년", "4학년"];
 const CLASSES = ["전체", "A반", "B반", "Y반"];
@@ -168,9 +168,8 @@ export default function PushNotificationPage() {
         </div>
       </header>
 
-      <div className="flex flex-col xl:flex-row gap-6 max-w-5xl">
-        {/* 작성 패널 */}
-        <div className="flex-1 bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 space-y-8 shadow-sm">
+      <div className="max-w-3xl">
+        <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 space-y-8 shadow-sm">
           <div className="space-y-5">
             <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
               <span className="bg-amber-500/20 text-amber-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-amber-500/30">1</span>
@@ -221,28 +220,6 @@ export default function PushNotificationPage() {
           </div>
         </div>
 
-        {/* 미리보기 패널 */}
-        <div className="xl:w-72 bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col gap-4 shrink-0">
-          <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
-            <BellRing className="w-4 h-4 text-amber-400" /> 알림 미리보기
-          </h2>
-          <div className="bg-neutral-950 rounded-2xl p-4 border border-neutral-800 flex flex-col gap-2 min-h-[120px]">
-            <div className="flex items-center gap-2 mb-1">
-              <div className="w-6 h-6 rounded bg-amber-600 flex items-center justify-center shrink-0">
-                <Bell className="w-3.5 h-3.5 text-white" />
-              </div>
-              <span className="text-[11px] font-semibold text-neutral-400">신구 사진영상</span>
-              <span className="text-[11px] text-neutral-600 ml-auto">지금</span>
-            </div>
-            <p className="text-sm font-bold text-neutral-100 leading-snug break-keep">
-              {title || <span className="text-neutral-600 font-normal italic">알림 제목을 입력하세요</span>}
-            </p>
-            <p className="text-xs text-neutral-400 leading-relaxed break-keep whitespace-pre-wrap">
-              {body || <span className="text-neutral-600 italic">알림 내용이 여기에 표시됩니다</span>}
-            </p>
-          </div>
-          <p className="text-[11px] text-neutral-600 leading-relaxed">실제 기기에서 보이는 형태와 다를 수 있습니다. 제목은 최대 65자, 내용은 최대 240자까지 입력 가능합니다.</p>
-        </div>
       </div>
     </div>
   );

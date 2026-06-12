@@ -37,40 +37,21 @@ const LinkedNoticeCard = ({
   return (
     <button
       onClick={() => onLinkClick(id)}
-      className={`w-full text-left p-3.5 my-2 border rounded-xl flex items-start justify-between gap-4 transition group ${
+      className={`w-full text-left px-3 py-2 border rounded-lg flex items-center gap-3 transition group ${
         notice.is_urgent
           ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30'
           : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
       }`}
     >
-      <div className="flex items-start gap-3 overflow-hidden">
-        {notice.is_urgent ? (
-          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">
-            중요
-          </span>
-        ) : (
-          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">
-            일반
-          </span>
-        )}
-        <div className="overflow-hidden">
-          <div className="flex items-center gap-2">
-            <span className="text-xs md:text-sm font-medium text-gray-200 block truncate">{notice.title}</span>
-            {isRecent(notice.created_at) && (
-              <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">
-                N
-              </span>
-            )}
-          </div>
-          <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
-            {(notice.content || '')
-              .replace(/\{([^}]+)\}/g, '')
-              .replace(/\[게시글:\d+\]/g, '[연관 공지사항]')
-              .trim()
-              .split('\n')[0]}
-          </p>
-        </div>
-      </div>
+      {notice.is_urgent ? (
+        <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
+      ) : (
+        <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
+      )}
+      <span className="text-xs font-medium text-gray-200 truncate flex-1">{notice.title}</span>
+      {isRecent(notice.created_at) && (
+        <span className="w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>
+      )}
     </button>
   );
 };
