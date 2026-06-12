@@ -72,7 +72,7 @@ const LinkedNoticeCard = ({
   if (!notice) return null;
 
   return (
-    <div className="block my-2 mx-2">
+    <div className="block my-2 mr-4">
       <button
         onClick={() => onLinkClick(id)}
         className={`w-full text-left px-3 py-3 border rounded-xl flex items-center gap-3 transition group ${
