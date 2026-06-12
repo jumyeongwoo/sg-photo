@@ -65,14 +65,14 @@ const LinkedNoticeCard = ({
 
   if (loading)
     return (
-      <div className="mx-2 my-2 px-3 py-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">
+      <div className="mr-4 my-0.5 px-3 py-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">
         불러오는 중...
       </div>
     );
   if (!notice) return null;
 
   return (
-    <div className="block my-2 mr-4">
+    <div className="block my-0.5 mr-4">
       <button
         onClick={() => onLinkClick(id)}
         className={`w-full text-left px-3 py-3 border rounded-xl flex items-center gap-3 transition group ${
