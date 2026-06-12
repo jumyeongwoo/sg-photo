@@ -17,7 +17,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
 
   useEffect(() => {
     const fetchContacts = async () => {
-      const { data } = await supabase.from('department_contacts').select('*');
+      const { data } = await supabase.from('department_contacts').select('*').order('id', { ascending: true });
       if (data) setContacts(data);
     };
     fetchContacts();
