@@ -401,7 +401,7 @@ export default function AdminNotices() {
                       <tr key={notice.id} className={`hover:bg-neutral-800/40 transition ${notice.is_hidden ? 'opacity-50' : ''}`}>
                         <td className="p-4 pl-5">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-mono text-neutral-600 shrink-0">#{notice.id}</span>
+                            <span className="text-[11px] font-mono font-bold text-neutral-400 bg-neutral-800 border border-neutral-700 px-1.5 py-0.5 rounded shrink-0">#{notice.id}</span>
                             <span className="font-medium text-neutral-200 truncate" title={notice.title}>{notice.title}</span>
                           </div>
                           {notice.author && <span className="text-xs text-neutral-500 mt-0.5 block">{notice.author}</span>}
