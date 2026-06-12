@@ -28,11 +28,11 @@ export default function AdminNotices() {
   const [noticeModal, setNoticeModal] = useState<{
     show: boolean;
     mode: 'create' | 'edit';
-    data: { id: number | null; title: string; content: string; is_urgent: boolean; is_hidden: boolean; author: string };
+    data: { id: number | null; title: string; content: string; is_urgent: boolean; is_hidden: boolean; author: string; created_at: string };
   }>({
     show: false,
     mode: 'create',
-    data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: '' },
+    data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: '', created_at: '' },
   });
 
   const [confirmAlert, setConfirmAlert] = useState<{
@@ -87,6 +87,13 @@ export default function AdminNotices() {
   };
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+
+  const toDateTimeLocal = (iso: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
 
   const filteredNotices = useMemo(() => {
     const q = searchQuery.toLowerCase();
@@ -145,14 +152,14 @@ export default function AdminNotices() {
   const openCreateModal = () => {
     setNoticeModal({
       show: true, mode: 'create',
-      data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: userInfo?.name || '' },
+      data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: userInfo?.name || '', created_at: toDateTimeLocal(new Date().toISOString()) },
     });
   };
 
   const openEditModal = (notice: any) => {
     setNoticeModal({
       show: true, mode: 'edit',
-      data: { id: notice.id, title: notice.title || '', content: notice.content || '', is_urgent: notice.is_urgent || false, is_hidden: notice.is_hidden || false, author: notice.author || '' },
+      data: { id: notice.id, title: notice.title || '', content: notice.content || '', is_urgent: notice.is_urgent || false, is_hidden: notice.is_hidden || false, author: notice.author || '', created_at: toDateTimeLocal(notice.created_at || new Date().toISOString()) },
     });
   };
 
@@ -160,12 +167,13 @@ export default function AdminNotices() {
     e.preventDefault();
     if (!noticeModal.data.title.trim()) return;
     setIsSubmitting(true);
-    const payload = {
+    const payload: any = {
       title: noticeModal.data.title.trim(),
       content: noticeModal.data.content,
       is_urgent: noticeModal.data.is_urgent,
       is_hidden: noticeModal.data.is_hidden,
       author: noticeModal.data.author.trim() || '관리자',
+      ...(noticeModal.data.created_at ? { created_at: new Date(noticeModal.data.created_at).toISOString() } : {}),
     };
     if (noticeModal.mode === 'edit' && noticeModal.data.id) {
       await supabase.from('notices').update(payload).eq('id', noticeModal.data.id);
@@ -291,9 +299,15 @@ export default function AdminNotices() {
                 <input required value={noticeModal.data.title} onChange={e => updateModal('title', e.target.value)} placeholder="공지 제목을 입력하세요" className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-1.5">작성자</label>
-                <input value={noticeModal.data.author} onChange={e => updateModal('author', e.target.value)} placeholder="관리자" className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">작성자</label>
+                  <input value={noticeModal.data.author} onChange={e => updateModal('author', e.target.value)} placeholder="관리자" className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">작성일</label>
+                  <input type="datetime-local" value={noticeModal.data.created_at} onChange={e => updateModal('created_at', e.target.value)} className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition [color-scheme:dark]" />
+                </div>
               </div>
 
               <div>
@@ -386,7 +400,10 @@ export default function AdminNotices() {
                     paginatedNotices.map(notice => (
                       <tr key={notice.id} className={`hover:bg-neutral-800/40 transition ${notice.is_hidden ? 'opacity-50' : ''}`}>
                         <td className="p-4 pl-5">
-                          <span className="font-medium text-neutral-200 truncate block max-w-xs" title={notice.title}>{notice.title}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-mono text-neutral-600 shrink-0">#{notice.id}</span>
+                            <span className="font-medium text-neutral-200 truncate" title={notice.title}>{notice.title}</span>
+                          </div>
                           {notice.author && <span className="text-xs text-neutral-500 mt-0.5 block">{notice.author}</span>}
                         </td>
                         <td className="p-4 text-center">
