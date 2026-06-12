@@ -6,22 +6,8 @@ import { getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
+import NoticeModal from '@/components/NoticeModal';
 import { Settings } from 'lucide-react';
-
-const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
-  const [notice, setNotice] = useState<any>(null);
-  useEffect(() => { supabase.from('notices').select('*').eq('id', id).single().then(({data}) => setNotice(data)); }, [id]);
-  if (!notice) return null;
-  return (
-    <button onClick={() => onLinkClick(id)} className="w-full text-left p-3.5 my-2 border bg-[#131314] hover:bg-[#282A2C] border-[#333538] rounded-xl flex items-start gap-3 transition">
-      <span className={`px-2 py-0.5 text-[10px] font-bold rounded mt-0.5 shrink-0 ${notice.is_urgent ? 'bg-red-500/20 text-red-400' : 'bg-zinc-800 text-gray-400'}`}>{notice.is_urgent ? '중요' : '일반'}</span>
-      <div>
-        <div className="flex items-center gap-2"><span className="text-sm font-medium text-gray-200">{notice.title}</span></div>
-        <p className="text-[11px] text-gray-400 mt-1 line-clamp-1">{(notice.content || '').replace(/\{([^}]+)\}/g, '').replace(/\[게시글:\d+\]/g, '[연관 공지]').trim().split('\n')[0]}</p>
-      </div>
-    </button>
-  );
-};
 
 export default function NoticeList() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -74,14 +60,6 @@ export default function NoticeList() {
     else { setSelectedNotice(null); setNoticeHistory([]); }
   };
 
-  const renderParsedContent = (content: string) => {
-    return content?.split(/(\{[^}]+\}|\[게시글:\d+\])/g).map((part, index) => {
-      if (part.startsWith('{') && part.endsWith('}')) return <img key={index} src={part.slice(1, -1)} alt="이미지" className="my-3 rounded-xl border border-[#333538] max-w-full mx-auto" />;
-      if (part.startsWith('[게시글:') && part.endsWith(']')) return <LinkedNoticeCard key={index} id={parseInt(part.replace(/[^0-9]/g, ''), 10)} onLinkClick={handleNoticeLinkClick} isRecent={isRecent} />;
-      return <span key={index}>{part}</span>;
-    });
-  };
-
   const urgentNotices = notices.filter(n => n.is_urgent);
   const normalNotices = notices.filter(n => !n.is_urgent);
   const totalPages = Math.max(1, Math.ceil(normalNotices.length / itemsPerPage));
@@ -95,20 +73,14 @@ export default function NoticeList() {
       <StudentSidebar userInfo={userInfo} />
 
       {selectedNotice && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => {setSelectedNotice(null); setNoticeHistory([]);}}>
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button onClick={() => {setSelectedNotice(null); setNoticeHistory([]);}} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
-            <h2 className="text-xl font-bold mb-2 break-keep flex items-center gap-3">
-              {selectedNotice.is_urgent ? <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400">중요</span> : <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400">일반</span>}
-              {selectedNotice.title}
-            </h2>
-            <div className="text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">{new Date(selectedNotice.created_at).toLocaleString('ko-KR')} • {selectedNotice.author || '관리자'}</div>
-            <div className="text-gray-300 text-sm whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar">
-              {renderParsedContent(selectedNotice.content)}
-            </div>
-            <button onClick={handleBackNotice} className="mt-6 w-full py-3 bg-[#282A2C] rounded-xl text-sm">닫기</button>
-          </div>
-        </div>
+        <NoticeModal
+          notice={selectedNotice}
+          onClose={() => { setSelectedNotice(null); setNoticeHistory([]); }}
+          onBack={handleBackNotice}
+          onLinkClick={handleNoticeLinkClick}
+          isRecent={isRecent}
+          showAuthor
+        />
       )}
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">

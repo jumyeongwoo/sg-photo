@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { formatDateTimeClean } from '@/lib/utils';
+import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { 
   Users, Search, ChevronLeft, ChevronRight, UserPlus, 
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
@@ -51,7 +51,6 @@ export default function UsersManager() {
   }, []);
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
-  const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
   useEffect(() => {
     fetchUsers();
@@ -290,13 +289,6 @@ export default function UsersManager() {
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30 flex flex-col">
-      
-      <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; } 
-        .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } 
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } 
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
-      `}}/>
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4 shrink-0">
         <div>
