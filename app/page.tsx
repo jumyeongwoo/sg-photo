@@ -1,55 +1,14 @@
 "use client";
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
-import { Settings, Megaphone, Camera, Package, FileText, FolderOpen, LayoutDashboard } from 'lucide-react';
-
-const LinkedNoticeCard = ({ id, onLinkClick, isRecent }: { id: number, onLinkClick: (id: number) => void, isRecent: (date: string) => boolean }) => {
-  const [notice, setNotice] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchNotice = async () => {
-      const { data } = await supabase.from('notices').select('*').eq('id', id).single();
-      if (data) setNotice(data);
-      setLoading(false);
-    };
-    fetchNotice();
-  }, [id]);
-
-  if (loading) return <div className="w-full p-4 my-2 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">게시글을 불러오는 중...</div>;
-  if (!notice) return null;
-
-  return (
-    <button
-      onClick={() => onLinkClick(id)}
-      className={`w-full text-left p-3.5 my-2 border rounded-xl flex items-start justify-between gap-4 transition group ${
-        notice.is_urgent ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30' : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
-      }`}
-    >
-      <div className="flex items-start gap-3 overflow-hidden">
-        {notice.is_urgent ? (
-          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 mt-0.5 shrink-0">중요</span>
-        ) : (
-          <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 mt-0.5 shrink-0">일반</span>
-        )}
-        <div className="overflow-hidden">
-          <div className="flex items-center gap-2">
-            <span className="text-xs md:text-sm font-medium text-gray-200 block truncate">{notice.title}</span>
-            {isRecent(notice.created_at) && <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>}
-          </div>
-          <p className="text-[11px] text-gray-400 mt-1 line-clamp-1 break-keep">
-            {(notice.content || '').replace(/\{([^}]+)\}/g, '').replace(/\[게시글:\d+\]/g, '[연관 공지사항]').trim().split('\n')[0]}
-          </p>
-        </div>
-      </div>
-    </button>
-  );
-};
+import NoticeModal from '@/components/NoticeModal';
+import ReservationDetailModal from '@/components/ReservationDetailModal';
+import { Settings, Megaphone, Camera, Package, LayoutDashboard } from 'lucide-react';
 
 export default function Dashboard() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -144,15 +103,6 @@ export default function Dashboard() {
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
-  const renderParsedContent = (content: string) => {
-    if (!content) return null;
-    return content.split(/(\{[^}]+\}|\[게시글:\d+\])/g).map((part, index) => {
-      if (part.startsWith('{') && part.endsWith('}')) return <img key={index} src={part.slice(1, -1)} alt="이미지" className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto" />;
-      if (part.startsWith('[게시글:') && part.endsWith(']')) return <LinkedNoticeCard key={index} id={parseInt(part.replace(/[^0-9]/g, ''), 10)} onLinkClick={fetchNoticeById} isRecent={isRecent} />;
-      return <span key={index}>{part}</span>;
-    });
-  };
-
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
   if (!session) {
     return (
@@ -180,61 +130,23 @@ export default function Dashboard() {
       <StudentSidebar userInfo={userInfo} />
 
       {selectedNotice && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => { setSelectedNotice(null); setNoticeHistory([]); }}>
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-xl shadow-2xl relative max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button onClick={() => { setSelectedNotice(null); setNoticeHistory([]); }} className="absolute top-4 right-4 text-gray-400 hover:text-white transition">✕</button>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-100 mb-2 pr-6 break-keep flex items-center gap-3">
-              {selectedNotice.is_urgent ? <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400">중요</span> : <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400">일반</span>}
-              {selectedNotice.title}
-            </h2>
-            <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar mt-4">
-              {renderParsedContent(selectedNotice.content)}
-            </div>
-            <button onClick={handleBackNotice} className="mt-6 w-full py-3 bg-[#282A2C] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition">닫기</button>
-          </div>
-        </div>
+        <NoticeModal
+          notice={selectedNotice}
+          onClose={() => { setSelectedNotice(null); setNoticeHistory([]); }}
+          onBack={handleBackNotice}
+          onLinkClick={fetchNoticeById}
+          isRecent={isRecent}
+        />
       )}
 
-      {selectedReservationDetail && (() => {
-        const rental = selectedReservationDetail;
-        const scheduleObj = rental.studio_schedules || {};
-        const isOwner = rental.student_id === userInfo?.rawStudentId;
-        const statusInfo = getReservationStatus(rental, scheduleObj);
-
-        return (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedReservationDetail(null)}>
-            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-3xl shadow-2xl relative flex flex-col text-left max-h-[90vh]" onClick={e => e.stopPropagation()}>
-              <button onClick={() => setSelectedReservationDetail(null)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
-              <h3 className="text-lg md:text-xl font-bold text-gray-100 flex items-center gap-2 border-b border-[#333538] pb-4 mb-5 pr-8">
-                <FileText className="w-6 h-6 text-gray-100" /> 예약 상세 정보
-              </h3>
-              <div className="overflow-y-auto custom-scrollbar pr-2 space-y-6 flex-1">
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    <span className="px-3 py-1.5 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-extrabold shrink-0">{rental.studio_room || '호실 없음'}</span>
-                    <h4 className="text-xl md:text-2xl font-extrabold text-gray-100">{scheduleObj?.schedule_name || '알 수 없는 스케줄'}</h4>
-                  </div>
-                  <p className="text-xs md:text-sm text-gray-400 bg-[#131314] w-fit px-3 py-1.5 rounded border border-[#333538]">
-                    {formatDateTimeClean(scheduleObj?.usage_start_time)} ~ {formatDateTimeClean(scheduleObj?.usage_end_time)}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between bg-[#131314] p-4 rounded-xl border border-[#333538]">
-                  <span className="text-sm text-gray-400">예약 상태</span>
-                  <span className={`px-4 py-2 text-sm font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
-                </div>
-                <div className="flex flex-col gap-5 text-sm text-gray-300 bg-[#131314] p-5 rounded-xl border border-[#333538]">
-                  <p><span className="text-gray-500 font-medium inline-block w-24">대표자</span> {isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">추가 인원</span> {rental.team_members || '없음'}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">카메라 기종</span> {rental.camera}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">추가 기자재</span> {rental.extra_equipment_codes}</p>
-                  <p><span className="text-gray-500 font-medium inline-block w-24">메모</span> {rental.memo}</p>
-                </div>
-              </div>
-              <button onClick={() => setSelectedReservationDetail(null)} className="w-full py-4 mt-6 bg-[#282A2C] hover:bg-[#333538] text-gray-200 font-bold rounded-xl border border-[#333538]">닫기</button>
-            </div>
-          </div>
-        );
-      })()}
+      {selectedReservationDetail && (
+        <ReservationDetailModal
+          rental={selectedReservationDetail}
+          userInfo={userInfo}
+          onClose={() => setSelectedReservationDetail(null)}
+          getReservationStatus={getReservationStatus}
+        />
+      )}
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">

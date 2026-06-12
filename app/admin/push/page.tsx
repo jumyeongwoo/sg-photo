@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-// 🔥 lucide-react 아이콘 임포트
+import { getRoleBadge } from '@/lib/utils';
 import { GraduationCap, Lightbulb, Bell, Rocket, X, Loader2, BellRing } from 'lucide-react';
 
 const GRADES = ["전체", "1학년", "2학년", "3학년", "4학년"];
@@ -47,14 +47,6 @@ export default function PushNotificationPage() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
-  };
-
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default: return "bg-green-500/10 text-green-400 border-green-500/20";
-    }
   };
 
   const handleToggle = (item: string, selected: string[], setSelected: React.Dispatch<React.SetStateAction<string[]>>) => {
@@ -117,9 +109,6 @@ export default function PushNotificationPage() {
 
   return (
     <div className="w-full p-4 md:p-8 font-sans">
-      <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; } .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
-      `}}/>
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">

@@ -3,33 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { 
+import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
+import {
   GraduationCap, Clapperboard, Package, Sparkles, Crown, Camera,
   AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass, ClipboardCheck
 } from 'lucide-react';
-
-const formatDateTimeClean = (dateStr: string) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  const Y = d.getFullYear();
-  const M = String(d.getMonth() + 1).padStart(2, '0');
-  const D = String(d.getDate()).padStart(2, '0');
-  const H = String(d.getHours()).padStart(2, '0');
-  const m = String(d.getMinutes()).padStart(2, '0');
-  return `${Y}/${M}/${D} ${H}:${m}`;
-};
-
-const formatDateTimeWithSeconds = (dateStr: string) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  const Y = d.getFullYear();
-  const M = String(d.getMonth() + 1).padStart(2, '0');
-  const D = String(d.getDate()).padStart(2, '0');
-  const H = String(d.getHours()).padStart(2, '0');
-  const m = String(d.getMinutes()).padStart(2, '0');
-  const s = String(d.getSeconds()).padStart(2, '0');
-  return `${Y}/${M}/${D} ${H}:${m}:${s}`;
-};
 
 export default function AdminApprovals() {
   const [session, setSession] = useState<any>(null);
@@ -248,17 +226,12 @@ export default function AdminApprovals() {
   };
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
-  const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
   
   if (isAuthLoading) return null;
   const totalStudioPendingCount = pendingStudioGroups.reduce((acc, group) => acc + group.reservations.length, 0);
 
   return (
     <div className="w-full p-4 md:p-8 font-sans selection:bg-amber-500/30">
-      <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; } .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
-        .no-spinner::-webkit-inner-spin-button, .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } .no-spinner { -moz-appearance: textfield; }
-      `}}/>
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">

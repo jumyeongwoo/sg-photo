@@ -3,23 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-// 🔥 lucide-react 아이콘 임포트
-import { 
-  GraduationCap, Hourglass, Flame, Calendar, Camera, 
-  Upload, Download, X, AlertTriangle, Lightbulb, CheckCircle, LayoutDashboard
+import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
+import {
+  GraduationCap, Hourglass, Flame, Calendar, Camera,
+  Upload, Download, X, AlertTriangle, CheckCircle, LayoutDashboard
 } from 'lucide-react';
-
-const formatDateTimeClean = (dateStr: string) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-
-const formatDateTimeWithSeconds = (dateStr: string) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
-};
 
 export default function AdminDashboard() {
   const [session, setSession] = useState<any>(null);
@@ -65,12 +53,15 @@ export default function AdminDashboard() {
         });
       }
       setSession(currentSession);
-      fetchDashboardData();
       setIsAuthLoading(false);
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => fetchUserInfo(session));
-  }, [now]);
+  }, []);
+
+  useEffect(() => {
+    if (userInfo) fetchDashboardData();
+  }, [now, userInfo]);
 
   useEffect(() => {
     if (!userInfo) return;
@@ -206,26 +197,12 @@ export default function AdminDashboard() {
     window.location.href = '/';
   };
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default: return "bg-green-500/10 text-green-400 border-green-500/20";
-    }
-  };
-
   const getDaysLeft = (endDateStr: string) => Math.max(0, Math.ceil((new Date(endDateStr).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
 
   if (isAuthLoading) return null;
 
   return (
     <div className="w-full p-4 md:p-8 font-sans">
-      <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
-      `}}/>
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>

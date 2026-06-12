@@ -2,7 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { 
+import { getRoleBadge } from '@/lib/utils';
+import {
   FileText, Download, Info, Search, RotateCcw, X, User, Calendar, CheckCircle2, ListFilter, GraduationCap
 } from 'lucide-react';
 
@@ -90,14 +91,6 @@ export default function AdminAbsenceGenerator() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
-  };
-
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
-      case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default: return "bg-green-500/10 text-green-400 border-green-500/20";
-    }
   };
 
   useEffect(() => {
@@ -216,10 +209,6 @@ export default function AdminAbsenceGenerator() {
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
-      
-      <style dangerouslySetInnerHTML={{__html: `
-        input[type="date"]::-webkit-datetime-edit { justify-content: center; display: flex; }
-      `}}/>
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">

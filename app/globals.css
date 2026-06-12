@@ -29,6 +29,16 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  /* 🔥 영문/숫자는 Inter, 한글은 Pretendard가 강제로 적용됩니다. */
   font-family: var(--font-inter), 'Pretendard', sans-serif !important;
 }
+
+.custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.no-spinner { -moz-appearance: textfield; }
+
+input[type="date"]::-webkit-datetime-edit { justify-content: center; display: flex; }

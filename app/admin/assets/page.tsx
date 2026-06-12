@@ -2,7 +2,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { 
+import { getRoleBadge } from '@/lib/utils';
+import {
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
   GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw
@@ -42,7 +43,6 @@ export default function AssetManager() {
   }, []);
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
-  const getRoleBadge = (role: string) => { switch (role) { case '조교': return "bg-red-500/10 text-red-400 border-red-500/20"; case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20"; default: return "bg-green-500/10 text-green-400 border-green-500/20"; } };
 
   useEffect(() => {
     fetchAssets();
@@ -191,15 +191,6 @@ export default function AssetManager() {
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
-      
-      <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; } 
-        .custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; } 
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; } 
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525B; }
-        .no-spinner::-webkit-inner-spin-button, .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } 
-        .no-spinner { -moz-appearance: textfield; }
-      `}}/>
 
       {locationModal.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setLocationModal({ show: false, assetId: null, location: '' })}>
