@@ -103,6 +103,16 @@ export default function AdminNotices() {
   );
 
   // ── 서식 도구모음 ──
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    switch (e.key.toLowerCase()) {
+      case 'b': e.preventDefault(); applyFormat('**', '**'); break;
+      case 'i': e.preventDefault(); applyFormat('*', '*'); break;
+      case 'u': e.preventDefault(); applyFormat('__', '__'); break;
+      case 'k': e.preventDefault(); applyLink(); break;
+    }
+  };
+
   const applyFormat = (open: string, close: string, placeholder = '텍스트') => {
     const ta = textareaRef.current;
     if (!ta) return;
@@ -290,12 +300,12 @@ export default function AdminNotices() {
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">내용</label>
                 {/* 서식 도구모음 */}
                 <div className="flex flex-wrap items-center gap-1 bg-neutral-950 border border-neutral-700 rounded-t-xl px-2 py-1.5 border-b-0">
-                  <button type="button" onClick={() => applyFormat('**', '**')} title="굵게 (Ctrl+B)" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition font-bold text-sm"><Bold size={14} /></button>
-                  <button type="button" onClick={() => applyFormat('*', '*')} title="기울임" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Italic size={14} /></button>
-                  <button type="button" onClick={() => applyFormat('__', '__')} title="밑줄" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Underline size={14} /></button>
-                  <button type="button" onClick={() => applyFormat('~~', '~~')} title="취소선" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Strikethrough size={14} /></button>
+                  <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => applyFormat('**', '**')} title="굵게 (Ctrl+B)" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition font-bold text-sm"><Bold size={14} /></button>
+                  <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => applyFormat('*', '*')} title="기울임 (Ctrl+I)" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Italic size={14} /></button>
+                  <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => applyFormat('__', '__')} title="밑줄 (Ctrl+U)" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Underline size={14} /></button>
+                  <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => applyFormat('~~', '~~')} title="취소선" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Strikethrough size={14} /></button>
                   <div className="w-px h-4 bg-neutral-700 mx-0.5" />
-                  <button type="button" onClick={applyLink} title="링크 삽입" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Link2 size={14} /></button>
+                  <button type="button" onMouseDown={e => e.preventDefault()} onClick={applyLink} title="링크 삽입 (Ctrl+K)" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Link2 size={14} /></button>
                   <div className="w-px h-4 bg-neutral-700 mx-0.5" />
                   <span className="text-[10px] text-neutral-600 ml-1">이미지: <code className="bg-neutral-800 px-1 rounded text-neutral-500">{'{'+'URL}'}</code></span>
                   <span className="text-[10px] text-neutral-600 ml-2">공지 링크: <code className="bg-neutral-800 px-1 rounded text-neutral-500">[게시글:ID]</code></span>
@@ -304,7 +314,8 @@ export default function AdminNotices() {
                   ref={textareaRef}
                   value={noticeModal.data.content}
                   onChange={e => updateModal('content', e.target.value)}
-                  placeholder={"내용을 입력하세요.\n선택 후 도구모음 버튼으로 서식을 적용할 수 있습니다."}
+                  onKeyDown={handleEditorKeyDown}
+                  placeholder={"내용을 입력하세요.\n텍스트를 드래그 선택 후 도구모음 버튼으로 서식을 적용할 수 있습니다."}
                   rows={12}
                   className="w-full bg-neutral-950 border border-neutral-700 rounded-b-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition resize-none custom-scrollbar leading-relaxed"
                 />

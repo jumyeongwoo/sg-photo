@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { ExternalLink } from 'lucide-react';
 
 const parseInlineFormatting = (text: string): React.ReactNode => {
   const regex = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|__[^_\n]+?__|~~[^~\n]+?~~|\[[^\]\n]+?\]\(https?:\/\/[^)\n]+?\)|https?:\/\/\S+)/g;
@@ -64,31 +65,37 @@ const LinkedNoticeCard = ({
 
   if (loading)
     return (
-      <div className="w-full px-3 py-2 my-1 bg-[#131314] border border-[#333538] rounded-lg text-center text-xs text-gray-500 animate-pulse">
+      <div className="mx-2 my-2 px-3 py-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">
         불러오는 중...
       </div>
     );
   if (!notice) return null;
 
   return (
-    <button
-      onClick={() => onLinkClick(id)}
-      className={`w-full text-left px-3 py-2 my-1 border rounded-lg flex items-center gap-3 transition group ${
-        notice.is_urgent
-          ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30'
-          : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
-      }`}
-    >
-      {notice.is_urgent ? (
-        <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
-      ) : (
-        <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
-      )}
-      <span className="text-xs font-medium text-gray-200 truncate flex-1">{notice.title}</span>
-      {isRecent(notice.created_at) && (
-        <span className="w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>
-      )}
-    </button>
+    <div className="block my-2 mx-2">
+      <button
+        onClick={() => onLinkClick(id)}
+        className={`w-full text-left px-3 py-3 border rounded-xl flex items-center gap-3 transition group ${
+          notice.is_urgent
+            ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30'
+            : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
+        }`}
+      >
+        {notice.is_urgent ? (
+          <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
+        ) : (
+          <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
+        )}
+        <span className="text-xs font-medium text-gray-200 truncate flex-1">{notice.title}</span>
+        {isRecent(notice.created_at) && (
+          <span className="w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>
+        )}
+        <span className="flex items-center gap-1 text-[10px] text-gray-500 group-hover:text-gray-300 shrink-0 transition">
+          <ExternalLink size={11} />
+          <span className="hidden sm:inline">보기</span>
+        </span>
+      </button>
+    </div>
   );
 };
 
