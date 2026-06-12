@@ -3,6 +3,7 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
+import NoticeModal from '@/components/NoticeModal';
 import {
   Megaphone, Plus, Edit, Trash2, X, Eye, EyeOff,
   AlertTriangle, Search, ChevronLeft, ChevronRight,
@@ -40,7 +41,10 @@ export default function AdminNotices() {
   }>({ show: false, message: '', onConfirm: () => {} });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [previewNotice, setPreviewNotice] = useState<any | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const isRecent = (date: string) => (new Date().getTime() - new Date(date).getTime()) < 7 * 24 * 60 * 60 * 1000;
 
   useEffect(() => {
     const fetchUserInfo = async (currentSession: any) => {
@@ -69,10 +73,10 @@ export default function AdminNotices() {
   }, []);
 
   useEffect(() => {
-    if (noticeModal.show || confirmAlert.show) document.body.style.overflow = 'hidden';
+    if (noticeModal.show || confirmAlert.show || !!previewNotice) document.body.style.overflow = 'hidden';
     else document.body.style.overflow = '';
     return () => { document.body.style.overflow = ''; };
-  }, [noticeModal.show, confirmAlert.show]);
+  }, [noticeModal.show, confirmAlert.show, previewNotice]);
 
   const fetchNotices = async () => {
     setLoading(true);
@@ -270,6 +274,20 @@ export default function AdminNotices() {
         </div>
       )}
 
+      {previewNotice && (
+        <NoticeModal
+          notice={previewNotice}
+          onClose={() => setPreviewNotice(null)}
+          onBack={() => setPreviewNotice(null)}
+          onLinkClick={(id) => {
+            const linked = notices.find(n => n.id === id);
+            if (linked) setPreviewNotice(linked);
+          }}
+          isRecent={isRecent}
+          showAuthor
+        />
+      )}
+
       {noticeModal.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <form onSubmit={handleSaveNotice} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
@@ -402,7 +420,11 @@ export default function AdminNotices() {
                         <td className="p-4 pl-5">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-mono font-bold text-neutral-400 bg-neutral-800 border border-neutral-700 px-1.5 py-0.5 rounded shrink-0">#{notice.id}</span>
-                            <span className="font-medium text-neutral-200 truncate" title={notice.title}>{notice.title}</span>
+                            <button
+                              onClick={() => setPreviewNotice(notice)}
+                              className="font-medium text-neutral-200 hover:text-amber-400 truncate transition text-left"
+                              title={notice.title}
+                            >{notice.title}</button>
                           </div>
                           {notice.author && <span className="text-xs text-neutral-500 mt-0.5 block">{notice.author}</span>}
                         </td>
