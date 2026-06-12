@@ -65,7 +65,7 @@ export default function StudioAdmin() {
       const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
 
       if (error || !userData) { await supabase.auth.signOut(); window.location.href = '/'; return; }
-      if (userData.role !== '조교' && userData.role !== '근로' && userData.role !== '근로학생') { window.location.href = '/'; return; }
+      if (userData.role !== '조교' && userData.role !== '근로학생') { window.location.href = '/'; return; }
       
       setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, role: userData.role || '조교' });
       setIsAuthLoading(false);
@@ -99,7 +99,7 @@ export default function StudioAdmin() {
   const fetchData = async () => {
     setLoading(true);
     const [resReq, schReq, usrReq] = await Promise.all([
-      supabase.from('studio_reservations').select('*'),
+      supabase.from('studio_reservations').select('*').order('id', { ascending: true }),
       supabase.from('studio_schedules').select('*').order('usage_start_time', { ascending: false }),
       supabase.from('users').select('name, student_id, grade, class_name')
     ]);
@@ -622,7 +622,7 @@ export default function StudioAdmin() {
               <div className="space-y-3 text-sm">
                 <div className="flex flex-col py-2 border-b border-neutral-800"><span className="text-neutral-500 mb-1">스케줄 및 호실</span><span className="font-bold text-neutral-200">[{selectedRes.studio_room}] {selectedRes.schedule?.schedule_name}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800"><span className="text-neutral-500 mb-1">사용 일시</span><span className="font-medium text-neutral-300">{formatDateTimeClean(selectedRes.schedule?.usage_start_time)} ~ {formatDateTimeClean(selectedRes.schedule?.usage_end_time)}</span></div>
-                <div className="flex justify-between items-start py-2 border-b border-neutral-800"><span className="text-neutral-500 shrink-0">추가 인원</span><span className="font-medium text-neutral-300 text-right max-w-[60%] leading-relaxed">{selectedRes.team_members || '없음'}</span></div>
+                <div className="flex flex-col py-2 border-b border-neutral-800 gap-1"><span className="text-neutral-500">추가 인원</span><span className="font-medium text-neutral-300 leading-relaxed break-keep">{selectedRes.team_members || '없음'}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1"><span className="text-neutral-500">카메라 기종</span><span className="font-bold text-neutral-200">{selectedRes.camera}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-lg"><span className="text-xs font-bold text-amber-500">추가 대여 기자재</span><span className="font-medium text-neutral-200">{selectedRes.extra_equipment_codes || '없음'}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-lg"><span className="text-xs font-bold text-blue-400">전달 메모</span><span className="font-medium text-neutral-200">{selectedRes.memo || '없음'}</span></div>

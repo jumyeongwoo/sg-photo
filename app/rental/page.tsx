@@ -28,7 +28,7 @@ export default function RentalReservation() {
             <p className="text-xs md:text-sm text-gray-400 mt-1">학과 외부로 반출할 기자재를 예약하고 관리하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
+            {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5" /> 관리자
               </Link>

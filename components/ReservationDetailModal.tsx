@@ -52,15 +52,27 @@ export default function ReservationDetailModal({ rental, userInfo, onClose, getR
               {statusInfo.text}
             </span>
           </div>
-          <div className="flex flex-col gap-5 text-sm text-gray-300 bg-[#131314] p-5 rounded-xl border border-[#333538]">
-            <p>
-              <span className="text-gray-500 font-medium inline-block w-24">대표자</span>
-              {isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}
-            </p>
-            <p><span className="text-gray-500 font-medium inline-block w-24">추가 인원</span> {rental.team_members || '없음'}</p>
-            <p><span className="text-gray-500 font-medium inline-block w-24">카메라 기종</span> {rental.camera || '없음'}</p>
-            <p><span className="text-gray-500 font-medium inline-block w-24">추가 기자재</span> {rental.extra_equipment_codes || '없음'}</p>
-            <p><span className="text-gray-500 font-medium inline-block w-24">메모</span> {rental.memo || '없음'}</p>
+          <div className="flex flex-col gap-4 text-sm text-gray-300 bg-[#131314] p-5 rounded-xl border border-[#333538]">
+            <div className="flex flex-col gap-1">
+              <span className="text-gray-500 font-medium text-xs">대표자</span>
+              <span>{isOwner ? `${userInfo?.name}(${rental.student_id})` : `학번: ${rental.student_id}`}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-gray-500 font-medium text-xs">추가 인원</span>
+              <span className="leading-relaxed break-keep">{rental.team_members || '없음'}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-gray-500 font-medium text-xs">카메라 기종</span>
+              <span>{rental.camera || '없음'}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-gray-500 font-medium text-xs">추가 기자재</span>
+              <span className="leading-relaxed break-keep">{rental.extra_equipment_codes || '없음'}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-gray-500 font-medium text-xs">메모</span>
+              <span className="leading-relaxed break-keep whitespace-pre-wrap">{rental.memo || '없음'}</span>
+            </div>
           </div>
         </div>
         <button

@@ -86,21 +86,20 @@ export default function PushNotificationPage() {
     }
   };
 
-  const renderCheckboxes = (items: string[], selectedItems: string[], setSelected: React.Dispatch<React.SetStateAction<string[]>>) => {
+  const renderToggles = (items: string[], selectedItems: string[], setSelected: React.Dispatch<React.SetStateAction<string[]>>) => {
     const isAllSelected = selectedItems.includes("전체");
     return items.map((item) => {
-      const isThisAllBox = item === "전체";
-      const isChecked = isThisAllBox ? isAllSelected : (isAllSelected || selectedItems.includes(item));
-      let bgClass = "bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700";
-      let checkClass = "text-amber-500 focus:ring-amber-500";
-      if (isThisAllBox && isAllSelected) { bgClass = "bg-indigo-500/10 border-indigo-500/40 text-indigo-400 font-bold shadow-sm"; checkClass = "text-indigo-500 focus:ring-indigo-500"; } 
-      else if (isAllSelected && !isThisAllBox) { bgClass = "bg-neutral-900 border-neutral-800/50 text-neutral-600 opacity-60"; checkClass = "text-neutral-600 focus:ring-neutral-500 opacity-50"; } 
-      else if (selectedItems.includes(item)) { bgClass = "bg-amber-500/10 border-amber-500/30 text-amber-500 font-bold shadow-sm"; }
+      const isThisAll = item === "전체";
+      const isActive = isThisAll ? isAllSelected : (!isAllSelected && selectedItems.includes(item));
+      const isDisabled = !isThisAll && isAllSelected;
+      let cls = "px-3.5 py-2 rounded-lg border text-sm font-semibold transition-all duration-150 ";
+      if (isActive) cls += "bg-amber-500/15 border-amber-500/50 text-amber-400 shadow-sm";
+      else if (isDisabled) cls += "bg-neutral-900/50 border-neutral-800/40 text-neutral-600 cursor-not-allowed opacity-50";
+      else cls += "bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-300";
       return (
-        <label key={item} className={`flex items-center gap-2 cursor-pointer px-3 py-2.5 rounded-lg border transition-all duration-200 ${bgClass}`}>
-          <input type="checkbox" checked={isChecked} onChange={() => handleToggle(item, selectedItems, setSelected)} className={`w-4 h-4 rounded bg-neutral-900 border-neutral-700 ${checkClass} transition-all`} />
-          <span className="text-sm">{item}</span>
-        </label>
+        <button key={item} type="button" onClick={() => handleToggle(item, selectedItems, setSelected)} className={cls}>
+          {item}
+        </button>
       );
     });
   };
@@ -169,43 +168,80 @@ export default function PushNotificationPage() {
         </div>
       </header>
 
-      <div className="max-w-3xl bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 space-y-8 relative shadow-sm">
-        <div className="space-y-6">
-          <h2 className="text-lg font-semibold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2">
-            <span className="bg-neutral-800 text-amber-500 w-6 h-6 rounded flex items-center justify-center text-xs">1</span> 대상 선택
-          </h2>
-          <div>
-            <label className="block text-sm font-medium text-neutral-400 mb-3">학년</label>
-            <div className="flex flex-wrap gap-2 md:gap-3">
-              {renderCheckboxes(GRADES, selectedGrades, setSelectedGrades)}
+      <div className="flex flex-col xl:flex-row gap-6 max-w-5xl">
+        {/* 작성 패널 */}
+        <div className="flex-1 bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 space-y-8 shadow-sm">
+          <div className="space-y-5">
+            <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
+              <span className="bg-amber-500/20 text-amber-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-amber-500/30">1</span>
+              대상 선택
+            </h2>
+            <div>
+              <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2.5">학년</p>
+              <div className="flex flex-wrap gap-2">
+                {renderToggles(GRADES, selectedGrades, setSelectedGrades)}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2.5">반</p>
+              <div className="flex flex-wrap gap-2">
+                {renderToggles(CLASSES, selectedClasses, setSelectedClasses)}
+              </div>
+            </div>
+            <div className="bg-neutral-950 rounded-xl px-4 py-2.5 border border-neutral-800 text-xs text-neutral-400">
+              전송 대상: <span className="text-amber-400 font-bold">{selectedGrades.join(', ')}</span> / <span className="text-amber-400 font-bold">{selectedClasses.join(', ')}</span>
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-400 mb-3">반</label>
-            <div className="flex flex-wrap gap-2 md:gap-3">
-              {renderCheckboxes(CLASSES, selectedClasses, setSelectedClasses)}
+
+          <div className="space-y-5">
+            <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
+              <span className="bg-amber-500/20 text-amber-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-amber-500/30">2</span>
+              메시지 작성
+            </h2>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label className="text-sm font-medium text-neutral-400">알림 제목</label>
+                <span className={`text-xs font-mono ${title.length > 60 ? 'text-red-400' : 'text-neutral-600'}`}>{title.length}/65</span>
+              </div>
+              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={65} placeholder="예) 내일(금요일) 스튜디오 청소 안내" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition text-sm placeholder:text-neutral-600" />
             </div>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label className="text-sm font-medium text-neutral-400">알림 내용</label>
+                <span className={`text-xs font-mono ${body.length > 220 ? 'text-red-400' : 'text-neutral-600'}`}>{body.length}/240</span>
+              </div>
+              <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={240} placeholder="알림에 들어갈 상세 내용을 입력하세요." rows={5} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none custom-scrollbar transition text-sm placeholder:text-neutral-600" />
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-neutral-800">
+            <button onClick={handleSendClick} className="w-full bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-xl font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2">
+              <Rocket className="w-5 h-5" /> 선택한 대상에게 전송하기
+            </button>
           </div>
         </div>
 
-        <div className="space-y-6 pt-4">
-          <h2 className="text-lg font-semibold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2">
-            <span className="bg-neutral-800 text-amber-500 w-6 h-6 rounded flex items-center justify-center text-xs">2</span> 메시지 작성
+        {/* 미리보기 패널 */}
+        <div className="xl:w-72 bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col gap-4 shrink-0">
+          <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
+            <BellRing className="w-4 h-4 text-amber-400" /> 알림 미리보기
           </h2>
-          <div>
-            <label className="block text-sm font-medium text-neutral-400 mb-2">알림 제목</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예) 내일(금요일) 스튜디오 청소 안내" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition" />
+          <div className="bg-neutral-950 rounded-2xl p-4 border border-neutral-800 flex flex-col gap-2 min-h-[120px]">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-6 h-6 rounded bg-amber-600 flex items-center justify-center shrink-0">
+                <Bell className="w-3.5 h-3.5 text-white" />
+              </div>
+              <span className="text-[11px] font-semibold text-neutral-400">신구 사진영상</span>
+              <span className="text-[11px] text-neutral-600 ml-auto">지금</span>
+            </div>
+            <p className="text-sm font-bold text-neutral-100 leading-snug break-keep">
+              {title || <span className="text-neutral-600 font-normal italic">알림 제목을 입력하세요</span>}
+            </p>
+            <p className="text-xs text-neutral-400 leading-relaxed break-keep whitespace-pre-wrap">
+              {body || <span className="text-neutral-600 italic">알림 내용이 여기에 표시됩니다</span>}
+            </p>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-400 mb-2">알림 내용</label>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="알림에 들어갈 상세 내용을 입력하세요." rows={5} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none custom-scrollbar transition" />
-          </div>
-        </div>
-
-        <div className="pt-6 flex justify-end border-t border-neutral-800">
-          <button onClick={handleSendClick} className="w-full md:w-auto bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-xl font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2">
-            <Rocket className="w-5 h-5" /> 선택한 대상에게 전송하기
-          </button>
+          <p className="text-[11px] text-neutral-600 leading-relaxed">실제 기기에서 보이는 형태와 다를 수 있습니다. 제목은 최대 65자, 내용은 최대 240자까지 입력 가능합니다.</p>
         </div>
       </div>
     </div>

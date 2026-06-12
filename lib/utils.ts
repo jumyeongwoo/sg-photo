@@ -27,7 +27,7 @@ export const formatDateTimeWithSeconds = (dateStr: string) => {
 export const getRoleBadge = (role: string) => {
   switch (role) {
     case '조교': return "bg-red-500/10 text-red-400 border-red-500/20";
-    case '근로': case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+    case '근로학생': return "bg-blue-500/10 text-blue-400 border-blue-500/20";
     default: return "bg-green-500/10 text-green-400 border-green-500/20";
   }
 };
