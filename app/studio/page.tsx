@@ -291,7 +291,7 @@ const executeReservationSubmit = async () => {
           const { data: adminUsers } = await supabase
             .from('users')
             .select('student_id')
-            .in('role', ['조교', '근로', '근로학생']); // 관리자 권한 필터링
+            .in('role', ['조교', '근로학생']); // 관리자 권한 필터링
 
           if (adminUsers && adminUsers.length > 0) {
             const adminIds = adminUsers.map(admin => admin.student_id);
@@ -414,7 +414,7 @@ const executeReservationSubmit = async () => {
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">스튜디오 예약</h2><p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요.</p></div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
+            {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5" /> 관리자
               </Link>
@@ -598,7 +598,7 @@ const executeReservationSubmit = async () => {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 대여 기자재 <span className="text-gray-500">(선택)</span></label>
-                  <input disabled={isFormLocked} value={extraEquip} onChange={e=>setExtraEquip(e.target.value)} placeholder="예: 삼각대 1개, 조명 1개" className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
+                  <textarea disabled={isFormLocked} value={extraEquip} onChange={e=>setExtraEquip(e.target.value)} placeholder="예: 삼각대 1개, 조명 1개" rows={3} className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600 resize-none custom-scrollbar" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 사항 <span className="text-gray-500">(선택)</span></label>

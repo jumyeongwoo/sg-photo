@@ -34,7 +34,7 @@ export default function AssetManager() {
       const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
 
       if (error || !userData) { await supabase.auth.signOut(); window.location.href = '/'; return; }
-      if (userData.role !== '조교' && userData.role !== '근로' && userData.role !== '근로학생') { window.location.href = '/'; return; }
+      if (userData.role !== '조교' && userData.role !== '근로학생') { window.location.href = '/'; return; }
       
       setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, role: userData.role || '조교' });
       setIsAuthLoading(false);

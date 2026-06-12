@@ -64,7 +64,7 @@ export default function EquipmentList() {
             <p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 보유 중인 모든 기자재의 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로' || userInfo?.role === '근로학생') && (
+            {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5" /> 관리자
               </Link>

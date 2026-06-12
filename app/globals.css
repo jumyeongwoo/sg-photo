@@ -42,3 +42,6 @@ body {
 .no-spinner { -moz-appearance: textfield; }
 
 input[type="date"]::-webkit-datetime-edit { justify-content: center; display: flex; }
+
+/* Prevent scrollbar layout shift on pages with overflow-y-auto */
+main { scrollbar-gutter: stable; }

@@ -367,7 +367,7 @@ export default function UsersManager() {
 
                   return (
                     <tr key={user.student_id} className="hover:bg-neutral-800/40 transition">
-                      <td className="p-4 pl-6 font-bold text-base text-neutral-100">{user.name}</td>
+                      <td className="p-4 pl-6 font-bold text-sm text-neutral-100">{user.name}</td>
                       <td className="p-4 text-sm font-medium text-neutral-300">{user.student_id || '학번없음'}</td>
                       <td className="p-4 text-sm text-neutral-400 truncate">{user.email || '-'}</td>
                       <td className="p-4 text-sm font-medium text-neutral-300">
@@ -390,7 +390,7 @@ export default function UsersManager() {
                         </div>
                       </td>
                       <td className="p-4 text-center">
-                        <button onClick={() => openModal('suspend', user)} className={`flex flex-col items-center justify-center mx-auto px-3 py-1.5 rounded-lg border transition w-[110px] ${isSuspended ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20' : 'bg-neutral-950 border-neutral-700 hover:bg-neutral-800 text-neutral-400'}`}>
+                        <button onClick={() => openModal('suspend', user)} className={`flex flex-col items-center justify-center mx-auto px-2 py-1.5 rounded-lg border transition min-w-0 w-full max-w-[120px] ${isSuspended ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20' : 'bg-neutral-950 border-neutral-700 hover:bg-neutral-800 text-neutral-400'}`}>
                           {isSuspended ? (
                             <>
                               <span className="text-[10px] font-bold text-rose-500 flex items-center gap-1"><CalendarX size={12}/> 정지 중</span>
