@@ -1,12 +1,13 @@
 "use client";
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
 import {
   Megaphone, Plus, Edit, Trash2, X, Eye, EyeOff,
   AlertTriangle, Search, ChevronLeft, ChevronRight,
-  GraduationCap, Phone, Save, HelpCircle, Image, Link2
+  GraduationCap, Phone, Save, HelpCircle, Link2,
+  Bold, Italic, Underline, Strikethrough, ChevronUp, ChevronDown
 } from 'lucide-react';
 
 export default function AdminNotices() {
@@ -39,6 +40,7 @@ export default function AdminNotices() {
   }>({ show: false, message: '', onConfirm: () => {} });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const fetchUserInfo = async (currentSession: any) => {
@@ -100,26 +102,47 @@ export default function AdminNotices() {
     [filteredNotices, currentPage]
   );
 
+  // ── 서식 도구모음 ──
+  const applyFormat = (open: string, close: string, placeholder = '텍스트') => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const selected = ta.value.slice(start, end) || placeholder;
+    const newContent = ta.value.slice(0, start) + open + selected + close + ta.value.slice(end);
+    updateModal('content', newContent);
+    setTimeout(() => {
+      ta.focus();
+      ta.setSelectionRange(start + open.length, start + open.length + selected.length);
+    }, 10);
+  };
+
+  const applyLink = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const selected = ta.value.slice(start, end) || '링크 텍스트';
+    const newContent = ta.value.slice(0, start) + `[${selected}](https://)` + ta.value.slice(end);
+    updateModal('content', newContent);
+    setTimeout(() => {
+      ta.focus();
+      const urlStart = start + selected.length + 3;
+      ta.setSelectionRange(urlStart, urlStart + 8);
+    }, 10);
+  };
+
   const openCreateModal = () => {
     setNoticeModal({
-      show: true,
-      mode: 'create',
+      show: true, mode: 'create',
       data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: userInfo?.name || '' },
     });
   };
 
   const openEditModal = (notice: any) => {
     setNoticeModal({
-      show: true,
-      mode: 'edit',
-      data: {
-        id: notice.id,
-        title: notice.title || '',
-        content: notice.content || '',
-        is_urgent: notice.is_urgent || false,
-        is_hidden: notice.is_hidden || false,
-        author: notice.author || '',
-      },
+      show: true, mode: 'edit',
+      data: { id: notice.id, title: notice.title || '', content: notice.content || '', is_urgent: notice.is_urgent || false, is_hidden: notice.is_hidden || false, author: notice.author || '' },
     });
   };
 
@@ -127,7 +150,6 @@ export default function AdminNotices() {
     e.preventDefault();
     if (!noticeModal.data.title.trim()) return;
     setIsSubmitting(true);
-
     const payload = {
       title: noticeModal.data.title.trim(),
       content: noticeModal.data.content,
@@ -135,13 +157,11 @@ export default function AdminNotices() {
       is_hidden: noticeModal.data.is_hidden,
       author: noticeModal.data.author.trim() || '관리자',
     };
-
     if (noticeModal.mode === 'edit' && noticeModal.data.id) {
       await supabase.from('notices').update(payload).eq('id', noticeModal.data.id);
     } else {
       await supabase.from('notices').insert([payload]);
     }
-
     setIsSubmitting(false);
     setNoticeModal(prev => ({ ...prev, show: false }));
     fetchNotices();
@@ -149,9 +169,8 @@ export default function AdminNotices() {
 
   const handleDeleteNotice = (notice: any) => {
     setConfirmAlert({
-      show: true,
-      isDanger: true,
-      message: <><span className="text-amber-400 font-bold">"{notice.title}"</span> 공지사항을 완전히 삭제하시겠습니까?<br/>이 작업은 되돌릴 수 없습니다.</>,
+      show: true, isDanger: true,
+      message: <><span className="text-amber-400 font-bold">"{notice.title}"</span> 공지사항을 완전히 삭제하시겠습니까?<br />이 작업은 되돌릴 수 없습니다.</>,
       onConfirm: async () => {
         await supabase.from('notices').delete().eq('id', notice.id);
         setConfirmAlert(prev => ({ ...prev, show: false }));
@@ -165,20 +184,13 @@ export default function AdminNotices() {
     fetchNotices();
   };
 
+  // ── 연락처 저장 ──
   const handleSaveContact = async (contact: any) => {
     if (!contact.name.trim() && !contact.phone_number.trim()) return;
     if (contact.id) {
-      await supabase.from('department_contacts').update({
-        role_name: contact.role_name,
-        name: contact.name,
-        phone_number: contact.phone_number,
-      }).eq('id', contact.id);
+      await supabase.from('department_contacts').update({ role_name: contact.role_name, name: contact.name, phone_number: contact.phone_number }).eq('id', contact.id);
     } else {
-      await supabase.from('department_contacts').insert([{
-        role_name: contact.role_name,
-        name: contact.name,
-        phone_number: contact.phone_number,
-      }]);
+      await supabase.from('department_contacts').insert([{ role_name: contact.role_name, name: contact.name, phone_number: contact.phone_number }]);
     }
     setEditingContact(null);
     setIsAddingContact(false);
@@ -188,8 +200,7 @@ export default function AdminNotices() {
 
   const handleDeleteContact = (id: number) => {
     setConfirmAlert({
-      show: true,
-      isDanger: true,
+      show: true, isDanger: true,
       message: '이 연락처를 삭제하시겠습니까?',
       onConfirm: async () => {
         await supabase.from('department_contacts').delete().eq('id', id);
@@ -197,6 +208,24 @@ export default function AdminNotices() {
         fetchContacts();
       },
     });
+  };
+
+  // ── 연락처 순서 변경 (데이터 스왑) ──
+  const handleMoveContact = async (index: number, direction: 'up' | 'down') => {
+    const swapIdx = direction === 'up' ? index - 1 : index + 1;
+    if (swapIdx < 0 || swapIdx >= contacts.length) return;
+    const a = contacts[index];
+    const b = contacts[swapIdx];
+    // Optimistic UI
+    const updated = [...contacts];
+    updated[index] = { ...a, role_name: b.role_name, name: b.name, phone_number: b.phone_number };
+    updated[swapIdx] = { ...b, role_name: a.role_name, name: a.name, phone_number: a.phone_number };
+    setContacts(updated);
+    // Persist swap
+    await Promise.all([
+      supabase.from('department_contacts').update({ role_name: b.role_name, name: b.name, phone_number: b.phone_number }).eq('id', a.id),
+      supabase.from('department_contacts').update({ role_name: a.role_name, name: a.name, phone_number: a.phone_number }).eq('id', b.id),
+    ]);
   };
 
   const updateModal = (field: string, value: any) => {
@@ -258,19 +287,26 @@ export default function AdminNotices() {
               </div>
 
               <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-xs font-bold text-neutral-400">내용</label>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-neutral-600 flex items-center gap-1"><Image className="w-3 h-3" /> 이미지: <code className="bg-neutral-800 px-1 rounded">{'{'}</code>URL<code className="bg-neutral-800 px-1 rounded">{'}'}</code></span>
-                    <span className="text-[10px] text-neutral-600 flex items-center gap-1"><Link2 className="w-3 h-3" /> 링크: <code className="bg-neutral-800 px-1 rounded">[게시글:ID]</code></span>
-                  </div>
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">내용</label>
+                {/* 서식 도구모음 */}
+                <div className="flex flex-wrap items-center gap-1 bg-neutral-950 border border-neutral-700 rounded-t-xl px-2 py-1.5 border-b-0">
+                  <button type="button" onClick={() => applyFormat('**', '**')} title="굵게 (Ctrl+B)" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition font-bold text-sm"><Bold size={14} /></button>
+                  <button type="button" onClick={() => applyFormat('*', '*')} title="기울임" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Italic size={14} /></button>
+                  <button type="button" onClick={() => applyFormat('__', '__')} title="밑줄" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Underline size={14} /></button>
+                  <button type="button" onClick={() => applyFormat('~~', '~~')} title="취소선" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Strikethrough size={14} /></button>
+                  <div className="w-px h-4 bg-neutral-700 mx-0.5" />
+                  <button type="button" onClick={applyLink} title="링크 삽입" className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-800 text-neutral-300 hover:text-white transition"><Link2 size={14} /></button>
+                  <div className="w-px h-4 bg-neutral-700 mx-0.5" />
+                  <span className="text-[10px] text-neutral-600 ml-1">이미지: <code className="bg-neutral-800 px-1 rounded text-neutral-500">{'{'+'URL}'}</code></span>
+                  <span className="text-[10px] text-neutral-600 ml-2">공지 링크: <code className="bg-neutral-800 px-1 rounded text-neutral-500">[게시글:ID]</code></span>
                 </div>
                 <textarea
+                  ref={textareaRef}
                   value={noticeModal.data.content}
                   onChange={e => updateModal('content', e.target.value)}
-                  placeholder={"내용을 입력하세요.\n\n이미지 삽입: {이미지URL}\n공지 링크: [게시글:공지ID]"}
+                  placeholder={"내용을 입력하세요.\n선택 후 도구모음 버튼으로 서식을 적용할 수 있습니다."}
                   rows={12}
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition resize-none custom-scrollbar leading-relaxed"
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-b-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition resize-none custom-scrollbar leading-relaxed"
                 />
               </div>
             </div>
@@ -311,13 +347,7 @@ export default function AdminNotices() {
           <div className="flex flex-col sm:flex-row gap-3 mb-5">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
-              <input
-                type="text"
-                placeholder="제목, 내용, 작성자 검색..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition"
-              />
+              <input type="text" placeholder="제목, 내용, 작성자 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
             </div>
             <button onClick={openCreateModal} className="flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0 shadow-lg shadow-amber-500/10">
               <Plus size={16} /> 공지 작성
@@ -325,58 +355,56 @@ export default function AdminNotices() {
           </div>
 
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl">
-            <table className="w-full text-left text-sm whitespace-nowrap table-fixed min-w-[600px]">
-              <thead className="bg-neutral-800 text-neutral-400 border-b border-neutral-700 text-xs">
-                <tr>
-                  <th className="p-4 pl-5 w-[45%] font-bold">제목</th>
-                  <th className="p-4 w-[12%] text-center font-bold">분류</th>
-                  <th className="p-4 w-[12%] text-center font-bold">공개</th>
-                  <th className="p-4 w-[16%] font-bold">작성일</th>
-                  <th className="p-4 w-[15%] text-center font-bold">관리</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-800/50">
-                {loading ? (
-                  <tr><td colSpan={5} className="p-12 text-center text-neutral-500">불러오는 중...</td></tr>
-                ) : paginatedNotices.length === 0 ? (
-                  <tr><td colSpan={5} className="p-12 text-center text-neutral-500">공지사항이 없습니다.</td></tr>
-                ) : (
-                  paginatedNotices.map(notice => (
-                    <tr key={notice.id} className={`hover:bg-neutral-800/40 transition ${notice.is_hidden ? 'opacity-50' : ''}`}>
-                      <td className="p-4 pl-5">
-                        <span className="font-medium text-neutral-200 truncate block max-w-xs" title={notice.title}>{notice.title}</span>
-                        {notice.author && <span className="text-xs text-neutral-500 mt-0.5 block">{notice.author}</span>}
-                      </td>
-                      <td className="p-4 text-center">
-                        {notice.is_urgent
-                          ? <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 border border-red-500/20">중요</span>
-                          : <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-neutral-800 text-neutral-400 border border-neutral-700">일반</span>}
-                      </td>
-                      <td className="p-4 text-center">
-                        <button onClick={() => handleToggleHidden(notice)} title={notice.is_hidden ? '클릭하여 공개' : '클릭하여 숨김'} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border transition hover:opacity-80 text-[10px] font-bold">
-                          {notice.is_hidden
-                            ? <><EyeOff size={11} className="text-neutral-500" /><span className="text-neutral-500 border border-neutral-700 bg-neutral-900 px-1.5 py-0.5 rounded">숨김</span></>
-                            : <><Eye size={11} className="text-emerald-400" /><span className="text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 rounded">공개</span></>}
-                        </button>
-                      </td>
-                      <td className="p-4 text-xs text-neutral-500">
-                        {new Date(notice.created_at).toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })}
-                      </td>
-                      <td className="p-4 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button onClick={() => openEditModal(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="수정">
-                            <Edit size={14} />
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full text-left text-sm whitespace-nowrap table-fixed min-w-[580px]">
+                <thead className="bg-neutral-800 text-neutral-400 border-b border-neutral-700 text-xs">
+                  <tr>
+                    <th className="p-4 pl-5 w-[45%] font-bold">제목</th>
+                    <th className="p-4 w-[12%] text-center font-bold">분류</th>
+                    <th className="p-4 w-[12%] text-center font-bold">공개</th>
+                    <th className="p-4 w-[16%] font-bold">작성일</th>
+                    <th className="p-4 w-[15%] text-center font-bold">관리</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-800/50">
+                  {loading ? (
+                    <tr><td colSpan={5} className="p-12 text-center text-neutral-500">불러오는 중...</td></tr>
+                  ) : paginatedNotices.length === 0 ? (
+                    <tr><td colSpan={5} className="p-12 text-center text-neutral-500">공지사항이 없습니다.</td></tr>
+                  ) : (
+                    paginatedNotices.map(notice => (
+                      <tr key={notice.id} className={`hover:bg-neutral-800/40 transition ${notice.is_hidden ? 'opacity-50' : ''}`}>
+                        <td className="p-4 pl-5">
+                          <span className="font-medium text-neutral-200 truncate block max-w-xs" title={notice.title}>{notice.title}</span>
+                          {notice.author && <span className="text-xs text-neutral-500 mt-0.5 block">{notice.author}</span>}
+                        </td>
+                        <td className="p-4 text-center">
+                          {notice.is_urgent
+                            ? <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 border border-red-500/20">중요</span>
+                            : <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-neutral-800 text-neutral-400 border border-neutral-700">일반</span>}
+                        </td>
+                        <td className="p-4 text-center">
+                          <button onClick={() => handleToggleHidden(notice)} title={notice.is_hidden ? '클릭하여 공개' : '클릭하여 숨김'} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg transition hover:opacity-80 text-[10px] font-bold">
+                            {notice.is_hidden
+                              ? <><EyeOff size={11} className="text-neutral-500" /><span className="text-neutral-500 border border-neutral-700 bg-neutral-900 px-1.5 py-0.5 rounded">숨김</span></>
+                              : <><Eye size={11} className="text-emerald-400" /><span className="text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 rounded">공개</span></>}
                           </button>
-                          <button onClick={() => handleDeleteNotice(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="삭제">
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="p-4 text-xs text-neutral-500">
+                          {new Date(notice.created_at).toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })}
+                        </td>
+                        <td className="p-4 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <button onClick={() => openEditModal(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="수정"><Edit size={14} /></button>
+                            <button onClick={() => handleDeleteNotice(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="삭제"><Trash2 size={14} /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
 
             <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700">
               <span className="text-xs text-neutral-500">총 {filteredNotices.length}개</span>
@@ -403,28 +431,13 @@ export default function AdminNotices() {
             </button>
           </div>
 
-          <div className="p-4 space-y-2 max-h-[500px] overflow-y-auto custom-scrollbar">
+          <div className="p-4 space-y-2 max-h-[520px] overflow-y-auto custom-scrollbar">
             {isAddingContact && (
               <div className="bg-neutral-950 border border-amber-500/30 rounded-xl p-3 space-y-2 mb-3">
                 <p className="text-[10px] font-bold text-amber-400 mb-2">새 연락처 추가</p>
-                <input
-                  value={newContact.role_name}
-                  onChange={e => setNewContact({ ...newContact, role_name: e.target.value })}
-                  placeholder="직책 (예: 교수)"
-                  className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 transition"
-                />
-                <input
-                  value={newContact.name}
-                  onChange={e => setNewContact({ ...newContact, name: e.target.value })}
-                  placeholder="이름 *"
-                  className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 transition"
-                />
-                <input
-                  value={newContact.phone_number}
-                  onChange={e => setNewContact({ ...newContact, phone_number: e.target.value })}
-                  placeholder="전화번호"
-                  className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 transition"
-                />
+                <input value={newContact.role_name} onChange={e => setNewContact({ ...newContact, role_name: e.target.value })} placeholder="직책 (예: 교수)" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 transition" />
+                <input value={newContact.name} onChange={e => setNewContact({ ...newContact, name: e.target.value })} placeholder="이름 *" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 transition" />
+                <input value={newContact.phone_number} onChange={e => setNewContact({ ...newContact, phone_number: e.target.value })} placeholder="전화번호" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 transition" />
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => { setIsAddingContact(false); setNewContact({ role_name: '', name: '', phone_number: '' }); }} className="flex-1 py-1.5 text-xs font-bold text-neutral-400 hover:text-white bg-neutral-900 border border-neutral-800 rounded-lg transition">취소</button>
                   <button onClick={() => handleSaveContact(newContact)} className="flex-1 py-1.5 text-xs font-bold text-neutral-950 bg-amber-500 hover:bg-amber-400 rounded-lg transition flex items-center justify-center gap-1"><Save size={12} /> 저장</button>
@@ -435,36 +448,30 @@ export default function AdminNotices() {
             {contacts.length === 0 && !isAddingContact ? (
               <div className="py-8 text-center text-neutral-500 text-xs border border-dashed border-neutral-800 rounded-xl">등록된 연락처가 없습니다.</div>
             ) : (
-              contacts.map(contact => (
+              contacts.map((contact, index) => (
                 <div key={contact.id} className="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
                   {editingContact?.id === contact.id ? (
                     <div className="space-y-2">
-                      <input
-                        value={editingContact.role_name}
-                        onChange={e => setEditingContact({ ...editingContact, role_name: e.target.value })}
-                        placeholder="직책"
-                        className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition"
-                      />
-                      <input
-                        value={editingContact.name}
-                        onChange={e => setEditingContact({ ...editingContact, name: e.target.value })}
-                        placeholder="이름 *"
-                        className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition"
-                      />
-                      <input
-                        value={editingContact.phone_number}
-                        onChange={e => setEditingContact({ ...editingContact, phone_number: e.target.value })}
-                        placeholder="전화번호"
-                        className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition"
-                      />
+                      <input value={editingContact.role_name} onChange={e => setEditingContact({ ...editingContact, role_name: e.target.value })} placeholder="직책" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition" />
+                      <input value={editingContact.name} onChange={e => setEditingContact({ ...editingContact, name: e.target.value })} placeholder="이름 *" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition" />
+                      <input value={editingContact.phone_number} onChange={e => setEditingContact({ ...editingContact, phone_number: e.target.value })} placeholder="전화번호" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 transition" />
                       <div className="flex gap-2 pt-1">
                         <button onClick={() => setEditingContact(null)} className="flex-1 py-1.5 text-xs font-bold text-neutral-400 hover:text-white bg-neutral-900 border border-neutral-800 rounded-lg transition">취소</button>
                         <button onClick={() => handleSaveContact(editingContact)} className="flex-1 py-1.5 text-xs font-bold text-neutral-950 bg-amber-500 hover:bg-amber-400 rounded-lg transition flex items-center justify-center gap-1"><Save size={12} /> 저장</button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      {/* 순서 변경 버튼 */}
+                      <div className="flex flex-col gap-0.5 shrink-0">
+                        <button onClick={() => handleMoveContact(index, 'up')} disabled={index === 0} className="p-0.5 text-neutral-600 hover:text-neutral-300 disabled:opacity-20 disabled:cursor-not-allowed transition rounded hover:bg-neutral-800">
+                          <ChevronUp size={13} />
+                        </button>
+                        <button onClick={() => handleMoveContact(index, 'down')} disabled={index === contacts.length - 1} className="p-0.5 text-neutral-600 hover:text-neutral-300 disabled:opacity-20 disabled:cursor-not-allowed transition rounded hover:bg-neutral-800">
+                          <ChevronDown size={13} />
+                        </button>
+                      </div>
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {contact.role_name && <span className="text-[10px] font-bold text-neutral-500">{contact.role_name}</span>}
                           <span className="text-xs font-semibold text-neutral-200">{contact.name}</span>
@@ -472,12 +479,8 @@ export default function AdminNotices() {
                         {contact.phone_number && <span className="text-[11px] text-blue-400 font-mono">{contact.phone_number}</span>}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => { setEditingContact({ ...contact }); setIsAddingContact(false); }} className="p-1.5 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-lg transition">
-                          <Edit size={13} />
-                        </button>
-                        <button onClick={() => handleDeleteContact(contact.id)} className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition">
-                          <Trash2 size={13} />
-                        </button>
+                        <button onClick={() => { setEditingContact({ ...contact }); setIsAddingContact(false); }} className="p-1.5 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-lg transition"><Edit size={13} /></button>
+                        <button onClick={() => handleDeleteContact(contact.id)} className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition"><Trash2 size={13} /></button>
                       </div>
                     </div>
                   )}
