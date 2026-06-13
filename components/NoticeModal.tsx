@@ -124,6 +124,7 @@ export const renderParsedContent = (
           isRecent={isRecent}
         />
       );
+    if (!part.trim()) return null;
     return <span key={index}>{parseInlineFormatting(part)}</span>;
   });
 };
