@@ -105,7 +105,7 @@ export const renderParsedContent = (
   isRecent: (date: string) => boolean
 ) => {
   if (!content) return null;
-  return content.split(/(\{[^}]+\}|\[게시글:\d+\])/g).map((part, index) => {
+  return content.trimEnd().split(/(\{[^}]+\}|\[게시글:\d+\])/g).map((part, index) => {
     if (part.startsWith('{') && part.endsWith('}'))
       return (
         <img
