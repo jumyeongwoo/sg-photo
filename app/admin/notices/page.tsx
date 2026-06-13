@@ -29,11 +29,11 @@ export default function AdminNotices() {
   const [noticeModal, setNoticeModal] = useState<{
     show: boolean;
     mode: 'create' | 'edit';
-    data: { id: number | null; title: string; content: string; is_urgent: boolean; is_hidden: boolean; author: string; created_at: string };
+    data: { id: number | null; custom_id: string; title: string; content: string; is_urgent: boolean; is_hidden: boolean; author: string; created_at: string };
   }>({
     show: false,
     mode: 'create',
-    data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: '', created_at: '' },
+    data: { id: null, custom_id: '', title: '', content: '', is_urgent: false, is_hidden: false, author: '', created_at: '' },
   });
 
   const [confirmAlert, setConfirmAlert] = useState<{
@@ -41,6 +41,7 @@ export default function AdminNotices() {
   }>({ show: false, message: '', onConfirm: () => {} });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [idError, setIdError] = useState('');
   const [previewNotice, setPreviewNotice] = useState<any | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -154,22 +155,38 @@ export default function AdminNotices() {
   };
 
   const openCreateModal = () => {
+    setIdError('');
     setNoticeModal({
       show: true, mode: 'create',
-      data: { id: null, title: '', content: '', is_urgent: false, is_hidden: false, author: userInfo?.name || '', created_at: toDateTimeLocal(new Date().toISOString()) },
+      data: { id: null, custom_id: '', title: '', content: '', is_urgent: false, is_hidden: false, author: userInfo?.name || '', created_at: toDateTimeLocal(new Date().toISOString()) },
     });
   };
 
   const openEditModal = (notice: any) => {
+    setIdError('');
     setNoticeModal({
       show: true, mode: 'edit',
-      data: { id: notice.id, title: notice.title || '', content: notice.content || '', is_urgent: notice.is_urgent || false, is_hidden: notice.is_hidden || false, author: notice.author || '', created_at: toDateTimeLocal(notice.created_at || new Date().toISOString()) },
+      data: { id: notice.id, custom_id: String(notice.id), title: notice.title || '', content: notice.content || '', is_urgent: notice.is_urgent || false, is_hidden: notice.is_hidden || false, author: notice.author || '', created_at: toDateTimeLocal(notice.created_at || new Date().toISOString()) },
     });
   };
 
   const handleSaveNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!noticeModal.data.title.trim()) return;
+    setIdError('');
+
+    const customId = noticeModal.data.custom_id.trim() ? parseInt(noticeModal.data.custom_id) : null;
+    const isIdChanged = customId !== null && customId !== noticeModal.data.id;
+    const needsDuplicateCheck = noticeModal.mode === 'create' ? customId !== null : isIdChanged;
+
+    if (needsDuplicateCheck && customId !== null) {
+      const { data: existing } = await supabase.from('notices').select('id').eq('id', customId).maybeSingle();
+      if (existing) {
+        setIdError(`게시글 번호 #${customId}은(는) 이미 사용 중입니다.`);
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     const payload: any = {
       title: noticeModal.data.title.trim(),
@@ -179,9 +196,12 @@ export default function AdminNotices() {
       author: noticeModal.data.author.trim() || '관리자',
       ...(noticeModal.data.created_at ? { created_at: new Date(noticeModal.data.created_at).toISOString() } : {}),
     };
+
     if (noticeModal.mode === 'edit' && noticeModal.data.id) {
+      if (isIdChanged && customId !== null) payload.id = customId;
       await supabase.from('notices').update(payload).eq('id', noticeModal.data.id);
     } else {
+      if (customId !== null) payload.id = customId;
       await supabase.from('notices').insert([payload]);
     }
     setIsSubmitting(false);
@@ -312,9 +332,23 @@ export default function AdminNotices() {
                 </button>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-1.5">제목 <span className="text-amber-500">*</span></label>
-                <input required value={noticeModal.data.title} onChange={e => updateModal('title', e.target.value)} placeholder="공지 제목을 입력하세요" className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+              <div className="flex gap-3">
+                <div className="w-32 shrink-0">
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">게시글 번호</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={noticeModal.data.custom_id}
+                    onChange={e => { updateModal('custom_id', e.target.value); setIdError(''); }}
+                    placeholder="자동"
+                    className={`w-full bg-neutral-950 border rounded-xl p-3 text-sm text-white focus:outline-none transition no-spinner ${idError ? 'border-red-500 focus:border-red-500' : 'border-neutral-700 focus:border-amber-500'}`}
+                  />
+                  {idError && <p className="text-[10px] text-red-400 mt-1 break-keep">{idError}</p>}
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">제목 <span className="text-amber-500">*</span></label>
+                  <input required value={noticeModal.data.title} onChange={e => updateModal('title', e.target.value)} placeholder="공지 제목을 입력하세요" className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+                </div>
               </div>
 
               <div className="flex gap-3">
