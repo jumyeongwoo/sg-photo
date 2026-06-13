@@ -135,8 +135,8 @@ export default function AdminApprovals() {
           setCustomAlert({ show: true, message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, type: 'alert' });
           fetchPendingLists();
           try {
-            const itemName = type === 'studio' ? `${item.schedule_name}/${item.studio_room}` : (item.equipment_name || '기자재');
-            const displayStatus = newStatus.replace('됨', '');
+            const itemName = type === 'studio' ? `${item.schedule_name} / ${item.studio_room}` : (item.equipment_name || '기자재');
+            const isApproved = newStatus === '승인됨';
             const targetIds = [item.student_id];
             if (item.team_members) {
               item.team_members.split(/[,/]/).forEach((m: string) => {
@@ -148,8 +148,8 @@ export default function AdminApprovals() {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                title: type === 'studio' ? `🏢 스튜디오 예약 ${displayStatus}` : `📦 기자재 반출 ${displayStatus}`,
-                body: `신청하신 [${itemName}] 예약이 ${displayStatus} 처리되었습니다.`,
+                title: `${isApproved ? '✅' : '❌'} ${type === 'studio' ? '스튜디오 예약' : '기자재 반출'} ${isApproved ? '승인' : '거절'}`,
+                body: `[${itemName}] 예약이 ${isApproved ? '승인' : '거절'}되었습니다.`,
                 targetStudentIds: targetIds
               })
             });
@@ -189,15 +189,6 @@ export default function AdminApprovals() {
         if (response.ok) {
           const resData = await response.json();
           results.push({ name: target.name, studentId: target.studentId, added: pointsToApply, total: resData.finalPoints });
-          await fetch('/api/send-notification', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              title: `🚨 패널티 부여 안내`,
-              body: `관리자에 의해 패널티 점수가 부여되었습니다. (+${pointsToApply}점)\n사유: ${reasonText}`,
-              targetStudentIds: [target.studentId]
-            })
-          });
         }
       } catch (err) { console.error(err); }
     }

@@ -282,7 +282,7 @@ const executeReservationSubmit = async () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               title: "🏢 스튜디오 예약 신청 완료",
-              body: `[${selectedSchedule.schedule_name}/${selectedRoom}]이 예약 신청되었습니다.\n신청 대표자: ${userInfo?.name}(${userInfo?.rawStudentId})`,
+              body: `[${selectedSchedule.schedule_name} / ${selectedRoom}] 예약이 신청되었습니다.\n대표: ${userInfo?.name}(${userInfo?.rawStudentId})`,
               targetStudentIds: targetIds
             })
           });
@@ -299,8 +299,8 @@ const executeReservationSubmit = async () => {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                title: "🔔 신규 스튜디오 예약 대기",
-                body: `${userInfo?.name}(${userInfo?.rawStudentId}) 학생이 [${selectedSchedule.schedule_name}/${selectedRoom}] 예약을 신청했습니다. 관리자 페이지에서 승인해주세요.`,
+                title: "🔔 스튜디오 예약 신청 대기",
+                body: `${userInfo?.name}(${userInfo?.rawStudentId}) 님이 [${selectedSchedule.schedule_name} / ${selectedRoom}]을 신청했습니다.\n관리자 페이지에서 승인해주세요.`,
                 targetStudentIds: adminIds
               })
             });

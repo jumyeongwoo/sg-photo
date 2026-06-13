@@ -201,15 +201,6 @@ export default function StudioAdmin() {
             total: resData.finalPoints 
           });
 
-          await fetch('/api/send-notification', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              title: `🚨 패널티 부여 안내`,
-              body: `관리자에 의해 패널티 점수가 부여되었습니다. (+${pointsToApply}점)\n사유: ${reasonText}`,
-              targetStudentIds: [target.studentId]
-            })
-          });
         } else {
           console.error(`학번 ${target.studentId} 패널티 부과 실패`);
         }
@@ -272,8 +263,8 @@ export default function StudioAdmin() {
             method: 'POST', 
             headers: { 'Content-Type': 'application/json' }, 
             body: JSON.stringify({ 
-              title: "🗓️ 새 스튜디오 예약 스케줄 오픈", 
-              body: `[${schFormData.schedule_name}] 스케줄이 등록되었습니다. 앱에서 예약 신청 기간을 확인해주세요!`, 
+              title: "📅 스튜디오 예약 신청 오픈",
+              body: `[${schFormData.schedule_name}] 예약 신청이 시작되었습니다.\n앱에서 신청 기간을 확인하고 예약해주세요.`,
               targetStudentIds: targetIds 
             }) 
           });
