@@ -36,15 +36,15 @@ export async function POST(request: Request) {
     // 다른 곳에서 이 API만 호출해도 알림이 자동으로 전송됩니다.
     try {
       const baseUrl = new URL(request.url).origin;
-      const statusText = points > 0 ? '부여' : '차감';
       const signText = points > 0 ? '+' : '';
-      
+      const statusText = points > 0 ? '부여' : '차감';
+
       await fetch(`${baseUrl}/api/send-notification`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `🚨 패널티 ${statusText} 안내`,
-          body: `관리자에 의해 패널티 점수가 ${statusText}되었습니다. (${signText}${points}점)\n사유: ${reason}`,
+          title: `⚠️ 패널티 안내`,
+          body: `패널티 ${signText}${points}점이 ${statusText}되었습니다.\n사유: ${reason}`,
           targetStudentIds: [student_id]
         })
       });
