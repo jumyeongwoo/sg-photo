@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
-import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap } from 'lucide-react';
+import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap, RefreshCw } from 'lucide-react';
 
 const STATUS_OPTIONS = [
   { label: '추가 기자재 대여 가능', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
@@ -12,8 +12,16 @@ const STATUS_OPTIONS = [
   { label: '대여 불가능',           color: 'bg-red-500/10 text-red-400 border-red-500/20' },
 ];
 
-const parseStatuses = (s: string | null) => s ? s.split(',').map(x => x.trim()).filter(Boolean) : [];
-const joinStatuses = (arr: string[]) => arr.join(',');
+const sortByOptionOrder = (arr: string[]) =>
+  [...arr].sort((a, b) => {
+    const ai = STATUS_OPTIONS.findIndex(o => o.label === a);
+    const bi = STATUS_OPTIONS.findIndex(o => o.label === b);
+    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+  });
+
+const parseStatuses = (s: string | null) =>
+  s ? sortByOptionOrder(s.split(',').map(x => x.trim()).filter(Boolean)) : [];
+const joinStatuses = (arr: string[]) => sortByOptionOrder(arr).join(',');
 
 const StatusBadges = ({ status }: { status: string | null }) => {
   const list = parseStatuses(status);
@@ -129,6 +137,12 @@ export default function AdminEquipments() {
     if (!deleteTarget) return;
     await supabase.from('equipments').delete().eq('id', deleteTarget.id);
     setDeleteTarget(null);
+    await fetchEquipments();
+  };
+
+  const handleResetAllStatuses = async () => {
+    if (!window.confirm('모든 기자재의 대여 상태를 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
+    await supabase.from('equipments').update({ status: null }).gt('id', 0);
     await fetchEquipments();
   };
 
@@ -248,17 +262,23 @@ export default function AdminEquipments() {
         </div>
       </header>
 
-      {/* 검색 + 추가 버튼 */}
+      {/* 검색 + 버튼 */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input type="text" placeholder="기자재명 또는 카테고리 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
         </div>
-        <button onClick={openAdd}
-          className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 w-full sm:w-auto justify-center">
-          <Plus size={16} /> 기자재 추가
-        </button>
+        <div className="flex gap-2 w-full sm:w-auto">
+          <button onClick={handleResetAllStatuses}
+            className="flex items-center gap-2 px-4 py-2.5 bg-neutral-800 border border-neutral-700 text-neutral-300 text-sm font-bold rounded-xl hover:bg-neutral-700 transition shrink-0 justify-center">
+            <RefreshCw size={14} /> 상태 초기화
+          </button>
+          <button onClick={openAdd}
+            className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 flex-1 sm:flex-none justify-center">
+            <Plus size={16} /> 기자재 추가
+          </button>
+        </div>
       </div>
 
       {/* 목록 */}
