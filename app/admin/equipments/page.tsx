@@ -185,7 +185,7 @@ const filtered = equipments.filter(e =>
                   placeholder="https://..."
                   className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
                 {form.image_url && (
-                  <div className="mt-2 w-16 h-16 bg-neutral-950 border border-neutral-700 rounded-lg flex items-center justify-center overflow-hidden">
+                  <div className="mt-2 w-16 h-16 bg-white border border-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
                     <img src={form.image_url} alt="" className="w-full h-full object-contain p-1" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
                   </div>
                 )}
@@ -282,8 +282,8 @@ const filtered = equipments.filter(e =>
           <div className="md:hidden flex flex-col gap-3">
             {paginated.map(item => (
               <div key={item.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 flex gap-3">
-                <div className="w-16 h-16 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-center shrink-0">
-                  {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" /> : <ImageIcon className="w-6 h-6 text-neutral-600 opacity-50" />}
+                <div className="w-16 h-16 bg-white border border-gray-200 rounded-xl flex items-center justify-center shrink-0">
+                  {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" /> : <ImageIcon className="w-6 h-6 text-gray-400" />}
                 </div>
                 <div className="flex flex-col flex-1 min-w-0 gap-1.5">
                   <div className="flex justify-between items-start gap-2">
@@ -319,8 +319,8 @@ const filtered = equipments.filter(e =>
                 {paginated.map(item => (
                   <tr key={item.id} className="hover:bg-neutral-800/30 transition">
                     <td className="p-4 text-center">
-                      <div className="w-16 h-16 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-center mx-auto p-1">
-                        {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-6 h-6 text-neutral-600 opacity-50" />}
+                      <div className="w-16 h-16 bg-white border border-gray-200 rounded-xl flex items-center justify-center mx-auto p-1">
+                        {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-6 h-6 text-gray-400" />}
                       </div>
                     </td>
                     <td className="p-4">
