@@ -6,7 +6,7 @@ import { getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
-import { Settings, Search, Image as ImageIcon } from 'lucide-react';
+import { Settings, Search, Image as ImageIcon, Package } from 'lucide-react';
 
 export default function EquipmentList() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -60,7 +60,7 @@ export default function EquipmentList() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-100">기자재 목록</h2>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2"><Package className="w-5 h-5 text-gray-400" />기자재 목록</h2>
             <p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 보유 중인 모든 기자재의 현황을 확인하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">

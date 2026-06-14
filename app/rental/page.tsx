@@ -6,7 +6,7 @@ import { getRoleBadge } from '@/lib/utils';
 import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
-import { Settings, HardHat } from 'lucide-react';
+import { Settings, HardHat, Truck } from 'lucide-react';
 
 export default function RentalReservation() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -24,7 +24,7 @@ export default function RentalReservation() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
           <div>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-100">외부 반출 예약</h2>
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2"><Truck className="w-5 h-5 text-gray-400" />외부 반출 예약</h2>
             <p className="text-xs md:text-sm text-gray-400 mt-1">학과 외부로 반출할 기자재를 예약하고 관리하세요.</p>
           </div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">

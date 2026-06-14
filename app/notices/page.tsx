@@ -7,7 +7,7 @@ import { useStudentAuth } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
 import NoticeModal from '@/components/NoticeModal';
-import { Settings } from 'lucide-react';
+import { Settings, Megaphone } from 'lucide-react';
 
 export default function NoticeList() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -85,7 +85,7 @@ export default function NoticeList() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
-          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">공지사항</h2><p className="text-xs md:text-sm text-gray-400 mt-1">학과의 주요 일정 및 안내 사항을 확인하세요.</p></div>
+          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2"><Megaphone className="w-5 h-5 text-gray-400" />공지사항</h2><p className="text-xs md:text-sm text-gray-400 mt-1">학과의 주요 일정 및 안내 사항을 확인하세요.</p></div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
             {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
