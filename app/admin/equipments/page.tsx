@@ -39,6 +39,8 @@ export default function AdminEquipments() {
   const [error, setError] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +52,7 @@ export default function AdminEquipments() {
   };
 
   useEffect(() => { fetchEquipments(); }, []);
+  useEffect(() => { setCurrentPage(1); }, [searchQuery]);
 
   useEffect(() => {
     if (modal.open) setTimeout(() => nameRef.current?.focus(), 80);
@@ -119,6 +122,9 @@ export default function AdminEquipments() {
     e.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     e.category?.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   return (
     <div className="p-4 md:p-8 min-h-screen font-sans">
@@ -242,7 +248,7 @@ export default function AdminEquipments() {
         <>
           {/* 모바일 카드 */}
           <div className="md:hidden flex flex-col gap-3">
-            {filtered.map(item => (
+            {paginated.map(item => (
               <div key={item.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 flex gap-3">
                 <div className="w-16 h-16 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-center shrink-0">
                   {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" /> : <ImageIcon className="w-6 h-6 text-neutral-600 opacity-50" />}
@@ -278,7 +284,7 @@ export default function AdminEquipments() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800">
-                {filtered.map(item => (
+                {paginated.map(item => (
                   <tr key={item.id} className="hover:bg-neutral-800/30 transition">
                     <td className="p-4 text-center">
                       <div className="w-16 h-16 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-center mx-auto p-1">
@@ -301,8 +307,30 @@ export default function AdminEquipments() {
                 ))}
               </tbody>
             </table>
-            <div className="p-3 border-t border-neutral-800 text-xs text-neutral-500">총 {filtered.length}개</div>
+            <div className="p-3 border-t border-neutral-800 flex justify-between items-center text-xs text-neutral-500">
+              <span>총 {filtered.length}개</span>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                    className="px-3 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs disabled:opacity-40 hover:bg-neutral-700 transition">이전</button>
+                  <span className="font-bold text-neutral-300">{currentPage} / {totalPages}</span>
+                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                    className="px-3 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs disabled:opacity-40 hover:bg-neutral-700 transition">다음</button>
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* 모바일 페이지네이션 */}
+          {totalPages > 1 && (
+            <div className="md:hidden flex justify-center items-center gap-3 mt-4">
+              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-sm disabled:opacity-40 hover:bg-neutral-800 transition">이전</button>
+              <span className="text-sm font-bold text-neutral-300">{currentPage} / {totalPages}</span>
+              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-sm disabled:opacity-40 hover:bg-neutral-800 transition">다음</button>
+            </div>
+          )}
         </>
       )}
     </div>
