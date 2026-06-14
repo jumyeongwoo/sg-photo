@@ -149,7 +149,7 @@ export default function EquipmentList() {
                       )}
                       <p className="text-sm font-bold text-gray-100 leading-snug mt-1 line-clamp-2">{item.name}</p>
                       {item.total_count != null && (
-                        <p className="text-xs text-gray-500 mt-0.5">보유 {item.total_count}개</p>
+                        <p className="text-xs text-gray-500 mt-0.5">보유 {item.total_count}</p>
                       )}
                     </div>
                     <div className="pt-2 border-t border-[#333538]">
