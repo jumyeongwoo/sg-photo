@@ -392,7 +392,7 @@ const executeReservationSubmit = async () => {
                 return (
                   <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl">
                     <div className="flex justify-between items-start mb-2">
-                      <div className="flex gap-2"><span className="px-2 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded text-blue-400 font-bold">{rental.studio_room}</span><h4 className="font-extrabold">{sObj.schedule_name}</h4></div>
+                      <div className="flex gap-2"><span className="px-2 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-bold">{rental.studio_room}</span><h4 className="font-extrabold">{sObj.schedule_name}</h4></div>
                       <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                     </div>
                   </button>
@@ -412,7 +412,7 @@ const executeReservationSubmit = async () => {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
-          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100">스튜디오 예약</h2><p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요.</p></div>
+          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2"><Camera className="w-5 h-5 text-gray-400" />스튜디오 예약</h2><p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요.</p></div>
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
             {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
               <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
@@ -572,7 +572,7 @@ const executeReservationSubmit = async () => {
                       {selectedAttendees.map(a => (
                         <div key={a.student_id} className="flex justify-between items-center text-xs text-gray-300 bg-[#1E1F22] p-2.5 rounded border border-[#333538]">
                           <span>{a.class_name ? `[${a.grade}학년/${a.class_name}반] ` : ''}{a.name}({a.student_id})</span>
-                          <button type="button" disabled={isFormLocked} onClick={() => removeAttendee(a.student_id)} className="text-red-400 font-bold hover:text-red-300 px-2 py-1 bg-red-500/10 rounded">삭제</button>
+                          <button type="button" disabled={isFormLocked} onClick={() => removeAttendee(a.student_id)} className="text-red-400 font-bold hover:text-red-300 px-2 py-1 bg-red-500/10 rounded-md">삭제</button>
                         </div>
                       ))}
                     </div>
@@ -584,9 +584,9 @@ const executeReservationSubmit = async () => {
                     <div key={item.label} className="flex justify-between items-center text-xs text-gray-300">
                       <span>{item.label}</span>
                       <div className="flex items-center gap-3">
-                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => Math.max(0, p - 1))} className="w-7 h-7 bg-[#282A2C] hover:bg-[#333538] rounded transition">-</button>
+                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => Math.max(0, p - 1))} className="w-7 h-7 bg-[#282A2C] hover:bg-[#333538] rounded-md transition">-</button>
                         <span className="w-8 text-center">{item.val}명</span>
-                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => p + 1)} className="w-7 h-7 bg-[#282A2C] hover:bg-[#333538] rounded transition">+</button>
+                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => p + 1)} className="w-7 h-7 bg-[#282A2C] hover:bg-[#333538] rounded-md transition">+</button>
                       </div>
                     </div>
                   ))}
