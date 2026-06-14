@@ -204,8 +204,8 @@ export default function RentalReservation() {
             <form onSubmit={handleSubmit} className="space-y-4">
 
               {/* 반출일시 / 반납일시 - 맨 위 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#131314] border border-[#333538] rounded-xl p-4">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#131314] border border-[#333538] rounded-xl p-4 overflow-hidden">
+                <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                   </label>
@@ -214,10 +214,10 @@ export default function RentalReservation() {
                     required
                     value={startDatetime}
                     onChange={e => setStartDatetime(e.target.value)}
-                    className="w-full bg-[#1E1F22] border border-[#333538] text-xs text-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-emerald-500 transition"
+                    className="w-full max-w-full bg-[#1E1F22] border border-[#333538] text-xs text-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-emerald-500 transition"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> 반납일시 <span className="text-red-400">*</span>
                   </label>
@@ -226,7 +226,7 @@ export default function RentalReservation() {
                     required
                     value={endDatetime}
                     onChange={e => setEndDatetime(e.target.value)}
-                    className="w-full bg-[#1E1F22] border border-[#333538] text-xs text-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-emerald-500 transition"
+                    className="w-full max-w-full bg-[#1E1F22] border border-[#333538] text-xs text-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-emerald-500 transition"
                   />
                 </div>
               </div>
