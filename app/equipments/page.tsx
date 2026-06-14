@@ -137,10 +137,10 @@ export default function EquipmentList() {
             <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
               {paginatedEquipment.map((item) => (
                 <div key={item.id} className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden flex gap-3 p-3">
-                  <div className="w-20 h-20 bg-[#131314] border border-[#333538] rounded-xl flex items-center justify-center shrink-0">
+                  <div className="w-20 h-20 bg-white border border-gray-200 rounded-xl flex items-center justify-center shrink-0">
                     {item.image_url
                       ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1 rounded-xl" />
-                      : <ImageIcon className="w-7 h-7 text-gray-600 opacity-50" />}
+                      : <ImageIcon className="w-7 h-7 text-gray-400" />}
                   </div>
                   <div className="flex flex-col flex-1 min-w-0 py-0.5 gap-2">
                     <div>
@@ -176,10 +176,10 @@ export default function EquipmentList() {
                     {paginatedEquipment.map((item) => (
                       <tr key={item.id} className="hover:bg-[#282A2C]/50 transition">
                         <td className="p-4 text-center">
-                          <div className="w-20 h-20 bg-[#131314] border border-[#333538] rounded-xl flex items-center justify-center p-1 mx-auto">
+                          <div className="w-20 h-20 bg-white border border-gray-200 rounded-xl flex items-center justify-center p-1 mx-auto">
                             {item.image_url
                               ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
-                              : <ImageIcon className="w-7 h-7 text-gray-600 opacity-50" />}
+                              : <ImageIcon className="w-7 h-7 text-gray-400" />}
                           </div>
                         </td>
                         <td className="p-4">
