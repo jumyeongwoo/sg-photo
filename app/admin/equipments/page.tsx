@@ -1,7 +1,9 @@
 "use client";
 import React, { useEffect, useState, useRef } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save } from 'lucide-react';
+import { getRoleBadge } from '@/lib/utils';
+import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap } from 'lucide-react';
 
 const STATUS_OPTIONS = [
   { label: '추가 기자재 대여 가능', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
@@ -29,6 +31,9 @@ const StatusBadges = ({ status }: { status: string | null }) => {
 const EMPTY_FORM = { name: '', category: '', image_url: '', total_count: '', statuses: [] as string[] };
 
 export default function AdminEquipments() {
+  const [userInfo, setUserInfo] = useState<any>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
   const [equipments, setEquipments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,6 +49,24 @@ export default function AdminEquipments() {
 
   const nameRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) { window.location.href = '/'; return; }
+      supabase.from('users').select('*').eq('email', session.user.email).single().then(({ data }) => {
+        if (!data || (data.role !== '조교' && data.role !== '근로학생')) { window.location.href = '/'; return; }
+        setUserInfo({
+          prefix: data.class_name ? `[${data.grade}학년/${data.class_name}반] ` : `[${data.grade}] `,
+          name: data.name || '사용자',
+          studentId: ` (${data.student_id || ''})`,
+          role: data.role || '조교',
+        });
+        setIsAuthLoading(false);
+      });
+    });
+  }, []);
+
+  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+
   const fetchEquipments = async () => {
     setLoading(true);
     const { data } = await supabase.from('equipments').select('*').order('id', { ascending: true });
@@ -51,19 +74,14 @@ export default function AdminEquipments() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchEquipments(); }, []);
+  useEffect(() => { if (!isAuthLoading) fetchEquipments(); }, [isAuthLoading]);
   useEffect(() => { setCurrentPage(1); }, [searchQuery]);
 
   useEffect(() => {
     if (modal.open) setTimeout(() => nameRef.current?.focus(), 80);
   }, [modal.open]);
 
-  const openAdd = () => {
-    setForm(EMPTY_FORM);
-    setError('');
-    setModal({ open: true, mode: 'add' });
-  };
-
+  const openAdd = () => { setForm(EMPTY_FORM); setError(''); setModal({ open: true, mode: 'add' }); };
   const openEdit = (item: any) => {
     setForm({
       name: item.name || '',
@@ -75,7 +93,6 @@ export default function AdminEquipments() {
     setError('');
     setModal({ open: true, mode: 'edit', item });
   };
-
   const closeModal = () => setModal({ open: false, mode: 'add' });
 
   const toggleStatus = (label: string) => {
@@ -89,7 +106,6 @@ export default function AdminEquipments() {
     if (!form.name.trim()) { setError('기자재명은 필수입니다.'); return; }
     setSaving(true);
     setError('');
-
     const payload: any = {
       name: form.name.trim(),
       category: form.category.trim() || null,
@@ -97,14 +113,12 @@ export default function AdminEquipments() {
       total_count: form.total_count !== '' ? parseInt(form.total_count) : null,
       status: form.statuses.length ? joinStatuses(form.statuses) : null,
     };
-
     let err;
     if (modal.mode === 'add') {
       ({ error: err } = await supabase.from('equipments').insert([payload]));
     } else {
       ({ error: err } = await supabase.from('equipments').update(payload).eq('id', modal.item.id));
     }
-
     if (err) { setError(err.message); setSaving(false); return; }
     await fetchEquipments();
     setSaving(false);
@@ -122,9 +136,10 @@ export default function AdminEquipments() {
     e.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     e.category?.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
+  if (isAuthLoading) return null;
 
   return (
     <div className="p-4 md:p-8 min-h-screen font-sans">
@@ -135,11 +150,8 @@ export default function AdminEquipments() {
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-neutral-100">{modal.mode === 'add' ? '기자재 추가' : '기자재 수정'}</h3>
-              <button onClick={closeModal} className="w-8 h-8 flex items-center justify-center rounded-full bg-neutral-800 text-neutral-400 hover:text-white transition">
-                <X size={16} />
-              </button>
+              <button onClick={closeModal} className="w-8 h-8 flex items-center justify-center rounded-full bg-neutral-800 text-neutral-400 hover:text-white transition"><X size={16} /></button>
             </div>
-
             <div className="flex flex-col gap-4">
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">기자재명 <span className="text-red-400">*</span></label>
@@ -176,9 +188,7 @@ export default function AdminEquipments() {
                   {STATUS_OPTIONS.map(opt => (
                     <button key={opt.label} type="button" onClick={() => toggleStatus(opt.label)}
                       className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition text-sm font-medium
-                        ${form.statuses.includes(opt.label)
-                          ? `${opt.color} border-current`
-                          : 'bg-neutral-800/50 border-neutral-700 text-neutral-400 hover:border-neutral-600'}`}>
+                        ${form.statuses.includes(opt.label) ? `${opt.color} border-current` : 'bg-neutral-800/50 border-neutral-700 text-neutral-400 hover:border-neutral-600'}`}>
                       <span className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${form.statuses.includes(opt.label) ? 'border-current bg-current/20' : 'border-neutral-600'}`}>
                         {form.statuses.includes(opt.label) && <span className="w-2 h-2 rounded-sm bg-current" />}
                       </span>
@@ -188,9 +198,7 @@ export default function AdminEquipments() {
                 </div>
               </div>
             </div>
-
             {error && <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>}
-
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={closeModal} className="flex-1 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleSave} disabled={saving}
@@ -219,24 +227,38 @@ export default function AdminEquipments() {
       )}
 
       {/* 헤더 */}
-      <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
             <Package className="w-5 h-5 text-amber-500" /> 기자재 관리
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">기자재 목록과 대여 상태를 관리하세요.</p>
         </div>
-        <button onClick={openAdd}
-          className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0">
-          <Plus size={16} /> 기자재 추가
-        </button>
+        <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+          <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+            <GraduationCap className="w-4 h-4" /><span>학생</span>
+          </Link>
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
+            <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">
+              {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
+            </span>
+          </div>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+        </div>
       </header>
 
-      {/* 검색 */}
-      <div className="relative w-full sm:w-72 mb-5">
-        <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input type="text" placeholder="기자재명 또는 카테고리 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-          className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+      {/* 검색 + 추가 버튼 */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input type="text" placeholder="기자재명 또는 카테고리 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+            className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+        </div>
+        <button onClick={openAdd}
+          className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 w-full sm:w-auto justify-center">
+          <Plus size={16} /> 기자재 추가
+        </button>
       </div>
 
       {/* 목록 */}
@@ -257,7 +279,7 @@ export default function AdminEquipments() {
                   <div className="flex justify-between items-start gap-2">
                     <div className="min-w-0">
                       <p className="font-bold text-neutral-100 text-sm truncate">{item.name}</p>
-                      <p className="text-xs text-neutral-500">{item.category || '—'} · 보유 {item.total_count ?? '—'}개</p>
+                      <p className="text-xs text-neutral-500 mt-0.5">{item.category || '—'} · 보유 {item.total_count ?? '—'}</p>
                     </div>
                     <div className="flex gap-1 shrink-0">
                       <button onClick={() => openEdit(item)} className="w-7 h-7 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
