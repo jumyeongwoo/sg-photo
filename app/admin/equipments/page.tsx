@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
-import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap, RefreshCw } from 'lucide-react';
+import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap } from 'lucide-react';
 
 const STATUS_OPTIONS = [
   { label: '추가 기자재 대여 가능', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
@@ -140,13 +140,7 @@ export default function AdminEquipments() {
     await fetchEquipments();
   };
 
-  const handleResetAllStatuses = async () => {
-    if (!window.confirm('모든 기자재의 대여 상태를 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
-    await supabase.from('equipments').update({ status: null }).gt('id', 0);
-    await fetchEquipments();
-  };
-
-  const filtered = equipments.filter(e =>
+const filtered = equipments.filter(e =>
     e.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     e.category?.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -270,11 +264,7 @@ export default function AdminEquipments() {
             className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-          <button onClick={handleResetAllStatuses}
-            className="flex items-center gap-2 px-4 py-2.5 bg-neutral-800 border border-neutral-700 text-neutral-300 text-sm font-bold rounded-xl hover:bg-neutral-700 transition shrink-0 justify-center">
-            <RefreshCw size={14} /> 상태 초기화
-          </button>
-          <button onClick={openAdd}
+<button onClick={openAdd}
             className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 flex-1 sm:flex-none justify-center">
             <Plus size={16} /> 기자재 추가
           </button>
