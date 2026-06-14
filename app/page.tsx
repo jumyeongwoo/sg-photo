@@ -37,9 +37,8 @@ export default function Dashboard() {
       const { data } = await supabase.from('notices').select('*').eq('is_hidden', false).order('created_at', { ascending: false }).limit(5);
       if (data) {
         setNotices([...data].sort((a, b) => {
-          if (a.is_urgent && !b.is_urgent) return -1;
-          if (!a.is_urgent && b.is_urgent) return 1;
-          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+          if (a.is_urgent !== b.is_urgent) return a.is_urgent ? -1 : 1;
+          return b.id - a.id;
         }));
       }
     };
