@@ -8,16 +8,47 @@ import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
 import { Settings, Search, Image as ImageIcon, Package } from 'lucide-react';
 
+const STATUS_STYLES: Record<string, string> = {
+  '외부 반출 대여 가능': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+  '추가 기자재 대여 가능': 'bg-green-500/10 text-green-400 border-green-500/20',
+  '제한적 대여 가능': 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  '대여 불가능': 'bg-red-500/10 text-red-400 border-red-500/20',
+};
+
+const getStatusStyle = (s: string) => {
+  if (STATUS_STYLES[s]) return STATUS_STYLES[s];
+  if (s.includes('불가')) return 'bg-red-500/10 text-red-400 border-red-500/20';
+  if (s.includes('제한')) return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+  if (s.includes('외부')) return 'bg-blue-500/10 text-blue-400 border-blue-500/20';
+  if (s.includes('가능')) return 'bg-green-500/10 text-green-400 border-green-500/20';
+  return 'bg-zinc-800 text-gray-400 border-zinc-700';
+};
+
+const parseStatuses = (status: string | null): string[] =>
+  status ? status.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+const StatusBadges = ({ status }: { status: string | null }) => {
+  const statuses = parseStatuses(status);
+  if (statuses.length === 0) return <span className="text-xs text-gray-500">—</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {statuses.map(s => (
+        <span key={s} className={`px-2 py-0.5 text-[11px] font-bold rounded-full border ${getStatusStyle(s)}`}>{s}</span>
+      ))}
+    </div>
+  );
+};
+
 export default function EquipmentList() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
   const { session, userInfo, isAuthLoading } = useStudentAuth(setCustomAlert);
-  
+
   const [equipmentList, setEquipmentList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('전체');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 12;
 
   useEffect(() => {
     const fetchEquipment = async () => {
@@ -35,8 +66,8 @@ export default function EquipmentList() {
     const stats: Record<string, number> = {};
     let totalCount = 0;
     equipmentList.forEach(item => { const cat = item.category || '기타'; stats[cat] = (stats[cat] || 0) + 1; totalCount++; });
-    const sortedCategories = Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([cat, count]) => ({ name: cat, count, label: `${cat}(${count})` }));
-    return [ { name: '전체', count: totalCount, label: `전체(${totalCount})` }, ...sortedCategories ];
+    const sortedCategories = Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([cat, count]) => ({ name: cat, count, label: `${cat} (${count})` }));
+    return [{ name: '전체', count: totalCount, label: `전체 (${totalCount})` }, ...sortedCategories];
   };
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, activeCategory]);
@@ -79,40 +110,87 @@ export default function EquipmentList() {
           </div>
         </header>
 
-        <div className="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-          <div className="flex overflow-x-auto gap-2 w-full sm:w-auto scrollbar-hide">
+        {/* 필터 & 검색 */}
+        <div className="mb-5 flex flex-col gap-3">
+          <div className="flex overflow-x-auto gap-2 scrollbar-hide pb-1">
             {getCategoryStats().map(cat => (
-              <button key={cat.name} onClick={() => setActiveCategory(cat.name)} className={`px-4 py-2 rounded-xl text-sm font-medium transition ${activeCategory === cat.name ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]' : 'bg-[#1E1F22] text-gray-400 border border-[#333538]'}`}>{cat.label}</button>
+              <button key={cat.name} onClick={() => setActiveCategory(cat.name)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${activeCategory === cat.name ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]' : 'bg-[#1E1F22] text-gray-400 border border-[#333538]'}`}>
+                {cat.label}
+              </button>
             ))}
           </div>
-          <div className="w-full sm:w-64 relative">
+          <div className="relative w-full sm:w-72">
             <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input type="text" placeholder="기자재명 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#1E1F22] border border-[#333538] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-[#55585B] transition" />
+            <input type="text" placeholder="기자재명 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-[#1E1F22] border border-[#333538] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
           </div>
         </div>
 
-        {loading ? <div className="py-20 text-center text-gray-500">불러오는 중입니다...</div> : paginatedEquipment.length === 0 ? <div className="p-12 text-center text-gray-500 bg-[#1E1F22] rounded-2xl">데이터가 없습니다.</div> : (
+        {loading ? (
+          <div className="py-20 text-center text-gray-500 text-sm">불러오는 중입니다...</div>
+        ) : paginatedEquipment.length === 0 ? (
+          <div className="p-12 text-center text-gray-500 bg-[#1E1F22] rounded-2xl text-sm">데이터가 없습니다.</div>
+        ) : (
           <>
-            <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
+            {/* 모바일 카드 레이아웃 */}
+            <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {paginatedEquipment.map((item) => (
+                <div key={item.id} className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden flex gap-3 p-3">
+                  <div className="w-20 h-20 bg-[#131314] border border-[#333538] rounded-xl flex items-center justify-center shrink-0">
+                    {item.image_url
+                      ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1 rounded-xl" />
+                      : <ImageIcon className="w-7 h-7 text-gray-600 opacity-50" />}
+                  </div>
+                  <div className="flex flex-col justify-between flex-1 min-w-0 py-0.5">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        {item.category && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-bold bg-zinc-800 text-gray-400 border border-zinc-700 rounded">{item.category}</span>
+                        )}
+                        {item.total_count != null && (
+                          <span className="text-[10px] font-bold text-gray-500 font-mono">× {item.total_count}</span>
+                        )}
+                      </div>
+                      <p className="text-sm font-bold text-gray-100 leading-snug line-clamp-2">{item.name}</p>
+                    </div>
+                    <div className="mt-2">
+                      <StatusBadges status={item.status} />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* 데스크탑 테이블 레이아웃 */}
+            <div className="hidden md:block bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#333538] bg-[#282A2C] text-xs md:text-sm text-gray-400">
-                      <th className="p-4 w-32 text-center">이미지</th><th className="p-4">기자재명</th><th className="p-4 w-28 text-center">보유 개수</th><th className="p-4 w-52 text-center">상태</th>
+                    <tr className="border-b border-[#333538] bg-[#282A2C] text-xs text-gray-400">
+                      <th className="p-4 w-28 text-center">이미지</th>
+                      <th className="p-4">기자재명</th>
+                      <th className="p-4 w-20 text-center">보유</th>
+                      <th className="p-4 w-72">상태</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#333538] text-sm">
                     {paginatedEquipment.map((item) => (
                       <tr key={item.id} className="hover:bg-[#282A2C]/50 transition">
                         <td className="p-4 text-center">
-                          <div className="w-24 h-24 bg-[#131314] border border-[#333538] rounded-lg flex items-center justify-center p-1 mx-auto">
-                            {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-8 h-8 text-gray-600 opacity-50" />}
+                          <div className="w-20 h-20 bg-[#131314] border border-[#333538] rounded-xl flex items-center justify-center p-1 mx-auto">
+                            {item.image_url
+                              ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
+                              : <ImageIcon className="w-7 h-7 text-gray-600 opacity-50" />}
                           </div>
                         </td>
-                        <td className="p-4 font-semibold">{item.name}</td>
-                        <td className="p-4 text-center text-gray-300 font-mono">{item.total_count || '-'}</td>
-                        <td className="p-4 text-center">
-                          <span className={`px-2.5 py-1 text-xs font-bold rounded-full border inline-block ${item.status === '대여가능' ? 'bg-green-500/10 text-green-400 border-green-500/20' : item.status === '대여불가' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'}`}>{item.status || '미상'}</span>
+                        <td className="p-4">
+                          <p className="font-semibold text-gray-100">{item.name}</p>
+                          {item.category && <p className="text-xs text-gray-500 mt-0.5">{item.category}</p>}
+                        </td>
+                        <td className="p-4 text-center font-mono text-gray-300 font-bold">{item.total_count ?? '—'}</td>
+                        <td className="p-4">
+                          <StatusBadges status={item.status} />
                         </td>
                       </tr>
                     ))}
@@ -120,11 +198,14 @@ export default function EquipmentList() {
                 </table>
               </div>
             </div>
+
             {totalPages > 1 && (
-              <div className="flex justify-center items-center gap-2 mt-6">
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-50">이전</button>
+              <div className="flex justify-center items-center gap-3 mt-5">
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-40 hover:bg-[#282A2C] transition">이전</button>
                 <span className="text-gray-400 text-sm font-bold">{currentPage} / {totalPages}</span>
-                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-50">다음</button>
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-40 hover:bg-[#282A2C] transition">다음</button>
               </div>
             )}
           </>
