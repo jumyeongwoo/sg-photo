@@ -156,9 +156,9 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
         </button>
         <h2 className="text-xl font-bold mb-2 break-keep flex items-center gap-3 pr-10">
           {notice.is_urgent ? (
-            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
+            <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-red-500/20 text-red-400 border border-red-500/30 shrink-0">중요</span>
           ) : (
-            <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
+            <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-zinc-800 text-gray-400 border border-zinc-700 shrink-0">일반</span>
           )}
           {notice.title}
         </h2>
