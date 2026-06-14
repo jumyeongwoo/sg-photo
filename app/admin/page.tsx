@@ -116,7 +116,7 @@ export default function AdminDashboard() {
       }
       setPendingStudioList(groupedStudioPending);
       
-      const { data: resRental } = await supabase.from('equipment_rentals').select('id, student_id, equipment_name, created_at').eq('status', '대기중').order('created_at', { ascending: true });
+      const { data: resRental } = await supabase.from('equipment_rentals').select('id, student_id, equipment_codes, created_at').eq('status', '대기중').order('created_at', { ascending: true });
       let erData: any[] = [];
       if (resRental && resRental.length > 0) {
         const studentIds = [...new Set(resRental.map(r => r.student_id))];
@@ -144,9 +144,17 @@ export default function AdminDashboard() {
       setTodaySchedules(todaySchedList);
 
       const { data: rentOut } = await supabase.from('equipment_rentals').select('*').gte('start_date', startOfDay).lte('start_date', endOfDay);
-      setTodayRentalsOut(rentOut || []);
       const { data: rentIn } = await supabase.from('equipment_rentals').select('*').gte('end_date', startOfDay).lte('end_date', endOfDay);
-      setTodayRentalsIn(rentIn || []);
+
+      const allRentalIds = [...new Set([...(rentOut || []), ...(rentIn || [])].map(r => r.student_id).filter(Boolean))];
+      let usersForRentals: any[] = [];
+      if (allRentalIds.length > 0) {
+        const { data: uForRentals } = await supabase.from('users').select('student_id, name').in('student_id', allRentalIds);
+        usersForRentals = uForRentals || [];
+      }
+      const enrichRental = (r: any) => ({ ...r, user_name: usersForRentals.find(u => u.student_id === r.student_id)?.name || '정보없음' });
+      setTodayRentalsOut((rentOut || []).map(enrichRental));
+      setTodayRentalsIn((rentIn || []).map(enrichRental));
     } catch (error) { console.error(error); }
   };
 
@@ -263,13 +271,30 @@ export default function AdminDashboard() {
 
       {selectedRental && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRental(null)}>
-           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setSelectedRental(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition">
-              <X className="w-5 h-5" />
-            </button>
-            <h3 className="text-lg font-bold text-neutral-100 mb-4">예약 상세 정보</h3>
-            <div className="p-4 bg-neutral-950 rounded-xl text-sm text-neutral-400 border border-neutral-800">상세 정보가 곧 연동될 예정입니다.</div>
-           </div>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setSelectedRental(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5" /></button>
+            <h3 className="text-lg font-bold text-neutral-100 mb-4">기자재 반출 예약 상세</h3>
+            <div className="space-y-3 text-sm">
+              <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-amber-500/10 flex items-center justify-center shrink-0 text-amber-500 font-bold text-sm">{(selectedRental.user_name || '?')[0]}</div>
+                <div><div className="font-bold text-neutral-200">{selectedRental.user_name || '정보없음'}</div><div className="text-xs text-neutral-500">{selectedRental.student_id}</div></div>
+              </div>
+              <div className="border border-neutral-800 rounded-xl p-3 space-y-2.5">
+                <div><span className="text-[10px] text-neutral-500 uppercase tracking-wide">반출 기자재</span><p className="font-medium text-neutral-200 mt-0.5 break-keep text-xs">{selectedRental.equipment_codes || '없음'}</p></div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div><span className="text-[10px] text-neutral-500">반출일시</span><p className="text-neutral-300 mt-0.5 text-xs">{selectedRental.start_date ? formatDateTimeClean(selectedRental.start_date) : '-'}</p></div>
+                  <div><span className="text-[10px] text-neutral-500">반납일시</span><p className="text-neutral-300 mt-0.5 text-xs">{selectedRental.end_date ? formatDateTimeClean(selectedRental.end_date) : '-'}</p></div>
+                </div>
+                {selectedRental.team_members && <div><span className="text-[10px] text-neutral-500">추가 인원</span><p className="text-neutral-300 mt-0.5 text-xs break-keep">{selectedRental.team_members}</p></div>}
+                {selectedRental.memo && <div><span className="text-[10px] text-neutral-500">메모</span><p className="text-neutral-300 mt-0.5 text-xs break-keep">{selectedRental.memo}</p></div>}
+                <div className="flex justify-between items-center pt-1 border-t border-neutral-800">
+                  <span className="text-[10px] text-neutral-500">상태</span>
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${selectedRental.status === '승인됨' ? 'bg-green-500/10 text-green-400 border-green-500/30' : selectedRental.status === '거절됨' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>{selectedRental.status || '대기중'}</span>
+                </div>
+              </div>
+            </div>
+            <button onClick={() => setSelectedRental(null)} className="w-full py-3 mt-4 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold rounded-xl transition border border-neutral-700 text-sm">닫기</button>
+          </div>
         </div>
       )}
 
@@ -353,8 +378,8 @@ export default function AdminDashboard() {
             <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-1 max-h-[350px]">
               {todayRentalsOut.length === 0 ? <div className="flex justify-center items-center py-10 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl h-full">오늘 반출 예정인 기자재 내역이 없습니다.</div> : todayRentalsOut.map(rental => (
                   <button key={rental.id} onClick={() => setSelectedRental(rental)} className="w-full text-left p-4 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 rounded-xl transition flex flex-col gap-1.5 outline-none shadow-sm">
-                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.equipment_name || `예약번호 #${rental.id}`}</span><span className="text-[10px] text-neutral-500 shrink-0">{rental.status}</span></div>
-                     <span className="text-xs text-neutral-400">대여자: {rental.student_id}</span>
+                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.user_name} <span className="text-neutral-500 font-normal text-[11px]">({rental.student_id})</span></span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${rental.status === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/30' : rental.status === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-amber-400 bg-amber-500/10 border-amber-500/30'}`}>{rental.status || '대기중'}</span></div>
+                     <span className="text-xs text-neutral-400 truncate">{rental.equipment_codes || '기자재 미지정'}</span>
                   </button>
               ))}
             </div>
@@ -369,8 +394,8 @@ export default function AdminDashboard() {
             <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-1 max-h-[350px]">
               {todayRentalsIn.length === 0 ? <div className="flex justify-center items-center py-10 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl h-full">오늘 반납 예정인 기자재 내역이 없습니다.</div> : todayRentalsIn.map(rental => (
                   <button key={rental.id} onClick={() => setSelectedRental(rental)} className="w-full text-left p-4 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 rounded-xl transition flex flex-col gap-1.5 outline-none shadow-sm">
-                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.equipment_name || `예약번호 #${rental.id}`}</span><span className="text-[10px] text-neutral-500 shrink-0">{rental.status}</span></div>
-                     <span className="text-xs text-neutral-400">대여자: {rental.student_id}</span>
+                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.user_name} <span className="text-neutral-500 font-normal text-[11px]">({rental.student_id})</span></span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${rental.status === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/30' : rental.status === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-amber-400 bg-amber-500/10 border-amber-500/30'}`}>{rental.status || '대기중'}</span></div>
+                     <span className="text-xs text-neutral-400 truncate">{rental.equipment_codes || '기자재 미지정'}</span>
                   </button>
               ))}
             </div>
