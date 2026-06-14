@@ -53,7 +53,7 @@ export default function EquipmentList() {
   useEffect(() => {
     const fetchEquipment = async () => {
       setLoading(true);
-      const { data } = await supabase.from('equipments').select('id, name, category, status, total_count, image_url').order('id', { ascending: true });
+      const { data } = await supabase.from('equipments').select('id, name, category, status, total_count, image_url').order('name', { ascending: true });
       setEquipmentList(data || []);
       setLoading(false);
     };

@@ -77,7 +77,7 @@ export default function AdminEquipments() {
 
   const fetchEquipments = async () => {
     setLoading(true);
-    const { data } = await supabase.from('equipments').select('*').order('id', { ascending: true });
+    const { data } = await supabase.from('equipments').select('*').order('name', { ascending: true });
     setEquipments(data || []);
     setLoading(false);
   };
