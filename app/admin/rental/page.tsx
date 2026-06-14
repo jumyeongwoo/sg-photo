@@ -22,7 +22,6 @@ export default function AdminRental() {
 
   const [rentals, setRentals] = useState<any[]>([]);
   const [usersCache, setUsersCache] = useState<any[]>([]);
-  const [equipmentList, setEquipmentList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,7 +42,9 @@ export default function AdminRental() {
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [formRepUser, setFormRepUser] = useState<any>(null);
-  const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+  const [formAttendees, setFormAttendees] = useState<any[]>([]);
+  const [searchAttendeeQuery, setSearchAttendeeQuery] = useState('');
+  const [searchAttendeeResults, setSearchAttendeeResults] = useState<any[]>([]);
 
   useEffect(() => {
     if (customAlert.show || penaltyModal.show || penaltyResultModal.show || !!selectedRental || isFormOpen) document.body.style.overflow = 'hidden';
@@ -71,14 +72,12 @@ export default function AdminRental() {
 
   const fetchData = async () => {
     setLoading(true);
-    const [rentalsReq, usersReq, equipReq] = await Promise.all([
+    const [rentalsReq, usersReq] = await Promise.all([
       supabase.from('equipment_rentals').select('*').order('created_at', { ascending: false }),
       supabase.from('users').select('name, student_id, grade, class_name'),
-      supabase.from('equipments').select('*').order('id', { ascending: true })
     ]);
     const usersData = usersReq.data || [];
     setUsersCache(usersData);
-    setEquipmentList(equipReq.data || []);
     const merged = (rentalsReq.data || []).map(r => ({ ...r, user: usersData.find(u => u.student_id === r.student_id) || null }));
     setRentals(merged);
     setLoading(false);
@@ -112,34 +111,55 @@ export default function AdminRental() {
     return () => clearTimeout(delay);
   }, [searchUserQuery, usersCache]);
 
-  const toggleEquipment = (name: string) => {
-    setSelectedEquipment(prev => prev.includes(name) ? prev.filter(e => e !== name) : [...prev, name]);
-  };
+  useEffect(() => {
+    const delay = setTimeout(() => {
+      const q = searchAttendeeQuery.trim();
+      if (q.length < 2) { setSearchAttendeeResults([]); return; }
+      setSearchAttendeeResults(
+        usersCache.filter(u =>
+          (u.name.includes(q) || u.student_id.includes(q)) &&
+          u.student_id !== formData.student_id &&
+          !formAttendees.some((a: any) => a.student_id === u.student_id)
+        ).slice(0, 5)
+      );
+    }, 300);
+    return () => clearTimeout(delay);
+  }, [searchAttendeeQuery, usersCache, formData.student_id, formAttendees]);
 
   const openForm = (rental: any = null) => {
     setSearchUserQuery(''); setSearchResults([]);
+    setSearchAttendeeQuery(''); setSearchAttendeeResults([]);
     if (rental) {
       setFormData({ id: rental.id, student_id: rental.student_id, equipment_codes: rental.equipment_codes || '', start_date: toDatetimeLocal(rental.start_date), end_date: toDatetimeLocal(rental.end_date), memo: rental.memo || '', status: rental.status || '대기중' });
       setFormRepUser(rental.user);
-      setSelectedEquipment(rental.equipment_codes ? rental.equipment_codes.split(', ').filter(Boolean) : []);
+      const attendees: any[] = [];
+      if (rental.team_members) {
+        rental.team_members.split(',').forEach((m: string) => {
+          const match = m.trim().match(/(.+?)\((.+?)\)/);
+          if (match) attendees.push({ name: match[1].trim(), student_id: match[2].trim() });
+        });
+      }
+      setFormAttendees(attendees);
     } else {
       setFormData({ id: null, student_id: '', equipment_codes: '', start_date: '', end_date: '', memo: '', status: '대기중' });
-      setFormRepUser(null); setSelectedEquipment([]);
+      setFormRepUser(null); setFormAttendees([]);
     }
     setIsFormOpen(true); setSelectedRental(null);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.student_id || selectedEquipment.length === 0 || !formData.start_date || !formData.end_date) {
+    if (!formData.student_id || !formData.equipment_codes.trim() || !formData.start_date || !formData.end_date) {
       alert('신청자, 기자재, 대여일시는 필수입니다.'); return;
     }
     setIsSubmitting(true);
+    const membersArray = formAttendees.map((a: any) => `${a.name}(${a.student_id})`);
     const payload = {
       student_id: formData.student_id,
-      equipment_codes: selectedEquipment.join(', '),
+      equipment_codes: formData.equipment_codes.trim(),
       start_date: new Date(formData.start_date).toISOString(),
       end_date: new Date(formData.end_date).toISOString(),
+      team_members: membersArray.length > 0 ? membersArray.join(', ') : null,
       memo: formData.memo || null,
       status: formData.status
     };
@@ -331,7 +351,7 @@ export default function AdminRental() {
             <option value="거절됨">거절됨</option>
           </select>
           <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0">
-            <Plus size={16} /> 수동 추가
+            <Plus size={16} /> 수동 예약
           </button>
         </div>
       </div>
@@ -463,7 +483,7 @@ export default function AdminRental() {
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-2xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 {formData.id ? <Edit className="text-amber-500 w-5 h-5"/> : <Plus className="text-amber-500 w-5 h-5"/>}
-                예약 {formData.id ? '수정' : '수동 추가'}
+                예약 {formData.id ? '수정' : '수동 예약'}
               </h3>
               <button type="button" onClick={() => setIsFormOpen(false)} className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
             </div>
@@ -492,19 +512,47 @@ export default function AdminRental() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-1.5">기자재 선택 <span className="text-amber-500">*</span></label>
-                <div className="grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 custom-scrollbar">
-                  {equipmentList.map(eq => {
-                    const isSelected = selectedEquipment.includes(eq.name);
-                    return (
-                      <label key={eq.id} className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer transition ${isSelected ? 'bg-emerald-500/10 border border-emerald-500/30' : 'hover:bg-neutral-900 border border-transparent'}`}>
-                        <input type="checkbox" checked={isSelected} onChange={() => toggleEquipment(eq.name)} className="w-3.5 h-3.5 accent-emerald-500" />
-                        <span className={`text-xs font-medium ${isSelected ? 'text-emerald-300' : 'text-neutral-300'}`}>{eq.name}</span>
-                        {eq.category && <span className="text-[10px] text-neutral-600">{eq.category}</span>}
-                      </label>
-                    );
-                  })}
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">반출 기자재 <span className="text-amber-500">*</span></label>
+                <textarea
+                  value={formData.equipment_codes}
+                  onChange={e => setFormData({...formData, equipment_codes: e.target.value})}
+                  placeholder="예: KENKO 노출계 1개, Manfrotto 삼각대 1개"
+                  rows={3}
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none"
+                />
+              </div>
+
+              <div className="relative">
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">추가 인원 <span className="text-neutral-500 font-normal">(선택)</span></label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={searchAttendeeQuery}
+                    onChange={e => setSearchAttendeeQuery(e.target.value)}
+                    placeholder="이름 또는 학번 검색"
+                    className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500"
+                  />
+                  {searchAttendeeResults.length > 0 && (
+                    <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl overflow-hidden">
+                      {searchAttendeeResults.map(u => (
+                        <li key={u.student_id} onClick={() => { setFormAttendees(prev => [...prev, u]); setSearchAttendeeQuery(''); setSearchAttendeeResults([]); }} className="px-4 py-2.5 hover:bg-neutral-800 cursor-pointer flex justify-between items-center text-sm transition">
+                          <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span>
+                          <Plus size={14} className="text-blue-400" />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
+                {formAttendees.length > 0 && (
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    {formAttendees.map((a: any) => (
+                      <div key={a.student_id} className="flex justify-between items-center bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
+                        <span className="text-sm text-neutral-300">{a.name} <span className="text-xs text-neutral-500">({a.student_id})</span></span>
+                        <button type="button" onClick={() => setFormAttendees(prev => prev.filter((x: any) => x.student_id !== a.student_id))} className="text-red-400 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

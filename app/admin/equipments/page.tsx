@@ -118,7 +118,7 @@ export default function AdminEquipments() {
       name: form.name.trim(),
       category: form.category.trim() || null,
       image_url: form.image_url.trim() || null,
-      total_count: form.total_count !== '' ? parseInt(form.total_count) : null,
+      total_count: form.total_count.trim() || null,
       status: form.statuses.length ? joinStatuses(form.statuses) : null,
     };
     let err;
@@ -175,8 +175,8 @@ const filtered = equipments.filter(e =>
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">보유 수량</label>
-                <input type="number" min={0} value={form.total_count} onChange={e => setForm(f => ({ ...f, total_count: e.target.value }))}
-                  placeholder="0"
+                <input type="text" value={form.total_count} onChange={e => setForm(f => ({ ...f, total_count: e.target.value }))}
+                  placeholder="예: 3개, 2대"
                   className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
               </div>
               <div>
