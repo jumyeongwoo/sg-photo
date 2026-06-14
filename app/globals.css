@@ -43,5 +43,9 @@ body {
 
 input[type="date"]::-webkit-datetime-edit { justify-content: center; display: flex; }
 
+input[type="datetime-local"],
+input[type="date"],
+input[type="time"] { color-scheme: dark; }
+
 /* Prevent scrollbar layout shift on pages with overflow-y-auto */
 main { scrollbar-gutter: stable; }

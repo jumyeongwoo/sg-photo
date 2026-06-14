@@ -8,7 +8,7 @@ import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
 import NoticeModal from '@/components/NoticeModal';
 import ReservationDetailModal from '@/components/ReservationDetailModal';
-import { Settings, Megaphone, Camera, Package, LayoutDashboard } from 'lucide-react';
+import { Settings, Megaphone, Camera, Package, LayoutDashboard, Truck } from 'lucide-react';
 import Image from 'next/image';
 
 export default function Dashboard() {
@@ -45,6 +45,21 @@ export default function Dashboard() {
     };
     fetchNotices();
   }, []);
+
+  useEffect(() => {
+    if (userInfo?.rawStudentId) {
+      const fetchEquipmentRentals = async () => {
+        const { data } = await supabase
+          .from('equipment_rentals')
+          .select('*')
+          .or(`student_id.eq.${userInfo.rawStudentId},team_members.ilike.%${userInfo.rawStudentId}%`)
+          .in('status', ['대기중', '승인됨'])
+          .order('start_date', { ascending: true });
+        setEquipmentRentals(data || []);
+      };
+      fetchEquipmentRentals();
+    }
+  }, [userInfo]);
 
   useEffect(() => {
     if (userInfo?.rawStudentId) {
@@ -210,8 +225,30 @@ export default function Dashboard() {
             </section>
             
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
-              <h3 className="text-base font-semibold text-gray-100 mb-4 border-b border-[#333538] pb-4 flex items-center gap-2"><Package className="w-4 h-4 text-emerald-400" /> 기자재 대여</h3>
-              <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl h-full"><p>예정된 기자재 대여 일정이 없습니다.</p></div>
+              <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
+                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Truck className="w-4 h-4 text-emerald-400" /> 기자재 대여</h3>
+                <Link href="/rental" className="text-xs text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition">예약하기</Link>
+              </div>
+              <div className="space-y-4 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[500px]">
+                {equipmentRentals.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl h-full"><p>예정된 기자재 대여 일정이 없습니다.</p></div>
+                ) : equipmentRentals.map(rental => {
+                  const isApproved = rental.status === '승인됨';
+                  return (
+                    <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2 hover:border-[#44474A] transition">
+                      <div className="flex justify-between items-start border-b border-[#333538]/50 pb-2.5 gap-2">
+                        <h4 className="font-bold text-gray-100 text-sm break-keep line-clamp-2">{rental.equipment_codes || '기자재 미지정'}</h4>
+                        <span className={`px-2.5 py-1 text-xs font-bold rounded-lg border shrink-0 ${isApproved ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'}`}>
+                          {isApproved ? '예약 승인' : '승인 대기'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-400 bg-[#1E1F22] w-fit px-2 py-1 rounded">
+                        {rental.start_date ? formatDateTimeClean(rental.start_date) : '-'} ~ {rental.end_date ? formatDateTimeClean(rental.end_date) : '-'}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           </div>
         </div>

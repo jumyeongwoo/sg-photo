@@ -483,11 +483,22 @@ export default function AdminRental() {
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-2xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 {formData.id ? <Edit className="text-amber-500 w-5 h-5"/> : <Plus className="text-amber-500 w-5 h-5"/>}
-                예약 {formData.id ? '수정' : '수동 예약'}
+                예약 {formData.id ? '수정' : '수동 추가'}
               </h3>
               <button type="button" onClick={() => setIsFormOpen(false)} className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
             </div>
             <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">반출일시 <span className="text-amber-500">*</span></label>
+                  <input type="datetime-local" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">반납일시 <span className="text-amber-500">*</span></label>
+                  <input type="datetime-local" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">신청자 검색 <span className="text-amber-500">*</span></label>
                 <div className="relative">
@@ -509,17 +520,6 @@ export default function AdminRental() {
                     <button type="button" onClick={() => { setFormRepUser(null); setFormData({...formData, student_id: ''}); }} className="text-red-400 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>
                   </div>
                 )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-1.5">반출 기자재 <span className="text-amber-500">*</span></label>
-                <textarea
-                  value={formData.equipment_codes}
-                  onChange={e => setFormData({...formData, equipment_codes: e.target.value})}
-                  placeholder="예: KENKO 노출계 1개, Manfrotto 삼각대 1개"
-                  rows={3}
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none"
-                />
               </div>
 
               <div className="relative">
@@ -555,15 +555,15 @@ export default function AdminRental() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">대여 시작일시 <span className="text-amber-500">*</span></label>
-                  <input type="datetime-local" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">반납일시 <span className="text-amber-500">*</span></label>
-                  <input type="datetime-local" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">반출 기자재 <span className="text-amber-500">*</span></label>
+                <textarea
+                  value={formData.equipment_codes}
+                  onChange={e => setFormData({...formData, equipment_codes: e.target.value})}
+                  placeholder="예: KENKO 노출계 1개, Manfrotto 삼각대 1개"
+                  rows={3}
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none"
+                />
               </div>
 
               <div>
