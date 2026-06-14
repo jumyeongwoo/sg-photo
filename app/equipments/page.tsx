@@ -142,19 +142,17 @@ export default function EquipmentList() {
                       ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1 rounded-xl" />
                       : <ImageIcon className="w-7 h-7 text-gray-600 opacity-50" />}
                   </div>
-                  <div className="flex flex-col justify-between flex-1 min-w-0 py-0.5">
+                  <div className="flex flex-col flex-1 min-w-0 py-0.5 gap-2">
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        {item.category && (
-                          <span className="px-1.5 py-0.5 text-[10px] font-bold bg-zinc-800 text-gray-400 border border-zinc-700 rounded">{item.category}</span>
-                        )}
-                        {item.total_count != null && (
-                          <span className="text-[10px] font-bold text-gray-500 font-mono">× {item.total_count}</span>
-                        )}
-                      </div>
-                      <p className="text-sm font-bold text-gray-100 leading-snug line-clamp-2">{item.name}</p>
+                      {item.category && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-bold bg-zinc-800 text-gray-400 border border-zinc-700 rounded">{item.category}</span>
+                      )}
+                      <p className="text-sm font-bold text-gray-100 leading-snug mt-1 line-clamp-2">{item.name}</p>
+                      {item.total_count != null && (
+                        <p className="text-xs text-gray-500 mt-0.5">보유 {item.total_count}개</p>
+                      )}
                     </div>
-                    <div className="mt-2">
+                    <div className="pt-2 border-t border-[#333538]">
                       <StatusBadges status={item.status} />
                     </div>
                   </div>
@@ -188,7 +186,7 @@ export default function EquipmentList() {
                           <p className="font-semibold text-gray-100">{item.name}</p>
                           {item.category && <p className="text-xs text-gray-500 mt-0.5">{item.category}</p>}
                         </td>
-                        <td className="p-4 text-center font-mono text-gray-300 font-bold">{item.total_count ?? '—'}</td>
+                        <td className="p-4 text-center text-gray-300 font-bold">{item.total_count ?? '—'}</td>
                         <td className="p-4">
                           <StatusBadges status={item.status} />
                         </td>
