@@ -204,7 +204,7 @@ export default function RentalReservation() {
             <form onSubmit={handleSubmit} className="space-y-4">
 
               {/* 반출일시 / 반납일시 - 맨 위 */}
-              <div className="grid grid-cols-2 gap-3 bg-[#131314] border border-[#333538] rounded-xl p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#131314] border border-[#333538] rounded-xl p-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
