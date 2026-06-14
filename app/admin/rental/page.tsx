@@ -1,0 +1,547 @@
+"use client";
+import React, { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
+import {
+  Truck, Search, ChevronLeft, ChevronRight,
+  Plus, X, Edit, Trash2, AlertTriangle, CheckCircle,
+  GraduationCap, User, FileText
+} from 'lucide-react';
+
+const toDatetimeLocal = (isoStr: string) => {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+
+export default function AdminRental() {
+  const [userInfo, setUserInfo] = useState<any>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  const [rentals, setRentals] = useState<any[]>([]);
+  const [usersCache, setUsersCache] = useState<any[]>([]);
+  const [equipmentList, setEquipmentList] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('전체');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
+
+  const [selectedRental, setSelectedRental] = useState<any>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [formData, setFormData] = useState<any>({ id: null, student_id: '', equipment_codes: '', start_date: '', end_date: '', memo: '', status: '대기중' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [penaltyModal, setPenaltyModal] = useState<{ show: boolean, targets: any[], reason: string, points: number, isLoading: boolean }>({ show: false, targets: [], reason: '', points: 1, isLoading: false });
+  const [penaltyResultModal, setPenaltyResultModal] = useState<{ show: boolean, results: any[] }>({ show: false, results: [] });
+
+  const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '', type: 'alert', onConfirm: undefined });
+
+  const [searchUserQuery, setSearchUserQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [formRepUser, setFormRepUser] = useState<any>(null);
+  const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (customAlert.show || penaltyModal.show || penaltyResultModal.show || !!selectedRental || isFormOpen) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = '';
+    return () => { document.body.style.overflow = ''; };
+  }, [customAlert.show, penaltyModal.show, penaltyResultModal.show, selectedRental, isFormOpen]);
+
+  useEffect(() => {
+    const validate = async (currentSession: any) => {
+      if (!currentSession) return window.location.href = '/';
+      const { data: userData, error } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
+      if (error || !userData || (userData.role !== '조교' && userData.role !== '근로학생')) { window.location.href = '/'; return; }
+      setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, rawStudentId: userData.student_id, role: userData.role || '조교' });
+      setIsAuthLoading(false);
+    };
+    supabase.auth.getSession().then(({ data: { session } }) => validate(session));
+  }, []);
+
+  useEffect(() => {
+    if (isAuthLoading) return;
+    fetchData();
+    const channel = supabase.channel('admin_rental_realtime').on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, fetchData).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [isAuthLoading]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    const [rentalsReq, usersReq, equipReq] = await Promise.all([
+      supabase.from('equipment_rentals').select('*').order('created_at', { ascending: false }),
+      supabase.from('users').select('name, student_id, grade, class_name'),
+      supabase.from('equipments').select('*').order('id', { ascending: true })
+    ]);
+    const usersData = usersReq.data || [];
+    setUsersCache(usersData);
+    setEquipmentList(equipReq.data || []);
+    const merged = (rentalsReq.data || []).map(r => ({ ...r, user: usersData.find(u => u.student_id === r.student_id) || null }));
+    setRentals(merged);
+    setLoading(false);
+  };
+
+  const getStatusBadge = (status: string) => {
+    if (status === '승인됨') return 'bg-green-500/10 text-green-400 border-green-500/30';
+    if (status === '거절됨') return 'bg-red-500/10 text-red-400 border-red-500/30';
+    return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+  };
+
+  const filtered = useMemo(() => {
+    return rentals.filter(r => {
+      const q = searchQuery.toLowerCase();
+      const matchQuery = !q || (r.user?.name?.toLowerCase().includes(q) || r.student_id?.includes(q) || r.equipment_codes?.toLowerCase().includes(q));
+      const matchStatus = statusFilter === '전체' || r.status === statusFilter;
+      return matchQuery && matchStatus;
+    });
+  }, [rentals, searchQuery, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const paginated = useMemo(() => filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE), [filtered, currentPage]);
+  useEffect(() => setCurrentPage(1), [searchQuery, statusFilter]);
+
+  useEffect(() => {
+    const delay = setTimeout(() => {
+      const q = searchUserQuery.trim();
+      if (q.length < 2) { setSearchResults([]); return; }
+      setSearchResults(usersCache.filter(u => u.name.includes(q) || u.student_id.includes(q)).slice(0, 5));
+    }, 300);
+    return () => clearTimeout(delay);
+  }, [searchUserQuery, usersCache]);
+
+  const toggleEquipment = (name: string) => {
+    setSelectedEquipment(prev => prev.includes(name) ? prev.filter(e => e !== name) : [...prev, name]);
+  };
+
+  const openForm = (rental: any = null) => {
+    setSearchUserQuery(''); setSearchResults([]);
+    if (rental) {
+      setFormData({ id: rental.id, student_id: rental.student_id, equipment_codes: rental.equipment_codes || '', start_date: toDatetimeLocal(rental.start_date), end_date: toDatetimeLocal(rental.end_date), memo: rental.memo || '', status: rental.status || '대기중' });
+      setFormRepUser(rental.user);
+      setSelectedEquipment(rental.equipment_codes ? rental.equipment_codes.split(', ').filter(Boolean) : []);
+    } else {
+      setFormData({ id: null, student_id: '', equipment_codes: '', start_date: '', end_date: '', memo: '', status: '대기중' });
+      setFormRepUser(null); setSelectedEquipment([]);
+    }
+    setIsFormOpen(true); setSelectedRental(null);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.student_id || selectedEquipment.length === 0 || !formData.start_date || !formData.end_date) {
+      alert('신청자, 기자재, 대여일시는 필수입니다.'); return;
+    }
+    setIsSubmitting(true);
+    const payload = {
+      student_id: formData.student_id,
+      equipment_codes: selectedEquipment.join(', '),
+      start_date: new Date(formData.start_date).toISOString(),
+      end_date: new Date(formData.end_date).toISOString(),
+      memo: formData.memo || null,
+      status: formData.status
+    };
+    if (formData.id) await supabase.from('equipment_rentals').update(payload).eq('id', formData.id);
+    else await supabase.from('equipment_rentals').insert([payload]);
+    setIsSubmitting(false); setIsFormOpen(false); fetchData();
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('이 예약을 삭제하시겠습니까?')) return;
+    await supabase.from('equipment_rentals').delete().eq('id', id);
+    setSelectedRental(null); fetchData();
+  };
+
+  const handleUpdateStatus = (item: any, newStatus: '승인됨' | '거절됨') => {
+    const isApprove = newStatus === '승인됨';
+    setCustomAlert({
+      show: true, type: 'confirm',
+      message: `[${item.equipment_codes || '기자재'}] ${item.user?.name || item.student_id} 님의 예약을 ${isApprove ? '승인' : '거절'}하시겠습니까?`,
+      onConfirm: async () => {
+        await supabase.from('equipment_rentals').update({ status: newStatus }).eq('id', item.id);
+        setSelectedRental(null); fetchData();
+        try {
+          const targetIds = [item.student_id];
+          if (item.team_members) {
+            item.team_members.split(',').forEach((m: string) => {
+              const match = m.match(/(.+?)\((.+?)\)/);
+              if (match && !targetIds.includes(match[2].trim())) targetIds.push(match[2].trim());
+            });
+          }
+          await fetch('/api/send-notification', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: `${isApprove ? '✅' : '❌'} 외부 반출 예약 ${isApprove ? '승인' : '거절'}`,
+              body: `[${item.equipment_codes || '기자재'}] 반출 예약이 ${isApprove ? '승인' : '거절'}되었습니다.`,
+              targetStudentIds: targetIds
+            })
+          });
+        } catch {}
+      }
+    });
+  };
+
+  const openPenaltyModal = async (item: any) => {
+    const rawTargets: any[] = [{ name: item.user?.name || '정보없음', studentId: item.student_id, role: '신청자' }];
+    if (item.team_members) {
+      item.team_members.split(/[,/]/).forEach((m: string) => {
+        const match = m.match(/(.+?)\s*\((.+?)\)/);
+        if (match && !rawTargets.some(t => t.studentId === match[2].trim())) rawTargets.push({ name: match[1].trim(), studentId: match[2].trim(), role: '인원' });
+      });
+    }
+    const { data: usersData } = await supabase.from('users').select('student_id, grade, class_name').in('student_id', rawTargets.map(t => t.studentId));
+    setPenaltyModal({
+      show: true, reason: '', points: 1, isLoading: false,
+      targets: rawTargets.map(t => {
+        const u = usersData?.find((x: any) => x.student_id === t.studentId);
+        return { ...t, deptInfo: u ? (u.grade && u.class_name ? `${u.grade}학년 ${u.class_name}반` : '정보없음') : '미가입' };
+      })
+    });
+  };
+
+  const executePenalty = async () => {
+    if (!penaltyModal.reason.trim()) return alert('패널티 사유를 입력해주세요.');
+    setPenaltyModal(prev => ({ ...prev, isLoading: true }));
+    const results: any[] = [];
+    for (const target of penaltyModal.targets) {
+      try {
+        const res = await fetch('/api/penalties', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ student_id: target.studentId, points: penaltyModal.points, reason: penaltyModal.reason.trim() }) });
+        if (res.ok) { const d = await res.json(); results.push({ name: target.name, studentId: target.studentId, added: penaltyModal.points, total: d.finalPoints }); }
+      } catch {}
+    }
+    setPenaltyModal({ show: false, targets: [], reason: '', points: 1, isLoading: false });
+    setPenaltyResultModal({ show: true, results });
+  };
+
+  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+
+  if (isAuthLoading) return null;
+
+  return (
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
+
+      {customAlert.show && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
+            <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5">
+              <AlertTriangle className="w-6 h-6 text-amber-500" />
+            </div>
+            <div className="w-full mb-8 text-sm text-neutral-200 break-keep">{customAlert.message}</div>
+            <div className="flex gap-3 w-full">
+              {customAlert.type === 'confirm' && <button onClick={() => setCustomAlert({ ...customAlert, show: false })} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-400 font-bold transition">취소</button>}
+              <button onClick={() => { if (customAlert.onConfirm) customAlert.onConfirm(); setCustomAlert({ ...customAlert, show: false }); }} className="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition">확인</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {penaltyModal.show && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
+            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="absolute top-4 right-4 text-neutral-400 hover:text-white"><X className="w-5 h-5"/></button>
+            <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4"><AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 대상 ({penaltyModal.targets.length}명)</label>
+                <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                  {penaltyModal.targets.map((t, i) => (
+                    <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.role === '신청자' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-neutral-800 text-neutral-400 border border-neutral-700'}`}>{t.role}</span>
+                        <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium">[{t.deptInfo}]</span></span>
+                      </div>
+                      <span className="text-xs text-neutral-500">{t.studentId}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 점수</label>
+                <div className="relative w-32">
+                  <input type="number" min="1" max="10" value={penaltyModal.points} onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition no-spinner" />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 text-sm pointer-events-none">점</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-2">패널티 사유</label>
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
+              </div>
+            </div>
+            <div className="flex gap-3 w-full mt-6">
+              <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition disabled:opacity-50">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {penaltyResultModal.show && (
+        <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col text-center">
+            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
+            <h3 className="text-xl font-extrabold text-neutral-100 mb-6">패널티 부여 완료</h3>
+            <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-6 text-left">
+              {penaltyResultModal.results.map((res, i) => (
+                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                  <span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500">({res.studentId})</span></span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-red-400 font-bold">+{res.added}점</span>
+                    <span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
+          </div>
+        </div>
+      )}
+
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
+            <Truck className="w-6 h-6 text-amber-500" /> 외부 반출 예약 관리
+          </h2>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들의 기자재 외부 반출 예약을 관리합니다.</p>
+        </div>
+        <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+          <Link href="/" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5">
+            <GraduationCap className="w-4 h-4" /><span>학생</span>
+          </Link>
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
+            <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
+          </div>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0">로그아웃</button>
+        </div>
+      </header>
+
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+          <input type="text" placeholder="이름, 학번, 기자재명 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div className="flex gap-2">
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+            <option value="전체">전체</option>
+            <option value="대기중">대기중</option>
+            <option value="승인됨">승인됨</option>
+            <option value="거절됨">거절됨</option>
+          </select>
+          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0">
+            <Plus size={16} /> 수동 추가
+          </button>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mb-5 flex-wrap">
+        {(['전체', '대기중', '승인됨', '거절됨'] as const).map(s => {
+          const count = s === '전체' ? rentals.length : rentals.filter(r => r.status === s).length;
+          const color = s === '대기중' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' : s === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/20' : s === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-neutral-400 bg-neutral-800 border-neutral-700';
+          return <div key={s} className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${color}`}>{s} {count}건</div>;
+        })}
+      </div>
+
+      {loading ? (
+        <div className="py-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div>
+      ) : paginated.length === 0 ? (
+        <div className="py-16 border border-dashed border-neutral-800 rounded-2xl text-center text-neutral-500">예약 내역이 없습니다.</div>
+      ) : (
+        <div className="space-y-3">
+          {paginated.map(rental => (
+            <div key={rental.id} onClick={() => setSelectedRental(rental)} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center gap-3 cursor-pointer hover:border-neutral-600 transition">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-neutral-800 flex items-center justify-center shrink-0">
+                  <User size={18} className="text-amber-500" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-neutral-200 text-sm">{rental.user?.name || '정보없음'}</span>
+                    <span className="text-xs text-neutral-500">({rental.student_id})</span>
+                  </div>
+                  <p className="text-xs text-neutral-400 truncate mt-0.5">{rental.equipment_codes || '기자재 없음'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 md:ml-auto shrink-0">
+                <div className="text-xs text-neutral-400 text-right">
+                  <p>{rental.start_date ? formatDateTimeClean(rental.start_date) : '-'}</p>
+                  <p>~ {rental.end_date ? formatDateTimeClean(rental.end_date) : '-'}</p>
+                </div>
+                <span className={`text-[11px] px-2 py-1 rounded font-bold border ${getStatusBadge(rental.status)}`}>{rental.status || '대기중'}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex justify-between items-center p-4 bg-neutral-900 border border-neutral-800 rounded-xl mt-4">
+          <span className="text-xs text-neutral-400">총 {filtered.length}건</span>
+          <div className="flex items-center gap-4">
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16}/></button>
+            <span className="text-sm font-bold">{currentPage} / {totalPages}</span>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16}/></button>
+          </div>
+        </div>
+      )}
+
+      {selectedRental && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRental(null)}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
+            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2"><FileText className="text-amber-500 w-5 h-5" /> 예약 상세</h3>
+              <button onClick={() => setSelectedRental(null)} className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
+            </div>
+            <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
+              <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
+                <div className="w-12 h-12 bg-amber-500/10 rounded-full flex items-center justify-center text-amber-500 shrink-0"><User size={24}/></div>
+                <div>
+                  <div className="text-lg font-bold text-white">{selectedRental.user?.name || '정보없음'}</div>
+                  <div className="text-sm text-neutral-400">{selectedRental.student_id}</div>
+                </div>
+              </div>
+              <div className="space-y-3 text-sm">
+                <div className="flex flex-col gap-1 py-2 border-b border-neutral-800">
+                  <span className="text-neutral-500">대여 기자재</span>
+                  <span className="font-bold text-neutral-200 break-keep">{selectedRental.equipment_codes || '없음'}</span>
+                </div>
+                <div className="flex flex-col gap-1 py-2 border-b border-neutral-800">
+                  <span className="text-neutral-500">대여 기간</span>
+                  <span className="text-neutral-300">
+                    {selectedRental.start_date ? formatDateTimeClean(selectedRental.start_date) : '-'} ~<br/>
+                    {selectedRental.end_date ? formatDateTimeClean(selectedRental.end_date) : '-'}
+                  </span>
+                </div>
+                {selectedRental.team_members && (
+                  <div className="flex flex-col gap-1 py-2 border-b border-neutral-800">
+                    <span className="text-neutral-500">추가 인원</span>
+                    <span className="text-neutral-300 break-keep">{selectedRental.team_members}</span>
+                  </div>
+                )}
+                {selectedRental.memo && (
+                  <div className="flex flex-col gap-1 py-2 border-b border-neutral-800">
+                    <span className="text-neutral-500">메모 / 사유</span>
+                    <span className="text-neutral-300 break-keep whitespace-pre-wrap">{selectedRental.memo}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center py-2 border-b border-neutral-800">
+                  <span className="text-neutral-500">신청일시</span>
+                  <span className="text-neutral-400 text-xs">{formatDateTimeWithSeconds(selectedRental.created_at)}</span>
+                </div>
+                <div className="flex justify-between items-center py-2">
+                  <span className="text-neutral-500">현재 상태</span>
+                  <span className={`px-2 py-1 rounded font-bold border text-xs ${getStatusBadge(selectedRental.status)}`}>{selectedRental.status}</span>
+                </div>
+              </div>
+            </div>
+            <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex flex-wrap gap-2">
+              {selectedRental.status === '대기중' && (
+                <>
+                  <button onClick={() => handleUpdateStatus(selectedRental, '승인됨')} className="flex-1 py-2.5 bg-emerald-500/10 text-emerald-400 font-bold rounded-lg hover:bg-emerald-500/20 transition border border-emerald-500/20 text-sm">승인</button>
+                  <button onClick={() => handleUpdateStatus(selectedRental, '거절됨')} className="flex-1 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20 text-sm">거절</button>
+                </>
+              )}
+              <button onClick={() => openPenaltyModal(selectedRental)} className="flex-1 py-2.5 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20 text-sm flex items-center justify-center gap-1.5">
+                <AlertTriangle size={14}/> 패널티
+              </button>
+              <button onClick={() => openForm(selectedRental)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-lg hover:bg-neutral-700 transition border border-neutral-700 text-sm flex items-center justify-center gap-1.5">
+                <Edit size={14}/> 수정
+              </button>
+              <button onClick={() => handleDelete(selectedRental.id)} className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20">
+                <Trash2 size={14}/>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isFormOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <form onSubmit={handleSave} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-2xl">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                {formData.id ? <Edit className="text-amber-500 w-5 h-5"/> : <Plus className="text-amber-500 w-5 h-5"/>}
+                예약 {formData.id ? '수정' : '수동 추가'}
+              </h3>
+              <button type="button" onClick={() => setIsFormOpen(false)} className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
+            </div>
+            <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">신청자 검색 <span className="text-amber-500">*</span></label>
+                <div className="relative">
+                  <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="이름 또는 학번 검색" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
+                  {searchResults.length > 0 && (
+                    <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl overflow-hidden">
+                      {searchResults.map(u => (
+                        <li key={u.student_id} onClick={() => { setFormRepUser(u); setFormData({...formData, student_id: u.student_id}); setSearchUserQuery(''); setSearchResults([]); }} className="px-4 py-2.5 hover:bg-neutral-800 cursor-pointer flex justify-between items-center text-sm transition">
+                          <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span>
+                          <Plus size={14} className="text-blue-400" />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {formRepUser && (
+                  <div className="mt-2 flex justify-between items-center bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
+                    <span className="text-sm text-amber-400 font-bold">{formRepUser.name} ({formRepUser.student_id})</span>
+                    <button type="button" onClick={() => { setFormRepUser(null); setFormData({...formData, student_id: ''}); }} className="text-red-400 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">기자재 선택 <span className="text-amber-500">*</span></label>
+                <div className="grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 custom-scrollbar">
+                  {equipmentList.map(eq => {
+                    const isSelected = selectedEquipment.includes(eq.name);
+                    return (
+                      <label key={eq.id} className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer transition ${isSelected ? 'bg-emerald-500/10 border border-emerald-500/30' : 'hover:bg-neutral-900 border border-transparent'}`}>
+                        <input type="checkbox" checked={isSelected} onChange={() => toggleEquipment(eq.name)} className="w-3.5 h-3.5 accent-emerald-500" />
+                        <span className={`text-xs font-medium ${isSelected ? 'text-emerald-300' : 'text-neutral-300'}`}>{eq.name}</span>
+                        {eq.category && <span className="text-[10px] text-neutral-600">{eq.category}</span>}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">대여 시작일시 <span className="text-amber-500">*</span></label>
+                  <input type="datetime-local" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-400 mb-1.5">반납일시 <span className="text-amber-500">*</span></label>
+                  <input type="datetime-local" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">메모 / 사유</label>
+                <textarea value={formData.memo} onChange={e => setFormData({...formData, memo: e.target.value})} rows={2} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">상태</label>
+                <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500">
+                  <option value="대기중">대기중</option>
+                  <option value="승인됨">승인됨</option>
+                  <option value="거절됨">거절됨</option>
+                </select>
+              </div>
+            </div>
+            <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 shrink-0 rounded-b-2xl">
+              <button type="button" onClick={() => setIsFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
+              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-amber-400 transition shadow-lg shadow-amber-500/20 disabled:opacity-50">
+                {isSubmitting ? '처리 중...' : formData.id ? '수정' : '추가'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+    </div>
+  );
+}

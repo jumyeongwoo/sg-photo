@@ -135,7 +135,7 @@ export default function AdminApprovals() {
           setCustomAlert({ show: true, message: <p className="font-medium">성공적으로 {actionNode} 처리되었습니다.</p>, type: 'alert' });
           fetchPendingLists();
           try {
-            const itemName = type === 'studio' ? `${item.schedule_name} / ${item.studio_room}` : (item.equipment_name || '기자재');
+            const itemName = type === 'studio' ? `${item.schedule_name} / ${item.studio_room}` : (item.equipment_codes || '기자재');
             const isApproved = newStatus === '승인됨';
             const targetIds = [item.student_id];
             if (item.team_members) {
@@ -428,7 +428,7 @@ export default function AdminApprovals() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">반출</span>
-                      <span className="font-extrabold text-neutral-100 text-sm truncate">{item.equipment_name || '기자재 이름 없음'}</span>
+                      <span className="font-extrabold text-neutral-100 text-sm truncate">{item.equipment_codes || '기자재 이름 없음'}</span>
                     </div>
                     <button
                       onClick={() => openPenaltyModal(item)}
@@ -448,7 +448,7 @@ export default function AdminApprovals() {
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">대여기간</span>
                     <span className="text-neutral-400 break-keep">{item.start_date ? formatDateTimeClean(item.start_date) : '-'} ~ {item.end_date ? formatDateTimeClean(item.end_date) : '-'}</span>
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">사유</span>
-                    <span className="text-neutral-400 break-keep leading-relaxed">{item.purpose || '미기재'}</span>
+                    <span className="text-neutral-400 break-keep leading-relaxed">{item.memo || '미기재'}</span>
                   </div>
 
                   {/* Action buttons */}
