@@ -310,7 +310,7 @@ const filtered = equipments.filter(e =>
                   <th className="p-4 w-24 text-center">이미지</th>
                   <th className="p-4">기자재명</th>
                   <th className="p-4 w-28 text-center">카테고리</th>
-                  <th className="p-4 w-36 text-center">보유</th>
+                  <th className="p-4 w-56 text-center">보유</th>
                   <th className="p-4 w-80">대여 상태</th>
                   <th className="p-4 w-24 text-center">관리</th>
                 </tr>

@@ -168,7 +168,7 @@ export default function EquipmentList() {
                     <tr className="border-b border-[#333538] bg-[#282A2C] text-xs text-gray-400">
                       <th className="p-4 w-28 text-center">이미지</th>
                       <th className="p-4">기자재명</th>
-                      <th className="p-4 w-36 text-center">보유</th>
+                      <th className="p-4 w-56 text-center">보유</th>
                       <th className="p-4 w-72">상태</th>
                     </tr>
                   </thead>
