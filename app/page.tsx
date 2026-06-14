@@ -9,6 +9,7 @@ import StudentSidebar from '@/components/StudentSidebar';
 import NoticeModal from '@/components/NoticeModal';
 import ReservationDetailModal from '@/components/ReservationDetailModal';
 import { Settings, Megaphone, Camera, Package, LayoutDashboard } from 'lucide-react';
+import Image from 'next/image';
 
 export default function Dashboard() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -106,8 +107,9 @@ export default function Dashboard() {
   if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]" style={{ backgroundImage: "url('/background_login.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
-        <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm"></div>
+      <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]">
+        <Image src="/background_login.png" alt="" fill priority style={{ objectFit: 'cover', objectPosition: 'center' }} />
+        <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm z-[1]"></div>
         <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-8 opacity-90" />

@@ -2,20 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
+import Image from 'next/image';
 
 export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center p-4 relative font-sans bg-[#131314]"
-      style={{ 
-        backgroundImage: "url('/background_404.png')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
-      }}
-    >
+    <div className="min-h-screen flex items-center justify-center p-4 relative font-sans bg-[#131314]">
+      <Image src="/background_404.png" alt="" fill priority style={{ objectFit: 'cover', objectPosition: 'center' }} />
       <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm z-0"></div>
 
       <div className="relative z-10 bg-[#1E1F22] border border-[#333538] rounded-2xl p-8 md:p-12 w-full max-w-lg text-center shadow-2xl">
