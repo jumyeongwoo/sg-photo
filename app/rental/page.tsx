@@ -12,11 +12,10 @@ export default function RentalReservation() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
   const { session, userInfo, isAuthLoading } = useStudentAuth(setCustomAlert);
 
-  const [equipmentList, setEquipmentList] = useState<any[]>([]);
   const [myRentals, setMyRentals] = useState<any[]>([]);
   const [showAllModal, setShowAllModal] = useState(false);
 
-  const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+  const [equipmentCodes, setEquipmentCodes] = useState('');
   const [startDatetime, setStartDatetime] = useState('');
   const [endDatetime, setEndDatetime] = useState('');
   const [memo, setMemo] = useState('');
@@ -42,11 +41,6 @@ export default function RentalReservation() {
     return () => clearTimeout(delay);
   }, [searchUserQuery, userInfo, selectedAttendees]);
 
-  const fetchEquipments = async () => {
-    const { data } = await supabase.from('equipments').select('*').order('id', { ascending: true });
-    setEquipmentList(data || []);
-  };
-
   const fetchMyRentals = async (studentId: string) => {
     const { data } = await supabase.from('equipment_rentals').select('*').or(`student_id.eq.${studentId},team_members.ilike.%${studentId}%`).order('created_at', { ascending: false });
     setMyRentals(data || []);
@@ -54,16 +48,11 @@ export default function RentalReservation() {
 
   useEffect(() => {
     if (userInfo) {
-      fetchEquipments();
       fetchMyRentals(userInfo.rawStudentId);
       const channel = supabase.channel('rental_student_realtime').on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, () => fetchMyRentals(userInfo.rawStudentId)).subscribe();
       return () => { supabase.removeChannel(channel); };
     }
   }, [userInfo]);
-
-  const toggleEquipment = (name: string) => {
-    setSelectedEquipment(prev => prev.includes(name) ? prev.filter(e => e !== name) : [...prev, name]);
-  };
 
   const handleAddAttendee = (user: any) => {
     setSelectedAttendees(prev => [...prev, user]);
@@ -73,14 +62,14 @@ export default function RentalReservation() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedEquipment.length === 0) {
-      setCustomAlert({ show: true, message: '대여할 기자재를 선택해주세요.', type: 'alert' }); return;
+    if (!equipmentCodes.trim()) {
+      setCustomAlert({ show: true, message: '반출할 기자재를 입력해주세요.', type: 'alert' }); return;
     }
     if (!startDatetime || !endDatetime) {
-      setCustomAlert({ show: true, message: '대여 시작일시와 반납일시를 입력해주세요.', type: 'alert' }); return;
+      setCustomAlert({ show: true, message: '반출일시와 반납일시를 입력해주세요.', type: 'alert' }); return;
     }
     if (new Date(endDatetime) <= new Date(startDatetime)) {
-      setCustomAlert({ show: true, message: '반납일시는 대여 시작일시보다 이후여야 합니다.', type: 'alert' }); return;
+      setCustomAlert({ show: true, message: '반납일시는 반출일시보다 이후여야 합니다.', type: 'alert' }); return;
     }
     setCustomAlert({ show: true, message: '외부 반출 예약을 신청하시겠습니까?', type: 'confirm', onConfirm: executeSubmit });
   };
@@ -88,11 +77,10 @@ export default function RentalReservation() {
   const executeSubmit = async () => {
     setIsSubmitting(true);
     const membersArray = selectedAttendees.map(a => `${a.name}(${a.student_id})`);
-    const equipmentCodesStr = selectedEquipment.join(', ');
 
     const { error } = await supabase.from('equipment_rentals').insert([{
       student_id: userInfo?.rawStudentId,
-      equipment_codes: equipmentCodesStr,
+      equipment_codes: equipmentCodes.trim(),
       start_date: new Date(startDatetime).toISOString(),
       end_date: new Date(endDatetime).toISOString(),
       team_members: membersArray.length > 0 ? membersArray.join(', ') : null,
@@ -106,7 +94,7 @@ export default function RentalReservation() {
       setCustomAlert({ show: true, message: '예약 신청 중 오류가 발생했습니다.', type: 'alert' });
     } else {
       setCustomAlert({ show: true, message: '외부 반출 예약이 신청되었습니다.', type: 'alert' });
-      setSelectedEquipment([]); setStartDatetime(''); setEndDatetime(''); setMemo(''); setSelectedAttendees([]);
+      setEquipmentCodes(''); setStartDatetime(''); setEndDatetime(''); setMemo(''); setSelectedAttendees([]);
 
       try {
         const targetIds = [userInfo?.rawStudentId, ...selectedAttendees.map(a => a.student_id)];
@@ -115,7 +103,7 @@ export default function RentalReservation() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             title: "📦 외부 반출 예약 신청 완료",
-            body: `[${equipmentCodesStr}] 반출 예약이 신청되었습니다.\n대표: ${userInfo?.name}(${userInfo?.rawStudentId})`,
+            body: `[${equipmentCodes.trim()}] 반출 예약이 신청되었습니다.\n대표: ${userInfo?.name}(${userInfo?.rawStudentId})`,
             targetStudentIds: targetIds
           })
         });
@@ -127,7 +115,7 @@ export default function RentalReservation() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               title: "🔔 외부 반출 예약 승인 대기",
-              body: `${userInfo?.name}(${userInfo?.rawStudentId}) 님이 [${equipmentCodesStr}] 반출 예약을 신청했습니다.\n관리자 페이지에서 승인해주세요.`,
+              body: `${userInfo?.name}(${userInfo?.rawStudentId}) 님이 [${equipmentCodes.trim()}] 반출 예약을 신청했습니다.\n관리자 페이지에서 승인해주세요.`,
               targetStudentIds: adminUsers.map((a: any) => a.student_id)
             })
           });
@@ -213,38 +201,13 @@ export default function RentalReservation() {
             <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-6 flex items-center gap-2">
               <PenSquare className="w-5 h-5 text-emerald-400" /> 외부 반출 예약 신청
             </h3>
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label className="block text-xs font-medium text-gray-400 mb-2">
-                  대여 기자재 선택 <span className="text-red-400 font-bold">(필수, 복수 선택 가능)</span>
-                </label>
-                {equipmentList.length === 0 ? (
-                  <div className="text-center py-6 text-gray-500 text-xs border border-dashed border-[#333538] rounded-xl">불러오는 중...</div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1 custom-scrollbar bg-[#131314] border border-[#333538] rounded-xl p-3">
-                    {equipmentList.map(eq => {
-                      const isSelected = selectedEquipment.includes(eq.name);
-                      return (
-                        <label key={eq.id} className={`flex items-center gap-3 p-2.5 rounded-lg cursor-pointer transition border ${isSelected ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-[#1E1F22] border-[#333538] hover:border-[#44474A]'}`}>
-                          <input type="checkbox" checked={isSelected} onChange={() => toggleEquipment(eq.name)} className="w-4 h-4 accent-emerald-500 shrink-0" />
-                          <div className="flex flex-col flex-1 min-w-0">
-                            <span className={`text-sm font-semibold truncate ${isSelected ? 'text-emerald-300' : 'text-gray-200'}`}>{eq.name}</span>
-                            {eq.category && <span className="text-[10px] text-gray-500">{eq.category}</span>}
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-                {selectedEquipment.length > 0 && (
-                  <p className="mt-2 text-xs text-emerald-400 break-keep">선택됨: {selectedEquipment.join(', ')}</p>
-                )}
-              </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
 
+              {/* 반출일시 / 반납일시 - 맨 위 */}
               <div className="grid grid-cols-2 gap-3 bg-[#131314] border border-[#333538] rounded-xl p-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center gap-1">
-                    <Calendar className="w-3 h-3" /> 대여 시작일시 <span className="text-red-400">*</span>
+                    <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="datetime-local"
@@ -268,11 +231,13 @@ export default function RentalReservation() {
                 </div>
               </div>
 
+              {/* 신청자 */}
               <div>
                 <label className="block text-xs font-medium text-gray-400 mb-1.5">신청자</label>
                 <input type="text" readOnly disabled value={userInfo ? `${userInfo.name}(${userInfo.rawStudentId})` : '로드 중...'} className="w-full bg-[#131314]/50 border border-[#333538] text-sm text-gray-500 rounded-xl px-4 py-3 cursor-not-allowed outline-none" />
               </div>
 
+              {/* 추가 인원 */}
               <div className="relative">
                 <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 인원 <span className="text-gray-500">(선택)</span></label>
                 <div className="relative">
@@ -307,6 +272,20 @@ export default function RentalReservation() {
                 )}
               </div>
 
+              {/* 반출 기자재 */}
+              <div>
+                <label className="block text-xs font-medium text-gray-400 mb-1.5">반출 기자재 <span className="text-red-400 font-bold">(필수)</span></label>
+                <textarea
+                  required
+                  value={equipmentCodes}
+                  onChange={e => setEquipmentCodes(e.target.value)}
+                  placeholder="예: KENKO 노출계 1개, Manfrotto 삼각대 1개"
+                  rows={4}
+                  className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-emerald-500 transition placeholder:text-gray-600 resize-none custom-scrollbar"
+                />
+              </div>
+
+              {/* 사용 목적 / 메모 */}
               <div>
                 <label className="block text-xs font-medium text-gray-400 mb-1.5">사용 목적 / 메모 <span className="text-gray-500">(선택)</span></label>
                 <textarea
@@ -320,8 +299,8 @@ export default function RentalReservation() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || selectedEquipment.length === 0}
-                className={`w-full py-3.5 rounded-xl font-bold transition ${!isSubmitting && selectedEquipment.length > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}
+                disabled={isSubmitting}
+                className={`w-full py-3.5 rounded-xl font-bold transition ${!isSubmitting ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}
               >
                 {isSubmitting ? '신청 중...' : '외부 반출 예약 신청하기'}
               </button>
