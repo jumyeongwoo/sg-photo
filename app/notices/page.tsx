@@ -40,7 +40,10 @@ export default function NoticeList() {
     if(session) {
       setLoading(true);
       supabase.from('notices').select('*').eq('is_hidden', false).order('created_at', { ascending: false }).then(({data}) => {
-        if(data) setNotices([...data].sort((a, b) => (a.is_urgent === b.is_urgent ? 0 : a.is_urgent ? -1 : 1)));
+        if(data) setNotices([...data].sort((a, b) => {
+        if (a.is_urgent !== b.is_urgent) return a.is_urgent ? -1 : 1;
+        return b.id - a.id;
+      }));
         setLoading(false);
       });
     }

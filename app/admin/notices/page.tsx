@@ -18,6 +18,8 @@ export default function AdminNotices() {
   const [notices, setNotices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterUrgent, setFilterUrgent] = useState<'all' | 'urgent' | 'normal'>('all');
+  const [filterHidden, setFilterHidden] = useState<'all' | 'public' | 'hidden'>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -81,8 +83,12 @@ export default function AdminNotices() {
 
   const fetchNotices = async () => {
     setLoading(true);
-    const { data } = await supabase.from('notices').select('*').order('created_at', { ascending: false });
-    setNotices(data || []);
+    const { data } = await supabase.from('notices').select('*').order('id', { ascending: false });
+    const sorted = (data || []).sort((a: any, b: any) => {
+      if (a.is_urgent !== b.is_urgent) return a.is_urgent ? -1 : 1;
+      return b.id - a.id;
+    });
+    setNotices(sorted);
     setLoading(false);
   };
 
@@ -101,12 +107,17 @@ export default function AdminNotices() {
   };
 
   const filteredNotices = useMemo(() => {
+    let result = notices;
+    if (filterUrgent === 'urgent') result = result.filter(n => n.is_urgent);
+    else if (filterUrgent === 'normal') result = result.filter(n => !n.is_urgent);
+    if (filterHidden === 'public') result = result.filter(n => !n.is_hidden);
+    else if (filterHidden === 'hidden') result = result.filter(n => n.is_hidden);
     const q = searchQuery.toLowerCase();
-    if (!q) return notices;
-    return notices.filter(n => n.title?.toLowerCase().includes(q) || n.content?.toLowerCase().includes(q) || n.author?.toLowerCase().includes(q));
-  }, [notices, searchQuery]);
+    if (q) result = result.filter(n => n.title?.toLowerCase().includes(q) || n.content?.toLowerCase().includes(q) || n.author?.toLowerCase().includes(q));
+    return result;
+  }, [notices, searchQuery, filterUrgent, filterHidden]);
 
-  useEffect(() => { setCurrentPage(1); }, [searchQuery]);
+  useEffect(() => { setCurrentPage(1); }, [searchQuery, filterUrgent, filterHidden]);
 
   const totalPages = Math.max(1, Math.ceil(filteredNotices.length / ITEMS_PER_PAGE));
   const paginatedNotices = useMemo(() =>
@@ -421,14 +432,31 @@ export default function AdminNotices() {
 
         {/* ── 공지사항 목록 ── */}
         <div className="flex-1 min-w-0">
-          <div className="flex flex-col sm:flex-row gap-3 mb-5">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
-              <input type="text" placeholder="제목, 내용, 작성자 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+          <div className="flex flex-col gap-3 mb-5">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                <input type="text" placeholder="제목, 내용, 작성자 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+              </div>
+              <button onClick={openCreateModal} className="flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0 shadow-lg shadow-amber-500/10">
+                <Plus size={16} /> 공지 작성
+              </button>
             </div>
-            <button onClick={openCreateModal} className="flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0 shadow-lg shadow-amber-500/10">
-              <Plus size={16} /> 공지 작성
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'urgent', 'normal'] as const).map(v => (
+                <button key={v} onClick={() => setFilterUrgent(v)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${filterUrgent === v ? 'bg-amber-500/20 border-amber-500/50 text-amber-400' : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-600'}`}>
+                  분류: {v === 'all' ? '전체' : v === 'urgent' ? '중요' : '일반'}
+                </button>
+              ))}
+              <div className="w-px bg-neutral-700 mx-1" />
+              {(['all', 'public', 'hidden'] as const).map(v => (
+                <button key={v} onClick={() => setFilterHidden(v)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${filterHidden === v ? 'bg-amber-500/20 border-amber-500/50 text-amber-400' : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-600'}`}>
+                  공개: {v === 'all' ? '전체' : v === 'public' ? '공개' : '숨김'}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl">
