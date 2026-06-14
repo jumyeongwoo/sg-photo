@@ -390,7 +390,7 @@ export default function AdminAbsenceGenerator() {
                       </div>
 
                       <div className="col-span-5 md:col-span-4">
-                        <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)} style={{ colorScheme: 'dark' }} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
+                        <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)} style={{ colorScheme: 'dark' }} min={startDate || undefined} max={endDate || undefined} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
                       </div>
 
                       <div className="col-span-3 md:col-span-2">
