@@ -3,6 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { 
   CalendarDays, Search, ChevronLeft, ChevronRight, 
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
@@ -17,8 +18,8 @@ const toDatetimeLocal = (isoStr: string) => {
 };
 
 export default function StudioAdmin() {
-  const [userInfo, setUserInfo] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const { userInfo, isAuthLoading } = useAdminAuth();
+  const handleLogout = useLogout();
 
   const [reservations, setReservations] = useState<any[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
@@ -56,24 +57,6 @@ export default function StudioAdmin() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [now, setNow] = useState(new Date());
-
-  // 1. 사용자 인증 및 프로필 로드
-  useEffect(() => {
-    const validateSessionAndFetchData = async (currentSession: any) => {
-      if (!currentSession) return window.location.href = '/';
-      const userEmail = currentSession.user.email;
-      const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
-
-      if (error || !userData) { await supabase.auth.signOut(); window.location.href = '/'; return; }
-      if (userData.role !== '조교' && userData.role !== '근로학생') { window.location.href = '/'; return; }
-      
-      setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, role: userData.role || '조교' });
-      setIsAuthLoading(false);
-    };
-    supabase.auth.getSession().then(({ data: { session } }) => { validateSessionAndFetchData(session); });
-  }, []);
-
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
 
   // 시간 갱신
   useEffect(() => {

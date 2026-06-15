@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
@@ -28,11 +28,17 @@ export default function AdminDashboard() {
   const [selectedRental, setSelectedRental] = useState<any>(null);
   const [customAlert, setCustomAlert] = useState<{ show: boolean, message: string, onConfirm?: () => void }>({ show: false, message: '' });
   const [now, setNow] = useState(new Date());
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 10000); 
+    const timer = setInterval(() => setNow(new Date()), 10000);
     return () => clearInterval(timer);
   }, []);
+
+  const debouncedFetchDashboardData = () => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => fetchDashboardData(), 1000);
+  };
 
   useEffect(() => {
     if (customAlert.show || selectedSchedule || selectedRental) document.body.style.overflow = 'hidden';
@@ -66,10 +72,10 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!userInfo) return;
     const adminChannel = supabase.channel('admin_dashboard_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchDashboardData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, fetchDashboardData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, fetchDashboardData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, fetchDashboardData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, debouncedFetchDashboardData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, debouncedFetchDashboardData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, debouncedFetchDashboardData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, debouncedFetchDashboardData)
       .subscribe();
     return () => { supabase.removeChannel(adminChannel); };
   }, [userInfo]);

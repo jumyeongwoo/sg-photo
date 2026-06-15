@@ -1,12 +1,11 @@
 "use client";
 import React, { useEffect, useState, useMemo } from 'react';
-import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { getRoleBadge } from '@/lib/utils';
-import { useStudentAuth } from '@/lib/hooks';
+import { useStudentAuth, useLogout } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
-import { Settings, Search, Image as ImageIcon, Package } from 'lucide-react';
+import StudentPageHeader from '@/components/StudentPageHeader';
+import { Search, Image as ImageIcon, Package } from 'lucide-react';
 
 const STATUS_STYLES: Record<string, string> = {
   '외부 반출 대여 가능': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
@@ -60,7 +59,7 @@ export default function EquipmentList() {
     if (session) fetchEquipment();
   }, [session]);
 
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+  const handleLogout = useLogout();
 
   const categoryStats = useMemo(() => {
     const stats: Record<string, number> = {};
@@ -89,26 +88,12 @@ export default function EquipmentList() {
       <StudentSidebar userInfo={userInfo} />
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
-        <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
-          <div>
-            <h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2"><Package className="w-5 h-5 text-gray-400" />기자재 목록</h2>
-            <p className="text-xs md:text-sm text-gray-400 mt-1">학과에서 보유 중인 모든 기자재의 현황을 확인하세요.</p>
-          </div>
-          <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
-              <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
-                <Settings className="w-3.5 h-3.5" /> 관리자
-              </Link>
-            )}
-            <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
-              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
-              <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
-                {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
-              </span>
-            </div>
-            <button onClick={handleLogout} className="px-3 py-2 text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl">로그아웃</button>
-          </div>
-        </header>
+        <StudentPageHeader
+          title={<><Package className="w-5 h-5 text-gray-400" />기자재 목록</>}
+          subtitle="학과에서 보유 중인 모든 기자재의 현황을 확인하세요."
+          userInfo={userInfo}
+          onLogout={handleLogout}
+        />
 
         {/* 필터 & 검색 */}
         <div className="mb-5 flex flex-col gap-3">

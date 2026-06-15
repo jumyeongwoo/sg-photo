@@ -3,6 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import {
   Truck, Search, ChevronLeft, ChevronRight,
   Plus, X, Edit, Trash2, AlertTriangle, CheckCircle,
@@ -17,8 +18,7 @@ const toDatetimeLocal = (isoStr: string) => {
 };
 
 export default function AdminRental() {
-  const [userInfo, setUserInfo] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const { userInfo, isAuthLoading } = useAdminAuth();
 
   const [rentals, setRentals] = useState<any[]>([]);
   const [usersCache, setUsersCache] = useState<any[]>([]);
@@ -52,16 +52,7 @@ export default function AdminRental() {
     return () => { document.body.style.overflow = ''; };
   }, [customAlert.show, penaltyModal.show, penaltyResultModal.show, selectedRental, isFormOpen]);
 
-  useEffect(() => {
-    const validate = async (currentSession: any) => {
-      if (!currentSession) return window.location.href = '/';
-      const { data: userData, error } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
-      if (error || !userData || (userData.role !== '조교' && userData.role !== '근로학생')) { window.location.href = '/'; return; }
-      setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, rawStudentId: userData.student_id, role: userData.role || '조교' });
-      setIsAuthLoading(false);
-    };
-    supabase.auth.getSession().then(({ data: { session } }) => validate(session));
-  }, []);
+  const handleLogout = useLogout();
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -235,8 +226,6 @@ export default function AdminRental() {
     setPenaltyModal({ show: false, targets: [], reason: '', points: 1, isLoading: false });
     setPenaltyResultModal({ show: true, results });
   };
-
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
 
   if (isAuthLoading) return null;
 

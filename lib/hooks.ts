@@ -1,5 +1,4 @@
-// lib/hooks.ts
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
 export function useStudentAuth(setCustomAlert: any) {
@@ -11,7 +10,11 @@ export function useStudentAuth(setCustomAlert: any) {
     const validateSession = async (currentSession: any) => {
       if (currentSession) {
         const userEmail = currentSession.user.email;
-        const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
+        const { data: userData, error } = await supabase
+          .from('users')
+          .select('name, student_id, grade, class_name, role, penalty_end_date')
+          .eq('email', userEmail)
+          .single();
 
         if (error || !userData) {
           await supabase.auth.signOut();
@@ -20,7 +23,7 @@ export function useStudentAuth(setCustomAlert: any) {
           setIsAuthLoading(false);
           return;
         }
-        
+
         const gradeNum = String(userData.grade || '');
         const classStr = userData.class_name || '';
 
@@ -32,7 +35,7 @@ export function useStudentAuth(setCustomAlert: any) {
           role: userData.role || '학생',
           grade: gradeNum,
           className: classStr,
-          penaltyEndDate: userData.penalty_end_date
+          penaltyEndDate: userData.penalty_end_date,
         });
         setSession(currentSession);
       } else {
@@ -48,4 +51,47 @@ export function useStudentAuth(setCustomAlert: any) {
   }, [setCustomAlert]);
 
   return { session, userInfo, isAuthLoading };
+}
+
+export function useAdminAuth() {
+  const [userInfo, setUserInfo] = useState<any>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const validate = async (session: any) => {
+      if (!session) { window.location.href = '/'; return; }
+      const { data, error } = await supabase
+        .from('users')
+        .select('name, student_id, grade, class_name, role')
+        .eq('email', session.user.email)
+        .single();
+
+      if (error || !data || (data.role !== '조교' && data.role !== '근로학생')) {
+        window.location.href = '/';
+        return;
+      }
+
+      setUserInfo({
+        prefix: data.class_name ? `[${data.grade}학년/${data.class_name}반] ` : `[${data.grade}] `,
+        name: data.name || '사용자',
+        studentId: ` (${data.student_id || ''})`,
+        rawStudentId: data.student_id || '',
+        role: data.role || '조교',
+        grade: String(data.grade || ''),
+        className: data.class_name || '',
+      });
+      setIsAuthLoading(false);
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) => validate(session));
+  }, []);
+
+  return { userInfo, isAuthLoading };
+}
+
+export function useLogout() {
+  return useCallback(async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/';
+  }, []);
 }
