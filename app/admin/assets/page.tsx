@@ -343,22 +343,22 @@ export default function AssetManager() {
                         <div className="flex justify-center gap-1.5 flex-wrap">
                           {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                             const isActive = asset.status === label;
-                            const displayLabel = (label === '위치 다름' && isActive && asset.real_location) ? asset.real_location : label;
-                            
                             return (
-                              <button 
+                              <button
                                 key={label}
-                                onClick={() => handleStatusClick(asset, label)} 
-                                className={`flex flex-col items-center justify-center p-2 w-[56px] rounded-lg transition-all border 
+                                onClick={() => handleStatusClick(asset, label)}
+                                className={`flex flex-col items-center justify-center p-2 w-[56px] rounded-lg transition-all border
                                   ${isActive ? activeClass : 'border-transparent text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'}`}
-                                title={displayLabel}
                               >
                                 <Icon size={16} className="mb-1 shrink-0" />
-                                <span className="text-[10px] font-medium leading-none w-full truncate text-center">{displayLabel}</span>
+                                <span className="text-[10px] font-medium leading-none w-full truncate text-center">{label}</span>
                               </button>
                             );
                           })}
                         </div>
+                        {asset.status === '위치 다름' && asset.real_location && (
+                          <p className="text-[10px] text-purple-400 text-center mt-1.5 break-all leading-snug">→ {asset.real_location}</p>
+                        )}
                       </td>
                     </tr>
                   )
@@ -444,21 +444,22 @@ export default function AssetManager() {
                   <div className="grid grid-cols-3 gap-2">
                     {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                       const isActive = asset.status === label;
-                      const displayLabel = (label === '위치 다름' && isActive && asset.real_location) ? asset.real_location : label;
-                      
                       return (
-                        <button 
+                        <button
                           key={label}
-                          onClick={() => handleStatusClick(asset, label)} 
+                          onClick={() => handleStatusClick(asset, label)}
                           className={`flex flex-col items-center justify-center p-2.5 rounded-lg transition-all border overflow-hidden
                             ${isActive ? activeClass : 'border-neutral-800 bg-neutral-950/50 text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'}`}
                         >
                           <Icon size={16} className="mb-1.5 shrink-0" />
-                          <span className="text-[10px] font-bold leading-none truncate w-full text-center" title={displayLabel}>{displayLabel}</span>
+                          <span className="text-[10px] font-bold leading-none truncate w-full text-center">{label}</span>
                         </button>
                       );
                     })}
                   </div>
+                  {asset.status === '위치 다름' && asset.real_location && (
+                    <p className="text-[10px] text-purple-400 break-all leading-snug px-1">→ {asset.real_location}</p>
+                  )}
                 </div>
               );
             })
