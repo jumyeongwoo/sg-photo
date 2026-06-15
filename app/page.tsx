@@ -120,11 +120,16 @@ export default function Dashboard() {
     return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
   };
 
-  if (isAuthLoading) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading) return (
+    <div className="min-h-screen bg-[#131314] relative">
+      <Image src="/background_login.png" alt="" fill priority quality={55} sizes="100vw" style={{ objectFit: 'cover', objectPosition: 'center' }} />
+      <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm" />
+    </div>
+  );
   if (!session) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]">
-        <Image src="/background_login.png" alt="" fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: 'center' }} />
+        <Image src="/background_login.png" alt="" fill priority quality={55} sizes="100vw" style={{ objectFit: 'cover', objectPosition: 'center' }} />
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm z-[1]"></div>
         <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
