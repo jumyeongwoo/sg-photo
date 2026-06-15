@@ -63,13 +63,14 @@ export default function Dashboard() {
   useEffect(() => {
     if (userInfo?.rawStudentId) {
       const fetchUpcomingReservations = async () => {
-        const { data: resData } = await supabase.from('studio_reservations').select('*').or(`student_id.eq.${userInfo.rawStudentId},team_members.ilike.%${userInfo.rawStudentId}%`);
+        const { data: resData } = await supabase
+          .from('studio_reservations')
+          .select('*, studio_schedules(*)')
+          .or(`student_id.eq.${userInfo.rawStudentId},team_members.ilike.%${userInfo.rawStudentId}%`);
         if (!resData || resData.length === 0) return;
 
-        const { data: schedData } = await supabase.from('studio_schedules').select('*').in('id', [...new Set(resData.map(r => r.schedule_id))]);
         const currentTime = new Date().getTime();
-
-        const mergedData = resData.map(r => ({ ...r, studio_schedules: schedData?.find(s => s.id === r.schedule_id) || null }))
+        const mergedData = resData
           .filter(r => r.studio_schedules && r.status !== '거절됨' && new Date(r.studio_schedules.usage_end_time).getTime() > currentTime)
           .sort((a, b) => new Date(a.studio_schedules.usage_start_time).getTime() - new Date(b.studio_schedules.usage_start_time).getTime());
 
@@ -122,7 +123,7 @@ export default function Dashboard() {
   if (!session) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 relative bg-[#131314]">
-        <Image src="/background_login.png" alt="" fill priority style={{ objectFit: 'cover', objectPosition: 'center' }} />
+        <Image src="/background_login.png" alt="" fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: 'center' }} />
         <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm z-[1]"></div>
         <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
         <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
