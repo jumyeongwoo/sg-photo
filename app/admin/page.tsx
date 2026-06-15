@@ -61,7 +61,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (userInfo) fetchDashboardData();
-  }, [now, userInfo]);
+  }, [userInfo]);
 
   useEffect(() => {
     if (!userInfo) return;
@@ -76,32 +76,47 @@ export default function AdminDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      const currentTime = now.getTime();
-      const { data: allSchedules } = await supabase.from('studio_schedules').select('*').order('usage_start_time', { ascending: true });
+      const currentTime = new Date().getTime();
+      const nowISO = new Date().toISOString();
+      const todayBase = new Date();
+      const startOfDay = new Date(todayBase.getFullYear(), todayBase.getMonth(), todayBase.getDate(), 0, 0, 0).toISOString();
+      const endOfDay = new Date(todayBase.getFullYear(), todayBase.getMonth(), todayBase.getDate(), 23, 59, 59, 999).toISOString();
 
-      let activeSchedulesCount = 0;
-      let waiting = 0, booking = 0, upcoming = 0, using = 0;
+      // 독립 쿼리 병렬 실행
+      const [
+        { data: allSchedules },
+        { data: srData },
+        { data: resRental },
+        { data: uData },
+        { data: rentOut },
+        { data: rentIn },
+      ] = await Promise.all([
+        supabase.from('studio_schedules').select('*').order('usage_start_time', { ascending: true }),
+        supabase.from('studio_reservations').select('id, student_id, created_at, schedule_id').eq('status', '대기중'),
+        supabase.from('equipment_rentals').select('id, student_id, equipment_codes, created_at').eq('status', '대기중').order('created_at', { ascending: true }),
+        supabase.from('users').select('name, student_id, penalty_end_date').gt('penalty_end_date', nowISO).order('penalty_end_date', { ascending: false }),
+        supabase.from('equipment_rentals').select('*').gte('start_date', startOfDay).lte('start_date', endOfDay),
+        supabase.from('equipment_rentals').select('*').gte('end_date', startOfDay).lte('end_date', endOfDay),
+      ]);
 
-      if (allSchedules) {
-        allSchedules.forEach(s => {
-          const applyStart = new Date(s.apply_start_time).getTime();
-          const applyEnd = new Date(s.apply_end_time).getTime();
-          const usageStart = new Date(s.usage_start_time).getTime();
-          const usageEnd = new Date(s.usage_end_time).getTime();
-
-          if (usageEnd >= currentTime) {
-            activeSchedulesCount++;
-            if (currentTime < applyStart) waiting++; 
-            if (currentTime >= applyStart && currentTime <= applyEnd) booking++; 
-            if (currentTime > applyEnd && currentTime < usageStart) upcoming++; 
-            if (currentTime >= usageStart && currentTime <= usageEnd) using++; 
-          }
-        });
-      }
-
+      // 스케줄 통계
+      let activeSchedulesCount = 0, waiting = 0, booking = 0, upcoming = 0, using = 0;
+      (allSchedules || []).forEach(s => {
+        const applyStart = new Date(s.apply_start_time).getTime();
+        const applyEnd = new Date(s.apply_end_time).getTime();
+        const usageStart = new Date(s.usage_start_time).getTime();
+        const usageEnd = new Date(s.usage_end_time).getTime();
+        if (usageEnd >= currentTime) {
+          activeSchedulesCount++;
+          if (currentTime < applyStart) waiting++;
+          if (currentTime >= applyStart && currentTime <= applyEnd) booking++;
+          if (currentTime > applyEnd && currentTime < usageStart) upcoming++;
+          if (currentTime >= usageStart && currentTime <= usageEnd) using++;
+        }
+      });
       setScheduleBreakdown({ waiting, booking, upcoming, using });
-      
-      const { data: srData } = await supabase.from('studio_reservations').select('id, student_id, created_at, schedule_id').eq('status', '대기중');
+
+      // 스튜디오 대기 목록
       let groupedStudioPending: any[] = [];
       if (srData && allSchedules) {
         const groupMap = srData.reduce((acc: any, cur: any) => {
@@ -115,43 +130,37 @@ export default function AdminDashboard() {
         }).sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
       }
       setPendingStudioList(groupedStudioPending);
-      
-      const { data: resRental } = await supabase.from('equipment_rentals').select('id, student_id, equipment_codes, created_at').eq('status', '대기중').order('created_at', { ascending: true });
+
+      // 반출 대기 목록 (users 조인)
       let erData: any[] = [];
       if (resRental && resRental.length > 0) {
-        const studentIds = [...new Set(resRental.map(r => r.student_id))];
+        const studentIds = [...new Set(resRental.map((r: any) => r.student_id))];
         const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
-        erData = resRental.map(rental => ({ ...rental, user_name: usersData?.find(u => u.student_id === rental.student_id)?.name || '알 수 없음' }));
+        erData = resRental.map((rental: any) => ({ ...rental, user_name: usersData?.find(u => u.student_id === rental.student_id)?.name || '알 수 없음' }));
       }
       setPendingRentalList(erData);
-
-      const nowISO = new Date().toISOString();
-      const { data: uData } = await supabase.from('users').select('name, student_id, penalty_end_date').gt('penalty_end_date', nowISO).order('penalty_end_date', { ascending: false });
       setSuspendedUserList(uData || []);
-
       setStats({ schedules: activeSchedulesCount, pendingStudio: srData?.length || 0, pendingRental: erData.length, suspendedUsers: (uData || []).length });
 
-      const today = new Date();
-      const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
-      const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
-
+      // 오늘 스케줄 + 승인 건수 (병렬)
       let todaySchedList = (allSchedules || []).filter(s => s.usage_start_time <= endOfDay && s.usage_end_time >= startOfDay).sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
-      if (todaySchedList.length > 0) {
-        const { data: resCounts } = await supabase.from('studio_reservations').select('schedule_id').eq('status', '승인됨').in('schedule_id', todaySchedList.map(s => s.id));
-        const countMap = (resCounts || []).reduce((acc: any, cur: any) => { acc[cur.schedule_id] = (acc[cur.schedule_id] || 0) + 1; return acc; }, {});
-        todaySchedList = todaySchedList.map(s => ({ ...s, approved_count: countMap[s.id] || 0 }));
-      }
-      setTodaySchedules(todaySchedList);
+      const todaySchedIds = todaySchedList.map(s => s.id);
 
-      const { data: rentOut } = await supabase.from('equipment_rentals').select('*').gte('start_date', startOfDay).lte('start_date', endOfDay);
-      const { data: rentIn } = await supabase.from('equipment_rentals').select('*').gte('end_date', startOfDay).lte('end_date', endOfDay);
+      // 오늘 반출/반납 users 조인과 resCounts를 병렬 실행
+      const allRentalIds = [...new Set([...(rentOut || []), ...(rentIn || [])].map((r: any) => r.student_id).filter(Boolean))];
+      const [resCountsResult, usersForRentalsResult] = await Promise.all([
+        todaySchedIds.length > 0
+          ? supabase.from('studio_reservations').select('schedule_id').eq('status', '승인됨').in('schedule_id', todaySchedIds)
+          : Promise.resolve({ data: [] as any[] }),
+        allRentalIds.length > 0
+          ? supabase.from('users').select('student_id, name').in('student_id', allRentalIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
-      const allRentalIds = [...new Set([...(rentOut || []), ...(rentIn || [])].map(r => r.student_id).filter(Boolean))];
-      let usersForRentals: any[] = [];
-      if (allRentalIds.length > 0) {
-        const { data: uForRentals } = await supabase.from('users').select('student_id, name').in('student_id', allRentalIds);
-        usersForRentals = uForRentals || [];
-      }
+      const countMap = ((resCountsResult as any).data || []).reduce((acc: any, cur: any) => { acc[cur.schedule_id] = (acc[cur.schedule_id] || 0) + 1; return acc; }, {});
+      setTodaySchedules(todaySchedList.map(s => ({ ...s, approved_count: countMap[s.id] || 0 })));
+
+      const usersForRentals: any[] = (usersForRentalsResult as any).data || [];
       const enrichRental = (r: any) => ({ ...r, user_name: usersForRentals.find(u => u.student_id === r.student_id)?.name || '정보없음' });
       setTodayRentalsOut((rentOut || []).map(enrichRental));
       setTodayRentalsIn((rentIn || []).map(enrichRental));

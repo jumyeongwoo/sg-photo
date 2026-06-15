@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
@@ -62,13 +62,13 @@ export default function EquipmentList() {
 
   const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
 
-  const getCategoryStats = () => {
+  const categoryStats = useMemo(() => {
     const stats: Record<string, number> = {};
     let totalCount = 0;
     equipmentList.forEach(item => { const cat = item.category || '기타'; stats[cat] = (stats[cat] || 0) + 1; totalCount++; });
     const sortedCategories = Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([cat, count]) => ({ name: cat, count, label: `${cat} (${count})` }));
     return [{ name: '전체', count: totalCount, label: `전체 (${totalCount})` }, ...sortedCategories];
-  };
+  }, [equipmentList]);
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, activeCategory]);
 
@@ -113,7 +113,7 @@ export default function EquipmentList() {
         {/* 필터 & 검색 */}
         <div className="mb-5 flex flex-col gap-3">
           <div className="flex overflow-x-auto gap-2 scrollbar-hide pb-1">
-            {getCategoryStats().map(cat => (
+            {categoryStats.map(cat => (
               <button key={cat.name} onClick={() => setActiveCategory(cat.name)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${activeCategory === cat.name ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]' : 'bg-[#1E1F22] text-gray-400 border border-[#333538]'}`}>
                 {cat.label}
