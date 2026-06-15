@@ -2,13 +2,14 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
-import { useStudentAuth } from '@/lib/hooks';
+import { formatDateTimeClean } from '@/lib/utils';
+import { useStudentAuth, useLogout } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
+import StudentPageHeader from '@/components/StudentPageHeader';
 import NoticeModal from '@/components/NoticeModal';
 import ReservationDetailModal from '@/components/ReservationDetailModal';
-import { Settings, Megaphone, Camera, Package, LayoutDashboard, Truck } from 'lucide-react';
+import { Megaphone, Camera, Package, LayoutDashboard, Truck } from 'lucide-react';
 import Image from 'next/image';
 
 export default function Dashboard() {
@@ -103,7 +104,7 @@ export default function Dashboard() {
   };
 
   const handleLogin = async () => { await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } }}); };
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
+  const handleLogout = useLogout();
 
   const getReservationStatus = (rental: any, scheduleObj: any) => {
     const usageEnd = scheduleObj?.usage_end_time ? new Date(scheduleObj.usage_end_time).getTime() : 0;
@@ -166,23 +167,12 @@ export default function Dashboard() {
       )}
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
-        <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
-          <div><h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2"><LayoutDashboard className="w-5 h-5 text-gray-400" />대시보드</h2><p className="text-xs md:text-sm text-gray-400 mt-1">예약된 일정 및 현황을 한눈에 확인하세요.</p></div>
-          <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
-              <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
-                <Settings className="w-3.5 h-3.5" /> 관리자
-              </Link>
-            )}
-            <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
-              <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
-              <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
-                {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
-              </span>
-            </div>
-            <button onClick={handleLogout} className="px-3 py-2 text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl">로그아웃</button>
-          </div>
-        </header>
+        <StudentPageHeader
+          title={<><LayoutDashboard className="w-5 h-5 text-gray-400" />대시보드</>}
+          subtitle="예약된 일정 및 현황을 한눈에 확인하세요."
+          userInfo={userInfo}
+          onLogout={handleLogout}
+        />
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
           <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">

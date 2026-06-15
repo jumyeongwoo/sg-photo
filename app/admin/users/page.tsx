@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { 
   Users, Search, ChevronLeft, ChevronRight, UserPlus, 
@@ -11,8 +12,8 @@ import {
 } from 'lucide-react';
 
 export default function UsersManager() {
-  const [userInfo, setUserInfo] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const { userInfo, isAuthLoading } = useAdminAuth();
+  const handleLogout = useLogout();
 
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,23 +35,6 @@ export default function UsersManager() {
   const [roleForm, setRoleForm] = useState('학생');
   const [penaltyForm, setPenaltyForm] = useState({ points: 0, action: 'add', reason: '' }); 
   const [suspendForm, setSuspendForm] = useState(''); 
-
-  useEffect(() => {
-    const validateSessionAndFetchData = async (currentSession: any) => {
-      if (!currentSession) return window.location.href = '/';
-      const userEmail = currentSession.user.email;
-      const { data: userData, error } = await supabase.from('users').select('*').eq('email', userEmail).single();
-
-      if (error || !userData) { await supabase.auth.signOut(); window.location.href = '/'; return; }
-      if (userData.role !== '조교' && userData.role !== '근로학생') { window.location.href = '/'; return; }
-      
-      setUserInfo({ prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `, name: userData.name || '사용자', studentId: ` (${userData.student_id || ''})`, role: userData.role || '조교' });
-      setIsAuthLoading(false);
-    };
-    supabase.auth.getSession().then(({ data: { session } }) => { validateSessionAndFetchData(session); });
-  }, []);
-
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
 
   useEffect(() => {
     fetchUsers();

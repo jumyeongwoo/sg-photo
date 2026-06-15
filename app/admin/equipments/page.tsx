@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap } from 'lucide-react';
 
 const STATUS_OPTIONS = [
@@ -39,8 +40,8 @@ const StatusBadges = ({ status }: { status: string | null }) => {
 const EMPTY_FORM = { name: '', category: '', image_url: '', total_count: '', statuses: [] as string[] };
 
 export default function AdminEquipments() {
-  const [userInfo, setUserInfo] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const { userInfo, isAuthLoading } = useAdminAuth();
+  const handleLogout = useLogout();
 
   const [equipments, setEquipments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,24 +57,6 @@ export default function AdminEquipments() {
   const ITEMS_PER_PAGE = 10;
 
   const nameRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) { window.location.href = '/'; return; }
-      supabase.from('users').select('*').eq('email', session.user.email).single().then(({ data }) => {
-        if (!data || (data.role !== '조교' && data.role !== '근로학생')) { window.location.href = '/'; return; }
-        setUserInfo({
-          prefix: data.class_name ? `[${data.grade}학년/${data.class_name}반] ` : `[${data.grade}] `,
-          name: data.name || '사용자',
-          studentId: ` (${data.student_id || ''})`,
-          role: data.role || '조교',
-        });
-        setIsAuthLoading(false);
-      });
-    });
-  }, []);
-
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
 
   const fetchEquipments = async () => {
     setLoading(true);

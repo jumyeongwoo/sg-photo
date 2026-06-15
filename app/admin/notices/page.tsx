@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import NoticeModal from '@/components/NoticeModal';
 import {
@@ -12,8 +13,8 @@ import {
 } from 'lucide-react';
 
 export default function AdminNotices() {
-  const [userInfo, setUserInfo] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const { userInfo, isAuthLoading } = useAdminAuth();
+  const handleLogout = useLogout();
 
   const [notices, setNotices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,23 +51,6 @@ export default function AdminNotices() {
   const isRecent = (date: string) => (new Date().getTime() - new Date(date).getTime()) < 7 * 24 * 60 * 60 * 1000;
 
   useEffect(() => {
-    const fetchUserInfo = async (currentSession: any) => {
-      if (!currentSession) return;
-      const { data: userData } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
-      if (userData) {
-        setUserInfo({
-          prefix: userData.class_name ? `[${userData.grade}학년/${userData.class_name}반] ` : `[${userData.grade}] `,
-          name: userData.name || '사용자',
-          studentId: ` (${userData.student_id || ''})`,
-          role: userData.role || '조교',
-        });
-      }
-      setIsAuthLoading(false);
-    };
-    supabase.auth.getSession().then(({ data: { session } }) => fetchUserInfo(session));
-  }, []);
-
-  useEffect(() => {
     fetchNotices();
     fetchContacts();
     const channel = supabase.channel('rt_notices')
@@ -96,8 +80,6 @@ export default function AdminNotices() {
     const { data } = await supabase.from('department_contacts').select('*').order('id', { ascending: true });
     setContacts(data || []);
   };
-
-  const handleLogout = async () => { await supabase.auth.signOut(); window.location.href = '/'; };
 
   const toDateTimeLocal = (iso: string) => {
     if (!iso) return '';

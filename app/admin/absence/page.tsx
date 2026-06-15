@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import {
   FileText, Download, Info, Search, RotateCcw, X, User, Calendar, CheckCircle2, ListFilter, GraduationCap
@@ -10,8 +11,8 @@ import {
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
 export default function AdminAbsenceGenerator() {
-  const [userInfo, setUserInfo] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const { userInfo, isAuthLoading } = useAdminAuth();
+  const handleLogout = useLogout();
 
   const [studentInfo, setStudentInfo] = useState({
     department: '사진영상콘텐츠과',
@@ -51,47 +52,6 @@ export default function AdminAbsenceGenerator() {
   const activeSubjects = subjects.filter(s => s.name.trim() || s.professor.trim() || s.date || s.time);
   const selectedReasonText = REASONS.find(r => r.id === reason)?.text || '';
 
-  // 🔥 로그인 정보 불러오기 및 학년/직급 텍스트 처리 로직
-  useEffect(() => {
-    const fetchUserInfo = async (currentSession: any) => {
-      if (!currentSession) {
-        setIsAuthLoading(false);
-        return;
-      }
-      const { data: userData } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
-      
-      if (userData) {
-        // 🔥 오직 숫자로만 이루어져 있을 때만 '학년'을 붙이고, 문자(조교 등)면 그대로 출력
-        const gradeStr = userData.grade ? String(userData.grade).trim() : '';
-        const isNumericGrade = /^\d+$/.test(gradeStr);
-        const formattedGrade = isNumericGrade ? `${gradeStr}학년` : gradeStr;
-        const formattedClass = userData.class_name ? `${userData.class_name}반` : '';
-        
-        let prefixStr = '';
-        if (formattedGrade && formattedClass) {
-          prefixStr = `[${formattedGrade}/${formattedClass}] `;
-        } else if (formattedGrade) {
-          prefixStr = `[${formattedGrade}] `;
-        } else if (formattedClass) {
-          prefixStr = `[${formattedClass}] `;
-        }
-
-        setUserInfo({
-          prefix: prefixStr,
-          name: userData.name || '사용자',
-          studentId: userData.student_id ? ` (${userData.student_id})` : '',
-          role: userData.role || '조교',
-        });
-      }
-      setIsAuthLoading(false);
-    };
-    supabase.auth.getSession().then(({ data: { session } }) => fetchUserInfo(session));
-  }, []);
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    window.location.href = '/';
-  };
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
