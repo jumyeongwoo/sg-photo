@@ -39,7 +39,7 @@ export default function AssetManager() {
 
   const fetchAssets = async () => {
     setLoading(true);
-    const { data } = await supabase.from('assets').select('*').limit(5000).order('location').order('managed_id');
+    const { data } = await supabase.from('assets').select('*').limit(5000).order('location').order('name');
     setAssets(data || []);
     setLoading(false);
   };
