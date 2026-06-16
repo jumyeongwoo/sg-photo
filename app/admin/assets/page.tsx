@@ -66,7 +66,8 @@ export default function AssetManager() {
         (a.managed_id?.toLowerCase().includes(query)) ||
         (a.name?.toLowerCase().includes(query)) ||
         (a.model_name?.toLowerCase().includes(query)) ||
-        (a.specification?.toLowerCase().includes(query)); 
+        (a.specification?.toLowerCase().includes(query)) ||
+        (a.memo?.toLowerCase().includes(query));
 
       return matchLocation && matchStatus && matchQuantity && matchSearch;
     });
