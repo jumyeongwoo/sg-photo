@@ -417,13 +417,19 @@ export default function AdminCalendar() {
             const dayEvs=eventsByDay.get(date.toDateString());
             const isTd=sameDay(date,today);
             if (!dayEvs||dayEvs.length===0) return null;
+            const multiDayEnd = dayEvs.reduce<Date|null>((max,ev)=>{
+              if (sameDay(ev.start,ev.end)) return max;
+              return (!max||ev.end>max)?ev.end:max;
+            },null);
             return (
               <div key={i} className={`rounded-2xl overflow-hidden border ${isTd?'border-blue-500/60 bg-blue-500/5':'border-neutral-800 bg-neutral-900'}`}>
                 <div className={`flex items-center gap-3 px-4 py-2.5 ${isTd?'border-b border-blue-500/30 bg-blue-500/10':'border-b border-neutral-800 bg-neutral-800/50'}`}>
                   <span className={`w-9 h-9 flex items-center justify-center rounded-full text-sm font-extrabold shrink-0
                     ${isTd?'bg-blue-500 text-white':'bg-neutral-700 text-neutral-200'}`}>{date.getDate()}</span>
                   <div>
-                    <span className={`text-sm font-bold ${isTd?'text-blue-300':'text-neutral-200'}`}>{date.getMonth()+1}월 {date.getDate()}일</span>
+                    <span className={`text-sm font-bold ${isTd?'text-blue-300':'text-neutral-200'}`}>
+                      {date.getMonth()+1}월 {date.getDate()}일{multiDayEnd?` ~ ${multiDayEnd.getMonth()+1}월 ${multiDayEnd.getDate()}일`:''}
+                    </span>
                     <span className="text-xs text-neutral-500 ml-2">{DOW[date.getDay()]}</span>
                   </div>
                 </div>
