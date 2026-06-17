@@ -328,7 +328,7 @@ export default function AdminCalendar() {
                   {/* 날짜 숫자 */}
                   <div className="flex justify-between items-start mb-1">
                     <span className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full
-                      ${isToday ? 'ring-2 ring-blue-500 text-blue-400' : dow === 0 ? 'text-red-400' : dow === 6 ? 'text-blue-400' : 'text-neutral-300'}`}>
+                      ${isToday ? 'bg-blue-500 text-white' : dow === 0 ? 'text-red-400' : dow === 6 ? 'text-blue-400' : 'text-neutral-300'}`}>
                       {isCurrentMonth ? dayNum : ''}
                     </span>
                     {isCurrentMonth && (
