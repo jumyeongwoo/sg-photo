@@ -135,6 +135,7 @@ export default function AdminCalendar() {
   const [modal, setModal] = useState<{ mode: 'create'|'edit'|'view'; event?: CalEvent; prefillDate?: Date } | null>(null);
   const [form, setForm] = useState(BLANK_FORM);
   const [saving, setSaving] = useState(false);
+  const [daySheet, setDaySheet] = useState<{ date: Date; events: CalEvent[] } | null>(null);
 
   const fetchAll = useCallback(async () => {
     const [{ data: ce }, { data: ss }, { data: er }] = await Promise.all([
@@ -225,10 +226,15 @@ export default function AdminCalendar() {
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalEvent[]>();
+    const monthStart = new Date(viewYear, viewMonth, 1);
     const daysInM = new Date(viewYear, viewMonth+1, 0).getDate();
     for (let day=1; day<=daysInM; day++) {
       const date = new Date(viewYear, viewMonth, day);
-      const evs = allEvents.filter(e => dayStart(e.start)<=dayEnd(date) && dayEnd(e.end)>=dayStart(date));
+      // 각 이벤트를 시작일(또는 월 첫째날)에만 한 번 표시
+      const evs = allEvents.filter(e => {
+        const firstDay = dayStart(e.start) >= dayStart(monthStart) ? e.start : monthStart;
+        return sameDay(firstDay, date);
+      });
       if (evs.length>0) map.set(date.toDateString(), evs);
     }
     return map;
@@ -372,7 +378,7 @@ export default function AdminCalendar() {
                 const dayEvs=inM?allEvents.filter(e=>dayStart(e.start)<=dayEnd(date)&&dayEnd(e.end)>=dayStart(date)):[];
                 const dotColors=[...new Set(dayEvs.map(e=>e.color))].slice(0,3);
                 return (
-                  <div key={di} onClick={()=>inM&&openCreate(date)}
+                  <div key={di} onClick={()=>{if(!inM)return; if(dayEvs.length>0)setDaySheet({date,events:dayEvs});else openCreate(date);}}
                     className={`flex flex-col items-center justify-start pt-2 pb-2 border-r border-neutral-800/60 last:border-r-0 min-h-[54px]
                       ${inM?'cursor-pointer':'opacity-25'}
                       ${isTd?'bg-blue-500/5':''}`}>
@@ -454,6 +460,40 @@ export default function AdminCalendar() {
               </div>}
         </div>
       </div>
+
+      {/* ── Mobile Day Sheet ── */}
+      {daySheet&&(
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm md:hidden" onClick={()=>setDaySheet(null)}>
+          <div className="bg-neutral-900 border-t border-neutral-700 rounded-t-2xl w-full shadow-2xl" onClick={e=>e.stopPropagation()}>
+            <div className="flex justify-between items-center px-5 pt-4 pb-3 border-b border-neutral-800">
+              <div>
+                <h3 className="text-base font-bold text-neutral-100">{daySheet.date.getMonth()+1}월 {daySheet.date.getDate()}일 ({DOW[daySheet.date.getDay()]})</h3>
+                <p className="text-xs text-neutral-500 mt-0.5">{daySheet.events.length}개 일정</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={()=>{const d=daySheet.date;setDaySheet(null);openCreate(d);}} className="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition flex items-center gap-1">
+                  <Plus className="w-3.5 h-3.5"/>추가
+                </button>
+                <button onClick={()=>setDaySheet(null)} className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400"><X className="w-4 h-4"/></button>
+              </div>
+            </div>
+            <div className="flex flex-col divide-y divide-neutral-800/50 max-h-[60vh] overflow-y-auto">
+              {daySheet.events.map(ev=>(
+                <button key={ev.id} onClick={()=>{setDaySheet(null);openView(ev);}}
+                  className="w-full text-left flex items-center gap-3 px-5 py-3.5 hover:bg-neutral-800/50 transition">
+                  <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[ev.color]??'bg-blue-400'} ${ev.type==='apply'?'opacity-60':''}`}/>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-sm font-semibold truncate ${ev.type==='apply'?'text-neutral-400':'text-neutral-100'}`}>{ev.title}</p>
+                    {!ev.allDay&&<p className="text-xs text-neutral-500 mt-0.5">{fmtTime(ev.start.toISOString())} ~ {fmtTime(ev.end.toISOString())}</p>}
+                  </div>
+                  {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0"/>}
+                </button>
+              ))}
+            </div>
+            <div className="h-[env(safe-area-inset-bottom,0px)]"/>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal ── */}
       {modal&&(
