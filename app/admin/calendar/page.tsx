@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Plus, X, Calendar, Camera, Truck, Graduation
 /* ── constants ── */
 const ROW_H = 26;
 const DAY_H = 32;
-const MIN_ROWS = 2;
+const MIN_ROWS = 3;
 
 /* ── color maps ── */
 const PILL: Record<string, string> = {
@@ -270,7 +270,7 @@ export default function AdminCalendar() {
               <button onClick={prevMonth} className="p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition"><ChevronLeft className="w-5 h-5" /></button>
               <span className="text-lg md:text-xl font-bold text-neutral-100 min-w-[120px] text-center">{viewYear}년 {MONTH_KO[viewMonth]}</span>
               <button onClick={nextMonth} className="p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition"><ChevronRight className="w-5 h-5" /></button>
-              <button onClick={goToday} className="px-3 py-2 text-xs font-bold rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition ml-1">오늘</button>
+              <button onClick={goToday} className="px-3 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition ml-1">오늘</button>
             </div>
             <button onClick={()=>openCreate()} className="flex items-center gap-1.5 px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition shrink-0">
               <Plus className="w-4 h-4" /><span className="hidden sm:inline">일정 추가</span><span className="sm:hidden">추가</span>
@@ -296,7 +296,7 @@ export default function AdminCalendar() {
           {calendarWeeks.map((weekDates,wi)=>{
             const slots=computeWeekSlots(weekDates,allEvents);
             const maxRow=slots.length>0?Math.max(...slots.map(s=>s.row)):-1;
-            const eventAreaH=Math.max(MIN_ROWS,maxRow+1)*ROW_H+8;
+            const eventAreaH=Math.max(MIN_ROWS,maxRow+1)*ROW_H+14;
             const isLast=wi===calendarWeeks.length-1;
             return (
               <div key={wi} className={`relative ${isLast?'':'border-b border-neutral-800'}`} style={{minHeight:DAY_H+eventAreaH}}>
@@ -354,6 +354,44 @@ export default function AdminCalendar() {
               </div>
             );
           })}
+        </div>
+
+        {/* ── Mobile: Compact Calendar Grid ── */}
+        <div className="md:hidden bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden mb-4">
+          <div className="grid grid-cols-7 border-b border-neutral-800">
+            {DOW.map((d,i)=>(
+              <div key={d} className={`py-2 text-center text-xs font-bold ${i===0?'text-red-400':i===6?'text-blue-400':'text-neutral-400'}`}>{d}</div>
+            ))}
+          </div>
+          {calendarWeeks.map((weekDates,wi)=>(
+            <div key={wi} className={`grid grid-cols-7 ${wi<calendarWeeks.length-1?'border-b border-neutral-800':''}`}>
+              {weekDates.map((date,di)=>{
+                const inM=date.getMonth()===viewMonth;
+                const isTd=sameDay(date,today);
+                const dow=di%7;
+                const dayEvs=inM?allEvents.filter(e=>dayStart(e.start)<=dayEnd(date)&&dayEnd(e.end)>=dayStart(date)):[];
+                const dotColors=[...new Set(dayEvs.map(e=>e.color))].slice(0,3);
+                return (
+                  <div key={di} onClick={()=>inM&&openCreate(date)}
+                    className={`flex flex-col items-center justify-start pt-2 pb-2 border-r border-neutral-800/60 last:border-r-0 min-h-[54px]
+                      ${inM?'cursor-pointer':'opacity-25'}
+                      ${isTd?'bg-blue-500/5':''}`}>
+                    <span className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full mb-1
+                      ${isTd?'bg-blue-500 text-white':dow===0?'text-red-400':dow===6?'text-blue-400':'text-neutral-300'}`}>
+                      {date.getDate()}
+                    </span>
+                    {dotColors.length>0&&(
+                      <div className="flex gap-0.5 flex-wrap justify-center max-w-[28px]">
+                        {dotColors.map((c,ci)=>(
+                          <div key={ci} className={`w-1.5 h-1.5 rounded-full ${DOT[c]??'bg-blue-400'}`}/>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         {/* ── Mobile: Agenda List ── */}
@@ -444,8 +482,8 @@ export default function AdminCalendar() {
                     <p className="text-sm text-neutral-400 bg-neutral-800/50 p-3 rounded-xl border border-neutral-800 whitespace-pre-wrap leading-relaxed">{modal.event.description}</p>
                   )}
                   <div className="text-xs text-neutral-500 bg-neutral-800/50 p-3 rounded-xl border border-neutral-800 flex flex-col gap-1.5">
-                    <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">시작</span><span>{modal.event.start.toLocaleString('ko-KR')}</span></div>
-                    <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">종료</span><span>{modal.event.end.toLocaleString('ko-KR')}</span></div>
+                    <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">시작</span><span>{modal.event.allDay?toDateLocal(modal.event.start.toISOString()):modal.event.start.toLocaleString('ko-KR')}</span></div>
+                    <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">종료</span><span>{modal.event.allDay?toDateLocal(modal.event.end.toISOString()):modal.event.end.toLocaleString('ko-KR')}</span></div>
                     <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">유형</span><span>{modal.event.type==='studio'?'스튜디오':modal.event.type==='rental'?'기자재 대여':modal.event.type==='apply'?'신청 기간':'직접 등록'}</span></div>
                   </div>
                   {modal.event.type!=='custom'&&<p className="text-xs text-neutral-600">※ 연동된 일정입니다. 해당 관리 페이지에서 수정하세요.</p>}
