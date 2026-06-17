@@ -226,17 +226,17 @@ export default function AdminCalendar() {
     return map[color] ?? 'bg-blue-400';
   }
 
-  if (isAuthLoading) return <div className="min-h-screen bg-neutral-950" />;
+  if (isAuthLoading) return null;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-200 font-sans">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
       {/* 헤더 */}
-      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center px-4 md:px-8 pt-6 pb-4 border-b border-neutral-800 gap-4">
+      <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <Calendar className="w-6 h-6 text-blue-400" /> 일정 캘린더
+            <Calendar className="w-6 h-6 text-amber-500" /> 일정 캘린더
           </h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">스튜디오·기자재 예약 및 커스텀 일정을 한눈에 확인합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">스튜디오·기자재 예약 및 직접 등록 일정을 한눈에 확인합니다.</p>
         </div>
         <div className="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" className="px-3 py-2 text-xs font-bold text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-xl flex items-center gap-1.5">
@@ -250,7 +250,7 @@ export default function AdminCalendar() {
         </div>
       </header>
 
-      <div className="px-4 md:px-8 py-5">
+      <div>
         {/* 컨트롤 바 */}
         <div className="flex flex-col sm:flex-row gap-3 mb-5 items-start sm:items-center justify-between">
           {/* 월 네비게이션 */}
@@ -273,7 +273,7 @@ export default function AdminCalendar() {
             </button>
             <button onClick={() => setShowCustom(v => !v)}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border transition ${showCustom ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' : 'bg-neutral-800 text-neutral-500 border-neutral-700'}`}>
-              <Tag className="w-3.5 h-3.5" /> 커스텀
+              <Tag className="w-3.5 h-3.5" /> 직접 등록
             </button>
             {/* 일정 추가 */}
             <button onClick={() => openCreate()}
@@ -319,7 +319,7 @@ export default function AdminCalendar() {
                   {/* 날짜 숫자 */}
                   <div className="flex justify-between items-start mb-1">
                     <span className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full
-                      ${isToday ? 'bg-blue-500 text-white' : dow === 0 ? 'text-red-400' : dow === 6 ? 'text-blue-400' : 'text-neutral-300'}`}>
+                      ${isToday ? 'ring-2 ring-blue-500 text-blue-400' : dow === 0 ? 'text-red-400' : dow === 6 ? 'text-blue-400' : 'text-neutral-300'}`}>
                       {isCurrentMonth ? dayNum : ''}
                     </span>
                     {isCurrentMonth && (
