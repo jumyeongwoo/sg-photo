@@ -68,7 +68,7 @@ function fmtTime(iso: string) {
 }
 function fmtDate(iso: string) {
   const d = new Date(iso);
-  return `${d.getMonth()+1}월 ${d.getDate()}일`;
+  return `${d.getMonth()+1}/${d.getDate()}`;
 }
 function fmtEventPeriod(ev: { start: Date; end: Date; allDay: boolean }): string | null {
   if (ev.allDay) return sameDay(ev.start, ev.end) ? null : `${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`;
