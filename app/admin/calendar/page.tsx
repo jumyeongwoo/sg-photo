@@ -71,7 +71,7 @@ function fmtDate(iso: string) {
   return `${d.getMonth()+1}/${d.getDate()}`;
 }
 function fmtEventPeriod(ev: { start: Date; end: Date; allDay: boolean }): string | null {
-  if (ev.allDay) return null;
+  if (ev.allDay) return sameDay(ev.start, ev.end) ? null : `${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`;
   if (ev.start.getTime() === ev.end.getTime()) return fmtKr(ev.start.toISOString());
   if (sameDay(ev.start, ev.end)) return `${fmtTime(ev.start.toISOString())} ~ ${fmtTime(ev.end.toISOString())}`;
   return `${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`;
@@ -282,11 +282,11 @@ export default function AdminCalendar() {
         {/* Controls */}
         <div className="flex flex-col gap-3 mb-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <button onClick={prevMonth} className="p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition"><ChevronLeft className="w-5 h-5" /></button>
-              <span className="text-lg md:text-xl font-bold text-neutral-100 min-w-[120px] text-center">{viewYear}년 {MONTH_KO[viewMonth]}</span>
-              <button onClick={nextMonth} className="p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition"><ChevronRight className="w-5 h-5" /></button>
-              <button onClick={goToday} className="px-3 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition ml-1">오늘</button>
+            <div className="flex items-center gap-1.5 md:gap-2 flex-nowrap shrink-0">
+              <button onClick={prevMonth} className="p-2 md:p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition shrink-0"><ChevronLeft className="w-4 h-4 md:w-5 md:h-5" /></button>
+              <span className="text-sm md:text-xl font-bold text-neutral-100 whitespace-nowrap text-center">{viewYear}년 {MONTH_KO[viewMonth]}</span>
+              <button onClick={nextMonth} className="p-2 md:p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition shrink-0"><ChevronRight className="w-4 h-4 md:w-5 md:h-5" /></button>
+              <button onClick={goToday} className="px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition shrink-0 ml-1">오늘</button>
             </div>
             <button onClick={()=>openCreate()} className="flex items-center gap-1.5 px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition shrink-0">
               <Plus className="w-4 h-4" /><span className="hidden sm:inline">일정 추가</span><span className="sm:hidden">추가</span>
