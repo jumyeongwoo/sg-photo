@@ -66,6 +66,10 @@ function fmtTime(iso: string) {
   const z = (n: number) => String(n).padStart(2, '0');
   return `${z(d.getHours())}:${z(d.getMinutes())}`;
 }
+function fmtDate(iso: string) {
+  const d = new Date(iso);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
 function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
@@ -424,7 +428,7 @@ export default function AdminCalendar() {
                       <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[ev.color]??'bg-blue-400'} ${ev.type==='apply'?'opacity-60':''}`}/>
                       <div className="flex-1 min-w-0">
                         <p className={`text-sm font-semibold truncate ${ev.type==='apply'?'text-neutral-400':'text-neutral-100'}`}>{ev.title}</p>
-                        {!ev.allDay&&<p className="text-xs text-neutral-500 mt-0.5">{fmtTime(ev.start.toISOString())} ~ {fmtTime(ev.end.toISOString())}</p>}
+                        {!ev.allDay&&<p className="text-xs text-neutral-500 mt-0.5">{sameDay(ev.start,ev.end)?`${fmtTime(ev.start.toISOString())} ~ ${fmtTime(ev.end.toISOString())}`:`${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`}</p>}
                       </div>
                       {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0"/>}
                     </button>
@@ -463,8 +467,8 @@ export default function AdminCalendar() {
 
       {/* ── Mobile Day Sheet ── */}
       {daySheet&&(
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm md:hidden" onClick={()=>setDaySheet(null)}>
-          <div className="bg-neutral-900 border-t border-neutral-700 rounded-t-2xl w-full shadow-2xl" onClick={e=>e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm md:hidden" onClick={()=>setDaySheet(null)}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-sm shadow-2xl" onClick={e=>e.stopPropagation()}>
             <div className="flex justify-between items-center px-5 pt-4 pb-3 border-b border-neutral-800">
               <div>
                 <h3 className="text-base font-bold text-neutral-100">{daySheet.date.getMonth()+1}월 {daySheet.date.getDate()}일 ({DOW[daySheet.date.getDay()]})</h3>
@@ -490,7 +494,6 @@ export default function AdminCalendar() {
                 </button>
               ))}
             </div>
-            <div className="h-[env(safe-area-inset-bottom,0px)]"/>
           </div>
         </div>
       )}
