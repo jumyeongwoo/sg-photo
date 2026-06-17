@@ -68,7 +68,7 @@ function fmtTime(iso: string) {
 }
 function fmtDate(iso: string) {
   const d = new Date(iso);
-  return `${d.getMonth()+1}월 ${d.getDate()}일`;
+  return `${d.getMonth()+1}/${d.getDate()}`;
 }
 function fmtEventPeriod(ev: { start: Date; end: Date; allDay: boolean }): string | null {
   if (ev.allDay) return sameDay(ev.start, ev.end) ? null : `${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`;
@@ -452,26 +452,28 @@ export default function AdminCalendar() {
           {monthEvents.length===0&&<div className="text-center py-12 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-2xl">이번 달 일정이 없습니다.</div>}
         </div>
 
-        {/* ── Desktop list ── */}
+        {/* ── Desktop card grid ── */}
         <div className="hidden md:block mt-6">
           <h3 className="text-sm font-bold text-neutral-400 mb-3">{MONTH_KO[viewMonth]} 전체 일정</h3>
           {monthEvents.length===0
             ? <div className="text-center py-8 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">이번 달 일정이 없습니다.</div>
-            : <div className="flex flex-col gap-1.5">
+            : <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {monthEvents.map(ev=>(
                   <button key={ev.id} onClick={()=>openView(ev)}
-                    className="flex items-center gap-3 p-3 bg-neutral-900 border border-neutral-800 rounded-xl hover:bg-neutral-800 transition text-left w-full">
-                    <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[ev.color]??'bg-blue-400'} ${ev.type==='apply'?'opacity-60':''}`}/>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-semibold truncate ${ev.type==='apply'?'text-neutral-400':'text-neutral-100'}`}>{ev.title}</p>
-                      {ev.description&&<p className="text-xs text-neutral-500 truncate mt-0.5">{ev.description.split('\n')[0]}</p>}
+                    className={`text-left p-4 bg-neutral-900 border rounded-2xl hover:bg-neutral-800 transition flex flex-col gap-2.5 ${ev.type==='apply'?'border-dashed border-neutral-700':'border-neutral-800'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-bold border shrink-0 ${PILL[ev.color]??PILL.blue}`}>
+                        <div className={`w-1.5 h-1.5 rounded-full ${DOT[ev.color]??'bg-blue-400'} ${ev.type==='apply'?'opacity-60':''}`}/>
+                        {ev.type==='studio'?'스튜디오':ev.type==='rental'?'기자재':ev.type==='apply'?'신청기간':'직접'}
+                      </span>
+                      {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0 mt-0.5"/>}
                     </div>
-                    <div className="text-xs text-neutral-500 text-right shrink-0">
+                    <p className={`text-sm font-semibold leading-snug line-clamp-2 ${ev.type==='apply'?'text-neutral-400':'text-neutral-100'}`}>{ev.title}</p>
+                    <p className="text-xs text-neutral-500 mt-auto">
                       {ev.allDay
-                        ? <p>{fmtDate(ev.start.toISOString())}{!sameDay(ev.start,ev.end)&&` ~ ${fmtDate(ev.end.toISOString())}`}</p>
-                        : <p>{fmtEventPeriod(ev)}</p>}
-                    </div>
-                    {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0"/>}
+                        ? `${fmtDate(ev.start.toISOString())}${!sameDay(ev.start,ev.end)?` ~ ${fmtDate(ev.end.toISOString())}`:''}`
+                        : fmtEventPeriod(ev)}
+                    </p>
                   </button>
                 ))}
               </div>}

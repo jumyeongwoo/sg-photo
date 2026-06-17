@@ -33,7 +33,10 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (userInfo && (userInfo.role === '조교' || userInfo.role === '근로학생')) {
-      window.location.href = '/admin';
+      if (sessionStorage.getItem('redirectAdmin') === 'true') {
+        sessionStorage.removeItem('redirectAdmin');
+        window.location.href = '/admin';
+      }
     }
   }, [userInfo]);
 
@@ -109,7 +112,7 @@ export default function Dashboard() {
     }
   };
 
-  const handleLogin = async () => { await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } }}); };
+  const handleLogin = async () => { sessionStorage.setItem('redirectAdmin', 'true'); await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } }}); };
   const handleLogout = useLogout();
 
   const getReservationStatus = (rental: any, scheduleObj: any) => {
