@@ -27,9 +27,15 @@ export default function Dashboard() {
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000); 
+    const timer = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (userInfo && (userInfo.role === '조교' || userInfo.role === '근로학생')) {
+      window.location.href = '/admin';
+    }
+  }, [userInfo]);
 
   const isRecent = (dateString: string) => (now.getTime() - new Date(dateString).getTime()) <= 3 * 24 * 60 * 60 * 1000;
 
