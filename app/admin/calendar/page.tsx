@@ -30,6 +30,13 @@ function toLocalDatetimeValue(iso: string) {
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function formatKoreanDateTime(iso: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function toLocalDateValue(iso: string) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -115,7 +122,7 @@ export default function AdminCalendar() {
 
     if (showStudio) {
       for (const s of studioSchedules) {
-        events.push({ id: `s-${s.id}`, title: `📷 ${s.schedule_name}`, description: `신청: ${toLocalDatetimeValue(s.apply_start_time)} ~ ${toLocalDatetimeValue(s.apply_end_time)}`, start: new Date(s.usage_start_time), end: new Date(s.usage_end_time), allDay: false, color: 'indigo', type: 'studio', sourceId: s.id });
+        events.push({ id: `s-${s.id}`, title: `📷 ${s.schedule_name}`, description: `예약 기간: ${formatKoreanDateTime(s.usage_start_time)} ~ ${formatKoreanDateTime(s.usage_end_time)}\n신청 기간: ${formatKoreanDateTime(s.apply_start_time)} ~ ${formatKoreanDateTime(s.apply_end_time)}`, start: new Date(s.usage_start_time), end: new Date(s.usage_end_time), allDay: false, color: 'indigo', type: 'studio', sourceId: s.id });
       }
     }
 
@@ -311,8 +318,10 @@ export default function AdminCalendar() {
                     if (events.length > 0) setDayPopover({ date: cellDate, events });
                     else openCreate(cellDate);
                   }}
-                  className={`min-h-[90px] md:min-h-[110px] p-1.5 border-b border-r border-neutral-800 last:border-r-0 transition cursor-pointer
-                    ${isCurrentMonth ? 'hover:bg-neutral-800/60' : 'opacity-30 cursor-default'}
+                  className={`min-h-[90px] md:min-h-[110px] p-1.5 border-b border-r transition cursor-pointer relative
+                    ${isToday ? 'border-blue-500/60 bg-blue-500/5 z-10 shadow-[inset_0_0_0_1.5px_rgba(99,102,241,0.5)]' : 'border-neutral-800'}
+                    ${isCurrentMonth && !isToday ? 'hover:bg-neutral-800/60' : ''}
+                    ${!isCurrentMonth ? 'opacity-30 cursor-default' : ''}
                     ${idx >= totalCells - 7 ? 'border-b-0' : ''}
                     ${(idx + 1) % 7 === 0 ? 'border-r-0' : ''}`}
                 >
