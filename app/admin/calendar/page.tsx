@@ -68,7 +68,7 @@ function fmtTime(iso: string) {
 }
 function fmtDate(iso: string) {
   const d = new Date(iso);
-  return `${d.getMonth()+1}/${d.getDate()}`;
+  return `${d.getMonth()+1}월 ${d.getDate()}일`;
 }
 function fmtEventPeriod(ev: { start: Date; end: Date; allDay: boolean }): string | null {
   if (ev.allDay) return sameDay(ev.start, ev.end) ? null : `${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`;
@@ -462,7 +462,7 @@ export default function AdminCalendar() {
                     </div>
                     <div className="text-xs text-neutral-500 text-right shrink-0">
                       {ev.allDay
-                        ? <p>{toDateLocal(ev.start.toISOString())}{!sameDay(ev.start,ev.end)&&` ~ ${toDateLocal(ev.end.toISOString())}`}</p>
+                        ? <p>{fmtDate(ev.start.toISOString())}{!sameDay(ev.start,ev.end)&&` ~ ${fmtDate(ev.end.toISOString())}`}</p>
                         : <p>{fmtEventPeriod(ev)}</p>}
                     </div>
                     {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0"/>}
