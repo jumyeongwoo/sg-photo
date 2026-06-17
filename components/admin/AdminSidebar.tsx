@@ -3,15 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, ClipboardCheck, Camera, Truck, 
+import {
+  LayoutDashboard, ClipboardCheck, Camera, Truck,
   Users, BellRing, Package, Megaphone, ScanBarcode,
-  Menu, X, FileText // 🔥 FileText 아이콘 추가
+  Menu, X, FileText, CalendarDays
 } from "lucide-react";
 
 // 원래 사용하시던 순서 그대로 유지하고 맨 아래에 메뉴 추가
 const ADMIN_MENUS = [
   { name: "관리자 대시보드", href: "/admin", icon: LayoutDashboard },
+  { name: "일정 캘린더", href: "/admin/calendar", icon: CalendarDays },
   { name: "승인 대기 목록", href: "/admin/approvals", icon: ClipboardCheck },
   { name: "스튜디오 예약 관리", href: "/admin/studio", icon: Camera },
   { name: "외부 반출 예약 관리", href: "/admin/rental", icon: Truck },
