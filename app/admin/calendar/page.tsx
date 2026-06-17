@@ -70,6 +70,12 @@ function fmtDate(iso: string) {
   const d = new Date(iso);
   return `${d.getMonth()+1}/${d.getDate()}`;
 }
+function fmtEventPeriod(ev: { start: Date; end: Date; allDay: boolean }): string | null {
+  if (ev.allDay) return null;
+  if (ev.start.getTime() === ev.end.getTime()) return fmtKr(ev.start.toISOString());
+  if (sameDay(ev.start, ev.end)) return `${fmtTime(ev.start.toISOString())} ~ ${fmtTime(ev.end.toISOString())}`;
+  return `${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`;
+}
 function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
@@ -428,7 +434,7 @@ export default function AdminCalendar() {
                       <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[ev.color]??'bg-blue-400'} ${ev.type==='apply'?'opacity-60':''}`}/>
                       <div className="flex-1 min-w-0">
                         <p className={`text-sm font-semibold truncate ${ev.type==='apply'?'text-neutral-400':'text-neutral-100'}`}>{ev.title}</p>
-                        {!ev.allDay&&<p className="text-xs text-neutral-500 mt-0.5">{sameDay(ev.start,ev.end)?`${fmtTime(ev.start.toISOString())} ~ ${fmtTime(ev.end.toISOString())}`:`${fmtDate(ev.start.toISOString())} ~ ${fmtDate(ev.end.toISOString())}`}</p>}
+                        {fmtEventPeriod(ev)&&<p className="text-xs text-neutral-500 mt-0.5">{fmtEventPeriod(ev)}</p>}
                       </div>
                       {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0"/>}
                     </button>
@@ -455,8 +461,9 @@ export default function AdminCalendar() {
                       {ev.description&&<p className="text-xs text-neutral-500 truncate mt-0.5">{ev.description.split('\n')[0]}</p>}
                     </div>
                     <div className="text-xs text-neutral-500 text-right shrink-0">
-                      <p>{toDateLocal(ev.start.toISOString())}</p>
-                      {!ev.allDay&&<p>{fmtTime(ev.start.toISOString())} ~ {fmtTime(ev.end.toISOString())}</p>}
+                      {ev.allDay
+                        ? <p>{toDateLocal(ev.start.toISOString())}{!sameDay(ev.start,ev.end)&&` ~ ${toDateLocal(ev.end.toISOString())}`}</p>
+                        : <p>{fmtEventPeriod(ev)}</p>}
                     </div>
                     {ev.type==='custom'&&<Edit2 className="w-3.5 h-3.5 text-neutral-600 shrink-0"/>}
                   </button>
@@ -525,8 +532,11 @@ export default function AdminCalendar() {
                     <p className="text-sm text-neutral-400 bg-neutral-800/50 p-3 rounded-xl border border-neutral-800 whitespace-pre-wrap leading-relaxed">{modal.event.description}</p>
                   )}
                   <div className="text-xs text-neutral-500 bg-neutral-800/50 p-3 rounded-xl border border-neutral-800 flex flex-col gap-1.5">
-                    <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">시작</span><span>{modal.event.allDay?toDateLocal(modal.event.start.toISOString()):modal.event.start.toLocaleString('ko-KR')}</span></div>
-                    <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">종료</span><span>{modal.event.allDay?toDateLocal(modal.event.end.toISOString()):modal.event.end.toLocaleString('ko-KR')}</span></div>
+                    {modal.event.start.getTime()===modal.event.end.getTime()
+                      ? <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">일시</span><span>{modal.event.start.toLocaleString('ko-KR')}</span></div>
+                      : <><div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">시작</span><span>{modal.event.allDay?toDateLocal(modal.event.start.toISOString()):modal.event.start.toLocaleString('ko-KR')}</span></div>
+                         <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">종료</span><span>{modal.event.allDay?toDateLocal(modal.event.end.toISOString()):modal.event.end.toLocaleString('ko-KR')}</span></div></>
+                    }
                     <div className="flex gap-2"><span className="text-neutral-400 font-semibold w-8">유형</span><span>{modal.event.type==='studio'?'스튜디오':modal.event.type==='rental'?'기자재 대여':modal.event.type==='apply'?'신청 기간':'직접 등록'}</span></div>
                   </div>
                   {modal.event.type!=='custom'&&<p className="text-xs text-neutral-600">※ 연동된 일정입니다. 해당 관리 페이지에서 수정하세요.</p>}
