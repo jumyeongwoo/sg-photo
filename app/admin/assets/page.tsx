@@ -1,13 +1,14 @@
 "use client";
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import {
   Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
-  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw
+  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw, Download
 } from 'lucide-react';
 
 export default function AssetManager() {
@@ -153,6 +154,14 @@ export default function AssetManager() {
     await supabase.from('assets').update({ actual_quantity: numValue }).eq('id', id);
   };
 
+  const handleDownloadExcel = () => {
+    const rows = filteredAssets.map(a => ({ '관리번호': a.managed_id || '', '물품명': a.name || '' }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '재물조사');
+    XLSX.writeFile(wb, `재물조사_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   // 메모 업데이트 함수
   const updateMemo = async (id: number, memoText: string) => {
     setAssets(prev => prev.map(a => a.id === id ? { ...a, memo: memoText } : a));
@@ -252,6 +261,9 @@ export default function AssetManager() {
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
           <input type="text" placeholder="관리번호, 품명, 규격 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
+        <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm" title="현재 필터 적용 결과를 엑셀로 다운로드합니다.">
+          <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
+        </button>
         {/* 🔥 초기화 버튼 조건부 렌더링 (조교만 보이도록 수정) */}
         {userInfo?.role === '조교' && (
           <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm" title="모든 확인 상태 및 입력값을 NULL로 초기화합니다.">
