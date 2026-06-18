@@ -28,6 +28,7 @@ export default function AssetManager() {
 
   // 실제 위치 입력 모달 상태
   const [locationModal, setLocationModal] = useState({ show: false, assetId: null as number | null, location: '' });
+  const [confirmModal, setConfirmModal] = useState<{ message: string; onConfirm: () => void } | null>(null);
 
   useEffect(() => {
     fetchAssets();
@@ -107,17 +108,17 @@ export default function AssetManager() {
     setLoading(false);
   };
 
-  const handleStatusClick = async (asset: any, clickedStatus: string) => {
+  const applyStatusChange = async (asset: any, clickedStatus: string) => {
     if (clickedStatus === '위치 다름' && asset.status !== '위치 다름') {
       setLocationModal({ show: true, assetId: asset.id, location: asset.real_location || '' });
       return;
     }
 
     const newStatus = asset.status === clickedStatus ? null : clickedStatus;
-    const payload: any = { 
-      status: newStatus, 
-      is_checked: newStatus !== null, 
-      checked_at: newStatus !== null ? new Date() : null 
+    const payload: any = {
+      status: newStatus,
+      is_checked: newStatus !== null,
+      checked_at: newStatus !== null ? new Date() : null
     };
 
     if (clickedStatus === '위치 다름' && newStatus === null) {
@@ -126,6 +127,18 @@ export default function AssetManager() {
 
     setAssets(prev => prev.map(a => a.id === asset.id ? { ...a, ...payload } : a));
     await supabase.from('assets').update(payload).eq('id', asset.id);
+  };
+
+  const handleStatusClick = (asset: any, clickedStatus: string) => {
+    if (asset.status === null) {
+      applyStatusChange(asset, clickedStatus);
+      return;
+    }
+    const isDeselect = asset.status === clickedStatus;
+    const msg = isDeselect
+      ? `"${asset.name}"의 "${clickedStatus}" 체크를 해제하시겠습니까?`
+      : `"${asset.name}"의 상태를\n"${asset.status}" → "${clickedStatus}"(으)로 변경하시겠습니까?`;
+    setConfirmModal({ message: msg, onConfirm: () => { setConfirmModal(null); applyStatusChange(asset, clickedStatus); } });
   };
 
   const handleLocationSubmit = async () => {
@@ -205,6 +218,24 @@ export default function AssetManager() {
             <div className="flex justify-end gap-2 mt-2 border-t border-neutral-800 pt-4">
               <button onClick={() => setLocationModal({ show: false, assetId: null, location: '' })} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
               <button onClick={handleLocationSubmit} className="px-5 py-2.5 bg-purple-600 text-white text-sm font-bold rounded-lg hover:bg-purple-500 transition shadow-lg shadow-purple-500/20">확인</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmModal && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setConfirmModal(null)}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
+            <div className="flex flex-col items-center text-center gap-3">
+              <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-amber-400" />
+              </div>
+              <h3 className="text-base font-bold text-white">상태 변경 확인</h3>
+              <p className="text-sm text-neutral-400 leading-relaxed whitespace-pre-wrap">{confirmModal.message}</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmModal(null)} className="flex-1 py-2.5 text-sm font-bold text-neutral-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 rounded-xl transition">취소</button>
+              <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition shadow-lg shadow-amber-500/20">변경</button>
             </div>
           </div>
         </div>
