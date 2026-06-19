@@ -134,25 +134,25 @@ export default function ReturnSurveyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-neutral-200 flex flex-col items-center justify-center p-4 md:p-6 font-sans selection:bg-amber-500/30 relative">
-      
+    <div className="min-h-screen bg-[#131314] text-neutral-200 flex flex-col items-center justify-center p-4 md:p-8 font-sans selection:bg-amber-500/30">
+
       {/* 커스텀 팝업 모달 */}
       {customAlert.show && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#161B28] border border-[#2D3446] rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center animate-in zoom-in-95 duration-200">
-            <div className="w-12 h-12 bg-amber-500/20 border border-amber-500/50 rounded-full flex items-center justify-center mb-4 text-amber-500">
-              <Info className="w-6 h-6" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
+            <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center mb-4">
+              <Info className="w-6 h-6 text-amber-400" />
             </div>
             <div className="text-sm text-neutral-200 mb-6 leading-relaxed break-keep font-medium">
               {customAlert.message}
             </div>
-            <button 
+            <button
               onClick={() => {
                 const onConfirm = customAlert.onConfirm;
                 setCustomAlert({ show: false, message: '' });
                 if (onConfirm) onConfirm();
-              }} 
-              className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-lg shadow-amber-900/20"
+              }}
+              className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition"
             >
               확인
             </button>
@@ -160,46 +160,41 @@ export default function ReturnSurveyPage() {
         </div>
       )}
 
-      <div className="w-full max-w-md bg-[#161B28] border border-[#2D3446] rounded-3xl shadow-2xl overflow-hidden flex flex-col mb-6">
-        
-        {/* 🔥 상단 헤더: 로고 크기 조정 및 중복 텍스트 제거 */}
-        <div className="bg-[#0B0F19] p-6 md:p-8 text-center border-b border-[#2D3446] flex flex-col items-center justify-center">
-          <img 
-            src="/logo_photo.png" 
-            alt="학과 로고" 
-            className="h-10 md:h-12 w-auto mx-auto mb-3 object-contain" 
-          />
-          <p className="text-base text-amber-400 font-bold">2026학년도 2학기 복학 의사 조사</p>
-        </div>
+      {/* 헤더 */}
+      <div className="w-full max-w-2xl mb-6 text-center">
+        <img src="/logo_photo.png" alt="학과 로고" className="h-10 w-auto mx-auto mb-4 opacity-90" />
+        <h1 className="text-lg font-bold text-amber-400">2026학년도 2학기 복학 의사 조사</h1>
+      </div>
 
-        <div className="p-6 md:p-8 flex-1 flex flex-col justify-center">
-          
+      {/* 메인 카드 */}
+      <div className="w-full max-w-2xl bg-[#1E1F22] border border-[#333538] rounded-2xl shadow-2xl overflow-hidden mb-6">
+        <div className="p-6 md:p-10">
+
           {/* STEP 1: 이름 검색 */}
           {step === 'search' && (
-            <form onSubmit={handleSearch} className="flex flex-col gap-6 animate-in fade-in duration-500">
-              <div className="text-center mb-2">
-                <h2 className="text-xl font-bold text-neutral-100">본인 확인</h2>
-                {/* 🔥 깔끔한 줄바꿈 및 폰트 색상(가독성) 개선 */}
-                <p className="text-[13px] text-neutral-400 mt-3 break-keep leading-relaxed font-medium">
+            <form onSubmit={handleSearch} className="flex flex-col gap-6 max-w-md mx-auto">
+              <div className="text-center">
+                <h2 className="text-2xl font-bold text-neutral-100 mb-3">본인 확인</h2>
+                <p className="text-sm text-neutral-400 leading-relaxed break-keep">
                   원활한 2026학년도 2학기 학사 일정을 위해<br/>
                   복학 대상자 분들의 복학 여부를 조사하고 있습니다.
                 </p>
               </div>
               <div className="relative">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-                <input 
-                  type="text" 
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
+                <input
+                  type="text"
                   value={searchName}
                   onChange={(e) => setSearchName(e.target.value)}
                   placeholder="이름 입력 (예: 홍길동)"
-                  className="w-full bg-[#0B0F19] border border-[#2D3446] rounded-xl pl-12 pr-4 py-4 text-neutral-200 font-medium placeholder:text-neutral-500 focus:outline-none focus:border-amber-500 transition"
+                  className="w-full bg-[#131314] border border-[#333538] rounded-xl pl-12 pr-4 py-3.5 text-neutral-200 placeholder:text-neutral-600 focus:outline-none focus:border-amber-500 transition"
                   autoFocus
                 />
               </div>
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={isLoading}
-                className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl py-4 flex items-center justify-center gap-2 transition disabled:opacity-50 shadow-lg shadow-amber-900/20"
+                className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl py-3.5 flex items-center justify-center gap-2 transition disabled:opacity-50"
               >
                 {isLoading ? '조회 중...' : <><Search size={18} /> 조회하기</>}
               </button>
@@ -208,33 +203,31 @@ export default function ReturnSurveyPage() {
 
           {/* STEP 2: 동명이인 선택 */}
           {step === 'select' && (
-            <div className="flex flex-col gap-5 animate-in slide-in-from-right-4 duration-300">
-              <div className="text-center mb-2">
-                <h2 className="text-xl font-bold text-neutral-100">동명이인 확인</h2>
-                <p className="text-[13px] text-neutral-400 mt-3 break-keep font-medium leading-relaxed">
-                  입력하신 이름으로 여러 명이 검색되었습니다.<br/>
-                  본인의 학번을 선택해주세요.
+            <div className="flex flex-col gap-5 max-w-md mx-auto">
+              <div className="text-center">
+                <h2 className="text-2xl font-bold text-neutral-100 mb-3">동명이인 확인</h2>
+                <p className="text-sm text-neutral-400 leading-relaxed break-keep">
+                  입력하신 이름으로 여러 명이 검색되었습니다.<br/>본인의 학번을 선택해주세요.
                 </p>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {searchResults.map((res) => (
-                  <button 
-                    key={res.id} 
+                  <button
+                    key={res.id}
                     onClick={() => handleSelectStudent(res)}
-                    className="w-full bg-[#0B0F19] hover:bg-[#1A2035] border border-[#2D3446] p-4 rounded-xl flex items-center justify-between transition group text-left"
+                    className="w-full bg-[#131314] hover:bg-[#282A2C] border border-[#333538] p-4 rounded-xl flex items-center justify-between transition group text-left"
                   >
                     <div>
-                      <div className="font-bold text-neutral-100 text-lg">{res.name}</div>
-                      <div className="text-sm text-neutral-400 mt-1.5 font-medium">
-                        {res.department} {res.grade}학년 {res.class_name}반<br/>
-                        <span className="text-blue-400 font-medium mt-1 inline-block">학번: {res.student_id}</span>
+                      <div className="font-bold text-neutral-100 text-base">{res.name}</div>
+                      <div className="text-sm text-neutral-400 mt-1">
+                        {res.department} {res.grade}학년 {res.class_name}반 &middot; <span className="text-blue-400">학번: {res.student_id}</span>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-neutral-500 group-hover:text-amber-500 transition" />
+                    <ChevronRight className="w-5 h-5 text-neutral-600 group-hover:text-amber-500 transition" />
                   </button>
                 ))}
               </div>
-              <button onClick={() => setStep('search')} className="mt-2 text-sm font-medium text-neutral-400 hover:text-neutral-200 underline underline-offset-4 text-center w-full transition">
+              <button onClick={() => setStep('search')} className="text-sm text-neutral-500 hover:text-neutral-300 underline underline-offset-4 text-center w-full transition">
                 이름 다시 검색하기
               </button>
             </div>
@@ -242,94 +235,74 @@ export default function ReturnSurveyPage() {
 
           {/* STEP 3: 설문 진행 */}
           {step === 'survey' && student && (
-            <div className="flex flex-col gap-6 animate-in slide-in-from-right-4 duration-300">
-              
-              {/* 내 정보 요약 카드 */}
-              <div className="bg-[#0B0F19] border border-[#2D3446] rounded-xl p-5 relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-1 h-full bg-amber-500"></div>
-                <div className="flex justify-between items-start mb-2">
-                  <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded border border-amber-500/20">복학 대상자</span>
-                </div>
-                <div className="text-xl font-extrabold text-white mb-4">{student.name} <span className="text-sm font-medium text-neutral-400 ml-1">학생</span></div>
-                
-                <div className="text-[13px] text-neutral-300 flex flex-col gap-2.5 font-medium">
-                  <div className="flex items-center gap-2">
-                    <span className="text-neutral-500 w-14 shrink-0">소속/반</span> 
-                    <span className="text-neutral-200">{student.department} {student.grade}학년 {student.class_name}반</span>
+            <div className="flex flex-col gap-6">
+
+              {/* 내 정보 */}
+              <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 flex items-start gap-4">
+                <div className="w-1 self-stretch bg-amber-500 rounded-full shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">복학 대상자</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-neutral-500 w-14 shrink-0">학번</span> 
-                    <span className="text-neutral-200">{student.student_id}</span>
-                  </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-neutral-500 w-14 shrink-0">휴학구분</span> 
-                    {student.is_registered_leave ? (
-                      <span className="text-blue-400 font-bold bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20 text-xs">등록휴학</span>
-                    ) : (
-                      <span className="text-amber-400 font-bold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 text-xs">미등록휴학</span>
-                    )}
+                  <div className="text-xl font-extrabold text-white mb-3">{student.name} <span className="text-sm font-medium text-neutral-400">학생</span></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6 text-sm text-neutral-300">
+                    <div className="flex gap-2"><span className="text-neutral-500 w-16 shrink-0">소속/반</span><span>{student.department} {student.grade}학년 {student.class_name}반</span></div>
+                    <div className="flex gap-2"><span className="text-neutral-500 w-16 shrink-0">학번</span><span>{student.student_id}</span></div>
+                    <div className="flex gap-2 items-center"><span className="text-neutral-500 w-16 shrink-0">휴학구분</span>
+                      {student.is_registered_leave
+                        ? <span className="text-blue-400 text-xs font-bold bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">등록휴학</span>
+                        : <span className="text-amber-400 text-xs font-bold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">미등록휴학</span>}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* 메인 질문 */}
-              <div className="mt-2 text-center">
+              <div className="text-center py-2">
                 <CalendarDays className="w-8 h-8 text-blue-400 mx-auto mb-3" />
-                <h2 className="text-xl font-extrabold text-neutral-100 leading-snug">
-                  2026학년도 2학기에<br/>복학 하시겠습니까?
-                </h2>
+                <h2 className="text-xl font-extrabold text-neutral-100">2026학년도 2학기에 복학 하시겠습니까?</h2>
               </div>
 
-              {/* 복학 여부 1차 선택 버튼 */}
+              {/* 복학 여부 선택 */}
               <div className="grid grid-cols-2 gap-3">
-                <button 
+                <button
                   onClick={() => { setIsReturning(true); setSubIntention(''); }}
                   className={`py-5 rounded-xl border text-sm font-bold transition flex flex-col items-center gap-2
-                    ${isReturning === true ? 'bg-blue-500/20 border-blue-500 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.15)]' : 'bg-[#0B0F19] border-[#2D3446] text-neutral-400 hover:bg-[#1A2035]'}`}
+                    ${isReturning === true ? 'bg-blue-500/20 border-blue-500 text-blue-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}
                 >
-                  <CheckCircle size={22} className={isReturning === true ? "text-blue-400" : "text-neutral-500"}/>
+                  <CheckCircle size={22} className={isReturning === true ? 'text-blue-400' : 'text-neutral-600'} />
                   네, 복학합니다
                 </button>
-                <button 
+                <button
                   onClick={() => setIsReturning(false)}
                   className={`py-5 rounded-xl border text-sm font-bold transition flex flex-col items-center gap-2
-                    ${isReturning === false ? 'bg-red-500/20 border-red-500 text-red-400 shadow-[0_0_15px_rgba(239,68,68,0.15)]' : 'bg-[#0B0F19] border-[#2D3446] text-neutral-400 hover:bg-[#1A2035]'}`}
+                    ${isReturning === false ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}
                 >
-                  <AlertCircle size={22} className={isReturning === false ? "text-red-400" : "text-neutral-500"}/>
+                  <AlertCircle size={22} className={isReturning === false ? 'text-red-400' : 'text-neutral-600'} />
                   아니요, 안 합니다
                 </button>
               </div>
 
-              {/* 복학 안 함 선택 시 하위 로직 */}
+              {/* 복학 안 함 하위 선택 */}
               {isReturning === false && (
-                <div className="mt-2 animate-in fade-in slide-in-from-top-2 duration-300">
+                <div className="animate-in fade-in slide-in-from-top-2 duration-300">
                   {student.can_extend_leave ? (
-                    <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-5 flex gap-3 text-sm text-green-400 leading-relaxed font-medium">
+                    <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-4 flex gap-3 text-sm text-green-400 leading-relaxed">
                       <CheckCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                      <div>
-                        학생분은 아직 휴학 연장 가능 기간이 남아있습니다.<br/>
-                        이대로 제출하시면 <strong>[휴학 연장]</strong>으로 자동 처리됩니다.
-                      </div>
+                      <div>휴학 연장 가능 기간이 남아있습니다.<br/>이대로 제출하시면 <strong>[휴학 연장]</strong>으로 자동 처리됩니다.</div>
                     </div>
                   ) : (
-                    <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-5 flex flex-col gap-4">
-                      <div className="flex gap-3 text-sm text-red-400 leading-relaxed font-medium pb-4 border-b border-red-500/20">
+                    <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex flex-col gap-4">
+                      <div className="flex gap-3 text-sm text-red-400 leading-relaxed pb-3 border-b border-red-500/20">
                         <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                        <div>휴학 기간 연장이 불가능합니다.<br/>아래 선택지 중 현재 계획을 선택해주세요.</div>
+                        <div>휴학 기간 연장이 불가능합니다.<br/>현재 계획을 선택해주세요.</div>
                       </div>
-                      <div className="flex flex-col gap-2.5">
+                      <div className="grid grid-cols-3 gap-2">
                         {['자퇴예정', '제적예정', '고민중'].map(opt => (
-                          <label key={opt} className={`flex items-center gap-3 p-3.5 rounded-xl border cursor-pointer transition
-                            ${subIntention === opt ? 'bg-red-500/20 border-red-500 text-white' : 'bg-[#0B0F19] border-[#2D3446] text-neutral-400 hover:border-neutral-500'}`}>
-                            <input 
-                              type="radio" 
-                              name="subIntention" 
-                              value={opt} 
-                              checked={subIntention === opt} 
-                              onChange={() => setSubIntention(opt)}
-                              className="w-4 h-4 accent-red-500 bg-[#0B0F19] border-neutral-600"
-                            />
-                            <span className="font-bold text-[13px]">{opt}</span>
+                          <label key={opt} className={`flex items-center justify-center gap-2 p-3 rounded-xl border cursor-pointer transition text-sm font-bold
+                            ${subIntention === opt ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}>
+                            <input type="radio" name="subIntention" value={opt} checked={subIntention === opt} onChange={() => setSubIntention(opt)} className="hidden" />
+                            {opt}
                           </label>
                         ))}
                       </div>
@@ -338,113 +311,101 @@ export default function ReturnSurveyPage() {
                 </div>
               )}
 
-              <button 
+              <button
                 onClick={handleSubmit}
                 disabled={isLoading || isReturning === null || (isReturning === false && !student.can_extend_leave && !subIntention)}
-                className="w-full mt-4 bg-neutral-200 hover:bg-white text-[#131314] font-extrabold rounded-xl py-4 transition disabled:opacity-50 disabled:bg-[#2D3446] disabled:text-neutral-500 shadow-lg"
+                className="w-full bg-neutral-100 hover:bg-white text-[#131314] font-extrabold rounded-xl py-4 transition disabled:opacity-30 disabled:bg-[#333538] disabled:text-neutral-500"
               >
                 {isLoading ? '처리 중...' : '최종 답변 제출하기'}
               </button>
             </div>
           )}
 
-          {/* STEP 4: 결과 및 안내 화면 (재진입 시에도 보임) */}
+          {/* STEP 4: 결과 화면 */}
           {step === 'status_view' && student && (
-            <div className="flex flex-col gap-6 animate-in zoom-in-95 duration-500">
-              
-              <div className="text-center pb-2">
-                <div className="w-16 h-16 bg-green-500/20 border border-green-500/50 rounded-full flex items-center justify-center mb-4 mx-auto">
-                  <CheckCircle className="w-8 h-8 text-green-500" />
+            <div className="flex flex-col gap-6">
+
+              <div className="text-center">
+                <div className="w-16 h-16 bg-green-500/10 border border-green-500/20 rounded-full flex items-center justify-center mb-4 mx-auto">
+                  <CheckCircle className="w-8 h-8 text-green-400" />
                 </div>
-                <h2 className="text-xl font-extrabold text-white mb-2">답변이 완료되었습니다</h2>
-                <p className="text-sm font-medium text-neutral-400">
-                  {student.name} 학생의 현재 답변 상태입니다.
-                </p>
+                <h2 className="text-2xl font-extrabold text-white mb-1.5">답변이 완료되었습니다</h2>
+                <p className="text-sm text-neutral-400">{student.name} 학생의 현재 답변 상태입니다.</p>
               </div>
 
-              {/* 상태 뱃지 */}
-              <div className="bg-[#0B0F19] border border-[#2D3446] rounded-xl p-5 text-center">
-                <span className="text-neutral-400 text-[13px] font-medium block mb-2">제출된 복학 의사</span>
-                <span className="text-lg font-extrabold text-amber-400 bg-amber-500/10 px-4 py-1.5 rounded-lg border border-amber-500/30 inline-block">
-                  {student.intention}
-                </span>
+              <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 text-center">
+                <span className="text-xs text-neutral-500 block mb-2">제출된 복학 의사</span>
+                <span className="text-xl font-extrabold text-amber-400">{student.intention}</span>
               </div>
 
-              {/* 결과별 맞춤형 안내문 */}
-              <div className="bg-[#1A2035]/50 border border-blue-500/30 rounded-xl p-5 flex flex-col gap-3">
-                <h3 className="text-sm font-bold text-blue-400 flex items-center gap-2 mb-1">
+              {/* 결과별 안내 */}
+              <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-5 flex flex-col gap-3">
+                <h3 className="text-sm font-bold text-blue-400 flex items-center gap-2">
                   <Info className="w-4 h-4" /> 이후 진행 절차 안내
                 </h3>
-                
+
                 {student.intention === '복학예정' && (
-                  <div className="text-[13px] text-neutral-300 leading-relaxed font-medium">
+                  <p className="text-sm text-neutral-300 leading-relaxed">
                     온라인 복학 신청 기간 내에 반드시 복학 신청을 완료하셔야 합니다.<br/><br/>
-                    <strong className="text-white">👉 온라인 복학 신청 방법:</strong><br/>
-                    [신구대학교 종합정보시스템] 로그인 ➔ [학적] 메뉴 ➔ [복학신청] 진행
-                  </div>
+                    <strong className="text-white">👉 온라인 복학 신청 방법</strong><br/>
+                    [신구대학교 종합정보시스템] 로그인 → [학적] → [복학신청] 진행
+                  </p>
                 )}
 
                 {student.intention === '휴학연장' && (
-                  <div className="text-[13px] text-neutral-300 leading-relaxed font-medium">
-                    휴학 기간 연장이 가능합니다. 연장을 원하시는 경우 정해진 연장 신청 기간 내에 처리해주시기 바랍니다.<br/><br/>
-                    <span className="text-amber-400 font-bold">⚠️ 주의:</span> 휴학 연장 처리를 위해서는 <strong>학과 사무실 방문이 필수적</strong>입니다. 반드시 기한 내에 방문해 주세요.
-                  </div>
+                  <p className="text-sm text-neutral-300 leading-relaxed">
+                    휴학 연장을 원하시는 경우 정해진 신청 기간 내에 처리해주시기 바랍니다.<br/><br/>
+                    <span className="text-amber-400 font-bold">⚠️ 주의:</span> 휴학 연장 처리를 위해서는 <strong>학과 사무실 방문이 필수</strong>입니다.
+                  </p>
                 )}
 
                 {student.intention === '자퇴예정' && (
-                  <div className="text-[13px] text-neutral-300 leading-relaxed font-medium flex flex-col gap-4">
-                    <div>
-                      자퇴 절차를 진행하기 위해서는 원서 작성 및 상담을 위해 <strong>학과 사무실 방문이 필수적</strong>입니다.
-                    </div>
-                    
-                    <div className="bg-[#0B0F19] p-4 rounded-xl border border-[#2D3446]">
-                      <label className="block text-xs font-bold text-amber-500 mb-2">자퇴 접수(사무실 방문) 예정일 선택</label>
+                  <div className="flex flex-col gap-4 text-sm text-neutral-300 leading-relaxed">
+                    <p>자퇴 절차를 위해 원서 작성 및 상담을 위한 <strong>학과 사무실 방문이 필수</strong>입니다.</p>
+                    <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
+                      <label className="block text-xs font-bold text-amber-400 mb-2">자퇴 접수(사무실 방문) 예정일</label>
                       <div className="flex gap-2">
                         <div className="relative flex-1">
                           <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
-                          <input 
-                            type="date" 
+                          <input
+                            type="date"
                             value={dropoutDate}
                             onChange={e => setDropoutDate(e.target.value)}
-                            className="w-full bg-[#161B28] border border-[#333538] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition"
+                            className="w-full bg-[#1E1F22] border border-[#333538] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition"
                           />
                         </div>
-                        <button 
+                        <button
                           onClick={handleSaveDropoutDate}
                           disabled={isLoading}
-                          className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-4 rounded-lg transition disabled:opacity-50 whitespace-nowrap"
+                          className="bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold px-4 rounded-lg transition disabled:opacity-50 whitespace-nowrap"
                         >
                           저장
                         </button>
                       </div>
-                      <p className="text-[10px] text-neutral-500 mt-2">일정을 선택하고 저장 버튼을 눌러주세요.</p>
                     </div>
                   </div>
                 )}
 
                 {(student.intention === '제적예정' || student.intention === '고민중') && (
-                  <div className="text-[13px] text-neutral-300 leading-relaxed font-medium">
-                    결정이 완료되거나 절차 진행을 원하실 경우, 기한 내에 학과 사무실로 연락 및 방문해 주시기 바랍니다.
-                  </div>
+                  <p className="text-sm text-neutral-300 leading-relaxed">
+                    결정이 완료되거나 절차 진행을 원하시면 기한 내에 학과 사무실로 연락 및 방문해 주시기 바랍니다.
+                  </p>
                 )}
-
               </div>
-
             </div>
           )}
 
         </div>
       </div>
 
-      {/* 🔥 하단 고정 문의처 푸터 */}
-      <footer className="w-full max-w-md text-center flex flex-col gap-1.5 opacity-80 mt-2 pb-6">
-        <p className="text-[13px] font-bold text-neutral-500 flex items-center justify-center gap-1.5 mb-1.5">
-          <Phone className="w-4 h-4" /> 자세한 문의 및 상담
+      {/* 하단 문의처 */}
+      <footer className="w-full max-w-2xl text-center pb-6 flex flex-col gap-1.5">
+        <p className="text-xs font-bold text-neutral-600 flex items-center justify-center gap-1.5 mb-1">
+          <Phone className="w-3.5 h-3.5" /> 자세한 문의 및 상담
         </p>
-        <p className="text-[13px] font-medium text-neutral-400">
+        <p className="text-xs text-neutral-500">
           학과 사무실 : <a href="tel:031-740-1319" className="text-amber-500 hover:underline">031-740-1319</a>
-        </p>
-        <p className="text-[13px] font-medium text-neutral-400">
+          <span className="mx-3 text-neutral-700">|</span>
           실습 조교 : <a href="tel:010-5798-5338" className="text-amber-500 hover:underline">010-5798-5338</a>
         </p>
       </footer>
