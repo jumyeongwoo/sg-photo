@@ -17,8 +17,9 @@ export default function ReturnSurveyPage() {
 
   // 설문 상태
   const [isReturning, setIsReturning] = useState<boolean | null>(null);
-  const [subIntention, setSubIntention] = useState<string>(''); 
+  const [subIntention, setSubIntention] = useState<string>('');
   const [dropoutDate, setDropoutDate] = useState<string>(''); // 자퇴 예정일
+  const [notReturnReason, setNotReturnReason] = useState<string>(''); // 복학 안 함 사유
 
   // 커스텀 알림창 상태
   const [customAlert, setCustomAlert] = useState<{ show: boolean, message: React.ReactNode | string, onConfirm?: () => void }>({ show: false, message: '' });
@@ -84,7 +85,8 @@ export default function ReturnSurveyPage() {
   // 3. 최종 답변 제출
   const handleSubmit = async () => {
     if (isReturning === null) return showAlert('복학 여부를 선택해주세요.');
-    
+    if (isReturning === false && !notReturnReason.trim()) return showAlert('복학하지 않는 사유를 입력해주세요.');
+
     let finalIntention = '';
     if (isReturning) {
       finalIntention = '복학예정';
@@ -93,12 +95,13 @@ export default function ReturnSurveyPage() {
         finalIntention = '휴학연장';
       } else {
         if (!subIntention) return showAlert('휴학 연장이 불가능합니다. 하위 선택지를 골라주세요.');
-        finalIntention = subIntention; 
+        if (subIntention === '자퇴예정' && !dropoutDate) return showAlert('자퇴 예정일을 선택해주세요.');
+        finalIntention = subIntention;
       }
     }
 
     setIsLoading(true);
-    const updatePayload: any = { intention: finalIntention, updated_at: new Date() };
+    const updatePayload: any = { intention: finalIntention, updated_at: new Date(), reason: notReturnReason.trim() || null };
     if (finalIntention === '자퇴예정' && dropoutDate) updatePayload.dropout_date = dropoutDate;
     const { error } = await supabase
       .from('return_students')
@@ -287,7 +290,7 @@ export default function ReturnSurveyPage() {
 
               {/* 복학 안 함 하위 선택 */}
               {isReturning === false && (
-                <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+                <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
                   {student.can_extend_leave ? (
                     <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-4 flex gap-3 text-sm text-green-400 leading-relaxed">
                       <CheckCircle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -300,7 +303,7 @@ export default function ReturnSurveyPage() {
                         <div><strong>휴학 기간 연장이 불가능합니다.</strong><br/>현재 계획을 선택해주세요.</div>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
-                        {['자퇴예정', '제적예정', '고민중'].map(opt => (
+                        {['자퇴예정', '제적예정', '미결정'].map(opt => (
                           <label key={opt} className={`flex items-center justify-center gap-2 p-3 rounded-xl border cursor-pointer transition text-sm font-bold
                             ${subIntention === opt ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}>
                             <input type="radio" name="subIntention" value={opt} checked={subIntention === opt} onChange={() => setSubIntention(opt)} className="hidden" />
@@ -309,23 +312,35 @@ export default function ReturnSurveyPage() {
                         ))}
                       </div>
                       {subIntention === '자퇴예정' && (
-                        <div className="mt-1 flex flex-col gap-1.5 animate-in fade-in duration-200">
-                          <label className="text-xs font-bold text-amber-400">자퇴 예정일을 선택해주세요</label>
+                        <div className="flex flex-col gap-2 animate-in fade-in duration-200">
+                          <label className="text-sm font-bold text-amber-400">자퇴 예정일을 선택해주세요 <span className="text-red-400">*</span></label>
                           <div className="relative">
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                             <input type="date" value={dropoutDate} onChange={e => setDropoutDate(e.target.value)}
                               className="w-full bg-[#131314] border border-[#333538] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition" />
                           </div>
+                          <p className="text-xs text-neutral-500">정확한 날짜는 이후 조교를 통해 연락 후 확정됩니다.</p>
                         </div>
                       )}
                     </div>
                   )}
+                  {/* 사유 입력 (필수) */}
+                  <div className="flex flex-col gap-2">
+                    <label className="text-sm font-bold text-neutral-300">복학하지 않는 사유 <span className="text-red-400">*</span></label>
+                    <textarea
+                      value={notReturnReason}
+                      onChange={e => setNotReturnReason(e.target.value)}
+                      placeholder="사유를 간략하게 입력해주세요."
+                      rows={3}
+                      className="w-full bg-[#131314] border border-[#333538] rounded-xl px-4 py-3 text-sm text-neutral-200 placeholder:text-neutral-600 outline-none focus:border-amber-500 transition resize-none"
+                    />
+                  </div>
                 </div>
               )}
 
               <button
                 onClick={handleSubmit}
-                disabled={isLoading || isReturning === null || (isReturning === false && !student.can_extend_leave && !subIntention)}
+                disabled={isLoading || isReturning === null || (isReturning === false && !notReturnReason.trim()) || (isReturning === false && !student.can_extend_leave && !subIntention) || (subIntention === '자퇴예정' && !dropoutDate)}
                 className="w-full bg-neutral-100 hover:bg-white text-[#131314] font-extrabold rounded-xl py-4 transition disabled:opacity-30 disabled:bg-[#333538] disabled:text-neutral-500"
               >
                 {isLoading ? '처리 중...' : '최종 답변 제출하기'}
