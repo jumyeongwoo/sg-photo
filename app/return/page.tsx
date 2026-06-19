@@ -2,8 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
-  Search, User, AlertCircle, CheckCircle, 
-  ChevronRight, CalendarDays, Phone, Info, Calendar
+  Search, User, AlertCircle, CheckCircle,
+  ChevronRight, CalendarDays, Info, Calendar
 } from 'lucide-react';
 
 export default function ReturnSurveyPage() {
@@ -98,9 +98,11 @@ export default function ReturnSurveyPage() {
     }
 
     setIsLoading(true);
+    const updatePayload: any = { intention: finalIntention, updated_at: new Date() };
+    if (finalIntention === '자퇴예정' && dropoutDate) updatePayload.dropout_date = dropoutDate;
     const { error } = await supabase
       .from('return_students')
-      .update({ intention: finalIntention, updated_at: new Date() })
+      .update(updatePayload)
       .eq('id', student.id);
     setIsLoading(false);
 
@@ -260,7 +262,7 @@ export default function ReturnSurveyPage() {
               {/* 메인 질문 */}
               <div className="text-center py-2">
                 <CalendarDays className="w-8 h-8 text-blue-400 mx-auto mb-3" />
-                <h2 className="text-xl font-extrabold text-neutral-100">2026학년도 2학기에 복학 하시겠습니까?</h2>
+                <h2 className="text-xl font-extrabold text-neutral-100">2026학년도 2학기에<br/>복학 하시겠습니까?</h2>
               </div>
 
               {/* 복학 여부 선택 */}
@@ -295,7 +297,7 @@ export default function ReturnSurveyPage() {
                     <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex flex-col gap-4">
                       <div className="flex gap-3 text-sm text-red-400 leading-relaxed pb-3 border-b border-red-500/20">
                         <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                        <div>휴학 기간 연장이 불가능합니다.<br/>현재 계획을 선택해주세요.</div>
+                        <div><strong>휴학 기간 연장이 불가능합니다.</strong><br/>현재 계획을 선택해주세요.</div>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {['자퇴예정', '제적예정', '고민중'].map(opt => (
@@ -306,6 +308,16 @@ export default function ReturnSurveyPage() {
                           </label>
                         ))}
                       </div>
+                      {subIntention === '자퇴예정' && (
+                        <div className="mt-1 flex flex-col gap-1.5 animate-in fade-in duration-200">
+                          <label className="text-xs font-bold text-amber-400">자퇴 예정일을 선택해주세요</label>
+                          <div className="relative">
+                            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
+                            <input type="date" value={dropoutDate} onChange={e => setDropoutDate(e.target.value)}
+                              className="w-full bg-[#131314] border border-[#333538] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition" />
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -399,14 +411,9 @@ export default function ReturnSurveyPage() {
       </div>
 
       {/* 하단 문의처 */}
-      <footer className="w-full max-w-2xl text-center pb-6 flex flex-col gap-1.5">
-        <p className="text-xs font-bold text-neutral-600 flex items-center justify-center gap-1.5 mb-1">
-          <Phone className="w-3.5 h-3.5" /> 자세한 문의 및 상담
-        </p>
+      <footer className="w-full max-w-2xl text-center pb-6">
         <p className="text-xs text-neutral-500">
           학과 사무실 : <a href="tel:031-740-1319" className="text-amber-500 hover:underline">031-740-1319</a>
-          <span className="mx-3 text-neutral-700">|</span>
-          실습 조교 : <a href="tel:010-5798-5338" className="text-amber-500 hover:underline">010-5798-5338</a>
         </p>
       </footer>
 
