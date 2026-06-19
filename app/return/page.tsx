@@ -250,8 +250,8 @@ export default function ReturnSurveyPage() {
                     <div className="flex gap-2"><span className="text-neutral-500 w-16 shrink-0">학번</span><span>{student.student_id}</span></div>
                     <div className="flex gap-2 items-center"><span className="text-neutral-500 w-16 shrink-0">휴학구분</span>
                       {student.is_registered_leave
-                        ? <span className="text-blue-400 text-xs font-bold bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">등록휴학</span>
-                        : <span className="text-amber-400 text-xs font-bold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">미등록휴학</span>}
+                        ? <span className="text-blue-400 text-sm font-semibold">등록휴학</span>
+                        : <span className="text-amber-400 text-sm font-semibold">미등록휴학</span>}
                     </div>
                   </div>
                 </div>
