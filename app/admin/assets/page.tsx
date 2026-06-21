@@ -378,8 +378,8 @@ export default function AssetManager() {
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm">
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
         </button>
-        <button onClick={() => setArchiveModal(true)} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm" title="이전 재물조사 이력 보기">
-          <History size={16} className="text-amber-500" /><span className="lg:hidden">이전 재물조사</span>
+        <button onClick={() => setArchiveModal(true)} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10" title="이전 재물조사 이력 보기">
+          <History size={16} /><span className="lg:hidden">이전 재물조사</span>
         </button>
         {userInfo?.role === '조교' && (
           <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm">

@@ -200,8 +200,8 @@ export default function AssetManager2026_1() {
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm">
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
         </button>
-        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 hover:bg-neutral-700 text-amber-400 font-bold rounded-lg transition shrink-0 border border-neutral-700 shadow-sm">
-          <ScanBarcode size={16} className="text-amber-500" /> 재물조사 관리
+        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10">
+          <ScanBarcode size={16} /> 재물조사 관리
         </Link>
       </div>
 
