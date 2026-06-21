@@ -6,10 +6,21 @@ import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import {
-  Package, CheckCircle, AlertTriangle, XCircle, MinusCircle,
+  CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
-  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw, Download
+  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw, Download,
+  ChevronUp, ChevronDown, ChevronsUpDown
 } from 'lucide-react';
+
+const STATUS_BAR_COLORS: Record<string, string> = {
+  '정상': 'bg-green-500',
+  '수량부족': 'bg-blue-500',
+  '위치 다름': 'bg-purple-500',
+  '스티커 필요': 'bg-amber-500',
+  '없음': 'bg-red-500',
+  '불용예정': 'bg-rose-500',
+};
+const STATUS_ORDER_OLD = ['정상', '수량부족', '위치 다름', '스티커 필요', '없음', '불용예정'];
 
 export default function AssetManager() {
   const { userInfo, isAuthLoading } = useAdminAuth();
@@ -20,8 +31,10 @@ export default function AssetManager() {
 
   const [selectedLocation, setSelectedLocation] = useState<string>('전체');
   const [selectedStatus, setSelectedStatus] = useState<string>('전체');
-  const [selectedMatch, setSelectedMatch] = useState<string>('전체'); 
+  const [selectedMatch, setSelectedMatch] = useState<string>('전체');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortField, setSortField] = useState<'location' | 'managed_id' | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc' | null>(null);
   
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
@@ -41,7 +54,7 @@ export default function AssetManager() {
 
   const fetchAssets = async () => {
     setLoading(true);
-    const { data } = await supabase.from('assets').select('*').limit(5000).order('location').order('name');
+    const { data } = await supabase.from('assets').select('*').limit(5000);
     setAssets(data || []);
     setLoading(false);
   };
@@ -51,20 +64,26 @@ export default function AssetManager() {
     return ['전체', ...Array.from(new Set(locs))];
   }, [assets]);
 
+  const handleSort = (field: 'location' | 'managed_id') => {
+    if (sortField !== field) { setSortField(field); setSortDir('asc'); }
+    else if (sortDir === 'asc') { setSortDir('desc'); }
+    else { setSortField(null); setSortDir(null); }
+  };
+
   const filteredAssets = useMemo(() => {
-    return assets.filter(a => {
+    let result = assets.filter(a => {
       const matchLocation = selectedLocation === '전체' || a.location === selectedLocation;
       let matchStatus = true;
-      if (selectedStatus === '미확인') { matchStatus = !a.status; } 
+      if (selectedStatus === '미확인') { matchStatus = !a.status; }
       else if (selectedStatus !== '전체') { matchStatus = a.status === selectedStatus; }
 
       const currentActual = a.actual_quantity ?? a.quantity;
       let matchQuantity = true;
-      if (selectedMatch === '불일치') { matchQuantity = currentActual !== a.quantity; } 
+      if (selectedMatch === '불일치') { matchQuantity = currentActual !== a.quantity; }
       else if (selectedMatch === '일치') { matchQuantity = currentActual === a.quantity; }
 
       const query = searchQuery.toLowerCase();
-      const matchSearch = query === '' || 
+      const matchSearch = query === '' ||
         (a.managed_id?.toLowerCase().includes(query)) ||
         (a.name?.toLowerCase().includes(query)) ||
         (a.model_name?.toLowerCase().includes(query)) ||
@@ -73,7 +92,22 @@ export default function AssetManager() {
 
       return matchLocation && matchStatus && matchQuantity && matchSearch;
     });
-  }, [assets, selectedLocation, selectedStatus, selectedMatch, searchQuery]);
+    if (sortField && sortDir) {
+      result = [...result].sort((a, b) => {
+        const aVal = (a[sortField] || '').toLowerCase();
+        const bVal = (b[sortField] || '').toLowerCase();
+        const cmp = aVal.localeCompare(bVal, 'ko');
+        return sortDir === 'asc' ? cmp : -cmp;
+      });
+    } else {
+      result = [...result].sort((a, b) => {
+        const locCmp = (a.location || '').localeCompare(b.location || '', 'ko');
+        if (locCmp !== 0) return locCmp;
+        return (a.name || '').localeCompare(b.name || '', 'ko');
+      });
+    }
+    return result;
+  }, [assets, selectedLocation, selectedStatus, selectedMatch, searchQuery, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAssets.length / ITEMS_PER_PAGE));
   const paginatedAssets = useMemo(() => {
@@ -186,6 +220,12 @@ export default function AssetManager() {
   const totalCount = assets.length;
   const checkedCount = assets.filter(a => a.status).length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
+  const statusCounts = STATUS_ORDER_OLD.reduce((acc, s) => { acc[s] = assets.filter(a => a.status === s).length; return acc; }, {} as Record<string, number>);
+
+  const SortIcon = ({ field }: { field: 'location' | 'managed_id' }) => {
+    if (sortField !== field) return <ChevronsUpDown size={13} className="text-neutral-600 group-hover:text-neutral-400 shrink-0" />;
+    return sortDir === 'asc' ? <ChevronUp size={13} className="text-amber-500 shrink-0" /> : <ChevronDown size={13} className="text-amber-500 shrink-0" />;
+  };
 
   const STATUS_CONFIG = [
     { label: '정상', icon: CheckCircle, activeClass: 'text-green-400 bg-green-500/20 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' },
@@ -310,8 +350,25 @@ export default function AssetManager() {
             {checkedCount} <span className="text-neutral-500 font-medium">/ {totalCount}건</span> <span className="text-neutral-400 font-normal ml-1">({progressPercent}%)</span>
           </span>
         </div>
-        <div className="w-full bg-neutral-950 border border-neutral-800 rounded-full h-3 overflow-hidden">
-          <div className="bg-gradient-to-r from-amber-600 to-amber-400 h-3 rounded-full transition-all duration-500 ease-out" style={{ width: `${progressPercent}%` }}></div>
+        <div className="w-full bg-neutral-950 border border-neutral-800 rounded-full h-3 overflow-hidden flex">
+          {STATUS_ORDER_OLD.map(s => {
+            const count = statusCounts[s] || 0;
+            const pct = totalCount === 0 ? 0 : (count / totalCount) * 100;
+            if (pct === 0) return null;
+            return <div key={s} className={`${STATUS_BAR_COLORS[s]} h-3 transition-all duration-500 ease-out`} style={{ width: `${pct}%` }} title={`${s}: ${count}건`} />;
+          })}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2.5">
+          {STATUS_ORDER_OLD.map(s => {
+            const count = statusCounts[s] || 0;
+            if (count === 0) return null;
+            return (
+              <div key={s} className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                <span className={`w-2 h-2 rounded-full ${STATUS_BAR_COLORS[s]}`} />
+                {s}: <span className="text-neutral-300 font-medium">{count}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -322,10 +379,14 @@ export default function AssetManager() {
           <table className="w-full text-sm whitespace-nowrap table-fixed min-w-[1000px]">
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
-                <th className="p-3 text-left w-[12%]">위치</th>
-                <th className="p-3 text-left w-[15%]">관리번호</th>
+                <th className="p-3 text-left w-[12%]">
+                  <button onClick={() => handleSort('location')} className="flex items-center gap-1 hover:text-amber-400 transition group font-semibold">위치 <SortIcon field="location" /></button>
+                </th>
+                <th className="p-3 text-left w-[15%]">
+                  <button onClick={() => handleSort('managed_id')} className="flex items-center gap-1 hover:text-amber-400 transition group font-semibold">관리번호 <SortIcon field="managed_id" /></button>
+                </th>
                 <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격 / 메모</th>
-                <th className="p-3 text-center w-[8%]">장부수량</th>
+                <th className="p-3 text-center w-[8%]">수량</th>
                 <th className="p-3 text-center w-[8%]">있는수량</th>
                 <th className="p-3 text-center w-[37%]">상태체크</th>
               </tr>
@@ -436,7 +497,7 @@ export default function AssetManager() {
                     
                     <div className="flex items-center gap-2 bg-neutral-950 px-3 py-2 rounded-xl border border-neutral-800 shrink-0">
                       <div className="flex flex-col items-center">
-                        <span className="text-[10px] text-neutral-500 mb-0.5">장부</span>
+                        <span className="text-[10px] text-neutral-500 mb-0.5">수량</span>
                         <span className="text-sm font-bold text-neutral-300">{asset.quantity}</span>
                       </div>
                       <span className="text-neutral-700 font-light mx-1">/</span>

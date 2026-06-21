@@ -59,7 +59,7 @@ export default function AdminSidebar() {
             {ADMIN_MENUS.map((menu) => {
               const Icon = menu.icon;
               // 현재 경로가 정확히 일치하거나, 하위 경로일 때 활성화 (단, /admin 루트는 예외 처리)
-              const isActive = pathname === menu.href || (pathname.startsWith(menu.href) && menu.href !== '/admin');
+              const isActive = pathname === menu.href || (pathname.startsWith(menu.href + '/') && menu.href !== '/admin');
               
               return (
                 <Link
