@@ -20,8 +20,7 @@ const ADMIN_MENUS = [
   { name: "푸시 알림 전송", href: "/admin/push", icon: BellRing },
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
-  { name: "재물조사 관리", href: "/admin/assets-new", icon: ScanBarcode },
-  { name: "(구) 재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
+  { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
   { name: "출석인정허가원 발급", href: "/admin/absence", icon: FileText }, // 🔥 새로 추가된 메뉴
 ];
 
