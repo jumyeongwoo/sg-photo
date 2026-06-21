@@ -8,7 +8,7 @@ import { getRoleBadge } from '@/lib/utils';
 import {
   CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare, Hash,
-  GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw, Download,
+  GraduationCap, ScanBarcode, MapPin, Trash2, Download,
   ChevronUp, ChevronDown, ChevronsUpDown
 } from 'lucide-react';
 
@@ -39,13 +39,10 @@ export default function AssetManager2026_1() {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  const [locationModal, setLocationModal] = useState({ show: false, assetId: null as number | null, location: '' });
-  const [confirmModal, setConfirmModal] = useState<{ message: string; onConfirm: () => void } | null>(null);
-
   useEffect(() => {
     fetchAssets();
     const channel = supabase.channel('realtime_assets_2026_1').on('postgres_changes', { event: '*', schema: 'public', table: 'assets_2026_1' }, (payload) => {
-        if (payload.eventType === 'UPDATE') { setAssets(prev => prev.map(a => a.id === payload.new.id ? payload.new : a)); }
+        if (payload.eventType === 'UPDATE') { setAssets(prev => prev.map(a => a.id === (payload.new as any).id ? payload.new : a)); }
         else { fetchAssets(); }
       }).subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -116,62 +113,12 @@ export default function AssetManager2026_1() {
 
   useEffect(() => { setCurrentPage(1); }, [selectedLocation, selectedStatus, selectedMatch, searchQuery]);
 
-  const handleResetData = async () => {
-    if (!window.confirm('정말 모든 재물조사 데이터(상태, 수량, 위치 등)를 모두 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
-    setLoading(true);
-    const { error } = await supabase.from('assets_2026_1').update({ status: null, is_checked: null, checked_at: null, actual_quantity: null, real_location: null }).gt('id', 0);
-    if (error) { alert('초기화 중 오류가 발생했습니다.'); }
-    else { alert('모든 데이터가 성공적으로 초기화되었습니다.'); fetchAssets(); }
-    setLoading(false);
-  };
-
-  const applyStatusChange = async (asset: any, clickedStatus: string) => {
-    if (clickedStatus === '위치 다름' && asset.status !== '위치 다름') {
-      setLocationModal({ show: true, assetId: asset.id, location: asset.real_location || '' });
-      return;
-    }
-    const newStatus = asset.status === clickedStatus ? null : clickedStatus;
-    const payload: any = { status: newStatus, is_checked: newStatus !== null, checked_at: newStatus !== null ? new Date() : null };
-    if (clickedStatus === '위치 다름' && newStatus === null) payload.real_location = null;
-    setAssets(prev => prev.map(a => a.id === asset.id ? { ...a, ...payload } : a));
-    await supabase.from('assets_2026_1').update(payload).eq('id', asset.id);
-  };
-
-  const handleStatusClick = (asset: any, clickedStatus: string) => {
-    if (asset.status === null) { applyStatusChange(asset, clickedStatus); return; }
-    const isDeselect = asset.status === clickedStatus;
-    const msg = isDeselect
-      ? `"${asset.name}"의 "${clickedStatus}" 체크를 해제하시겠습니까?`
-      : `"${asset.name}"의 상태를\n"${asset.status}" → "${clickedStatus}"(으)로 변경하시겠습니까?`;
-    setConfirmModal({ message: msg, onConfirm: () => { setConfirmModal(null); applyStatusChange(asset, clickedStatus); } });
-  };
-
-  const handleLocationSubmit = async () => {
-    if (!locationModal.location.trim()) { alert('실제 위치를 입력해주세요.'); return; }
-    const payload = { status: '위치 다름', is_checked: true, checked_at: new Date(), real_location: locationModal.location.trim() };
-    setAssets(prev => prev.map(a => a.id === locationModal.assetId ? { ...a, ...payload } : a));
-    await supabase.from('assets_2026_1').update(payload).eq('id', locationModal.assetId);
-    setLocationModal({ show: false, assetId: null, location: '' });
-  };
-
-  const updateQuantity = async (id: number, value: any) => {
-    const numValue = parseInt(value);
-    if (isNaN(numValue)) return;
-    setAssets(prev => prev.map(a => a.id === id ? { ...a, actual_quantity: numValue } : a));
-    await supabase.from('assets_2026_1').update({ actual_quantity: numValue }).eq('id', id);
-  };
-
   const handleDownloadExcel = () => {
     const rows = filteredAssets.map(a => ({ '관리번호': a.managed_id || '', '물품명': a.name || '' }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '재물조사');
     XLSX.writeFile(wb, `재물조사_2026_1차_${new Date().toISOString().slice(0, 10)}.xlsx`);
-  };
-
-  const updateMemo = async (id: number, memoText: string) => {
-    setAssets(prev => prev.map(a => a.id === id ? { ...a, memo: memoText } : a));
-    await supabase.from('assets_2026_1').update({ memo: memoText }).eq('id', id);
   };
 
   if (isAuthLoading) return null;
@@ -199,47 +146,12 @@ export default function AssetManager2026_1() {
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
 
-      {locationModal.show && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setLocationModal({ show: false, assetId: null, location: '' })}>
-          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2"><MapPin className="text-purple-500 w-5 h-5" /> 실제 위치 입력</h3>
-            <p className="text-xs text-neutral-400 leading-relaxed">장부에 등록된 위치와 다른 경우, 실제 확인된 위치를 입력해주세요.</p>
-            <input type="text" autoFocus value={locationModal.location} onChange={e => setLocationModal({...locationModal, location: e.target.value})} placeholder="예: 남관 103" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-purple-500 transition" onKeyDown={(e) => { if (e.key === 'Enter') handleLocationSubmit(); }} />
-            <div className="flex justify-end gap-2 mt-2 border-t border-neutral-800 pt-4">
-              <button onClick={() => setLocationModal({ show: false, assetId: null, location: '' })} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button onClick={handleLocationSubmit} className="px-5 py-2.5 bg-purple-600 text-white text-sm font-bold rounded-lg hover:bg-purple-500 transition shadow-lg shadow-purple-500/20">확인</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmModal && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setConfirmModal(null)}>
-          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
-            <div className="flex flex-col items-center text-center gap-3">
-              <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center">
-                <AlertTriangle className="w-6 h-6 text-amber-400" />
-              </div>
-              <h3 className="text-base font-bold text-white">상태 변경 확인</h3>
-              <p className="text-sm text-neutral-400 leading-relaxed whitespace-pre-wrap">{confirmModal.message}</p>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setConfirmModal(null)} className="flex-1 py-2.5 text-sm font-bold text-neutral-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 rounded-xl transition">취소</button>
-              <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition shadow-lg shadow-amber-500/20">변경</button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Link href="/admin/assets" className="text-xs text-neutral-500 hover:text-amber-400 transition">← 재물조사 관리</Link>
-          </div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
             <ScanBarcode className="w-6 h-6 text-amber-500" /> 재물조사 관리 — 2026-1차
           </h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">2026년 1차 재물조사 결과를 확인합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">2026년 1차 재물조사 결과를 확인합니다. (읽기 전용)</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
@@ -288,11 +200,9 @@ export default function AssetManager2026_1() {
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm">
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
         </button>
-        {userInfo?.role === '조교' && (
-          <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-lg hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm">
-            <RefreshCw size={16} className="text-amber-500" /> 전체 초기화
-          </button>
-        )}
+        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10">
+          <ScanBarcode size={16} /> 재물조사 관리
+        </Link>
       </div>
 
       <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6 shadow-sm">
@@ -344,7 +254,7 @@ export default function AssetManager2026_1() {
                 <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격 / 메모</th>
                 <th className="p-3 text-center w-[8%]">수량</th>
                 <th className="p-3 text-center w-[8%]">있는수량</th>
-                <th className="p-3 text-center w-[37%]">상태체크</th>
+                <th className="p-3 text-center w-[37%]">상태</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-800">
@@ -356,7 +266,6 @@ export default function AssetManager2026_1() {
                 paginatedAssets.map((asset) => {
                   const currentActual = asset.actual_quantity ?? asset.quantity;
                   const isMismatch = currentActual !== asset.quantity;
-                  const isStatusChecked = asset.status !== null;
                   return (
                     <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
                       <td className="p-3 text-neutral-400 truncate align-top pt-4" title={asset.location}>{asset.location}</td>
@@ -373,25 +282,27 @@ export default function AssetManager2026_1() {
                             <span className="break-words leading-tight">{asset.specification || '-'}</span>
                           </div>
                         </div>
-                        <div className="mt-3">
-                          <input type="text" defaultValue={asset.memo || ''} onBlur={(e) => updateMemo(asset.id, e.target.value)} placeholder="특이사항 메모 입력 (수정 시 바깥 클릭하여 저장)" className="w-full bg-neutral-950 border border-neutral-700/50 rounded p-2 text-xs text-neutral-300 focus:outline-none focus:border-amber-500/50 transition-colors placeholder:text-neutral-600" />
-                        </div>
+                        {asset.memo && (
+                          <div className="mt-3 bg-neutral-950 border border-neutral-700/50 rounded p-2 text-xs text-neutral-400 leading-relaxed">
+                            {asset.memo}
+                          </div>
+                        )}
                       </td>
                       <td className="p-3 text-center font-bold text-neutral-300 align-top pt-4">{asset.quantity}</td>
-                      <td className="p-3 text-center align-top pt-3">
-                        <input type="number" defaultValue={currentActual} disabled={isStatusChecked}
-                          className={`w-16 rounded-md p-1.5 text-center font-bold focus:outline-none transition-colors no-spinner ${isStatusChecked ? 'opacity-50 cursor-not-allowed bg-neutral-900 border-neutral-800 text-neutral-500' : isMismatch ? 'bg-red-500/10 border border-red-500/50 text-red-400 focus:border-red-400' : 'bg-neutral-950 border border-neutral-700 text-amber-500 focus:border-amber-500'}`}
-                          onBlur={(e) => updateQuantity(asset.id, e.target.value)} />
+                      <td className="p-3 text-center align-top pt-4">
+                        <span className={`text-sm font-bold ${isMismatch ? 'text-red-400' : 'text-neutral-300'}`}>
+                          {currentActual}
+                        </span>
                       </td>
                       <td className="p-3 align-top pt-3">
                         <div className="flex justify-center gap-1.5 flex-wrap">
                           {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                             const isActive = asset.status === label;
                             return (
-                              <button key={label} onClick={() => handleStatusClick(asset, label)} className={`flex flex-col items-center justify-center p-2 w-[56px] rounded-lg transition-all border ${isActive ? activeClass : 'border-transparent text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'}`}>
+                              <div key={label} className={`flex flex-col items-center justify-center p-2 w-[56px] rounded-lg border cursor-default ${isActive ? activeClass : 'border-transparent text-neutral-600'}`}>
                                 <Icon size={16} className="mb-1 shrink-0" />
                                 <span className="text-[10px] font-medium leading-none w-full truncate text-center">{label}</span>
-                              </button>
+                              </div>
                             );
                           })}
                         </div>
@@ -416,7 +327,6 @@ export default function AssetManager2026_1() {
             paginatedAssets.map((asset) => {
               const currentActual = asset.actual_quantity ?? asset.quantity;
               const isMismatch = currentActual !== asset.quantity;
-              const isStatusChecked = asset.status !== null;
               return (
                 <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-4">
                   <div className="flex justify-between items-start gap-2">
@@ -432,9 +342,9 @@ export default function AssetManager2026_1() {
                       <span className="text-neutral-700 font-light mx-1 self-center">/</span>
                       <div className="flex flex-col items-center justify-center">
                         <span className="text-[10px] text-neutral-500 mb-0.5">실사</span>
-                        <input type="number" defaultValue={currentActual} disabled={isStatusChecked}
-                          className={`w-12 h-6 text-center text-sm font-bold rounded focus:outline-none transition-colors no-spinner ${isStatusChecked ? 'opacity-50 cursor-not-allowed bg-transparent text-neutral-500' : isMismatch ? 'bg-red-500/10 text-red-400 border border-red-500/30' : 'bg-transparent text-amber-500 border border-transparent border-b-amber-500/50'}`}
-                          onBlur={(e) => updateQuantity(asset.id, e.target.value)} />
+                        <span className={`text-sm font-bold ${isMismatch ? 'text-red-400' : 'text-amber-500'}`}>
+                          {currentActual}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -451,15 +361,19 @@ export default function AssetManager2026_1() {
                       </div>
                     </div>
                   </div>
-                  <input type="text" defaultValue={asset.memo || ''} onBlur={(e) => updateMemo(asset.id, e.target.value)} placeholder="특이사항 메모 입력 (입력 후 바깥 클릭하여 저장)" className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-xs text-neutral-300 focus:outline-none focus:border-amber-500/50 transition-colors placeholder:text-neutral-600" />
+                  {asset.memo && (
+                    <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-xs text-neutral-400 leading-relaxed">
+                      {asset.memo}
+                    </div>
+                  )}
                   <div className="grid grid-cols-3 gap-2">
                     {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                       const isActive = asset.status === label;
                       return (
-                        <button key={label} onClick={() => handleStatusClick(asset, label)} className={`flex flex-col items-center justify-center p-2.5 rounded-lg transition-all border overflow-hidden ${isActive ? activeClass : 'border-neutral-800 bg-neutral-950/50 text-neutral-500 hover:text-neutral-300 hover:bg-neutral-800'}`}>
+                        <div key={label} className={`flex flex-col items-center justify-center p-2.5 rounded-lg border cursor-default overflow-hidden ${isActive ? activeClass : 'border-neutral-800 bg-neutral-950/50 text-neutral-600'}`}>
                           <Icon size={16} className="mb-1.5 shrink-0" />
                           <span className="text-[10px] font-bold leading-none truncate w-full text-center">{label}</span>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
