@@ -33,8 +33,7 @@ export default function AssetManager2026_1() {
   const [selectedStatus, setSelectedStatus] = useState<string>('전체');
   const [selectedMatch, setSelectedMatch] = useState<string>('전체');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortField, setSortField] = useState<'location' | 'managed_id' | null>(null);
-  const [sortDir, setSortDir] = useState<'asc' | 'desc' | null>(null);
+  const [sortKeys, setSortKeys] = useState<{ field: 'location' | 'managed_id' | 'name'; dir: 'asc' | 'desc' }[]>([]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
@@ -60,10 +59,13 @@ export default function AssetManager2026_1() {
     return ['전체', ...Array.from(new Set(locs))];
   }, [assets]);
 
-  const handleSort = (field: 'location' | 'managed_id') => {
-    if (sortField !== field) { setSortField(field); setSortDir('asc'); }
-    else if (sortDir === 'asc') { setSortDir('desc'); }
-    else { setSortField(null); setSortDir(null); }
+  const handleSort = (field: 'location' | 'managed_id' | 'name') => {
+    setSortKeys(prev => {
+      const idx = prev.findIndex(k => k.field === field);
+      if (idx === -1) return [...prev, { field, dir: 'asc' as const }];
+      if (prev[idx].dir === 'asc') return prev.map((k, i) => i === idx ? { ...k, dir: 'desc' as const } : k);
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const filteredAssets = useMemo(() => {
@@ -88,12 +90,15 @@ export default function AssetManager2026_1() {
 
       return matchLocation && matchStatus && matchQuantity && matchSearch;
     });
-    if (sortField && sortDir) {
+    if (sortKeys.length > 0) {
       result = [...result].sort((a, b) => {
-        const aVal = (a[sortField] || '').toLowerCase();
-        const bVal = (b[sortField] || '').toLowerCase();
-        const cmp = aVal.localeCompare(bVal, 'ko');
-        return sortDir === 'asc' ? cmp : -cmp;
+        for (const { field, dir } of sortKeys) {
+          const aVal = (a[field] || '').toLowerCase();
+          const bVal = (b[field] || '').toLowerCase();
+          const cmp = aVal.localeCompare(bVal, 'ko');
+          if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+        }
+        return 0;
       });
     } else {
       result = [...result].sort((a, b) => {
@@ -103,7 +108,7 @@ export default function AssetManager2026_1() {
       });
     }
     return result;
-  }, [assets, selectedLocation, selectedStatus, selectedMatch, searchQuery, sortField, sortDir]);
+  }, [assets, selectedLocation, selectedStatus, selectedMatch, searchQuery, sortKeys]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAssets.length / ITEMS_PER_PAGE));
   const paginatedAssets = useMemo(() => {
@@ -129,9 +134,16 @@ export default function AssetManager2026_1() {
   const uncheckedCount = totalCount - checkedCount;
   const statusCounts = STATUS_ORDER.reduce((acc, s) => { acc[s] = assets.filter(a => a.status === s).length; return acc; }, {} as Record<string, number>);
 
-  const SortIcon = ({ field }: { field: 'location' | 'managed_id' }) => {
-    if (sortField !== field) return <ChevronsUpDown size={13} className="text-neutral-600 group-hover:text-neutral-400 shrink-0" />;
-    return sortDir === 'asc' ? <ChevronUp size={13} className="text-amber-500 shrink-0" /> : <ChevronDown size={13} className="text-amber-500 shrink-0" />;
+  const SortIcon = ({ field }: { field: 'location' | 'managed_id' | 'name' }) => {
+    const idx = sortKeys.findIndex(k => k.field === field);
+    if (idx === -1) return <ChevronsUpDown size={13} className="text-neutral-600 group-hover:text-neutral-400 shrink-0" />;
+    const key = sortKeys[idx];
+    return (
+      <span className="flex items-center gap-0.5">
+        {sortKeys.length > 1 && <span className="text-[9px] text-amber-500 font-bold leading-none">{idx + 1}</span>}
+        {key.dir === 'asc' ? <ChevronUp size={13} className="text-amber-500 shrink-0" /> : <ChevronDown size={13} className="text-amber-500 shrink-0" />}
+      </span>
+    );
   };
 
   const STATUS_CONFIG = [
@@ -201,7 +213,7 @@ export default function AssetManager2026_1() {
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
         </button>
         <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10">
-          <ScanBarcode size={16} /> 재물조사 관리
+          <ScanBarcode size={16} /> 현재 재물조사
         </Link>
       </div>
 
@@ -251,7 +263,12 @@ export default function AssetManager2026_1() {
                 <th className="p-3 text-left w-[15%]">
                   <button onClick={() => handleSort('managed_id')} className="flex items-center gap-1 hover:text-amber-400 transition group font-semibold">관리번호 <SortIcon field="managed_id" /></button>
                 </th>
-                <th className="p-3 text-left w-[20%]">품명 / 모델명 / 규격 / 메모</th>
+                <th className="p-3 text-left w-[20%]">
+                  <div className="flex items-center gap-1.5">
+                    <button onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-amber-400 transition group font-semibold">품명 <SortIcon field="name" /></button>
+                    <span className="text-xs text-neutral-500 font-normal">/ 모델명 / 규격 / 메모</span>
+                  </div>
+                </th>
                 <th className="p-3 text-center w-[8%]">수량</th>
                 <th className="p-3 text-center w-[8%]">있는수량</th>
                 <th className="p-3 text-center w-[37%]">상태</th>
