@@ -40,11 +40,30 @@ export default function AssetManager2026_1() {
 
   useEffect(() => {
     fetchAssets();
-    const channel = supabase.channel('realtime_assets_2026_1').on('postgres_changes', { event: '*', schema: 'public', table: 'assets_2026_1' }, (payload) => {
+
+    const makeChannel = () => supabase
+      .channel('realtime_assets_2026_1')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assets_2026_1' }, (payload) => {
         if (payload.eventType === 'UPDATE') { setAssets(prev => prev.map(a => a.id === (payload.new as any).id ? payload.new : a)); }
         else { fetchAssets(); }
-      }).subscribe();
-    return () => { supabase.removeChannel(channel); };
+      })
+      .subscribe();
+
+    let channel = makeChannel();
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchAssets();
+        supabase.removeChannel(channel);
+        channel = makeChannel();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      supabase.removeChannel(channel);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   const fetchAssets = async () => {

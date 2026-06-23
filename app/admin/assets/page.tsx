@@ -62,7 +62,8 @@ export default function AssetManager() {
 
   useEffect(() => {
     fetchAssets();
-    const channel = supabase
+
+    let channel = supabase
       .channel('realtime_assets')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, (payload) => {
         if (payload.eventType === 'UPDATE') {
@@ -72,7 +73,29 @@ export default function AssetManager() {
         }
       })
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchAssets();
+        supabase.removeChannel(channel);
+        channel = supabase
+          .channel('realtime_assets')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, (payload) => {
+            if (payload.eventType === 'UPDATE') {
+              setAssets(prev => prev.map(a => a.id === payload.new.id ? payload.new as any : a));
+            } else {
+              fetchAssets();
+            }
+          })
+          .subscribe();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      supabase.removeChannel(channel);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   const fetchAssets = async () => {
