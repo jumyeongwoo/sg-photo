@@ -175,9 +175,9 @@ export default function AdminCalendar() {
     }
     if (showRental) {
       for (const r of equipmentRentals) {
-        if (r.status === '거절됨') continue;
-        const name = r.student_id;
-        evs.push({ id:`r-${r.id}`, title:`📦 ${r.equipment_codes||'기자재'}`, description:`${name} · ${r.status}`, start:new Date(r.start_date), end:new Date(r.end_date), allDay:false, color:r.status==='승인됨'?'emerald':'orange', type:'rental', sourceId:r.id });
+        if (r.status !== '승인됨') continue;
+        const name = r.student_id || '알 수 없음';
+        evs.push({ id:`r-${r.id}`, title:`📦 ${name}`, description:r.equipment_codes||'기자재', start:new Date(r.start_date), end:new Date(r.end_date), allDay:false, color:'orange', type:'rental', sourceId:r.id });
       }
     }
     return evs;
