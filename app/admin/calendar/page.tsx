@@ -148,14 +148,16 @@ export default function AdminCalendar() {
   const [daySheet, setDaySheet] = useState<{ date: Date; events: CalEvent[] } | null>(null);
 
   const fetchAll = useCallback(async () => {
-    const [{ data: ce }, { data: ss }, { data: er }] = await Promise.all([
+    const [{ data: ce }, { data: ss }, { data: er }, { data: usersData }] = await Promise.all([
       supabase.from('calendar_events').select('*').order('start_date'),
       supabase.from('studio_schedules').select('*').order('usage_start_time'),
       supabase.from('equipment_rentals').select('*').order('start_date'),
+      supabase.from('users').select('name, student_id'),
     ]);
     setCustomEvents(ce || []);
     setStudioSchedules(ss || []);
-    setEquipmentRentals(er || []);
+    const usersMap = new Map((usersData || []).map(u => [u.student_id, u.name]));
+    setEquipmentRentals((er || []).map(r => ({ ...r, user_name: usersMap.get(r.student_id) || null })));
   }, []);
 
   useEffect(() => { if (userInfo) fetchAll(); }, [userInfo, fetchAll]);
@@ -176,8 +178,16 @@ export default function AdminCalendar() {
     if (showRental) {
       for (const r of equipmentRentals) {
         if (r.status !== '승인됨') continue;
-        const name = r.student_id || '알 수 없음';
-        evs.push({ id:`r-${r.id}`, title:`📦 ${name}`, description:r.equipment_codes||'기자재', start:new Date(r.start_date), end:new Date(r.end_date), allDay:false, color:'orange', type:'rental', sourceId:r.id });
+        let displayName: string;
+        if (r.user_name) {
+          const memberCount = r.team_members
+            ? r.team_members.split(',').filter((m: string) => m.trim()).length
+            : 0;
+          displayName = memberCount > 0 ? `${r.user_name} 외 ${memberCount}명` : r.user_name;
+        } else {
+          displayName = r.student_id || '알 수 없음';
+        }
+        evs.push({ id:`r-${r.id}`, title:`📦 ${displayName}`, description:r.equipment_codes||'기자재', start:new Date(r.start_date), end:new Date(r.end_date), allDay:false, color:'orange', type:'rental', sourceId:r.id });
       }
     }
     return evs;
