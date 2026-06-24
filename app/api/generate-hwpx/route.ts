@@ -34,9 +34,12 @@ export async function POST(req: Request) {
       formattedEndDate = formatDateWithDay(endDate);
     }
 
-    // 현재일 (예: "2026 년  6 월  10 일")
-    const today = new Date();
-    const todayFormatted = `${today.getFullYear()} 년  ${today.getMonth() + 1} 월  ${today.getDate()} 일`;
+    // 현재일 — Vercel 서버는 UTC이므로 Asia/Seoul 타임존 명시
+    const kstParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const kstYear = Number(kstParts.find(p => p.type === 'year')?.value);
+    const kstMonth = Number(kstParts.find(p => p.type === 'month')?.value);
+    const kstDay = Number(kstParts.find(p => p.type === 'day')?.value);
+    const todayFormatted = `${kstYear} 년  ${kstMonth} 월  ${kstDay} 일`;
 
     // 이름 글자 사이에 스페이스바 2칸 삽입 (예: "홍  길  동")
     const spacedName = studentInfo?.name ? studentInfo.name.split('').join('  ') : '';
@@ -107,10 +110,7 @@ export async function POST(req: Request) {
     const generatedArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 
     // 파일명 지정: YYYYMMDD_출석인정허가원_이름(학번).hwpx
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-    const datePrefix = `${yyyy}${mm}${dd}`;
+    const datePrefix = `${kstYear}${String(kstMonth).padStart(2, '0')}${String(kstDay).padStart(2, '0')}`;
     const fileName = `${datePrefix}_출석인정허가원_${studentInfo?.name}(${studentInfo?.studentId}).hwpx`;
     const encodedFileName = encodeURIComponent(fileName);
 
