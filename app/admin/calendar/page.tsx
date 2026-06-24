@@ -151,7 +151,7 @@ export default function AdminCalendar() {
     const [{ data: ce }, { data: ss }, { data: er }] = await Promise.all([
       supabase.from('calendar_events').select('*').order('start_date'),
       supabase.from('studio_schedules').select('*').order('usage_start_time'),
-      supabase.from('equipment_rentals').select('*, users:student_id(name)').order('start_date'),
+      supabase.from('equipment_rentals').select('*').order('start_date'),
     ]);
     setCustomEvents(ce || []);
     setStudioSchedules(ss || []);
@@ -176,7 +176,7 @@ export default function AdminCalendar() {
     if (showRental) {
       for (const r of equipmentRentals) {
         if (r.status === '거절됨') continue;
-        const name = r.users?.name || r.student_id;
+        const name = r.student_id;
         evs.push({ id:`r-${r.id}`, title:`📦 ${r.equipment_codes||'기자재'}`, description:`${name} · ${r.status}`, start:new Date(r.start_date), end:new Date(r.end_date), allDay:false, color:r.status==='승인됨'?'emerald':'orange', type:'rental', sourceId:r.id });
       }
     }
@@ -241,7 +241,10 @@ export default function AdminCalendar() {
     for (let day=1; day<=daysInM; day++) {
       const date = new Date(viewYear, viewMonth, day);
       // 각 이벤트를 시작일(또는 월 첫째날)에만 한 번 표시
+      const monthEnd = new Date(viewYear, viewMonth + 1, 0, 23, 59, 59);
       const evs = allEvents.filter(e => {
+        // 현재 달과 겹치지 않는 이벤트 제외
+        if (dayEnd(e.end) < dayStart(monthStart) || dayStart(e.start) > dayEnd(monthEnd)) return false;
         const firstDay = dayStart(e.start) >= dayStart(monthStart) ? e.start : monthStart;
         return sameDay(firstDay, date);
       });
