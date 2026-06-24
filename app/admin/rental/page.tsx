@@ -45,6 +45,8 @@ export default function AdminRental() {
   const [formAttendees, setFormAttendees] = useState<any[]>([]);
   const [searchAttendeeQuery, setSearchAttendeeQuery] = useState('');
   const [searchAttendeeResults, setSearchAttendeeResults] = useState<any[]>([]);
+  const [isManualRep, setIsManualRep] = useState(false);
+  const [manualRepInput, setManualRepInput] = useState('');
 
   useEffect(() => {
     if (customAlert.show || penaltyModal.show || penaltyResultModal.show || !!selectedRental || isFormOpen) document.body.style.overflow = 'hidden';
@@ -120,6 +122,7 @@ export default function AdminRental() {
   const openForm = (rental: any = null) => {
     setSearchUserQuery(''); setSearchResults([]);
     setSearchAttendeeQuery(''); setSearchAttendeeResults([]);
+    setIsManualRep(false); setManualRepInput('');
     if (rental) {
       setFormData({ id: rental.id, student_id: rental.student_id, equipment_codes: rental.equipment_codes || '', start_date: toDatetimeLocal(rental.start_date), end_date: toDatetimeLocal(rental.end_date), memo: rental.memo || '', status: rental.status || '대기중' });
       setFormRepUser(rental.user);
@@ -140,7 +143,8 @@ export default function AdminRental() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.student_id || !formData.equipment_codes.trim() || !formData.start_date || !formData.end_date) {
+    const repMissing = isManualRep ? !manualRepInput.trim() : !formData.student_id;
+    if (repMissing || !formData.equipment_codes.trim() || !formData.start_date || !formData.end_date) {
       alert('신청자, 기자재, 대여일시는 필수입니다.'); return;
     }
     setIsSubmitting(true);
@@ -367,7 +371,7 @@ export default function AdminRental() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-neutral-200 text-sm">{rental.user?.name || '정보없음'}</span>
+                    <span className="font-bold text-neutral-200 text-sm">{rental.user?.name || rental.student_id || '정보없음'}</span>
                     <span className="text-xs text-neutral-500">({rental.student_id})</span>
                   </div>
                   <p className="text-xs text-neutral-400 truncate mt-0.5">{rental.equipment_codes || '기자재 없음'}</p>
@@ -407,7 +411,7 @@ export default function AdminRental() {
               <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
                 <div className="w-12 h-12 bg-amber-500/10 rounded-full flex items-center justify-center text-amber-500 shrink-0"><User size={24}/></div>
                 <div>
-                  <div className="text-lg font-bold text-white">{selectedRental.user?.name || '정보없음'}</div>
+                  <div className="text-lg font-bold text-white">{selectedRental.user?.name || selectedRental.student_id || '정보없음'}</div>
                   <div className="text-sm text-neutral-400">{selectedRental.student_id}</div>
                 </div>
               </div>
@@ -489,21 +493,57 @@ export default function AdminRental() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-1.5">신청자 검색 <span className="text-amber-500">*</span></label>
-                <div className="relative">
-                  <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="이름 또는 학번 검색" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
-                  {searchResults.length > 0 && (
-                    <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl overflow-hidden">
-                      {searchResults.map(u => (
-                        <li key={u.student_id} onClick={() => { setFormRepUser(u); setFormData({...formData, student_id: u.student_id}); setSearchUserQuery(''); setSearchResults([]); }} className="px-4 py-2.5 hover:bg-neutral-800 cursor-pointer flex justify-between items-center text-sm transition">
-                          <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span>
-                          <Plus size={14} className="text-blue-400" />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-neutral-400">신청자 <span className="text-amber-500">*</span></label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsManualRep(!isManualRep);
+                      setFormRepUser(null);
+                      setFormData({...formData, student_id: ''});
+                      setSearchUserQuery(''); setSearchResults([]);
+                      setManualRepInput('');
+                    }}
+                    className="text-xs text-blue-400 hover:text-blue-300 underline transition"
+                  >
+                    {isManualRep ? '목록에서 검색' : '직접 입력 (기타)'}
+                  </button>
                 </div>
-                {formRepUser && (
+                {isManualRep ? (
+                  <div>
+                    <input
+                      type="text"
+                      value={manualRepInput}
+                      onChange={e => {
+                        setManualRepInput(e.target.value);
+                        setFormData({...formData, student_id: e.target.value});
+                      }}
+                      placeholder="이름 또는 식별자 입력 (예: 홍길동, 기타)"
+                      className="w-full bg-neutral-950 border border-amber-500/30 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500"
+                    />
+                    {manualRepInput && (
+                      <div className="mt-2 flex items-center gap-2 bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700 shrink-0">기타</span>
+                        <span className="text-sm text-amber-400 font-bold">{manualRepInput}</span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="이름 또는 학번 검색" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
+                    {searchResults.length > 0 && (
+                      <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl overflow-hidden">
+                        {searchResults.map(u => (
+                          <li key={u.student_id} onClick={() => { setFormRepUser(u); setFormData({...formData, student_id: u.student_id}); setSearchUserQuery(''); setSearchResults([]); }} className="px-4 py-2.5 hover:bg-neutral-800 cursor-pointer flex justify-between items-center text-sm transition">
+                            <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span>
+                            <Plus size={14} className="text-blue-400" />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {formRepUser && !isManualRep && (
                   <div className="mt-2 flex justify-between items-center bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
                     <span className="text-sm text-amber-400 font-bold">{formRepUser.name} ({formRepUser.student_id})</span>
                     <button type="button" onClick={() => { setFormRepUser(null); setFormData({...formData, student_id: ''}); }} className="text-red-400 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>
