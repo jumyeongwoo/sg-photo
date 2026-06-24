@@ -91,7 +91,10 @@ export default function AdminApprovals() {
       if (resRental && resRental.length > 0) {
         const rentalStudentIds = [...new Set(resRental.map(r => r.student_id))];
         const { data: rentalUsersData } = await supabase.from('users').select('name, student_id').in('student_id', rentalStudentIds);
-        erData = resRental.map(rental => ({ ...rental, user_name: rentalUsersData?.find(u => u.student_id === rental.student_id)?.name || rental.student_id || '알 수 없음' }));
+        erData = resRental.map(rental => {
+          const foundUser = rentalUsersData?.find(u => u.student_id === rental.student_id);
+          return { ...rental, user_name: foundUser?.name || rental.student_id || '알 수 없음', is_manual: !foundUser };
+        });
       }
       setPendingRentalList(erData);
     } catch (error) { console.error(error); }
@@ -106,9 +109,9 @@ export default function AdminApprovals() {
 
     const detailBox = (
       <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
-        <span className="font-extrabold text-neutral-200">[{type === 'studio' ? item.studio_room : (item.equipment_name || '기자재')}]</span>
+        <span className="font-extrabold text-neutral-200">[{type === 'studio' ? item.studio_room : (item.equipment_codes || '기자재')}]</span>
         <Crown className="w-3.5 h-3.5 text-amber-500" />
-        <span className="font-medium">{item.user_name}({item.student_id})</span>
+        <span className="font-medium">{item.user_name}{item.is_manual ? ' (기타)' : `(${item.student_id})`}</span>
       </div>
     );
 
@@ -431,7 +434,7 @@ export default function AdminApprovals() {
                   {/* Detail grid */}
                   <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px] bg-neutral-900/50 p-3 rounded-lg border border-neutral-800/50">
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">신청자</span>
-                    <span className="text-amber-400 font-bold break-all">{item.user_name}({item.student_id})</span>
+                    <span className="text-amber-400 font-bold break-all">{item.user_name}{item.is_manual ? ' (기타)' : `(${item.student_id})`}</span>
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">대여기간</span>
                     <span className="text-neutral-400 break-keep">{item.start_date ? formatDateTimeClean(item.start_date) : '-'} ~ {item.end_date ? formatDateTimeClean(item.end_date) : '-'}</span>
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">사유</span>
