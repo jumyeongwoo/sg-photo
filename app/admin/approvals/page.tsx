@@ -91,7 +91,7 @@ export default function AdminApprovals() {
       if (resRental && resRental.length > 0) {
         const rentalStudentIds = [...new Set(resRental.map(r => r.student_id))];
         const { data: rentalUsersData } = await supabase.from('users').select('name, student_id').in('student_id', rentalStudentIds);
-        erData = resRental.map(rental => ({ ...rental, user_name: rentalUsersData?.find(u => u.student_id === rental.student_id)?.name || '알 수 없음' }));
+        erData = resRental.map(rental => ({ ...rental, user_name: rentalUsersData?.find(u => u.student_id === rental.student_id)?.name || rental.student_id || '알 수 없음' }));
       }
       setPendingRentalList(erData);
     } catch (error) { console.error(error); }
@@ -415,7 +415,7 @@ export default function AdminApprovals() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">반출</span>
-                      <span className="font-extrabold text-neutral-100 text-sm truncate">{item.equipment_codes || '기자재 이름 없음'}</span>
+                      <span className="font-extrabold text-neutral-100 text-sm truncate">{item.user_name || '이름 없음'}</span>
                     </div>
                     <button
                       onClick={() => openPenaltyModal(item)}
