@@ -372,7 +372,7 @@ export default function AdminRental() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-neutral-200 text-sm">{rental.user?.name || rental.student_id || '정보없음'}</span>
-                    <span className="text-xs text-neutral-500">({rental.student_id})</span>
+                    <span className="text-xs text-neutral-500">{rental.user ? `(${rental.student_id})` : '(기타)'}</span>
                   </div>
                   <p className="text-xs text-neutral-400 truncate mt-0.5">{rental.equipment_codes || '기자재 없음'}</p>
                 </div>
@@ -412,7 +412,7 @@ export default function AdminRental() {
                 <div className="w-12 h-12 bg-amber-500/10 rounded-full flex items-center justify-center text-amber-500 shrink-0"><User size={24}/></div>
                 <div>
                   <div className="text-lg font-bold text-white">{selectedRental.user?.name || selectedRental.student_id || '정보없음'}</div>
-                  <div className="text-sm text-neutral-400">{selectedRental.student_id}</div>
+                  <div className="text-sm text-neutral-400">{selectedRental.user ? selectedRental.student_id : '기타 (직접입력)'}</div>
                 </div>
               </div>
               <div className="space-y-3 text-sm">
