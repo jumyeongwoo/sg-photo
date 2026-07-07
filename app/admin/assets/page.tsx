@@ -247,6 +247,7 @@ export default function AssetManager() {
       '스티커 필요': 'FFFEF9C3',
       '없음':       'FFFEE2E2',
       '불용예정':   'FFFFF1F2',
+      '미확인':     'FFF3F4F6',
     };
     const STATUS_TEXT_COLOR: Record<string, string> = {
       '수량부족':   'FF1D6FA4',
@@ -255,6 +256,7 @@ export default function AssetManager() {
       '없음':       'FFB91C1C',
       '불용예정':   'FF9F1239',
       '정상':       'FF16A34A',
+      '미확인':     'FF9CA3AF',
     };
 
     // 장소별 분류
@@ -287,12 +289,12 @@ export default function AssetManager() {
       // 컬럼 (A-G, 7열) — 업로드 양식 기준
       ws.columns = [
         { key: 'no',         width: 9 },
-        { key: 'managed_id', width: 15.5 },
-        { key: 'name',       width: 25.5 },
-        { key: 'model',      width: 15.5 },
-        { key: 'spec',       width: 12 },
-        { key: 'status',     width: 12.5 },
-        { key: 'memo',       width: 30.5 },
+        { key: 'managed_id', width: 15.625 },
+        { key: 'name',       width: 25.625 },
+        { key: 'model',      width: 15.625 },
+        { key: 'spec',       width: 15.625 },
+        { key: 'status',     width: 12.75 },
+        { key: 'memo',       width: 30.625 },
       ];
 
       // Row 1: 타이틀 (A1:G1 병합)
