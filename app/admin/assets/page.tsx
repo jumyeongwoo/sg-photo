@@ -487,7 +487,16 @@ export default function AssetManager() {
               ) : (
                 paginatedAssets.map((asset) => (
                   <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
-                    <td className="p-3 text-neutral-400 truncate align-top pt-4" title={asset.location}>{asset.location}</td>
+                    <td className="p-3 truncate align-top pt-4" title={asset.location}>
+                      {asset.location_changed ? (
+                        <span className="inline-flex items-center gap-1 text-yellow-400 font-semibold">
+                          <MapPin size={12} className="shrink-0 text-yellow-400" />
+                          {asset.location}
+                        </span>
+                      ) : (
+                        <span className="text-neutral-400">{asset.location}</span>
+                      )}
+                    </td>
                     <td className="p-3 text-neutral-300 truncate align-top pt-4">{asset.managed_id}</td>
                     <td className="p-3 whitespace-normal align-top pt-4 pb-4">
                       <div className="font-bold text-neutral-100">{asset.name}</div>
@@ -545,7 +554,13 @@ export default function AssetManager() {
               <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-4">
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex flex-col gap-2">
-                    <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded w-fit border border-amber-500/20">{asset.location}</span>
+                    {asset.location_changed ? (
+                      <span className="text-xs font-bold text-yellow-400 bg-yellow-500/10 px-2.5 py-1 rounded w-fit border border-yellow-500/40 flex items-center gap-1">
+                        <MapPin size={11} className="shrink-0" />{asset.location}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded w-fit border border-amber-500/20">{asset.location}</span>
+                    )}
                     <span className="text-sm font-bold text-neutral-200 tracking-tight">{asset.managed_id}</span>
                   </div>
                   <div className="flex items-stretch gap-2">
