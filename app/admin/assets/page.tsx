@@ -220,11 +220,118 @@ export default function AssetManager() {
   };
 
   const handleDownloadExcel = () => {
-    const rows = filteredAssets.map(a => ({ '관리번호': a.managed_id || '', '물품명': a.name || '' }));
+    const rows: Record<string, string | number>[] = [];
+    for (const a of filteredAssets) {
+      const qty = a.quantity && a.quantity > 1 ? a.quantity : 1;
+      for (let i = 0; i < qty; i++) {
+        rows.push({ '관리번호': a.managed_id || '', '물품명': a.name || '' });
+      }
+    }
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '재물조사');
     XLSX.writeFile(wb, `재물조사_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  const handleDownloadLocationExcel = async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = '신구대학교 사진영상콘텐츠과';
+    wb.created = new Date();
+
+    const locationMap = new Map<string, typeof filteredAssets>();
+    for (const a of filteredAssets) {
+      const loc = a.location || '위치 미지정';
+      if (!locationMap.has(loc)) locationMap.set(loc, []);
+      locationMap.get(loc)!.push(a);
+    }
+
+    const sortedLocations = [...locationMap.keys()].sort((a, b) => a.localeCompare(b, 'ko'));
+
+    for (const loc of sortedLocations) {
+      const sheetName = loc.length > 31 ? loc.slice(0, 31) : loc;
+      const ws = wb.addWorksheet(sheetName, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1 } });
+
+      ws.columns = [
+        { key: 'no',         width: 5 },
+        { key: 'managed_id', width: 20 },
+        { key: 'name',       width: 32 },
+        { key: 'status',     width: 13 },
+        { key: 'memo',       width: 40 },
+      ];
+
+      // Title row
+      ws.mergeCells('A1:E1');
+      const titleCell = ws.getCell('A1');
+      titleCell.value = `재물조사 대장 — ${loc}`;
+      titleCell.font = { bold: true, size: 13, color: { argb: 'FF1A1A1A' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBBF24' } };
+      titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+      titleCell.border = { bottom: { style: 'medium', color: { argb: 'FF92400E' } } };
+      ws.getRow(1).height = 26;
+
+      // Header row
+      const headerRow = ws.addRow(['No.', '관리번호', '품명', '상태', '메모']);
+      headerRow.height = 20;
+      headerRow.eachCell(cell => {
+        cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF404040' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FF606060' } },
+          bottom: { style: 'thin', color: { argb: 'FF606060' } },
+          left: { style: 'thin', color: { argb: 'FF606060' } },
+          right: { style: 'thin', color: { argb: 'FF606060' } },
+        };
+      });
+
+      const items = locationMap.get(loc)!;
+      items.forEach((a, idx) => {
+        const row = ws.addRow([
+          idx + 1,
+          a.managed_id || '',
+          a.name || '',
+          a.status || '미확인',
+          a.memo || '',
+        ]);
+        row.height = 18;
+        const isEven = idx % 2 === 1;
+        row.eachCell({ includeEmpty: true }, (cell, colNum) => {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFF5F5F5' : 'FFFFFFFF' } };
+          cell.border = {
+            top: { style: 'hair', color: { argb: 'FFCCCCCC' } },
+            bottom: { style: 'hair', color: { argb: 'FFCCCCCC' } },
+            left: { style: 'thin', color: { argb: 'FFBBBBBB' } },
+            right: { style: 'thin', color: { argb: 'FFBBBBBB' } },
+          };
+          cell.font = { size: 9.5 };
+          cell.alignment = { vertical: 'middle', wrapText: colNum === 5 };
+          if (colNum === 1) cell.alignment = { ...cell.alignment, horizontal: 'center' };
+          if (colNum === 4) {
+            const statusColors: Record<string, string> = {
+              '정상': 'FF16A34A', '수량부족': 'FF2563EB', '이관필요': 'FF9333EA',
+              '스티커 필요': 'FFD97706', '없음': 'FFDC2626', '불용예정': 'FFBE123C',
+            };
+            cell.font = { ...cell.font, color: { argb: statusColors[cell.value as string] || 'FF737373' } };
+            cell.alignment = { ...cell.alignment, horizontal: 'center' };
+          }
+        });
+      });
+
+      // Count row
+      const countRow = ws.addRow(['', '', `총 ${items.length}건`, '', '']);
+      countRow.getCell(3).font = { bold: true, size: 9, color: { argb: 'FF737373' } };
+      countRow.getCell(3).alignment = { horizontal: 'right' };
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `재물조사_장소별_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const updateMemo = async (id: number, memoText: string) => {
@@ -412,6 +519,9 @@ export default function AssetManager() {
         </div>
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm">
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
+        </button>
+        <button onClick={handleDownloadLocationExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg transition shrink-0 border border-sky-500 shadow-sm" title="장소별 시트로 구분된 인쇄용 엑셀">
+          <Download size={16} /> 장소별 엑셀 (인쇄용)
         </button>
         <button onClick={() => setArchiveModal(true)} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10" title="이전 재물조사 이력 보기">
           <History size={16} /><span className="lg:hidden">이전 재물조사</span>
