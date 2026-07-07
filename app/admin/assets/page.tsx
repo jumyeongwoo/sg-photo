@@ -347,7 +347,6 @@ export default function AssetManager() {
           status,
           a.memo || '',
         ]);
-        row.height = 15;
         row.eachCell({ includeEmpty: true }, (cell, colNum) => {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
           cell.border = {
@@ -357,7 +356,7 @@ export default function AssetManager() {
             right:  { style: 'thin', color: { argb: 'FFCCCCCC' } },
           };
           cell.font = { name: 'Pretendard', size: 10 };
-          cell.alignment = { vertical: 'middle', wrapText: colNum === 7 };
+          cell.alignment = { vertical: 'middle', wrapText: true };
           if (colNum === 1) cell.alignment = { ...cell.alignment, horizontal: 'center' };
           if (colNum === 6) {
             cell.font = { name: 'Pretendard SemiBold', size: 10, color: { argb: STATUS_TEXT_COLOR[status] || 'FF555555' } };
