@@ -250,17 +250,37 @@ export default function AssetManager() {
 
     for (const loc of sortedLocations) {
       const sheetName = loc.length > 31 ? loc.slice(0, 31) : loc;
-      const ws = wb.addWorksheet(sheetName, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1 } });
+      const ws = wb.addWorksheet(sheetName);
 
+      // 인쇄 설정
+      ws.pageSetup = {
+        paperSize: 9,           // A4
+        orientation: 'portrait',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,         // 세로는 데이터 길이만큼
+        printTitlesRow: '1:2',  // 모든 페이지에 타이틀+헤더 반복
+        horizontalCentered: true,
+        showGridLines: false,
+      };
+
+      // 좁은 여백 (인치 단위)
+      ws.pageSetup.margins = {
+        left: 0.4, right: 0.4,
+        top: 0.6, bottom: 0.6,
+        header: 0.2, footer: 0.2,
+      } as any;
+
+      // A4 세로 기준 컬럼 너비 (합계 ≈ 65)
       ws.columns = [
-        { key: 'no',         width: 5 },
-        { key: 'managed_id', width: 20 },
-        { key: 'name',       width: 32 },
-        { key: 'status',     width: 13 },
-        { key: 'memo',       width: 40 },
+        { key: 'no',         width: 4 },
+        { key: 'managed_id', width: 16 },
+        { key: 'name',       width: 26 },
+        { key: 'status',     width: 10 },
+        { key: 'memo',       width: 34 },
       ];
 
-      // Title row
+      // 타이틀 행
       ws.mergeCells('A1:E1');
       const titleCell = ws.getCell('A1');
       titleCell.value = `재물조사 대장 — ${loc}`;
@@ -268,20 +288,20 @@ export default function AssetManager() {
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBBF24' } };
       titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
       titleCell.border = { bottom: { style: 'medium', color: { argb: 'FF92400E' } } };
-      ws.getRow(1).height = 26;
+      ws.getRow(1).height = 28;
 
-      // Header row
+      // 헤더 행
       const headerRow = ws.addRow(['No.', '관리번호', '품명', '상태', '메모']);
-      headerRow.height = 20;
+      headerRow.height = 18;
       headerRow.eachCell(cell => {
-        cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+        cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF404040' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
         cell.border = {
-          top: { style: 'thin', color: { argb: 'FF606060' } },
-          bottom: { style: 'thin', color: { argb: 'FF606060' } },
-          left: { style: 'thin', color: { argb: 'FF606060' } },
-          right: { style: 'thin', color: { argb: 'FF606060' } },
+          top:    { style: 'thin', color: { argb: 'FF606060' } },
+          bottom: { style: 'medium', color: { argb: 'FF303030' } },
+          left:   { style: 'thin', color: { argb: 'FF606060' } },
+          right:  { style: 'thin', color: { argb: 'FF606060' } },
         };
       });
 
@@ -294,17 +314,17 @@ export default function AssetManager() {
           a.status || '미확인',
           a.memo || '',
         ]);
-        row.height = 18;
+        row.height = 16;
         const isEven = idx % 2 === 1;
         row.eachCell({ includeEmpty: true }, (cell, colNum) => {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFF5F5F5' : 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEven ? 'FFF7F7F7' : 'FFFFFFFF' } };
           cell.border = {
-            top: { style: 'hair', color: { argb: 'FFCCCCCC' } },
-            bottom: { style: 'hair', color: { argb: 'FFCCCCCC' } },
-            left: { style: 'thin', color: { argb: 'FFBBBBBB' } },
-            right: { style: 'thin', color: { argb: 'FFBBBBBB' } },
+            top:    { style: 'hair', color: { argb: 'FFDDDDDD' } },
+            bottom: { style: 'hair', color: { argb: 'FFDDDDDD' } },
+            left:   { style: 'thin', color: { argb: 'FFBBBBBB' } },
+            right:  { style: 'thin', color: { argb: 'FFBBBBBB' } },
           };
-          cell.font = { size: 9.5 };
+          cell.font = { size: 9 };
           cell.alignment = { vertical: 'middle', wrapText: colNum === 5 };
           if (colNum === 1) cell.alignment = { ...cell.alignment, horizontal: 'center' };
           if (colNum === 4) {
@@ -312,16 +332,28 @@ export default function AssetManager() {
               '정상': 'FF16A34A', '수량부족': 'FF2563EB', '이관필요': 'FF9333EA',
               '스티커 필요': 'FFD97706', '없음': 'FFDC2626', '불용예정': 'FFBE123C',
             };
-            cell.font = { ...cell.font, color: { argb: statusColors[cell.value as string] || 'FF737373' } };
+            cell.font = { size: 9, bold: true, color: { argb: statusColors[cell.value as string] || 'FF555555' } };
             cell.alignment = { ...cell.alignment, horizontal: 'center' };
           }
         });
       });
 
-      // Count row
+      // 합계 행
+      const lastDataRow = items.length + 2;
       const countRow = ws.addRow(['', '', `총 ${items.length}건`, '', '']);
-      countRow.getCell(3).font = { bold: true, size: 9, color: { argb: 'FF737373' } };
+      countRow.height = 14;
+      countRow.getCell(3).font = { bold: true, size: 8.5, color: { argb: 'FF888888' } };
       countRow.getCell(3).alignment = { horizontal: 'right' };
+      countRow.getCell(3).border = { top: { style: 'thin', color: { argb: 'FFCCCCCC' } } };
+
+      // 인쇄 영역 명시 (타이틀+헤더+데이터+합계)
+      ws.pageSetup.printArea = `A1:E${lastDataRow + 1}`;
+
+      // 페이지 푸터: 장소명(좌) / 페이지번호(우)
+      ws.headerFooter = {
+        oddFooter: `&L&8${loc}&R&8&P / &N 페이지`,
+        evenFooter: `&L&8${loc}&R&8&P / &N 페이지`,
+      };
     }
 
     const buffer = await wb.xlsx.writeBuffer();
