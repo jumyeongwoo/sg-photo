@@ -6,10 +6,9 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ClipboardCheck, Camera, Truck,
   Users, BellRing, Package, Megaphone, ScanBarcode,
-  Menu, X, FileText, CalendarDays
+  Menu, X, FileText, CalendarDays, Wrench
 } from "lucide-react";
 
-// 원래 사용하시던 순서 그대로 유지하고 맨 아래에 메뉴 추가
 const ADMIN_MENUS = [
   { name: "관리자 대시보드", href: "/admin", icon: LayoutDashboard },
   { name: "일정 캘린더", href: "/admin/calendar", icon: CalendarDays },
@@ -21,7 +20,8 @@ const ADMIN_MENUS = [
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
   { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
-  { name: "출석인정허가원 발급", href: "/admin/absence", icon: FileText }, // 🔥 새로 추가된 메뉴
+  { name: "출석인정허가원 발급", href: "/admin/absence", icon: FileText },
+  { name: "유틸리티", href: "/admin/utilities", icon: Wrench },
 ];
 
 export default function AdminSidebar() {
