@@ -239,8 +239,6 @@ export default function AssetManager() {
     wb.creator = '신구대학교 사진영상콘텐츠과';
     wb.created = new Date();
 
-    const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
-
     const STATUS_ROW_BG: Record<string, string> = {
       '수량부족':   'FFE0F2FE',
       '이관필요':   'FFF3E8FF',
@@ -259,6 +257,18 @@ export default function AssetManager() {
       '미확인':     'FF9CA3AF',
     };
 
+    // 재물조사대장 PDF 기준 장소 순서
+    const LOCATION_ORDER = [
+      '남관 100', '남관 102', '남관 103', '남관 105',
+      '남관 112', '남관 112-1', '남관 113', '남관 113-1',
+      '남관 200', '남관 201', '남관 203', '남관 203-1',
+      '남관 213', '남관 305-1',
+      '남관 B100', '남관 B101', '남관 B102', '남관 B102-1',
+      '남관 B103', '남관 B103-1', '남관 B106',
+      '남관 B112', '남관 B112-1', '남관 B113', '남관 B113-1',
+      '우촌관 203', '미래창의관 211', '국제관 307', '국제관 606',
+    ];
+
     // 장소별 분류
     const locationMap = new Map<string, typeof filteredAssets>();
     for (const a of filteredAssets) {
@@ -266,17 +276,24 @@ export default function AssetManager() {
       if (!locationMap.has(loc)) locationMap.set(loc, []);
       locationMap.get(loc)!.push(a);
     }
-    const sortedLocations = [...locationMap.keys()].sort((a, b) => a.localeCompare(b, 'ko'));
+    const sortedLocations = [...locationMap.keys()].sort((a, b) => {
+      const ai = LOCATION_ORDER.indexOf(a);
+      const bi = LOCATION_ORDER.indexOf(b);
+      if (ai === -1 && bi === -1) return a.localeCompare(b, 'ko');
+      if (ai === -1) return 1;
+      if (bi === -1) return -1;
+      return ai - bi;
+    });
 
     for (const loc of sortedLocations) {
       const items = locationMap.get(loc)!;
       const sheetName = loc.length > 31 ? loc.slice(0, 31) : loc;
       const ws = wb.addWorksheet(sheetName);
 
-      // 인쇄 설정 (A4 세로, 1페이지 너비, 헤더 3행 반복)
+      // 인쇄 설정 (A4 가로, 1페이지 너비, 헤더 3행 반복)
       ws.pageSetup = {
         paperSize: 9,
-        orientation: 'portrait',
+        orientation: 'landscape',
         fitToPage: true,
         fitToWidth: 1,
         fitToHeight: 0,
@@ -284,47 +301,47 @@ export default function AssetManager() {
         horizontalCentered: true,
         showGridLines: false,
       };
-      ws.pageSetup.margins = { left: 0.4, right: 0.4, top: 0.55, bottom: 0.55, header: 0.2, footer: 0.2 } as any;
+      ws.pageSetup.margins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } as any;
 
-      // 컬럼 (A-G, 7열) — 업로드 양식 기준
+      // 컬럼 (A-G, 7열) — A4 가로 맞춤 확대
       ws.columns = [
-        { key: 'no',         width: 9 },
-        { key: 'managed_id', width: 15.625 },
-        { key: 'name',       width: 25.625 },
-        { key: 'model',      width: 15.625 },
-        { key: 'spec',       width: 15.625 },
-        { key: 'status',     width: 12.75 },
-        { key: 'memo',       width: 30.625 },
+        { key: 'no',         width: 7 },
+        { key: 'managed_id', width: 20 },
+        { key: 'name',       width: 40 },
+        { key: 'model',      width: 24 },
+        { key: 'spec',       width: 24 },
+        { key: 'status',     width: 14 },
+        { key: 'memo',       width: 50 },
       ];
 
       // Row 1: 타이틀 (A1:G1 병합)
       ws.mergeCells('A1:G1');
       const titleCell = ws.getCell('A1');
       titleCell.value = '재물조사 대장';
-      titleCell.font = { name: 'Pretendard ExtraBold', size: 18, color: { argb: 'FF111111' } };
+      titleCell.font = { name: 'Pretendard ExtraBold', size: 22, color: { argb: 'FF111111' } };
       titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(1).height = 36;
+      ws.getRow(1).height = 42;
 
       // Row 2: 부서명(좌, A2:F2 병합) + 장소:[장소명](우, G2)
       ws.mergeCells('A2:F2');
       const deptCell = ws.getCell('A2');
       deptCell.value = '사진영상콘텐츠과';
-      deptCell.font = { name: 'Pretendard SemiBold', size: 11, color: { argb: 'FF333333' } };
+      deptCell.font = { name: 'Pretendard SemiBold', size: 13, color: { argb: 'FF333333' } };
       deptCell.alignment = { horizontal: 'left', vertical: 'middle' };
       deptCell.border = { bottom: { style: 'double', color: { argb: 'FF333333' } } };
 
       const locCell = ws.getCell('G2');
       locCell.value = `장소: ${loc}`;
-      locCell.font = { name: 'Pretendard SemiBold', size: 11, color: { argb: 'FF333333' } };
+      locCell.font = { name: 'Pretendard SemiBold', size: 13, color: { argb: 'FF333333' } };
       locCell.alignment = { horizontal: 'right', vertical: 'middle' };
       locCell.border = { bottom: { style: 'double', color: { argb: 'FF333333' } } };
-      ws.getRow(2).height = 16;
+      ws.getRow(2).height = 20;
 
       // Row 3: 헤더
       const headerRow = ws.addRow(['연번', '관리번호', '품명', '모델명', '규격', '상태', '메모']);
-      headerRow.height = 16;
+      headerRow.height = 20;
       headerRow.eachCell(cell => {
-        cell.font = { name: 'Pretendard SemiBold', size: 11, color: { argb: 'FF111111' } };
+        cell.font = { name: 'Pretendard SemiBold', size: 13, color: { argb: 'FF111111' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
         cell.border = {
           top:    { style: 'thin',   color: { argb: 'FF888888' } },
@@ -355,11 +372,11 @@ export default function AssetManager() {
             left:   { style: 'thin', color: { argb: 'FFCCCCCC' } },
             right:  { style: 'thin', color: { argb: 'FFCCCCCC' } },
           };
-          cell.font = { name: 'Pretendard', size: 10 };
+          cell.font = { name: 'Pretendard', size: 12 };
           cell.alignment = { vertical: 'middle', wrapText: true };
           if (colNum === 1) cell.alignment = { ...cell.alignment, horizontal: 'center' };
           if (colNum === 6) {
-            cell.font = { name: 'Pretendard SemiBold', size: 10, color: { argb: STATUS_TEXT_COLOR[status] || 'FF555555' } };
+            cell.font = { name: 'Pretendard SemiBold', size: 12, color: { argb: STATUS_TEXT_COLOR[status] || 'FF555555' } };
             cell.alignment = { ...cell.alignment, horizontal: 'center' };
           }
         });
@@ -367,16 +384,16 @@ export default function AssetManager() {
 
       // 합계 행
       const countRow = ws.addRow(['', '', `총 ${items.length}건`, '', '', '', '']);
-      countRow.height = 14;
-      countRow.getCell(3).font = { name: 'Pretendard', size: 9, color: { argb: 'FF888888' } };
+      countRow.height = 16;
+      countRow.getCell(3).font = { name: 'Pretendard', size: 10, color: { argb: 'FF888888' } };
       countRow.getCell(3).alignment = { horizontal: 'right' };
       countRow.getCell(3).border = { top: { style: 'thin', color: { argb: 'FFCCCCCC' } } };
 
       // 인쇄 영역 및 푸터
       ws.pageSetup.printArea = `A1:G${items.length + 4}`;
       ws.headerFooter = {
-        oddFooter:  `&L&8${loc}&R&8&P / &N 페이지`,
-        evenFooter: `&L&8${loc}&R&8&P / &N 페이지`,
+        oddFooter:  `&L&9${loc}&R&9&P / &N 페이지`,
+        evenFooter: `&L&9${loc}&R&9&P / &N 페이지`,
       };
     }
 
