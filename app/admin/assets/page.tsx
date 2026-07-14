@@ -337,24 +337,33 @@ export default function AssetManager() {
       locCell.border = { bottom: { style: 'double', color: { argb: 'FF333333' } } };
       ws.getRow(2).height = 20;
 
-      // Row 3: 헤더
+      // Row 3: 헤더 — 진한 배경으로 강조
       const headerRow = ws.addRow(['연번', '관리번호', '품명', '모델명', '규격', '상태', '메모']);
-      headerRow.height = 20;
+      headerRow.height = 22;
       headerRow.eachCell(cell => {
-        cell.font = { name: 'Pretendard SemiBold', size: 13, color: { argb: 'FF111111' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2937' } };
+        cell.font = { name: 'Pretendard SemiBold', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
         cell.border = {
-          top:    { style: 'thin',   color: { argb: 'FF888888' } },
-          bottom: { style: 'medium', color: { argb: 'FF444444' } },
-          left:   { style: 'thin',   color: { argb: 'FF888888' } },
-          right:  { style: 'thin',   color: { argb: 'FF888888' } },
+          top:    { style: 'medium', color: { argb: 'FF111827' } },
+          bottom: { style: 'medium', color: { argb: 'FF111827' } },
+          left:   { style: 'thin',   color: { argb: 'FF374151' } },
+          right:  { style: 'thin',   color: { argb: 'FF374151' } },
         };
       });
 
-      // 데이터 행
+      // 데이터 행 — 지브라 스트라이프 + 명확한 구분선
       items.forEach((a, idx) => {
         const status = a.status || '미확인';
-        const bgColor = STATUS_ROW_BG[status] || 'FFFFFFFF';
+        // 상태색 있는 행은 상태색 유지, 정상/미확인은 홀짝 줄무늬
+        let bgColor: string;
+        if (STATUS_ROW_BG[status]) {
+          bgColor = STATUS_ROW_BG[status];
+        } else {
+          // 정상: 흰색/연한회색 교대
+          bgColor = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF3F4F6';
+        }
+        const isOdd = idx % 2 !== 0;
         const row = ws.addRow([
           idx + 1,
           a.managed_id || '',
@@ -364,19 +373,21 @@ export default function AssetManager() {
           status,
           a.memo || '',
         ]);
+        row.height = 18;
         row.eachCell({ includeEmpty: true }, (cell, colNum) => {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+          // 행 구분선: thin + 뚜렷한 회색
           cell.border = {
-            top:    { style: 'hair', color: { argb: 'FFDDDDDD' } },
-            bottom: { style: 'hair', color: { argb: 'FFDDDDDD' } },
-            left:   { style: 'thin', color: { argb: 'FFCCCCCC' } },
-            right:  { style: 'thin', color: { argb: 'FFCCCCCC' } },
+            top:    { style: 'thin', color: { argb: isOdd ? 'FFAAAAAA' : 'FFBBBBBB' } },
+            bottom: { style: 'thin', color: { argb: isOdd ? 'FFAAAAAA' : 'FFBBBBBB' } },
+            left:   { style: 'thin', color: { argb: 'FF888888' } },
+            right:  { style: 'thin', color: { argb: 'FF888888' } },
           };
           cell.font = { name: 'Pretendard', size: 12 };
           cell.alignment = { vertical: 'middle', wrapText: true };
           if (colNum === 1) cell.alignment = { ...cell.alignment, horizontal: 'center' };
           if (colNum === 6) {
-            cell.font = { name: 'Pretendard SemiBold', size: 12, color: { argb: STATUS_TEXT_COLOR[status] || 'FF555555' } };
+            cell.font = { name: 'Pretendard SemiBold', size: 12, bold: true, color: { argb: STATUS_TEXT_COLOR[status] || 'FF555555' } };
             cell.alignment = { ...cell.alignment, horizontal: 'center' };
           }
         });
