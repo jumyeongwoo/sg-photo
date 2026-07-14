@@ -373,6 +373,7 @@ export default function AssetManager() {
           status,
           a.memo || '',
         ]);
+        row.height = 40;
         row.eachCell({ includeEmpty: true }, (cell, colNum) => {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
           // 행 구분선: thin + 뚜렷한 회색
