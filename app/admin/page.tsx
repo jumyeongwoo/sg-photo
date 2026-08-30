@@ -275,7 +275,6 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex flex-col gap-1.5 text-xs text-neutral-300">
                       <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">신청 인원:</span><span className="break-keep leading-relaxed font-medium">{res.allMembersString}</span></div>
-                      <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">카메라 기종:</span><span className="break-keep">{res.camera || '없음'}</span></div>
                       <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">추가 대여:</span><span className="break-keep">{res.extra_equipment_codes || '없음'}</span></div>
                       <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">메모:</span><span className="break-keep">{res.memo || res.purpose || '없음'}</span></div>
                     </div>

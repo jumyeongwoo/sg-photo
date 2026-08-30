@@ -43,7 +43,7 @@ export default function StudioAdmin() {
     show: false, results: [] as { name: string, studentId: string, added: number, total: number }[]
   });
 
-  const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', camera: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
+  const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
   const [schFormData, setSchFormData] = useState<any>({ id: null, schedule_name: '', apply_start_time: '', apply_end_time: '', usage_start_time: '', usage_end_time: '', studio_room: '', allowed_grade: ['전체'], allowed_class: ['전체'], ignore_penalty: false });
 
   const [availableRooms, setAvailableRooms] = useState<string[]>([]);
@@ -272,14 +272,14 @@ export default function StudioAdmin() {
     setSearchUserQuery(''); setSearchResults([]);
     setIsManualRep(false); setManualRepInput('');
     if (res) {
-      setResFormData({ id: res.id, schedule_id: res.schedule_id, studio_room: res.studio_room, student_id: res.student_id, camera: res.camera || '', extra_equipment_codes: res.extra_equipment_codes || '', memo: res.memo || '', status: res.status });
+      setResFormData({ id: res.id, schedule_id: res.schedule_id, studio_room: res.studio_room, student_id: res.student_id, extra_equipment_codes: res.extra_equipment_codes || '', memo: res.memo || '', status: res.status });
       setRepUser(res.user);
       const attendees: any[] = [];
       let m = 0, h = 0, a = 0;
       if (res.team_members) { res.team_members.split(',').map((p:string) => p.trim()).forEach((p:string) => { if (p.includes('외부 모델')) m = parseInt(p.replace(/[^0-9]/g, '')) || 0; else if (p.includes('외부 헤어메이크업')) h = parseInt(p.replace(/[^0-9]/g, '')) || 0; else if (p.includes('외부 어시스턴트')) a = parseInt(p.replace(/[^0-9]/g, '')) || 0; else { const match = p.match(/(.+)\((.+)\)/); if (match) attendees.push({ name: match[1].trim(), student_id: match[2].trim() }); } }); }
       setSelectedAttendees(attendees); setExtModel(m); setExtHair(h); setExtAssistant(a);
     } else {
-      setResFormData({ id: null, schedule_id: defaultSchId ? String(defaultSchId) : '', studio_room: '', student_id: '', camera: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
+      setResFormData({ id: null, schedule_id: defaultSchId ? String(defaultSchId) : '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
       setRepUser(null); setSelectedAttendees([]); setExtModel(0); setExtHair(0); setExtAssistant(0);
     }
     setIsResFormOpen(true); setSelectedRes(null);
@@ -319,7 +319,7 @@ export default function StudioAdmin() {
     if (extHair > 0) membersArray.push(`외부 헤어메이크업 ${extHair}명`);
     if (extAssistant > 0) membersArray.push(`외부 어시스턴트 ${extAssistant}명`);
     const finalStudentId = isManualRep ? manualRepInput.trim() : resFormData.student_id;
-    const payload = { schedule_id: resFormData.schedule_id, studio_room: resFormData.studio_room, student_id: finalStudentId, team_members: membersArray.join(', '), camera: resFormData.camera, extra_equipment_codes: resFormData.extra_equipment_codes, memo: resFormData.memo, status: resFormData.status };
+    const payload = { schedule_id: resFormData.schedule_id, studio_room: resFormData.studio_room, student_id: finalStudentId, team_members: membersArray.join(', '), extra_equipment_codes: resFormData.extra_equipment_codes, memo: resFormData.memo, status: resFormData.status };
     if (resFormData.id) await supabase.from('studio_reservations').update(payload).eq('id', resFormData.id);
     else await supabase.from('studio_reservations').insert([payload]);
     setIsSubmitting(false); setIsResFormOpen(false); fetchData();
@@ -500,7 +500,7 @@ export default function StudioAdmin() {
                 <div className="overflow-x-auto custom-scrollbar">
                   <table className="w-full text-sm text-left whitespace-nowrap table-fixed min-w-[700px]">
                     <thead className="bg-neutral-900 text-neutral-400 border-b border-neutral-800 text-xs">
-                      <tr><th className="p-3 pl-5 w-[15%]">호실</th><th className="p-3 w-[30%]">신청자 (학번)</th><th className="p-3 w-[40%]">사용 카메라</th><th className="p-3 text-center w-[15%]">상태</th></tr>
+                      <tr><th className="p-3 pl-5 w-[20%]">호실</th><th className="p-3 w-[60%]">신청자 (학번)</th><th className="p-3 text-center w-[20%]">상태</th></tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-800/50">
                       {schReservations.length === 0 ? (
@@ -510,7 +510,6 @@ export default function StudioAdmin() {
                           <tr key={res.id} onClick={() => setSelectedRes(res)} className="hover:bg-neutral-800/50 cursor-pointer transition">
                             <td className="p-3 pl-5 font-bold text-blue-400 text-xs truncate">{res.studio_room}</td>
                             <td className="p-3 text-neutral-300 truncate">{res.user?.name || res.student_id}{res.user && <span className="text-xs text-neutral-500"> ({res.student_id})</span>}</td>
-                            <td className="p-3 text-neutral-400 text-xs truncate pr-4">{res.camera}</td>
                             <td className="p-3 text-center"><span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
                           </tr>
                         ))
@@ -575,7 +574,6 @@ export default function StudioAdmin() {
                       </div>
                       <div className="flex flex-col gap-1.5 text-xs text-neutral-300">
                         <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">신청 인원:</span><span className="break-keep leading-relaxed font-medium">{allMembersString}</span></div>
-                        <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">카메라 기종:</span><span className="break-keep">{res.camera || '없음'}</span></div>
                         <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">추가 대여:</span><span className="break-keep">{res.extra_equipment_codes || '없음'}</span></div>
                         <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">메모:</span><span className="break-keep">{res.memo || '없음'}</span></div>
                       </div>
@@ -605,7 +603,6 @@ export default function StudioAdmin() {
                 <div className="flex flex-col py-2 border-b border-neutral-800"><span className="text-neutral-500 mb-1">스케줄 및 호실</span><span className="font-bold text-neutral-200">[{selectedRes.studio_room}] {selectedRes.schedule?.schedule_name}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800"><span className="text-neutral-500 mb-1">사용 일시</span><span className="font-medium text-neutral-300">{formatDateTimeClean(selectedRes.schedule?.usage_start_time)} ~ {formatDateTimeClean(selectedRes.schedule?.usage_end_time)}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1"><span className="text-neutral-500">추가 인원</span><span className="font-medium text-neutral-300 leading-relaxed break-keep">{selectedRes.team_members || '없음'}</span></div>
-                <div className="flex flex-col py-2 border-b border-neutral-800 gap-1"><span className="text-neutral-500">카메라 기종</span><span className="font-bold text-neutral-200">{selectedRes.camera}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-lg"><span className="text-xs font-bold text-amber-500">추가 대여 기자재</span><span className="font-medium text-neutral-200">{selectedRes.extra_equipment_codes || '없음'}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-lg"><span className="text-xs font-bold text-blue-400">전달 메모</span><span className="font-medium text-neutral-200">{selectedRes.memo || '없음'}</span></div>
                 <div className="flex justify-between items-center py-2"><span className="text-neutral-500">현재 상태</span><span className={`font-bold ${getResStatusBadge(selectedRes.status)}`}>{selectedRes.status}</span></div>
@@ -712,7 +709,6 @@ export default function StudioAdmin() {
                 ))}
               </div>
 
-              <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">카메라 기종</label><input required value={resFormData.camera} onChange={e=>setResFormData({...resFormData, camera: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" /></div>
               <div className="grid grid-cols-1 gap-4 border-t border-neutral-800 pt-4">
                 <div><label className="block text-xs font-bold text-amber-500 mb-1.5">추가 대여 기자재</label><input value={resFormData.extra_equipment_codes} onChange={e=>setResFormData({...resFormData, extra_equipment_codes: e.target.value})} placeholder="예: 삼각대 1개" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" /></div>
                 <div><label className="block text-xs font-bold text-blue-400 mb-1.5">전달 메모</label><input value={resFormData.memo} onChange={e=>setResFormData({...resFormData, memo: e.target.value})} placeholder="특이사항 메모" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" /></div>

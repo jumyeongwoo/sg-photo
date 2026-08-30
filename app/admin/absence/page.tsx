@@ -195,7 +195,12 @@ export default function AdminAbsenceGenerator() {
   const getSubjectSuggestions = (query: string): DBSubject[] => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    return subjectCatalog.filter(s => s.name.toLowerCase().includes(q));
+    const matched = subjectCatalog.filter(s => s.name.toLowerCase().includes(q));
+    return matched.flatMap(s => {
+      const profs = s.professor.split('/').map(p => p.trim()).filter(Boolean);
+      if (profs.length <= 1) return [s];
+      return profs.map((prof, i) => ({ ...s, id: s.id * 100 + i, professor: prof }));
+    });
   };
 
   const handleSelectSubject = (id: number, entry: DBSubject) => {
@@ -497,7 +502,7 @@ export default function AdminAbsenceGenerator() {
                     const suggestions = getSubjectSuggestions(searchVal);
                     const isDropdownOpen = activeSubjectDropdown === sub.id && suggestions.length > 0;
                     const subjectCount = getSubjectCount(sub.name);
-                    const isOverLimit = subjectCount >= 2;
+                    const isOverLimit = reason === '6' && subjectCount >= 2;
                     return (
                       <div key={sub.id} className={`hover:bg-neutral-950 border rounded-lg py-2 px-3 flex items-center gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
                         <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
@@ -527,7 +532,7 @@ export default function AdminAbsenceGenerator() {
                               {isDropdownOpen && (
                                 <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl">
                                   {suggestions.map(entry => (
-                                    <li key={entry.name} onMouseDown={() => handleSelectSubject(sub.id, entry)}
+                                    <li key={`${entry.id}-${entry.professor}`} onMouseDown={() => handleSelectSubject(sub.id, entry)}
                                       className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
                                       <span className="font-medium truncate">{entry.name}</span>
                                       <span className="text-xs text-neutral-400 shrink-0">{entry.professor}</span>

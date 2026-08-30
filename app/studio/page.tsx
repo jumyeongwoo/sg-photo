@@ -33,7 +33,6 @@ export default function StudioReservation() {
   const [extHair, setExtHair] = useState(0);
   const [extAssistant, setExtAssistant] = useState(0);
 
-  const [cameraModel, setCameraModel] = useState('');
   const [extraEquip, setExtraEquip] = useState('');
   const [memo, setMemo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -216,7 +215,6 @@ export default function StudioReservation() {
   const handleReservationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSchedule || !selectedRoom) return;
-    if (!cameraModel.trim()) { setCustomAlert({ show: true, message: '카메라 기종은 필수입니다.', type: 'alert' }); return; }
     if (existingReservation?.modified) { setCustomAlert({ show: true, message: '이미 수정이 완료되어 더 이상 수정할 수 없습니다.', type: 'alert' }); return; }
 
     const { data: currentScheduleReservations } = await supabase.from('studio_reservations').select('id, student_id, team_members').eq('schedule_id', selectedSchedule.id).neq('status', '거절됨');
@@ -259,10 +257,10 @@ const executeReservationSubmit = async () => {
 
     let error;
     if (existingReservation) {
-      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, camera: cameraModel.trim(), extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true }).eq('id', existingReservation.id);
+      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true }).eq('id', existingReservation.id);
       error = updateError;
     } else {
-      const { error: insertError } = await supabase.from('studio_reservations').insert([{ schedule_id: selectedSchedule.id, student_id: userInfo?.rawStudentId, team_members: finalTeamMembersString, studio_room: selectedRoom, camera: cameraModel.trim(), extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), status: '대기중', modified: false }]);
+      const { error: insertError } = await supabase.from('studio_reservations').insert([{ schedule_id: selectedSchedule.id, student_id: userInfo?.rawStudentId, team_members: finalTeamMembersString, studio_room: selectedRoom, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), status: '대기중', modified: false }]);
       if (insertError?.code === '23505') {
         setCustomAlert({ show: true, message: '0.1초 차이로 호실이 마감되었습니다! 호실이 자동 변경됩니다.', type: 'alert', onConfirm: () => fetchBookedSlots(selectedSchedule.id) });
         setIsSubmitting(false); return;
@@ -587,10 +585,6 @@ const executeReservationSubmit = async () => {
                   ))}
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1.5">카메라 기종 <span className="text-red-400 font-bold">(필수 작성)</span></label>
-                  <input required disabled={isFormLocked} value={cameraModel} onChange={e=>setCameraModel(e.target.value)} placeholder="사용할 카메라 기종을 입력하세요" className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
-                </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 대여 기자재 <span className="text-gray-500">(선택)</span></label>
                   <textarea disabled={isFormLocked} value={extraEquip} onChange={e=>setExtraEquip(e.target.value)} placeholder="예: 삼각대 1개, 조명 1개" rows={3} className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600 resize-none custom-scrollbar" />

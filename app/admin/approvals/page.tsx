@@ -361,8 +361,6 @@ export default function AdminApprovals() {
                                 <span className="text-neutral-500 font-semibold whitespace-nowrap">추가인원</span>
                                 <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members}</span>
                               </>}
-                              <span className="text-neutral-500 font-semibold whitespace-nowrap">카메라</span>
-                              <span className="text-neutral-400">{item.camera || '없음'}</span>
                               <span className="text-neutral-500 font-semibold whitespace-nowrap">추가기자재</span>
                               <span className="text-neutral-400 break-keep">{item.extra_equipment_codes || '없음'}</span>
                               {item.memo && <>
