@@ -53,11 +53,9 @@ export default function UsersManager() {
     const uData = usersRes.data || [];
     const pData = penaltiesRes.data || [];
 
-    const usersWithScore = uData.map(u => {
-      const myPenalties = pData.filter(p => p.student_id === u.student_id);
-      const totalScore = myPenalties.reduce((sum, p) => sum + (Number(p.points) || 0), 0);
-      return { ...u, calculated_penalty: Math.max(0, totalScore) };
-    });
+    const penaltyMap = new Map<string, number>();
+    for (const p of pData) penaltyMap.set(p.student_id, (penaltyMap.get(p.student_id) || 0) + (Number(p.points) || 0));
+    const usersWithScore = uData.map(u => ({ ...u, calculated_penalty: Math.max(0, penaltyMap.get(u.student_id) || 0) }));
 
     setUsersList(usersWithScore);
     setLoading(false);

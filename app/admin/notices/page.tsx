@@ -67,7 +67,7 @@ export default function AdminNotices() {
 
   const fetchNotices = async () => {
     setLoading(true);
-    const { data } = await supabase.from('notices').select('*').order('id', { ascending: false });
+    const { data } = await supabase.from('notices').select('*');
     const sorted = (data || []).sort((a: any, b: any) => {
       if (a.is_urgent !== b.is_urgent) return a.is_urgent ? -1 : 1;
       return b.id - a.id;

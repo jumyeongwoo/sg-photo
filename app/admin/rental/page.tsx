@@ -231,6 +231,12 @@ export default function AdminRental() {
     setPenaltyResultModal({ show: true, results });
   };
 
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = { '전체': rentals.length, '대기중': 0, '승인됨': 0, '거절됨': 0 };
+    for (const r of rentals) if (r.status in counts) counts[r.status]++;
+    return counts;
+  }, [rentals]);
+
   if (isAuthLoading) return null;
 
   return (
@@ -351,7 +357,7 @@ export default function AdminRental() {
 
       <div className="flex gap-2 mb-5 flex-wrap">
         {(['전체', '대기중', '승인됨', '거절됨'] as const).map(s => {
-          const count = s === '전체' ? rentals.length : rentals.filter(r => r.status === s).length;
+          const count = statusCounts[s] ?? 0;
           const color = s === '대기중' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' : s === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/20' : s === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-neutral-400 bg-neutral-800 border-neutral-700';
           return <div key={s} className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${color}`}>{s} {count}건</div>;
         })}

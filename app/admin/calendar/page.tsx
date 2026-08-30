@@ -8,6 +8,8 @@ import { ChevronLeft, ChevronRight, Plus, X, Calendar, Camera, Truck, Graduation
 
 /* ── constants ── */
 const ROW_H = 26;
+const MONTH_KO = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+const DOW = ['일','월','화','수','목','금','토'];
 const DAY_H = 32;
 const MIN_ROWS = 3;
 
@@ -206,6 +208,11 @@ export default function AdminCalendar() {
     return weeks;
   }, [viewYear, viewMonth]);
 
+  const weekSlots = useMemo(
+    () => calendarWeeks.map(w => computeWeekSlots(w, allEvents)),
+    [calendarWeeks, allEvents]
+  );
+
   function prevMonth() { if (viewMonth===0){setViewYear(y=>y-1);setViewMonth(11);}else setViewMonth(m=>m-1); }
   function nextMonth() { if (viewMonth===11){setViewYear(y=>y+1);setViewMonth(0);}else setViewMonth(m=>m+1); }
   function goToday()   { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); }
@@ -263,8 +270,7 @@ export default function AdminCalendar() {
     return map;
   }, [allEvents, viewYear, viewMonth]);
 
-  const MONTH_KO=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
-  const DOW=['일','월','화','수','목','금','토'];
+  // MONTH_KO and DOW moved to module scope below
   const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
 
   if (isAuthLoading) return <div className="min-h-screen bg-neutral-950" />;
@@ -323,7 +329,7 @@ export default function AdminCalendar() {
           </div>
           {/* Week rows */}
           {calendarWeeks.map((weekDates,wi)=>{
-            const slots=computeWeekSlots(weekDates,allEvents);
+            const slots=weekSlots[wi];
             const maxRow=slots.length>0?Math.max(...slots.map(s=>s.row)):-1;
             const eventAreaH=Math.max(MIN_ROWS,maxRow+1)*ROW_H+14;
             const isLast=wi===calendarWeeks.length-1;

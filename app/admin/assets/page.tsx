@@ -423,13 +423,21 @@ export default function AssetManager() {
     await supabase.from('assets').update({ memo: memoText }).eq('id', id);
   };
 
+  const assetStats = useMemo(() => {
+    const totalCount = assets.length;
+    let checkedCount = 0;
+    const statusCounts: Record<string, number> = {};
+    for (const a of assets) {
+      if (a.status) { checkedCount++; statusCounts[a.status] = (statusCounts[a.status] || 0) + 1; }
+    }
+    const uncheckedCount = totalCount - checkedCount;
+    const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
+    return { totalCount, checkedCount, uncheckedCount, progressPercent, statusCounts };
+  }, [assets]);
+
   if (isAuthLoading) return null;
 
-  const totalCount = assets.length;
-  const checkedCount = assets.filter(a => a.status).length;
-  const uncheckedCount = totalCount - checkedCount;
-  const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
-  const statusCounts = STATUS_ORDER.reduce((acc, s) => { acc[s] = assets.filter(a => a.status === s).length; return acc; }, {} as Record<string, number>);
+  const { totalCount, checkedCount, uncheckedCount, progressPercent, statusCounts } = assetStats;
 
   const SortIcon = ({ field }: { field: 'location' | 'managed_id' | 'name' }) => {
     const idx = sortKeys.findIndex(k => k.field === field);

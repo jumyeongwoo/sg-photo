@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
@@ -41,22 +41,7 @@ export default function AdminApprovals() {
     return () => { document.body.style.overflow = ''; };
   }, [customAlert.show, penaltyModal.show, penaltyResultModal.show]);
 
-  useEffect(() => {
-    if (userInfo) fetchPendingLists();
-  }, [userInfo]);
-
-  useEffect(() => {
-    if (!userInfo) return;
-    const adminChannel = supabase.channel('admin_approvals_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchPendingLists)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, fetchPendingLists)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, fetchPendingLists)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, fetchPendingLists)
-      .subscribe();
-    return () => { supabase.removeChannel(adminChannel); };
-  }, [userInfo]);
-
-  const fetchPendingLists = async () => {
+  const fetchPendingLists = useCallback(async () => {
     try {
       const { data: allSchedules } = await supabase.from('studio_schedules').select('*');
       const { data: srData } = await supabase.from('studio_reservations').select('*').eq('status', '대기중').order('created_at', { ascending: true });
@@ -98,7 +83,19 @@ export default function AdminApprovals() {
       }
       setPendingRentalList(erData);
     } catch (error) { console.error(error); }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!userInfo) return;
+    fetchPendingLists();
+    const adminChannel = supabase.channel('admin_approvals_realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, fetchPendingLists)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, fetchPendingLists)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, fetchPendingLists)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_rentals' }, fetchPendingLists)
+      .subscribe();
+    return () => { supabase.removeChannel(adminChannel); };
+  }, [userInfo, fetchPendingLists]);
 
   const toggleStudioGroup = (id: number) => { setExpandedStudioGroups(prev => prev.includes(id) ? prev.filter(groupId => groupId !== id) : [...prev, id]); };
 
