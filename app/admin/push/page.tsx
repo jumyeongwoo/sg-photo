@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import { GraduationCap, Lightbulb, Rocket, X, Loader2, BellRing, Bell } from 'lucide-react';

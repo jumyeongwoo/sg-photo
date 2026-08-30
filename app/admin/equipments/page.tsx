@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
@@ -123,12 +123,16 @@ export default function AdminEquipments() {
     await fetchEquipments();
   };
 
-const filtered = equipments.filter(e =>
-    e.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    e.category?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
-  const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const { filtered, totalPages, paginated } = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    const filtered = equipments.filter(e =>
+      e.name?.toLowerCase().includes(q) ||
+      e.category?.toLowerCase().includes(q)
+    );
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+    const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+    return { filtered, totalPages, paginated };
+  }, [equipments, searchQuery, currentPage]);
 
   if (isAuthLoading) return null;
 

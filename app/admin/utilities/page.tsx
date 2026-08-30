@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
@@ -96,6 +96,8 @@ const isRangeValid = (sy: number, ss: SemType, ey: number, es: SemType) =>
 const thin = { style: 'thin' as const };
 const hair = { style: 'hair' as const };
 
+const TABS = [{ id: 'audit', label: '감사 파일철 양식 생성', icon: FolderOpen }];
+
 export default function UtilitiesPage() {
   const { userInfo, isAuthLoading } = useAdminAuth();
   const handleLogout = useLogout();
@@ -117,14 +119,17 @@ export default function UtilitiesPage() {
   const [generating, setGenerating] = useState(false);
   const [collapsedBoxes, setCollapsedBoxes] = useState<Set<number>>(new Set());
 
-  if (isAuthLoading) return null;
+  const { valid, enabledItems, allBoxIds, maxBox } = useMemo(() => {
+    const valid = isRangeValid(startYear, startSem, endYear, endSem);
+    const enabledItems = items.filter(i => i.enabled);
+    const allBoxIds = items.length > 0
+      ? Array.from(new Set([1, 2, 3, 4, ...items.map(i => i.boxId)])).sort((a, b) => a - b)
+      : [1, 2, 3, 4];
+    const maxBox = Math.max(...allBoxIds);
+    return { valid, enabledItems, allBoxIds, maxBox };
+  }, [startYear, startSem, endYear, endSem, items]);
 
-  const valid = isRangeValid(startYear, startSem, endYear, endSem);
-  const enabledItems = items.filter(i => i.enabled);
-  const allBoxIds = items.length > 0
-    ? Array.from(new Set([1, 2, 3, 4, ...items.map(i => i.boxId)])).sort((a, b) => a - b)
-    : [1, 2, 3, 4];
-  const maxBox = Math.max(...allBoxIds);
+  if (isAuthLoading) return null;
 
   const handleApply = () => {
     if (!valid) return;
@@ -392,7 +397,7 @@ export default function UtilitiesPage() {
     }
   };
 
-  const TABS = [{ id: 'audit', label: '감사 파일철 양식 생성', icon: FolderOpen }];
+  // TABS moved to module scope above
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">

@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean } from '@/lib/utils';
 import { useStudentAuth, useLogout } from '@/lib/hooks';
@@ -31,15 +31,22 @@ export default function RentalReservation() {
     return () => { document.body.style.overflow = ''; };
   }, [showAllModal, customAlert.show]);
 
+  const rawSearchRef = useRef<any[]>([]);
+
   useEffect(() => {
     const delay = setTimeout(async () => {
       const q = searchUserQuery.trim();
-      if (q.length < 2) { setSearchResults([]); return; }
+      if (q.length < 2) { rawSearchRef.current = []; setSearchResults([]); return; }
       const { data } = await supabase.from('users').select('name, student_id, grade, class_name').or(`name.ilike.%${q}%,student_id.ilike.%${q}%`);
-      if (data) setSearchResults(data.filter(u => u.class_name && u.student_id !== userInfo?.rawStudentId && !selectedAttendees.some(a => a.student_id === u.student_id)));
+      rawSearchRef.current = data || [];
+      setSearchResults((data || []).filter(u => u.class_name && u.student_id !== userInfo?.rawStudentId && !selectedAttendees.some(a => a.student_id === u.student_id)));
     }, 300);
     return () => clearTimeout(delay);
-  }, [searchUserQuery, userInfo, selectedAttendees]);
+  }, [searchUserQuery, userInfo]);
+
+  useEffect(() => {
+    setSearchResults(rawSearchRef.current.filter(u => u.class_name && u.student_id !== userInfo?.rawStudentId && !selectedAttendees.some(a => a.student_id === u.student_id)));
+  }, [selectedAttendees]);
 
   const fetchMyRentals = async (studentId: string) => {
     const { data } = await supabase.from('equipment_rentals').select('*').or(`student_id.eq.${studentId},team_members.ilike.%${studentId}%`).order('created_at', { ascending: false });
