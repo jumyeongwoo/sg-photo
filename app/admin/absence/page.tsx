@@ -46,6 +46,12 @@ export default function AdminAbsenceGenerator() {
   const [newSectionForm, setNewSectionForm] = useState({ class_section: '', professor: '', class_time: '' });
   const [editingGroupName, setEditingGroupName] = useState<string | null>(null);
   const [groupRenameValue, setGroupRenameValue] = useState('');
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const toggleGroup = (name: string) => setExpandedGroups(prev => {
+    const next = new Set(prev);
+    if (next.has(name)) next.delete(name); else next.add(name);
+    return next;
+  });
 
   // ── 발급 탭 상태 ──────────────────────────────────
   const [studentInfo, setStudentInfo] = useState({
@@ -869,10 +875,10 @@ export default function AdminAbsenceGenerator() {
           seen.get(s.name)!.push(s);
         });
         return (
-        <div className="w-full max-w-2xl space-y-5">
+        <div className="w-full max-w-2xl space-y-4">
           {/* 새 과목 추가 */}
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
-            <h3 className="text-sm font-bold text-neutral-300 mb-3 flex items-center gap-2">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
+            <h3 className="text-sm font-bold text-neutral-300 mb-2.5 flex items-center gap-2">
               <Plus size={15} className="text-amber-500"/> 새 과목 추가
             </h3>
             <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-2">
@@ -900,13 +906,24 @@ export default function AdminAbsenceGenerator() {
           {groupedSubjects.length === 0 ? (
             <div className="text-center py-16 text-neutral-500 text-sm bg-neutral-900 border border-neutral-800 rounded-2xl">등록된 과목이 없습니다.</div>
           ) : (
-            <div className="space-y-3">
-              {groupedSubjects.map(([subjectName, sections]) => (
-                <div key={subjectName} className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-bold text-neutral-500">등록된 과목 ({groupedSubjects.length}개)</span>
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setExpandedGroups(new Set(groupedSubjects.map(([n]) => n)))} className="text-[11px] font-bold text-neutral-500 hover:text-amber-400 transition">모두 펼치기</button>
+                  <button onClick={() => setExpandedGroups(new Set())} className="text-[11px] font-bold text-neutral-500 hover:text-amber-400 transition">모두 접기</button>
+                </div>
+              </div>
+              {groupedSubjects.map(([subjectName, sections]) => {
+                const isExpanded = expandedGroups.has(subjectName);
+                const uniqueProfessors = Array.from(new Set(sections.map(s => s.professor).filter(Boolean)));
+                return (
+                <div key={subjectName} className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
                   {/* 과목 헤더 */}
-                  <div className="px-4 py-3 bg-neutral-800/50 border-b border-neutral-800 flex items-center justify-between gap-2">
+                  <div className={`px-3.5 py-2.5 flex items-center justify-between gap-2 ${isExpanded ? 'bg-neutral-800/50 border-b border-neutral-800' : 'hover:bg-neutral-800/30 cursor-pointer transition'}`}
+                    onClick={() => editingGroupName !== subjectName && toggleGroup(subjectName)}>
                     {editingGroupName === subjectName ? (
-                      <div className="flex items-center gap-2 flex-1">
+                      <div className="flex items-center gap-2 flex-1" onClick={e => e.stopPropagation()}>
                         <input value={groupRenameValue} onChange={e => setGroupRenameValue(e.target.value)}
                           onKeyDown={e => { if (e.key === 'Enter') handleRenameSubjectGroup(subjectName); if (e.key === 'Escape') setEditingGroupName(null); }}
                           autoFocus
@@ -916,8 +933,15 @@ export default function AdminAbsenceGenerator() {
                       </div>
                     ) : (
                       <>
-                        <span className="text-sm font-bold text-neutral-100">{subjectName}</span>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isExpanded ? <ChevronUp size={14} className="text-neutral-600 shrink-0"/> : <ChevronDown size={14} className="text-neutral-600 shrink-0"/>}
+                          <span className="text-sm font-bold text-neutral-100 truncate">{subjectName}</span>
+                          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded shrink-0">{sections.length}개 분반</span>
+                          {!isExpanded && uniqueProfessors.length > 0 && (
+                            <span className="text-xs text-neutral-500 truncate hidden sm:inline">{uniqueProfessors.join(' · ')}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                           <button onClick={() => { setEditingGroupName(subjectName); setGroupRenameValue(subjectName); }}
                             className="p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition" title="수업 이름 변경">
                             <Pencil size={13}/>
@@ -926,7 +950,7 @@ export default function AdminAbsenceGenerator() {
                             className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="수업 전체 삭제">
                             <Trash2 size={13}/>
                           </button>
-                          <button onClick={() => { setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: sections[sections.length - 1]?.professor || '', class_time: '' }); }}
+                          <button onClick={() => { setExpandedGroups(prev => new Set(prev).add(subjectName)); setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: sections[sections.length - 1]?.professor || '', class_time: '' }); }}
                             className="flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition">
                             <Plus size={12}/> 분반 추가
                           </button>
@@ -936,6 +960,7 @@ export default function AdminAbsenceGenerator() {
                   </div>
 
                   {/* 분반 목록 */}
+                  {isExpanded && (
                   <div className="divide-y divide-neutral-800/60">
                     {/* 컬럼 헤더 */}
                     <div className="px-4 py-1.5 grid grid-cols-[80px_1fr_1fr_64px] gap-3 text-[10px] font-bold text-neutral-600 uppercase tracking-wide">
@@ -992,8 +1017,10 @@ export default function AdminAbsenceGenerator() {
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
