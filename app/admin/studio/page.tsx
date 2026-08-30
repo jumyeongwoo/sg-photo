@@ -135,7 +135,7 @@ export default function StudioAdmin() {
 
   // 🔥 패널티 제어 로직 추가
   const openPenaltyModal = async (item: any) => {
-    const rawTargets: { name: string, studentId: string, role: string }[] = [{ name: item.user?.name || '정보 없음', studentId: item.student_id, role: '신청자' }];
+    const rawTargets: { name: string, studentId: string, role: string }[] = [{ name: item.user?.name || item.student_id, studentId: item.student_id, role: '신청자' }];
     if (item.team_members) {
       item.team_members.split(/[,/]/).forEach((m: string) => {
         const match = m.match(/(.+?)\s*\((.+?)\)/);
@@ -509,7 +509,7 @@ export default function StudioAdmin() {
                         schReservations.map(res => (
                           <tr key={res.id} onClick={() => setSelectedRes(res)} className="hover:bg-neutral-800/50 cursor-pointer transition">
                             <td className="p-3 pl-5 font-bold text-blue-400 text-xs truncate">{res.studio_room}</td>
-                            <td className="p-3 text-neutral-300 truncate">{res.user?.name || '정보없음'} <span className="text-xs text-neutral-500">({res.student_id})</span></td>
+                            <td className="p-3 text-neutral-300 truncate">{res.user?.name || res.student_id}{res.user && <span className="text-xs text-neutral-500"> ({res.student_id})</span>}</td>
                             <td className="p-3 text-neutral-400 text-xs truncate pr-4">{res.camera}</td>
                             <td className="p-3 text-center"><span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
                           </tr>
@@ -556,7 +556,7 @@ export default function StudioAdmin() {
                     <div className="flex items-center gap-3">
                       <span className="text-xs font-bold text-neutral-600 w-4">{idx + 1}</span>
                       <span className="text-xs font-bold text-blue-400">{res.studio_room}</span>
-                      <span className="text-sm font-bold text-neutral-200">{res.user?.name || '정보없음'} <span className="text-xs font-normal text-neutral-500">({res.student_id})</span></span>
+                      <span className="text-sm font-bold text-neutral-200">{res.user?.name || res.student_id}{res.user && <span className="text-xs font-normal text-neutral-500"> ({res.student_id})</span>}</span>
                     </div>
                     <div className="flex items-center gap-2.5 ml-7 sm:ml-0">
                       <span className="text-xs text-neutral-400 truncate max-w-[150px]">{res.camera}</span>
@@ -596,7 +596,7 @@ export default function StudioAdmin() {
             <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto custom-scrollbar">
               <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
                 <div className="w-12 h-12 bg-amber-500/10 rounded-full flex items-center justify-center text-amber-500 shrink-0"><User size={24} /></div>
-                <div><div className="text-lg font-bold text-white">{selectedRes.user?.name}</div><div className="text-sm text-neutral-400">{selectedRes.student_id}</div></div>
+                <div><div className="text-lg font-bold text-white">{selectedRes.user?.name || selectedRes.student_id}</div>{selectedRes.user && <div className="text-sm text-neutral-400">{selectedRes.student_id}</div>}</div>
               </div>
               <div className="space-y-3 text-sm">
                 <div className="flex flex-col py-2 border-b border-neutral-800"><span className="text-neutral-500 mb-1">스케줄 및 호실</span><span className="font-bold text-neutral-200">[{selectedRes.studio_room}] {selectedRes.schedule?.schedule_name}</span></div>

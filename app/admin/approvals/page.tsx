@@ -58,7 +58,8 @@ export default function AdminApprovals() {
           }
           acc[cur.schedule_id].reservations.push({
             ...cur,
-            user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || '알 수 없음',
+            user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || cur.student_id,
+            is_manual: !usersData?.find(u => u.student_id === cur.student_id),
             studio_room: cur.studio_room || '스튜디오',
             schedule_name: allSchedules.find(s => s.id === cur.schedule_id)?.schedule_name || '스케줄'
           });
@@ -355,7 +356,7 @@ export default function AdminApprovals() {
                             {/* Detail grid */}
                             <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px] bg-neutral-950/80 p-3 rounded-lg border border-neutral-800/50">
                               <span className="text-neutral-500 font-semibold whitespace-nowrap">신청인</span>
-                              <span className="text-amber-400 font-bold break-all">{item.user_name}({item.student_id})</span>
+                              <span className="text-amber-400 font-bold break-all">{item.user_name}{item.is_manual ? '' : `(${item.student_id})`}</span>
                               {item.team_members && <>
                                 <span className="text-neutral-500 font-semibold whitespace-nowrap">추가인원</span>
                                 <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members}</span>

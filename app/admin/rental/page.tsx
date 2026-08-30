@@ -200,7 +200,7 @@ export default function AdminRental() {
   };
 
   const openPenaltyModal = async (item: any) => {
-    const rawTargets: any[] = [{ name: item.user?.name || '정보없음', studentId: item.student_id, role: '신청자' }];
+    const rawTargets: any[] = [{ name: item.user?.name || item.student_id, studentId: item.student_id, role: '신청자' }];
     if (item.team_members) {
       item.team_members.split(/[,/]/).forEach((m: string) => {
         const match = m.match(/(.+?)\s*\((.+?)\)/);
