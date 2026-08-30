@@ -229,7 +229,7 @@ export default function GuidePage() {
               '예약 시간을 반드시 지켜야 합니다.',
               '이용 후 장비와 소품을 원래 위치에 정리하고 퇴실해야 합니다.',
               '대여 기자재는 반납 기한 내에 반납해야 합니다.',
-              '기자재 분실 또는 파손 시 즉시 담당 교수님께 보고해야 합니다.',
+              '기자재 분실 또는 파손 시 즉시 조교에게 보고해야 합니다.',
             ].map((rule, i) => (
               <li key={i} className="flex gap-3 text-sm text-gray-400">
                 <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-[#555]" />
