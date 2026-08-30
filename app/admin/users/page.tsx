@@ -277,7 +277,7 @@ export default function UsersManager() {
 
   const handleResetSemester = async () => {
     setResetModal(prev => ({ ...prev, isLoading: true }));
-    const ops: Promise<any>[] = [];
+    const ops: any[] = [];
 
     if (resetModal.items.studioRes) ops.push(supabase.from('studio_reservations').delete().gte('id', 0));
     if (resetModal.items.equipRentals) ops.push(supabase.from('equipment_rentals').delete().gte('id', 0));
