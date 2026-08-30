@@ -12,7 +12,7 @@ import {
 
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
-interface DBSubject { id: number; name: string; professor: string; class_section: string; sort_order: number; }
+interface DBSubject { id: number; name: string; professor: string; class_section: string; class_time: string; sort_order: number; }
 
 const REASONS = [
   { id: '1', text: '국가에서 부과된 의무 이행' },
@@ -39,9 +39,11 @@ export default function AdminAbsenceGenerator() {
 
   // ── 수업 카탈로그 ──────────────────────────────────
   const [subjectCatalog, setSubjectCatalog] = useState<DBSubject[]>([]);
-  const [newSubjectForm, setNewSubjectForm] = useState({ name: '', professor: '', class_section: '' });
+  const [newSubjectForm, setNewSubjectForm] = useState({ name: '', class_section: '', professor: '', class_time: '' });
   const [editingSubjectId, setEditingSubjectId] = useState<number | null>(null);
-  const [editSubjectForm, setEditSubjectForm] = useState({ name: '', professor: '', class_section: '' });
+  const [editSubjectForm, setEditSubjectForm] = useState({ name: '', class_section: '', professor: '', class_time: '' });
+  const [addingSectionTo, setAddingSectionTo] = useState<string | null>(null);
+  const [newSectionForm, setNewSectionForm] = useState({ class_section: '', professor: '', class_time: '' });
 
   // ── 발급 탭 상태 ──────────────────────────────────
   const [studentInfo, setStudentInfo] = useState({
@@ -86,15 +88,23 @@ export default function AdminAbsenceGenerator() {
     if (!newSubjectForm.name.trim()) return;
     const maxOrder = subjectCatalog.length > 0 ? Math.max(...subjectCatalog.map(s => s.sort_order)) + 1 : 1;
     const { data } = await supabase.from('absence_subjects')
-      .insert({ name: newSubjectForm.name.trim(), professor: newSubjectForm.professor.trim(), class_section: newSubjectForm.class_section.trim(), sort_order: maxOrder })
+      .insert({ name: newSubjectForm.name.trim(), class_section: newSubjectForm.class_section.trim(), professor: newSubjectForm.professor.trim(), class_time: newSubjectForm.class_time.trim(), sort_order: maxOrder })
       .select().single();
-    if (data) { setSubjectCatalog(prev => [...prev, data]); setNewSubjectForm({ name: '', professor: '', class_section: '' }); }
+    if (data) { setSubjectCatalog(prev => [...prev, data]); setNewSubjectForm({ name: '', class_section: '', professor: '', class_time: '' }); }
+  };
+
+  const handleAddSection = async (subjectName: string) => {
+    const maxOrder = subjectCatalog.length > 0 ? Math.max(...subjectCatalog.map(s => s.sort_order)) + 1 : 1;
+    const { data } = await supabase.from('absence_subjects')
+      .insert({ name: subjectName, class_section: newSectionForm.class_section.trim(), professor: newSectionForm.professor.trim(), class_time: newSectionForm.class_time.trim(), sort_order: maxOrder })
+      .select().single();
+    if (data) { setSubjectCatalog(prev => [...prev, data]); setAddingSectionTo(null); setNewSectionForm({ class_section: '', professor: '', class_time: '' }); }
   };
 
   const handleUpdateSubject = async (id: number) => {
     if (!editSubjectForm.name.trim()) return;
-    await supabase.from('absence_subjects').update({ name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim(), class_section: editSubjectForm.class_section.trim() }).eq('id', id);
-    setSubjectCatalog(prev => prev.map(s => s.id === id ? { ...s, name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim(), class_section: editSubjectForm.class_section.trim() } : s));
+    await supabase.from('absence_subjects').update({ name: editSubjectForm.name.trim(), class_section: editSubjectForm.class_section.trim(), professor: editSubjectForm.professor.trim(), class_time: editSubjectForm.class_time.trim() }).eq('id', id);
+    setSubjectCatalog(prev => prev.map(s => s.id === id ? { ...s, name: editSubjectForm.name.trim(), class_section: editSubjectForm.class_section.trim(), professor: editSubjectForm.professor.trim(), class_time: editSubjectForm.class_time.trim() } : s));
     setEditingSubjectId(null);
   };
 
@@ -531,7 +541,7 @@ export default function AdminAbsenceGenerator() {
                                     <li key={entry.id} onMouseDown={() => handleSelectSubject(sub.id, entry)}
                                       className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
                                       <span className="font-medium truncate">{entry.name}{entry.class_section && <span className="ml-1.5 text-[10px] text-amber-400 font-bold">({entry.class_section})</span>}</span>
-                                      <span className="text-xs text-neutral-400 shrink-0">{entry.professor}</span>
+                                      <span className="text-xs text-neutral-500 shrink-0 flex items-center gap-1.5">{entry.professor}{entry.class_time && <span className="text-[10px] text-neutral-600">· {entry.class_time}</span>}</span>
                                     </li>
                                   ))}
                                 </ul>
@@ -835,75 +845,121 @@ export default function AdminAbsenceGenerator() {
       )}
 
       {/* ══ 수업 관리 탭 ══════════════════════════════════════ */}
-      {activeTab === 'subjects' && (
-        <div className="w-full max-w-2xl">
+      {activeTab === 'subjects' && (() => {
+        const groupedSubjects: [string, DBSubject[]][] = [];
+        const seen = new Map<string, DBSubject[]>();
+        subjectCatalog.forEach(s => {
+          if (!seen.has(s.name)) { seen.set(s.name, []); groupedSubjects.push([s.name, seen.get(s.name)!]); }
+          seen.get(s.name)!.push(s);
+        });
+        return (
+        <div className="w-full max-w-2xl space-y-5">
           {/* 새 과목 추가 */}
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 mb-6">
-            <h3 className="text-sm font-bold text-neutral-300 mb-4 flex items-center gap-2">
-              <Plus size={15} className="text-amber-500"/> 과목 추가
+          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
+            <h3 className="text-sm font-bold text-neutral-300 mb-3 flex items-center gap-2">
+              <Plus size={15} className="text-amber-500"/> 새 과목 추가
             </h3>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-2">
               <input type="text" value={newSubjectForm.name} onChange={e => setNewSubjectForm(p => ({ ...p, name: e.target.value }))}
-                placeholder="과목명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                placeholder="과목명 *" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
+                className="bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
               <input type="text" value={newSubjectForm.class_section} onChange={e => setNewSubjectForm(p => ({ ...p, class_section: e.target.value }))}
-                placeholder="반 (선택)" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="w-24 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                placeholder="분반" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
+                className="w-20 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input type="text" value={newSubjectForm.professor} onChange={e => setNewSubjectForm(p => ({ ...p, professor: e.target.value }))}
                 placeholder="교수명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="w-28 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-24 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+              <input type="text" value={newSubjectForm.class_time} onChange={e => setNewSubjectForm(p => ({ ...p, class_time: e.target.value }))}
+                placeholder="교시" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
+                className="w-20 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <button onClick={handleAddSubject} disabled={!newSubjectForm.name.trim()}
                 className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-sm transition disabled:opacity-40 shrink-0">
-                추가
+                등록
               </button>
             </div>
+            <p className="text-[11px] text-neutral-600 mt-2">분반이 여러 개인 경우 등록 후 과목별 [+ 분반 추가] 버튼을 사용하세요.</p>
           </section>
 
-          {/* 과목 목록 */}
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
-            <div className="bg-neutral-800/60 px-4 py-2.5 border-b border-neutral-800 flex items-center justify-between">
-              <span className="text-xs font-bold text-neutral-400">등록된 과목 ({subjectCatalog.length}개)</span>
+          {/* 과목 그룹 목록 */}
+          {groupedSubjects.length === 0 ? (
+            <div className="text-center py-16 text-neutral-500 text-sm bg-neutral-900 border border-neutral-800 rounded-2xl">등록된 과목이 없습니다.</div>
+          ) : (
+            <div className="space-y-3">
+              {groupedSubjects.map(([subjectName, sections]) => (
+                <div key={subjectName} className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+                  {/* 과목 헤더 */}
+                  <div className="px-4 py-3 bg-neutral-800/50 border-b border-neutral-800 flex items-center justify-between">
+                    <span className="text-sm font-bold text-neutral-100">{subjectName}</span>
+                    <button onClick={() => { setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: '', class_time: '' }); }}
+                      className="flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition">
+                      <Plus size={12}/> 분반 추가
+                    </button>
+                  </div>
+
+                  {/* 분반 목록 */}
+                  <div className="divide-y divide-neutral-800/60">
+                    {/* 컬럼 헤더 */}
+                    <div className="px-4 py-1.5 grid grid-cols-[80px_1fr_1fr_64px] gap-3 text-[10px] font-bold text-neutral-600 uppercase tracking-wide">
+                      <span>분반</span><span>교수명</span><span>교시</span><span></span>
+                    </div>
+
+                    {sections.map(sec => (
+                      editingSubjectId === sec.id ? (
+                        <div key={sec.id} className="px-4 py-2.5 bg-amber-500/5 grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-center">
+                          <input value={editSubjectForm.class_section} onChange={e => setEditSubjectForm(p => ({ ...p, class_section: e.target.value }))}
+                            placeholder="분반" className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
+                          <input value={editSubjectForm.professor} onChange={e => setEditSubjectForm(p => ({ ...p, professor: e.target.value }))}
+                            placeholder="교수명" className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
+                          <input value={editSubjectForm.class_time} onChange={e => setEditSubjectForm(p => ({ ...p, class_time: e.target.value }))}
+                            placeholder="교시" className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
+                          <div className="flex gap-1.5">
+                            <button onClick={() => handleUpdateSubject(sec.id)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
+                            <button onClick={() => setEditingSubjectId(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div key={sec.id} className="px-4 py-2.5 grid grid-cols-[80px_1fr_1fr_64px] gap-3 items-center hover:bg-neutral-800/20 transition group">
+                          <span className="text-xs font-bold text-amber-400">{sec.class_section || '—'}</span>
+                          <span className="text-sm text-neutral-200">{sec.professor || <span className="text-neutral-600">미입력</span>}</span>
+                          <span className="text-sm text-neutral-400">{sec.class_time || <span className="text-neutral-600">미입력</span>}</span>
+                          <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
+                            <button onClick={() => { setEditingSubjectId(sec.id); setEditSubjectForm({ name: sec.name, class_section: sec.class_section, professor: sec.professor, class_time: sec.class_time }); }}
+                              className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정">
+                              <Pencil size={12}/>
+                            </button>
+                            <button onClick={() => handleDeleteSubjectDB(sec.id)}
+                              className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제">
+                              <Trash2 size={12}/>
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    ))}
+
+                    {/* 분반 추가 인라인 폼 */}
+                    {addingSectionTo === subjectName && (
+                      <div className="px-4 py-3 bg-blue-500/5 border-t border-blue-500/20 grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-center">
+                        <input value={newSectionForm.class_section} onChange={e => setNewSectionForm(p => ({ ...p, class_section: e.target.value }))}
+                          placeholder="분반명" className="bg-neutral-950 border border-blue-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-blue-400 text-center w-full" autoFocus />
+                        <input value={newSectionForm.professor} onChange={e => setNewSectionForm(p => ({ ...p, professor: e.target.value }))}
+                          placeholder="교수명" className="bg-neutral-950 border border-blue-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-blue-400 w-full" />
+                        <input value={newSectionForm.class_time} onChange={e => setNewSectionForm(p => ({ ...p, class_time: e.target.value }))}
+                          placeholder="교시" onKeyDown={e => { if (e.key === 'Enter') handleAddSection(subjectName); if (e.key === 'Escape') setAddingSectionTo(null); }}
+                          className="bg-neutral-950 border border-blue-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-blue-400 w-full" />
+                        <div className="flex gap-1.5">
+                          <button onClick={() => handleAddSection(subjectName)} className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-md text-xs transition">추가</button>
+                          <button onClick={() => setAddingSectionTo(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
-            {subjectCatalog.length === 0 ? (
-              <div className="text-center py-16 text-neutral-500 text-sm">등록된 과목이 없습니다.</div>
-            ) : (
-              <div className="divide-y divide-neutral-800">
-                {subjectCatalog.map((sub, idx) => (
-                  editingSubjectId === sub.id ? (
-                    <div key={sub.id} className="px-4 py-3 flex items-center gap-3 bg-amber-500/5">
-                      <span className="text-xs text-neutral-600 w-6 text-right shrink-0">{idx + 1}.</span>
-                      <input type="text" value={editSubjectForm.name} onChange={e => setEditSubjectForm(p => ({ ...p, name: e.target.value }))}
-                        className="flex-1 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition" />
-                      <input type="text" value={editSubjectForm.class_section} onChange={e => setEditSubjectForm(p => ({ ...p, class_section: e.target.value }))}
-                        placeholder="반" className="w-20 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
-                      <input type="text" value={editSubjectForm.professor} onChange={e => setEditSubjectForm(p => ({ ...p, professor: e.target.value }))}
-                        className="w-24 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
-                      <button onClick={() => handleUpdateSubject(sub.id)}
-                        className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-xs transition shrink-0">저장</button>
-                      <button onClick={() => setEditingSubjectId(null)}
-                        className="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-lg text-xs transition shrink-0">취소</button>
-                    </div>
-                  ) : (
-                    <div key={sub.id} className="px-4 py-3 flex items-center gap-3 hover:bg-neutral-800/30 transition group">
-                      <span className="text-xs text-neutral-600 w-6 text-right shrink-0">{idx + 1}.</span>
-                      <span className="text-sm font-medium text-neutral-200 flex-1">{sub.name}{sub.class_section && <span className="ml-2 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">{sub.class_section}</span>}</span>
-                      <span className="text-xs text-neutral-400 w-28 text-center shrink-0">{sub.professor}</span>
-                      <button onClick={() => { setEditingSubjectId(sub.id); setEditSubjectForm({ name: sub.name, professor: sub.professor, class_section: sub.class_section }); }}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition shrink-0" title="수정">
-                        <Pencil size={13}/>
-                      </button>
-                      <button onClick={() => handleDeleteSubjectDB(sub.id)}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition shrink-0" title="삭제">
-                        <Trash2 size={13}/>
-                      </button>
-                    </div>
-                  )
-                ))}
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
