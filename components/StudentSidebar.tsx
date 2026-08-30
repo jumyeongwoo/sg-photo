@@ -58,22 +58,22 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
     <>
       {showPenaltyModal && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowPenaltyModal(false)}>
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"><X className="w-5 h-5" /></button>
+          <div className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#1B160F] rounded-full border border-[#4A4030]"><X className="w-5 h-5" /></button>
             <h3 className="text-xl font-bold text-gray-100 mb-2 flex items-center gap-2">
               <AlertTriangle className="w-6 h-6 text-red-400" /> 패널티 상세 내역
             </h3>
             <p className="text-sm text-gray-400 mb-6">패널티는 매 학기 초기화됩니다.</p>
             <div className="space-y-4 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
               {penaltiesList.length === 0 ? (
-                <div className="p-6 bg-[#131314] border border-[#333538] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
+                <div className="p-6 bg-[#1B160F] border border-[#4A4030] rounded-xl text-center"><p className="text-sm text-gray-500">부여된 패널티 내역이 없습니다.</p></div>
               ) : (
                 penaltiesList.map((penalty) => {
                   const pts = Number(penalty.points) || 0;
                   const isAdd = pts > 0;
 
                   return (
-                    <div key={penalty.id} className="p-5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3">
+                    <div key={penalty.id} className="p-5 bg-[#1B160F] border border-[#4A4030] rounded-xl flex flex-col gap-3">
                       <div className="flex justify-between items-start gap-3">
                         <span className="text-base font-semibold text-gray-200 leading-snug break-keep">{penalty.reason}</span>
                         <span className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded border ${isAdd ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
@@ -90,7 +90,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
         </div>
       )}
 
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-40">
+      <aside className="sprocket-rail w-full md:w-72 bg-[#241F18] border-b md:border-b-0 md:border-r border-[#4A4030] p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-40">
         
         {/* 상단: 로고 및 메뉴 */}
         <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
@@ -105,7 +105,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
               const Icon = link.icon;
               const isActive = pathname === link.href;
               return (
-                <Link key={link.href} href={link.href} className={`flex items-center justify-center md:justify-start gap-2.5 px-3 py-3 rounded-lg text-[13px] md:text-sm font-medium transition ${isActive ? 'bg-[#282A2C] text-white font-bold' : 'text-gray-400 hover:bg-[#131314] hover:text-gray-200'}`}>
+                <Link key={link.href} href={link.href} className={`flex items-center justify-center md:justify-start gap-2.5 px-3 py-3 rounded-lg text-[13px] md:text-sm font-medium transition border-l-2 ${isActive ? 'bg-[#362F24] border-amber-500 text-amber-200 font-bold' : 'border-transparent text-gray-400 hover:bg-[#1B160F] hover:border-neutral-700 hover:text-gray-200'}`}>
                   <Icon className="w-4 h-4" /> {link.label}
                 </Link>
               )
@@ -117,7 +117,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
         <div className="flex flex-col gap-4 mt-auto shrink-0">
           
           {/* 연락처 박스 */}
-          <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
+          <div className="bg-[#1B160F] border border-[#4A4030] rounded-xl p-4">
             <h4 className="text-[10px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
               <Phone className="w-3 h-3" /> 학과 연락처
             </h4>
@@ -135,7 +135,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
           </div>
 
           {/* 패널티 현황 박스 */}
-          <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
+          <div className="bg-[#1B160F] border border-[#4A4030] rounded-xl p-4">
             <h4 className="text-[10px] font-bold text-gray-500 mb-2 flex items-center gap-1.5">
               <AlertTriangle className="w-3 h-3" /> 패널티 현황
             </h4>
@@ -163,4 +163,4 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
       </aside>
     </>
   );
-}
+}

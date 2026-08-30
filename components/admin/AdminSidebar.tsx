@@ -27,7 +27,7 @@ export default function AdminSidebar() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <aside className="w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 flex flex-col shrink-0 z-50 md:sticky md:top-0 md:h-screen overflow-y-auto">
+    <aside className="sprocket-rail w-full md:w-72 bg-neutral-950 border-b md:border-b-0 md:border-r border-neutral-800 flex flex-col shrink-0 z-50 md:sticky md:top-0 md:h-screen overflow-y-auto">
       <div className="p-4 md:p-6 flex flex-col h-full">
         
         {/* 🔥 상단 로고 및 햄버거 버튼 영역 (로고 가운데 정렬 복구!) */}
@@ -63,10 +63,10 @@ export default function AdminSidebar() {
                   key={menu.href}
                   href={menu.href}
                   onClick={() => setIsOpen(false)} // 클릭 시 모바일 메뉴 자동 닫힘
-                  className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
-                    isActive 
-                      ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm" 
-                      : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 border border-transparent hover:border-neutral-800"
+                  className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 border-l-2 ${
+                    isActive
+                      ? "font-bold bg-amber-500/10 text-amber-500 border-amber-500 md:border-l-2 shadow-sm"
+                      : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 border-transparent hover:border-neutral-700"
                   }`}
                 >
                   <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />

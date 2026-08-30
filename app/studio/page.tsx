@@ -365,10 +365,10 @@ const executeReservationSubmit = async () => {
   const totalPages = Math.max(1, Math.ceil(myReservations.length / 5));
   const paginatedRes = myReservations.slice((resPage - 1) * 5, resPage * 5);
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#1B160F]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen bg-[#1B160F] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
@@ -383,8 +383,8 @@ const executeReservationSubmit = async () => {
 
       {showAllResModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowAllResModal(false)}>
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col" onClick={e=>e.stopPropagation()}>
-            <button onClick={() => setShowAllResModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
+          <div className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col" onClick={e=>e.stopPropagation()}>
+            <button onClick={() => setShowAllResModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#1B160F] rounded-full border border-[#4A4030]">✕</button>
             <h3 className="text-lg md:text-xl font-bold text-gray-100 mb-2 flex items-center gap-2">
               <FolderOpen className="w-5 h-5 text-gray-100" /> 전체 스튜디오 예약 내역
             </h3>
@@ -393,9 +393,9 @@ const executeReservationSubmit = async () => {
                 const sObj = rental.studio_schedules || {};
                 const statusInfo = getReservationStatus(rental, sObj);
                 return (
-                  <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl">
+                  <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#1B160F] border border-[#4A4030] rounded-xl">
                     <div className="flex justify-between items-start mb-2">
-                      <div className="flex gap-2"><span className="px-2 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-bold">{rental.studio_room}</span><h4 className="font-extrabold">{sObj.schedule_name}</h4></div>
+                      <div className="flex gap-2"><span className="px-2 py-1 text-xs bg-[#362F24] border border-[#4A4030] rounded-md text-blue-400 font-bold">{rental.studio_room}</span><h4 className="font-extrabold">{sObj.schedule_name}</h4></div>
                       <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                     </div>
                   </button>
@@ -403,17 +403,17 @@ const executeReservationSubmit = async () => {
               })}
             </div>
             {myReservations.length > 0 && (
-              <div className="flex justify-between items-center mt-5 pt-4 border-t border-[#333538]">
-                <button onClick={() => setResPage(p => Math.max(1, p - 1))} disabled={resPage === 1} className="px-4 py-2 bg-[#282A2C] border border-[#333538] rounded-lg text-sm disabled:opacity-50">이전</button>
+              <div className="flex justify-between items-center mt-5 pt-4 border-t border-[#4A4030]">
+                <button onClick={() => setResPage(p => Math.max(1, p - 1))} disabled={resPage === 1} className="px-4 py-2 bg-[#362F24] border border-[#4A4030] rounded-lg text-sm disabled:opacity-50">이전</button>
                 <span className="text-sm font-bold text-gray-400">{resPage} / {totalPages}</span>
-                <button onClick={() => setResPage(p => Math.min(totalPages, p + 1))} disabled={resPage === totalPages} className="px-4 py-2 bg-[#282A2C] border border-[#333538] rounded-lg text-sm disabled:opacity-50">다음</button>
+                <button onClick={() => setResPage(p => Math.min(totalPages, p + 1))} disabled={resPage === totalPages} className="px-4 py-2 bg-[#362F24] border border-[#4A4030] rounded-lg text-sm disabled:opacity-50">다음</button>
               </div>
             )}
           </div>
         </div>
       )}
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#4A4030]">
         <StudentPageHeader
           title={<><Camera className="w-5 h-5 text-gray-400" />스튜디오 예약</>}
           subtitle="학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요."
@@ -427,13 +427,13 @@ const executeReservationSubmit = async () => {
               <Megaphone className="w-5 h-5 text-blue-400" /> 오픈된 예약 스케줄 목록
             </h3>
             <div className="flex overflow-x-auto gap-4 pb-4 w-full custom-horizontal-scroll">
-              {sortedSchedules.length === 0 ? <div className="p-8 bg-[#1E1F22] border border-[#333538] rounded-2xl text-sm text-gray-500 w-full text-center">스케줄이 없습니다.</div> : sortedSchedules.map(schedule => {
+              {sortedSchedules.length === 0 ? <div className="p-8 bg-[#241F18] border border-[#4A4030] rounded-2xl text-sm text-gray-500 w-full text-center">스케줄이 없습니다.</div> : sortedSchedules.map(schedule => {
                 const isActive = selectedSchedule?.id === schedule.id;
                 const applyStart = new Date(schedule.apply_start_time).getTime(), applyEnd = new Date(schedule.apply_end_time).getTime(), currentTime = now.getTime();
                 
-                let progressStatus = "예약 예정", bgClass = "bg-[#1E1B17]", borderClass = "border-amber-500/30 hover:border-amber-500/50", badgeClass = "bg-amber-500/20 text-amber-400 border-amber-500/40";
-                if (currentTime > applyEnd) { progressStatus = "예약 마감"; bgClass = "bg-[#131314]"; borderClass = "border-[#333538] hover:border-[#4A4D51] opacity-60"; badgeClass = "bg-zinc-800 text-gray-400 border-zinc-700"; } 
-                else if (currentTime >= applyStart) { progressStatus = "예약 진행 중"; bgClass = "bg-[#17201A]"; borderClass = "border-green-500/30 hover:border-green-500/60"; badgeClass = "bg-green-500/20 text-green-400 border-green-500/40"; }
+                let progressStatus = "예약 예정", bgClass = "bg-[#2A2115]", borderClass = "border-amber-500/30 hover:border-amber-500/50", badgeClass = "bg-amber-500/20 text-amber-400 border-amber-500/40";
+                if (currentTime > applyEnd) { progressStatus = "예약 마감"; bgClass = "bg-[#1B160F]"; borderClass = "border-[#4A4030] hover:border-[#504736] opacity-60"; badgeClass = "bg-zinc-800 text-gray-400 border-zinc-700"; } 
+                else if (currentTime >= applyStart) { progressStatus = "예약 진행 중"; bgClass = "bg-[#1A2016]"; borderClass = "border-green-500/30 hover:border-green-500/60"; badgeClass = "bg-green-500/20 text-green-400 border-green-500/40"; }
                 if (isActive) borderClass = "border-blue-500 ring-2 ring-blue-500/50 shadow-[0_0_20px_rgba(59,130,246,0.2)] opacity-100";
 
                 return (
@@ -445,7 +445,7 @@ const executeReservationSubmit = async () => {
                     </div>
                     <h4 className="text-lg font-extrabold text-gray-100 mb-3">{schedule.schedule_name}</h4>
                     
-                    <div className="space-y-2 p-3.5 rounded-xl border bg-[#131314]/60 border-[#333538]/30">
+                    <div className="space-y-2 p-3.5 rounded-xl border bg-[#1B160F]/60 border-[#4A4030]/30">
                       <div className="flex items-start gap-2 text-sm text-gray-300">
                         <span className="text-gray-500 font-medium shrink-0 flex items-center gap-1">
                           <Hourglass className="w-4 h-4 text-gray-500" /> 예약:
@@ -471,9 +471,9 @@ const executeReservationSubmit = async () => {
             </div>
           </section>
 
-          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 relative overflow-hidden">
+          <section className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-5 md:p-6 relative overflow-hidden">
             {!selectedSchedule && (
-              <div className="absolute inset-0 z-20 bg-[#1E1F22]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+              <div className="absolute inset-0 z-20 bg-[#241F18]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
                 <p className="text-sm font-medium text-gray-300">상단에서 스케줄을 먼저 선택해주세요.</p>
               </div>
             )}
@@ -481,7 +481,7 @@ const executeReservationSubmit = async () => {
             <h3 className="text-sm md:text-base font-semibold text-gray-100 mb-4 flex items-center gap-2">
               <BarChart2 className="w-5 h-5 text-indigo-400" /> 선택된 스케줄 예약 현황
             </h3>
-            {availableRooms.length === 0 ? <div className="p-6 border border-dashed border-[#333538] rounded-xl text-center"><p className="text-gray-500">호실 정보가 없습니다.</p></div> : (
+            {availableRooms.length === 0 ? <div className="p-6 border border-dashed border-[#4A4030] rounded-xl text-center"><p className="text-gray-500">호실 정보가 없습니다.</p></div> : (
               <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
                 {availableRooms.map(room => {
                   const isMyRoom = existingReservation && existingReservation.studio_room === room;
@@ -489,7 +489,7 @@ const executeReservationSubmit = async () => {
                   let boxClass = "bg-green-500/5 border-green-500/20 hover:bg-green-500/10", titleClass = "text-gray-200", badgeClass = "bg-green-500/10 text-green-400", badgeText = "예약가능";
                   if (isMyRoom) { boxClass = "bg-blue-500/10 border-blue-500 ring-2 cursor-not-allowed"; titleClass = "text-blue-400 font-extrabold"; badgeClass = "bg-blue-500/20 text-blue-400"; badgeText = "내 예약"; } 
                   else if (isBooked) { boxClass = "bg-red-500/5 border-red-500/20 opacity-60 cursor-not-allowed"; titleClass = "text-gray-500"; badgeClass = "bg-red-500/10 text-red-400"; badgeText = "마감됨"; } 
-                  else if (restrictionReason !== '' || !!existingReservation) { boxClass = "bg-[#131314] border-[#333538] opacity-50 cursor-not-allowed"; titleClass = "text-gray-500"; badgeClass = "bg-zinc-800 text-gray-500"; badgeText = "예약불가"; } 
+                  else if (restrictionReason !== '' || !!existingReservation) { boxClass = "bg-[#1B160F] border-[#4A4030] opacity-50 cursor-not-allowed"; titleClass = "text-gray-500"; badgeClass = "bg-zinc-800 text-gray-500"; badgeText = "예약불가"; } 
                   else if (selectedRoom === room) { boxClass = "bg-yellow-500/10 border-blue-500 ring-2 shadow-[0_0_15px_rgba(59,130,246,0.15)]"; }
                   
                   return (
@@ -504,10 +504,10 @@ const executeReservationSubmit = async () => {
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
-            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 relative overflow-hidden">
+            <section className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-5 md:p-6 relative overflow-hidden">
               
               {!selectedSchedule && (
-                <div className="absolute inset-0 z-20 bg-[#1E1F22]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                <div className="absolute inset-0 z-20 bg-[#241F18]/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
                   <p className="text-sm font-medium text-gray-300">상단에서 스케줄을 먼저 선택해주세요.</p>
                 </div>
               )}
@@ -519,17 +519,17 @@ const executeReservationSubmit = async () => {
               <form onSubmit={handleReservationSubmit} className="space-y-4 relative z-0">
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">신청 스케줄</label>
-                  <input type="text" readOnly disabled value={selectedSchedule?.schedule_name || '스케줄을 선택해주세요'} className="w-full bg-[#131314]/50 border border-[#333538] text-sm text-gray-400 rounded-xl px-4 py-3 cursor-not-allowed outline-none" />
+                  <input type="text" readOnly disabled value={selectedSchedule?.schedule_name || '스케줄을 선택해주세요'} className="w-full bg-[#1B160F]/50 border border-[#4A4030] text-sm text-gray-400 rounded-xl px-4 py-3 cursor-not-allowed outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">신청 호실 <span className="text-red-400 font-bold">(필수)</span></label>
-                  <select required value={selectedRoom} onChange={(e) => setSelectedRoom(e.target.value)} disabled={isFormLocked || !!existingReservation} className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition">
+                  <select required value={selectedRoom} onChange={(e) => setSelectedRoom(e.target.value)} disabled={isFormLocked || !!existingReservation} className="w-full bg-[#1B160F] border border-[#4A4030] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#6B604A] transition">
                     {availableRooms.map(room => <option key={room} value={room}>{room}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">대표자</label>
-                  <input type="text" readOnly disabled value={userInfo ? `${userInfo.name}(${userInfo.rawStudentId})` : '로드 중...'} className="w-full bg-[#131314]/50 border border-[#333538] text-sm text-gray-500 rounded-xl px-4 py-3 cursor-not-allowed outline-none" />
+                  <input type="text" readOnly disabled value={userInfo ? `${userInfo.name}(${userInfo.rawStudentId})` : '로드 중...'} className="w-full bg-[#1B160F]/50 border border-[#4A4030] text-sm text-gray-500 rounded-xl px-4 py-3 cursor-not-allowed outline-none" />
                 </div>
                 <div className="relative">
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 인원 (검색)</label>
@@ -539,15 +539,15 @@ const executeReservationSubmit = async () => {
                     onChange={(e) => setSearchUserQuery(e.target.value)} 
                     disabled={isFormLocked} 
                     placeholder="이름 또는 학번 검색 후 클릭하여 추가" 
-                    className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" 
+                    className="w-full bg-[#1B160F] border border-[#4A4030] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#6B604A] transition placeholder:text-gray-600" 
                   />
                   {searchResults.length > 0 && !isFormLocked && (
-                    <ul className="absolute z-20 w-full mt-1.5 bg-[#1E1F22] border border-[#333538] rounded-xl max-h-48 overflow-y-auto custom-scrollbar shadow-xl">
+                    <ul className="absolute z-20 w-full mt-1.5 bg-[#241F18] border border-[#4A4030] rounded-xl max-h-48 overflow-y-auto custom-scrollbar shadow-xl">
                       {searchResults.map(user => (
                         <li 
                           key={user.student_id} 
                           onClick={() => handleAddAttendee(user)} 
-                          className="px-4 py-3 border-b border-[#333538]/50 hover:bg-[#282A2C] cursor-pointer flex justify-between items-center group transition"
+                          className="px-4 py-3 border-b border-[#4A4030]/50 hover:bg-[#362F24] cursor-pointer flex justify-between items-center group transition"
                         >
                           <span className="font-bold text-gray-100">
                             {user.class_name ? `[${user.grade}학년/${user.class_name}반] ` : ''}{user.name} <span className="text-gray-400 text-xs font-normal">({user.student_id})</span>
@@ -560,9 +560,9 @@ const executeReservationSubmit = async () => {
                     </ul>
                   )}
                   {selectedAttendees.length > 0 && (
-                    <div className="mt-2.5 bg-[#131314] p-3 rounded-xl border border-[#333538] space-y-2">
+                    <div className="mt-2.5 bg-[#1B160F] p-3 rounded-xl border border-[#4A4030] space-y-2">
                       {selectedAttendees.map(a => (
-                        <div key={a.student_id} className="flex justify-between items-center text-xs text-gray-300 bg-[#1E1F22] p-2.5 rounded border border-[#333538]">
+                        <div key={a.student_id} className="flex justify-between items-center text-xs text-gray-300 bg-[#241F18] p-2.5 rounded border border-[#4A4030]">
                           <span>{a.class_name ? `[${a.grade}학년/${a.class_name}반] ` : ''}{a.name}({a.student_id})</span>
                           <button type="button" disabled={isFormLocked} onClick={() => removeAttendee(a.student_id)} className="text-red-400 font-bold hover:text-red-300 px-2 py-1 bg-red-500/10 rounded-md">삭제</button>
                         </div>
@@ -570,15 +570,15 @@ const executeReservationSubmit = async () => {
                     </div>
                   )}
                 </div>
-                <div className="bg-[#131314] border border-[#333538] rounded-xl p-3.5 space-y-3">
-                  <span className="text-[11px] font-bold text-gray-400 block border-b border-[#333538] pb-1.5">외부 인원</span>
+                <div className="bg-[#1B160F] border border-[#4A4030] rounded-xl p-3.5 space-y-3">
+                  <span className="text-[11px] font-bold text-gray-400 block border-b border-[#4A4030] pb-1.5">외부 인원</span>
                   {[ { label: '외부 모델', val: extModel, set: setExtModel }, { label: '외부 헤어/메이크업', val: extHair, set: setExtHair }, { label: '외부 어시스턴트', val: extAssistant, set: setExtAssistant } ].map(item => (
                     <div key={item.label} className="flex justify-between items-center text-xs text-gray-300">
                       <span>{item.label}</span>
                       <div className="flex items-center gap-3">
-                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => Math.max(0, p - 1))} className="w-7 h-7 bg-[#282A2C] hover:bg-[#333538] rounded-md transition">-</button>
+                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => Math.max(0, p - 1))} className="w-7 h-7 bg-[#362F24] hover:bg-[#4A4030] rounded-md transition">-</button>
                         <span className="w-8 text-center">{item.val}명</span>
-                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => p + 1)} className="w-7 h-7 bg-[#282A2C] hover:bg-[#333538] rounded-md transition">+</button>
+                        <button type="button" disabled={isFormLocked} onClick={() => item.set(p => p + 1)} className="w-7 h-7 bg-[#362F24] hover:bg-[#4A4030] rounded-md transition">+</button>
                       </div>
                     </div>
                   ))}
@@ -586,35 +586,35 @@ const executeReservationSubmit = async () => {
 
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 대여 기자재 <span className="text-gray-500">(선택)</span></label>
-                  <textarea disabled={isFormLocked} value={extraEquip} onChange={e=>setExtraEquip(e.target.value)} placeholder="예: 삼각대 1개, 조명 1개" rows={3} className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600 resize-none custom-scrollbar" />
+                  <textarea disabled={isFormLocked} value={extraEquip} onChange={e=>setExtraEquip(e.target.value)} placeholder="예: 삼각대 1개, 조명 1개" rows={3} className="w-full bg-[#1B160F] border border-[#4A4030] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#6B604A] transition placeholder:text-gray-600 resize-none custom-scrollbar" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-400 mb-1.5">추가 사항 <span className="text-gray-500">(선택)</span></label>
-                  <input disabled={isFormLocked} value={memo} onChange={e=>setMemo(e.target.value)} placeholder="특이사항이나 전달할 메모를 입력하세요" className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
+                  <input disabled={isFormLocked} value={memo} onChange={e=>setMemo(e.target.value)} placeholder="특이사항이나 전달할 메모를 입력하세요" className="w-full bg-[#1B160F] border border-[#4A4030] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#6B604A] transition placeholder:text-gray-600" />
                 </div>
 
-                <button type="submit" disabled={isSubmitDisabled || isSubmitting || availableRooms.length === 0} className={`w-full py-3.5 mt-2 rounded-xl font-bold transition ${!isSubmitDisabled && availableRooms.length > 0 ? (existingReservation ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20') : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}>
+                <button type="submit" disabled={isSubmitDisabled || isSubmitting || availableRooms.length === 0} className={`w-full py-3.5 mt-2 rounded-xl font-bold transition ${!isSubmitDisabled && availableRooms.length > 0 ? (existingReservation ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20') : 'bg-[#362F24] text-gray-500 cursor-not-allowed border border-[#4A4030]'}`}>
                   {isSubmitting ? '처리 중...' : buttonText}
                 </button>
               </form>
             </section>
 
-            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
-              <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
+            <section className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-5 md:p-6 flex flex-col">
+              <div className="flex items-center justify-between mb-4 border-b border-[#4A4030] pb-4">
                 <h3 className="text-sm font-semibold text-gray-100">나의 예약 내역 (최근 4건)</h3>
                 {myReservations.length > 0 && <button onClick={() => setShowAllResModal(true)} className="text-xs text-gray-400 hover:text-gray-200 transition underline underline-offset-4">전체 보기</button>}
               </div>
               <div className="space-y-4">
-                {myReservations.length === 0 ? <div className="text-center py-12 text-gray-500 text-sm border border-dashed border-[#333538] rounded-xl h-full">내역이 없습니다.</div> : myReservations.slice(0, 4).map(rental => {
+                {myReservations.length === 0 ? <div className="text-center py-12 text-gray-500 text-sm border border-dashed border-[#4A4030] rounded-xl h-full">내역이 없습니다.</div> : myReservations.slice(0, 4).map(rental => {
                   const scheduleObj = rental.studio_schedules || {};
                   const statusInfo = getReservationStatus(rental, scheduleObj);
                   return (
-                    <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3 transition hover:border-[#44474A]">
-                      <div className="flex justify-between items-start border-b border-[#333538]/50 pb-3">
+                    <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#1B160F] border border-[#4A4030] rounded-xl flex flex-col gap-3 transition hover:border-[#504736]">
+                      <div className="flex justify-between items-start border-b border-[#4A4030]/50 pb-3">
                         <h4 className="font-extrabold text-gray-100">{scheduleObj.schedule_name}</h4>
                         <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                       </div>
-                      <p className="text-xs text-gray-400 bg-[#1E1F22] w-fit px-2 py-1 rounded border border-[#333538]">{formatDateTimeClean(scheduleObj.usage_start_time)} ~ {formatDateTimeClean(scheduleObj.usage_end_time)}</p>
+                      <p className="text-xs text-gray-400 bg-[#241F18] w-fit px-2 py-1 rounded border border-[#4A4030]">{formatDateTimeClean(scheduleObj.usage_start_time)} ~ {formatDateTimeClean(scheduleObj.usage_end_time)}</p>
                     </button>
                   )
                 })}
@@ -625,4 +625,4 @@ const executeReservationSubmit = async () => {
       </main>
     </div>
   );
-}
+}

@@ -65,7 +65,7 @@ const LinkedNoticeCard = ({
 
   if (loading)
     return (
-      <div className="mr-4 my-0.5 px-3 py-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">
+      <div className="mr-4 my-0.5 px-3 py-3 bg-[#1B160F] border border-[#4A4030] rounded-xl text-center text-xs text-gray-500 animate-pulse">
         불러오는 중...
       </div>
     );
@@ -78,7 +78,7 @@ const LinkedNoticeCard = ({
         className={`w-full text-left px-3 py-3 border rounded-xl flex items-center gap-3 transition group ${
           notice.is_urgent
             ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30'
-            : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
+            : 'bg-[#1B160F] hover:bg-[#362F24] border-[#4A4030] hover:border-[#504736]'
         }`}
       >
         {notice.is_urgent ? (
@@ -112,7 +112,7 @@ export const renderParsedContent = (
           key={index}
           src={part.slice(1, -1)}
           alt="이미지"
-          className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto"
+          className="my-3 rounded-xl border border-[#4A4030] max-w-full block mx-auto"
         />
       );
     if (part.startsWith('[게시글:') && part.endsWith(']'))
@@ -145,12 +145,12 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
       onClick={onClose}
     >
       <div
-        className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col"
+        className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col"
         onClick={e => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"
+          className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#1B160F] rounded-full border border-[#4A4030]"
         >
           ✕
         </button>
@@ -163,7 +163,7 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
           {notice.title}
         </h2>
         {showAuthor && (
-          <div className="text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
+          <div className="text-xs text-gray-500 pb-4 mb-4 border-b border-[#4A4030]">
             {new Date(notice.created_at).toLocaleString('ko-KR')} • {notice.author || '관리자'}
           </div>
         )}
@@ -172,7 +172,7 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
         </div>
         <button
           onClick={onBack}
-          className="mt-6 w-full py-3 bg-[#282A2C] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition hover:bg-[#333538]"
+          className="mt-6 w-full py-3 bg-[#362F24] border border-[#4A4030] rounded-xl text-sm font-medium text-gray-200 transition hover:bg-[#4A4030]"
         >
           닫기
         </button>

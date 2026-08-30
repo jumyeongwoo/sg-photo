@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import PushNotificationManager from '@/components/PushNotificationManager';
 
 const inter = Inter({
   variable: "--font-inter",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
   display: "swap",
 });
@@ -30,11 +36,11 @@ export default function RootLayout({
         
         {/* 2. 안드로이드용 PWA 및 전체화면 설정 */}
         <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#131314" />
+        <meta name="theme-color" content="#17130E" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
-      
-      <body className="min-h-full flex flex-col">
+
+      <body className={`${jetbrainsMono.variable} min-h-full flex flex-col`}>
         {/* 모든 페이지에서 알림 구독을 관리하는 매니저 컴포넌트 */}
         <PushNotificationManager />
         

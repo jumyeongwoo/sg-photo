@@ -13,7 +13,7 @@ interface Props {
 
 export default function StudentPageHeader({ title, subtitle, userInfo, onLogout }: Props) {
   return (
-    <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#333538] gap-4">
+    <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-[#4A4030] gap-4">
       <div>
         <h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2">{title}</h2>
         <p className="text-xs md:text-sm text-gray-400 mt-1">{subtitle}</p>
@@ -24,7 +24,7 @@ export default function StudentPageHeader({ title, subtitle, userInfo, onLogout 
             <Settings className="w-3.5 h-3.5" /> 관리자
           </Link>
         )}
-        <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
+        <div className="bg-[#241F18] border border-[#4A4030] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
           <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
           <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
             {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}

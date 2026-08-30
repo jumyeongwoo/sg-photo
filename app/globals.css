@@ -3,22 +3,209 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #17130E;
+  --foreground: #F2ECE0;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* 🔥 삭제된 Geist 폰트 대신 우리가 설정한 Inter와 Pretendard를 기본값으로 지정합니다. */
   --font-sans: var(--font-inter), 'Pretendard', sans-serif;
+  --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+ * 다크룸/콘택트시트 컬러 시스템.
+ * 코드 전체에서 쓰이는 Tailwind 팔레트(neutral/amber/red/blue/green 등)를
+ * 여기서 재정의해서, 각 페이지 className은 그대로 두고 톤만 교체한다.
+ */
+@theme {
+  --color-neutral-50: #F7F3EC;
+  --color-neutral-100: #EDE6D9;
+  --color-neutral-200: #DCD2BF;
+  --color-neutral-300: #C3B69D;
+  --color-neutral-400: #A2937A;
+  --color-neutral-500: #86795F;
+  --color-neutral-600: #6B604A;
+  --color-neutral-700: #504736;
+  --color-neutral-800: #362F24;
+  --color-neutral-900: #241F18;
+  --color-neutral-950: #17130E;
+
+  --color-gray-50: #F7F3EC;
+  --color-gray-100: #EDE6D9;
+  --color-gray-200: #DCD2BF;
+  --color-gray-300: #C3B69D;
+  --color-gray-400: #A2937A;
+  --color-gray-500: #86795F;
+  --color-gray-600: #6B604A;
+  --color-gray-700: #504736;
+  --color-gray-800: #362F24;
+  --color-gray-900: #241F18;
+  --color-gray-950: #17130E;
+
+  --color-zinc-50: #F7F3EC;
+  --color-zinc-100: #EDE6D9;
+  --color-zinc-200: #DCD2BF;
+  --color-zinc-300: #C3B69D;
+  --color-zinc-400: #A2937A;
+  --color-zinc-500: #86795F;
+  --color-zinc-600: #6B604A;
+  --color-zinc-700: #504736;
+  --color-zinc-800: #362F24;
+  --color-zinc-900: #241F18;
+  --color-zinc-950: #17130E;
+
+  /* 시그니처 액센트 — 암실 안전광에서 착안한 톤 다운 오커/골드 */
+  --color-amber-50: #FAF0E1;
+  --color-amber-100: #F1DCB8;
+  --color-amber-200: #E4BD85;
+  --color-amber-300: #D6A05C;
+  --color-amber-400: #C9862E;
+  --color-amber-500: #B8721F;
+  --color-amber-600: #935B19;
+  --color-amber-700: #6D4413;
+  --color-amber-800: #472D0C;
+  --color-amber-900: #241606;
+  --color-amber-950: #180F04;
+
+  /* 경고/거절 — 테라코타 브릭 */
+  --color-red-50: #FBEEEA;
+  --color-red-100: #F7E4DC;
+  --color-red-200: #EFCCBF;
+  --color-red-300: #DDA898;
+  --color-red-400: #C97865;
+  --color-red-500: #AC5744;
+  --color-red-600: #8A4536;
+  --color-red-700: #6B3529;
+  --color-red-800: #4E2019;
+  --color-red-900: #3D1F17;
+  --color-red-950: #24120D;
+
+  /* 정보 — 시아노타입 슬레이트블루 */
+  --color-blue-50: #EEF3F6;
+  --color-blue-100: #DCE6EC;
+  --color-blue-200: #BCD0DA;
+  --color-blue-300: #A3B8C6;
+  --color-blue-400: #7C97AC;
+  --color-blue-500: #5A7A91;
+  --color-blue-600: #486277;
+  --color-blue-700: #374C5C;
+  --color-blue-800: #293A46;
+  --color-blue-900: #1C2830;
+  --color-blue-950: #12191E;
+
+  --color-sky-50: #EEF3F6;
+  --color-sky-100: #DCE6EC;
+  --color-sky-200: #BCD0DA;
+  --color-sky-300: #A3B8C6;
+  --color-sky-400: #7C97AC;
+  --color-sky-500: #5A7A91;
+  --color-sky-600: #486277;
+  --color-sky-700: #374C5C;
+  --color-sky-800: #293A46;
+  --color-sky-900: #1C2830;
+  --color-sky-950: #12191E;
+
+  /* 승인/정상 — 세이지그린 */
+  --color-green-50: #F0F4EC;
+  --color-green-100: #DFE9D6;
+  --color-green-200: #C4D6B4;
+  --color-green-300: #A6C08F;
+  --color-green-400: #8FAD7C;
+  --color-green-500: #6E8F5C;
+  --color-green-600: #576F49;
+  --color-green-700: #435538;
+  --color-green-800: #303D28;
+  --color-green-900: #20291B;
+  --color-green-950: #141A11;
+
+  --color-emerald-50: #EEF5F0;
+  --color-emerald-100: #D9E9DE;
+  --color-emerald-200: #B7D5C1;
+  --color-emerald-300: #97C0A6;
+  --color-emerald-400: #82AD8F;
+  --color-emerald-500: #5F8F6E;
+  --color-emerald-600: #4A7057;
+  --color-emerald-700: #395645;
+  --color-emerald-800: #294032;
+  --color-emerald-900: #1C2C22;
+  --color-emerald-950: #121C16;
+
+  /* 카테고리 태그용 — 플럼/인디고 */
+  --color-purple-50: #F4F0F6;
+  --color-purple-100: #E9E1EE;
+  --color-purple-200: #D6C8DE;
+  --color-purple-300: #C0A9CE;
+  --color-purple-400: #A78FB8;
+  --color-purple-500: #8A6E9E;
+  --color-purple-600: #6E5680;
+  --color-purple-700: #55415F;
+  --color-purple-800: #3D2E45;
+  --color-purple-900: #291F2F;
+  --color-purple-950: #1A141E;
+
+  --color-indigo-50: #ECEDF3;
+  --color-indigo-100: #D8DAE6;
+  --color-indigo-200: #C4C7DA;
+  --color-indigo-300: #B4B8D0;
+  --color-indigo-400: #8E94B8;
+  --color-indigo-500: #6E76A0;
+  --color-indigo-600: #575E82;
+  --color-indigo-700: #434964;
+  --color-indigo-800: #2F3448;
+  --color-indigo-900: #202333;
+  --color-indigo-950: #141621;
+
+  /* 카테고리 태그용 — 머스타드/테라코타 */
+  --color-yellow-50: #FAF3E1;
+  --color-yellow-100: #F5EAC9;
+  --color-yellow-200: #EFDDA8;
+  --color-yellow-300: #E2CB84;
+  --color-yellow-400: #D9B85F;
+  --color-yellow-500: #C9A23E;
+  --color-yellow-600: #A3812E;
+  --color-yellow-700: #7C6323;
+  --color-yellow-800: #574616;
+  --color-yellow-900: #362C0E;
+  --color-yellow-950: #211B08;
+
+  --color-orange-50: #FAF1EA;
+  --color-orange-100: #F4E3D5;
+  --color-orange-200: #EACBB4;
+  --color-orange-300: #DDAE8B;
+  --color-orange-400: #D1936A;
+  --color-orange-500: #C1703E;
+  --color-orange-600: #9C5B31;
+  --color-orange-700: #784626;
+  --color-orange-800: #56331B;
+  --color-orange-900: #382112;
+  --color-orange-950: #22140B;
+
+  --color-pink-50: #F7EFF2;
+  --color-pink-100: #EFE1E6;
+  --color-pink-200: #E3CCD6;
+  --color-pink-300: #D3B0BE;
+  --color-pink-400: #C393A6;
+  --color-pink-500: #B0708A;
+  --color-pink-600: #8C5A6E;
+  --color-pink-700: #6C4756;
+  --color-pink-800: #4F3540;
+  --color-pink-900: #362530;
+  --color-pink-950: #21181D;
+
+  /* 카드/모달 모서리 — 동글동글한 SaaS 느낌 대신 라벨/인화지처럼 살짝 각지게 */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.875rem;
+
+  /* 그림자 — 차가운 회색 대신 배경 톤에 맞춘 따뜻한 그림자, 강도도 한 톤 낮춤 */
+  --shadow-sm: 0 1px 2px 0 rgba(15, 12, 8, 0.35);
+  --shadow-md: 0 2px 6px -1px rgba(15, 12, 8, 0.4), 0 1px 3px -1px rgba(15, 12, 8, 0.3);
+  --shadow-lg: 0 4px 10px -2px rgba(15, 12, 8, 0.45), 0 2px 6px -3px rgba(15, 12, 8, 0.35);
+  --shadow-xl: 0 10px 20px -4px rgba(15, 12, 8, 0.5), 0 4px 8px -4px rgba(15, 12, 8, 0.4);
+  --shadow-2xl: 0 16px 32px -8px rgba(15, 12, 8, 0.55);
 }
 
 body {
@@ -28,9 +215,9 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: #171717; border-radius: 9999px; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #404040; border-radius: 9999px; }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #52525b; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #1B160F; border-radius: 9999px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #504736; border-radius: 9999px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #6B604A; }
 
 .no-spinner::-webkit-inner-spin-button,
 .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -44,3 +231,20 @@ input[type="time"] { color-scheme: dark; }
 
 /* Prevent scrollbar layout shift on pages with overflow-y-auto */
 main { scrollbar-gutter: stable; }
+
+/* 시그니처 요소 — 35mm 필름 스프로킷홀을 연상시키는 얇은 도트 레일 */
+.sprocket-rail {
+  position: relative;
+}
+.sprocket-rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -1px;
+  width: 3px;
+  background-image: radial-gradient(circle, var(--color-amber-800) 1px, transparent 1.4px);
+  background-size: 3px 10px;
+  background-repeat: repeat-y;
+  opacity: 0.7;
+}
