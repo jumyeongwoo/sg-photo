@@ -62,10 +62,6 @@ export default function ReservationDetailModal({ rental, userInfo, onClose, getR
               <span className="leading-relaxed break-keep">{rental.team_members || '없음'}</span>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-gray-500 font-medium text-xs">카메라 기종</span>
-              <span>{rental.camera || '없음'}</span>
-            </div>
-            <div className="flex flex-col gap-1">
               <span className="text-gray-500 font-medium text-xs">추가 기자재</span>
               <span className="leading-relaxed break-keep">{rental.extra_equipment_codes || '없음'}</span>
             </div>

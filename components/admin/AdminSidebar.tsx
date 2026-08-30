@@ -6,12 +6,11 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ClipboardCheck, Camera, Truck,
   Users, BellRing, Package, Megaphone, ScanBarcode,
-  Menu, X, FileText, CalendarDays, Wrench
+  Menu, X, FileText
 } from "lucide-react";
 
 const ADMIN_MENUS = [
   { name: "관리자 대시보드", href: "/admin", icon: LayoutDashboard },
-  { name: "일정 캘린더", href: "/admin/calendar", icon: CalendarDays },
   { name: "승인 대기 목록", href: "/admin/approvals", icon: ClipboardCheck },
   { name: "스튜디오 예약 관리", href: "/admin/studio", icon: Camera },
   { name: "외부 반출 예약 관리", href: "/admin/rental", icon: Truck },
@@ -20,8 +19,7 @@ const ADMIN_MENUS = [
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
   { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
-  { name: "출석인정허가원 발급", href: "/admin/absence", icon: FileText },
-  { name: "유틸리티", href: "/admin/utilities", icon: Wrench },
+  { name: "출석인정허가원", href: "/admin/absence", icon: FileText },
 ];
 
 export default function AdminSidebar() {

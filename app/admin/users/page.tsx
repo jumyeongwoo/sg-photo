@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { 
-  Users, Search, ChevronLeft, ChevronRight, UserPlus, 
+  Users, Search, ChevronLeft, ChevronRight, UserPlus, RotateCcw,
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
   GraduationCap, AlertTriangle, CalendarX, CheckCircle, HelpCircle,
   Filter, FileText
@@ -30,6 +30,12 @@ export default function UsersManager() {
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
   const [historyModal, setHistoryModal] = useState<{ show: boolean, user: any, penalties: any[], isLoading: boolean }>({ show: false, user: null, penalties: [], isLoading: false });
+
+  const [resetModal, setResetModal] = useState({
+    show: false, step: 1 as 1 | 2,
+    items: { studioRes: false, equipRentals: false, users: false, penalties: false, absenceRecords: false },
+    gradeFilter: '전체', classFilter: '전체', isLoading: false
+  });
 
   const [userForm, setUserForm] = useState({ name: '', student_id: '', email: '', grade: '1', class_name: 'A', role: '학생' });
   const [roleForm, setRoleForm] = useState('학생');
@@ -85,22 +91,27 @@ export default function UsersManager() {
       return matchGrade && matchClass && matchRole && matchSearch;
     });
 
+    const roleOrder: Record<string, number> = { '조교': 0, '근로학생': 1, '학생': 2 };
+    const classOrder: Record<string, number> = { 'Y': 0, 'A': 1, 'B': 2 };
+
     filtered.sort((a, b) => {
+      const aRole = roleOrder[a.role] ?? 3;
+      const bRole = roleOrder[b.role] ?? 3;
+      if (aRole !== bRole) return aRole - bRole;
+
       const aGradeNum = parseInt(a.grade);
       const bGradeNum = parseInt(b.grade);
       const aIsNum = !isNaN(aGradeNum);
       const bIsNum = !isNaN(bGradeNum);
-
-      if (!aIsNum && bIsNum) return -1;
+      if (aIsNum && bIsNum && aGradeNum !== bGradeNum) return bGradeNum - aGradeNum;
       if (aIsNum && !bIsNum) return 1;
+      if (!aIsNum && bIsNum) return -1;
 
-      if (aIsNum && bIsNum) {
-        if (aGradeNum !== bGradeNum) return bGradeNum - aGradeNum; 
-        const aClass = a.class_name || '';
-        const bClass = b.class_name || '';
-        return aClass.localeCompare(bClass); 
-      }
-      return (a.name || '').localeCompare(b.name || '');
+      const aC = classOrder[a.class_name] ?? 3;
+      const bC = classOrder[b.class_name] ?? 3;
+      if (aC !== bC) return aC - bC;
+
+      return (a.student_id || '').localeCompare(b.student_id || '');
     });
 
     return filtered;
@@ -267,6 +278,34 @@ export default function UsersManager() {
     setConfirmAlert(prev => ({ ...prev, show: false }));
   };
 
+  const closeResetModal = () => setResetModal({ show: false, step: 1, items: { studioRes: false, equipRentals: false, users: false, penalties: false, absenceRecords: false }, gradeFilter: '전체', classFilter: '전체', isLoading: false });
+
+  const handleResetSemester = async () => {
+    setResetModal(prev => ({ ...prev, isLoading: true }));
+    const ops: any[] = [];
+
+    if (resetModal.items.studioRes) {
+      ops.push(supabase.from('studio_reservations').delete().gte('id', 0));
+      ops.push(supabase.from('studio_schedules').delete().gte('id', 0));
+    }
+    if (resetModal.items.equipRentals) ops.push(supabase.from('equipment_rentals').delete().gte('id', 0));
+    if (resetModal.items.users) {
+      let q: any = supabase.from('users').delete().neq('role', '조교');
+      if (resetModal.gradeFilter !== '전체') q = q.eq('grade', resetModal.gradeFilter);
+      if (resetModal.classFilter !== '전체') q = q.eq('class_name', resetModal.classFilter);
+      ops.push(q);
+    }
+    if (resetModal.items.penalties) {
+      ops.push(supabase.from('penalties').delete().gte('id', 0));
+      ops.push(supabase.from('users').update({ penalty_end_date: null }).not('penalty_end_date', 'is', null));
+    }
+    if (resetModal.items.absenceRecords) ops.push(supabase.from('absence_records').delete().gte('id', 0));
+
+    await Promise.all(ops);
+    closeResetModal();
+    fetchUsers();
+  };
+
   if (isAuthLoading) return null;
 
   return (
@@ -284,7 +323,6 @@ export default function UsersManager() {
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
-            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
           <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
@@ -317,6 +355,9 @@ export default function UsersManager() {
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
           <input type="text" placeholder="이름, 학번, 이메일 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
         </div>
+        <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-lg hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
+          <RotateCcw size={18} /> 학기 초기화
+        </button>
         <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0 shadow-lg shadow-amber-500/10">
           <UserPlus size={18} /> 사용자 등록
         </button>
@@ -444,7 +485,7 @@ export default function UsersManager() {
                       <div key={p.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-2">
                         <div className="flex justify-between items-start gap-2">
                           <span className="text-sm font-medium text-neutral-200 leading-snug break-keep">{p.reason}</span>
-                          <span className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded border ${isAdd ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
+                          <span className={`shrink-0 text-xs font-bold ${isAdd ? 'text-red-400' : 'text-green-400'}`}>
                             {isAdd ? `+${pts}점` : `${pts}점`}
                           </span>
                         </div>
@@ -574,6 +615,92 @@ export default function UsersManager() {
               <button type="submit" className="px-6 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-amber-400 transition shadow-lg shadow-amber-500/20">저장하기</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* 학기 초기화 모달 */}
+      {resetModal.show && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl flex flex-col">
+            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-2xl">
+              <h3 className="text-lg font-bold text-red-400 flex items-center gap-2">
+                <RotateCcw className="w-5 h-5" /> 학기 초기화
+              </h3>
+              <button type="button" onClick={closeResetModal} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+            </div>
+
+            {resetModal.step === 1 ? (
+              <div className="p-6 space-y-4">
+                <p className="text-xs text-neutral-400 border border-amber-500/20 bg-amber-500/5 rounded-lg p-3 break-keep">
+                  초기화할 항목을 선택하세요. 삭제된 데이터는 복구할 수 없습니다.
+                </p>
+                <div className="space-y-3">
+                  {([
+                    { key: 'studioRes' as const, label: '스튜디오 예약 목록', desc: '모든 스튜디오 예약 내역 삭제' },
+                    { key: 'equipRentals' as const, label: '기자재 외부반출 예약 목록', desc: '모든 기자재 대여 신청 내역 삭제' },
+                    { key: 'penalties' as const, label: '패널티', desc: '모든 패널티 내역 삭제 및 정지 해제' },
+                    { key: 'absenceRecords' as const, label: '출석인정허가원 이력', desc: '모든 출석인정허가원 발급 이력 삭제' },
+                  ]).map(({ key, label, desc }) => (
+                    <label key={key} className="flex items-start gap-3 p-3.5 bg-neutral-950 border border-neutral-800 rounded-xl cursor-pointer hover:border-neutral-600 transition">
+                      <input type="checkbox" checked={resetModal.items[key]} onChange={e => setResetModal(prev => ({ ...prev, items: { ...prev.items, [key]: e.target.checked } }))} className="w-4 h-4 mt-0.5 accent-red-500" />
+                      <div>
+                        <p className="text-sm font-bold text-neutral-200">{label}</p>
+                        <p className="text-xs text-neutral-500 mt-0.5">{desc}</p>
+                      </div>
+                    </label>
+                  ))}
+
+                  <div className="p-3.5 bg-neutral-950 border border-neutral-800 rounded-xl">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input type="checkbox" checked={resetModal.items.users} onChange={e => setResetModal(prev => ({ ...prev, items: { ...prev.items, users: e.target.checked } }))} className="w-4 h-4 mt-0.5 accent-red-500" />
+                      <div>
+                        <p className="text-sm font-bold text-neutral-200">학생 목록</p>
+                        <p className="text-xs text-neutral-500 mt-0.5">선택한 학년/반 학생 계정 삭제 (조교 제외)</p>
+                      </div>
+                    </label>
+                    {resetModal.items.users && (
+                      <div className="mt-3 ml-7 flex gap-2">
+                        <select value={resetModal.gradeFilter} onChange={e => setResetModal(prev => ({ ...prev, gradeFilter: e.target.value }))} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500">
+                          <option value="전체">학년 전체</option>
+                          {['1','2','3','4'].map(g => <option key={g} value={g}>{g}학년</option>)}
+                        </select>
+                        <select value={resetModal.classFilter} onChange={e => setResetModal(prev => ({ ...prev, classFilter: e.target.value }))} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500">
+                          <option value="전체">반 전체</option>
+                          {['A','B','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button onClick={closeResetModal} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition text-sm">취소</button>
+                  <button disabled={!Object.values(resetModal.items).some(Boolean)} onClick={() => setResetModal(prev => ({ ...prev, step: 2 }))} className="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition text-sm shadow-lg shadow-red-900/20 disabled:opacity-40 disabled:cursor-not-allowed">다음</button>
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 space-y-4">
+                <div className="text-center">
+                  <div className="w-14 h-14 rounded-full bg-red-500/20 border border-red-500/50 flex items-center justify-center mx-auto mb-4">
+                    <AlertTriangle className="w-7 h-7 text-red-500" />
+                  </div>
+                  <h4 className="text-lg font-bold text-white mb-2">정말로 초기화하시겠습니까?</h4>
+                  <p className="text-xs text-neutral-400 break-keep">아래 항목들이 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</p>
+                </div>
+                <div className="bg-neutral-950 border border-red-500/20 rounded-xl p-4 space-y-2">
+                  {resetModal.items.studioRes && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 스튜디오 예약 목록 전체</p>}
+                  {resetModal.items.equipRentals && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 기자재 외부반출 예약 목록 전체</p>}
+                  {resetModal.items.users && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 학생 목록 ({resetModal.gradeFilter === '전체' ? '전체 학년' : `${resetModal.gradeFilter}학년`} / {resetModal.classFilter === '전체' ? '전체 반' : `${resetModal.classFilter}반`})</p>}
+                  {resetModal.items.penalties && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 패널티 내역 전체 및 정지 상태 해제</p>}
+                  {resetModal.items.absenceRecords && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 출석인정허가원 발급 이력 전체</p>}
+                </div>
+                <div className="flex gap-3">
+                  <button onClick={() => setResetModal(prev => ({ ...prev, step: 1 }))} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition text-sm">이전</button>
+                  <button onClick={handleResetSemester} disabled={resetModal.isLoading} className="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition text-sm shadow-lg shadow-red-900/20 disabled:opacity-50">{resetModal.isLoading ? '초기화 중...' : '초기화 실행'}</button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
