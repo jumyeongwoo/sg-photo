@@ -3,9 +3,9 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import {
-  LayoutDashboard, Camera, Truck, Package,
-  Phone, AlertTriangle, Info, X, BookOpen, Menu
+import { 
+  LayoutDashboard, Camera, Truck, Package, 
+  Phone, AlertTriangle, Info, X 
 } from 'lucide-react';
 
 export default function StudentSidebar({ userInfo }: { userInfo: any }) {
@@ -14,7 +14,6 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const [now, setNow] = useState(new Date());
   const [contacts, setContacts] = useState<any[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     const fetchContacts = async () => {
@@ -22,7 +21,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
       if (data) setContacts(data);
     };
     fetchContacts();
-    const timer = setInterval(() => setNow(new Date()), 60000);
+    const timer = setInterval(() => setNow(new Date()), 60000); 
     return () => clearInterval(timer);
   }, []);
 
@@ -46,12 +45,12 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
     { href: '/', label: '대시보드', icon: LayoutDashboard },
     { href: '/studio', label: '스튜디오 예약', icon: Camera },
     { href: '/rental', label: '외부 반출 예약', icon: Truck },
-    { href: '/equipments', label: '기자재 목록', icon: Package },
-    { href: '/guide', label: '이용 가이드', icon: BookOpen }
+    { href: '/equipments', label: '기자재 목록', icon: Package }
   ];
 
   const hasRecentPenalty = penaltiesList.some(p => (now.getTime() - new Date(p.created_at).getTime()) <= 7 * 24 * 60 * 60 * 1000);
   const isUserSuspended = userInfo?.penaltyEndDate && new Date(userInfo.penaltyEndDate) > now;
+
   const totalPenaltyPoints = Math.max(0, penaltiesList.reduce((acc, curr) => acc + (Number(curr.points) || 0), 0));
 
   return (
@@ -71,6 +70,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
                 penaltiesList.map((penalty) => {
                   const pts = Number(penalty.points) || 0;
                   const isAdd = pts > 0;
+
                   return (
                     <div key={penalty.id} className="p-5 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3">
                       <div className="flex justify-between items-start gap-3">
@@ -89,95 +89,74 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
         </div>
       )}
 
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] flex flex-col shrink-0 z-40 md:sticky md:top-0 md:h-screen overflow-y-auto">
-        <div className="p-4 md:p-6 flex flex-col h-full">
-
-          {/* 로고 + 햄버거 */}
-          <div className="relative flex items-center justify-center md:justify-start min-h-[40px] md:mb-6 md:pb-6 border-b border-transparent md:border-[#333538] transition-all">
-            <Link href="/" onClick={() => setIsOpen(false)}>
-              <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-40">
+        
+        {/* 상단: 로고 및 메뉴 */}
+        <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+          <div className="mb-6 flex justify-center md:justify-start">
+            <Link href="/">
+              <img src="/logo_photo.png" alt="로고" className="h-8 md:h-10 w-auto" />
             </Link>
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="md:hidden absolute right-0 p-2 -mr-2 text-gray-400 hover:text-white transition"
-              aria-label="메뉴 토글"
-            >
-              {isOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
+          </div>
+          
+          <nav className="grid grid-cols-2 gap-2 md:flex md:flex-col md:space-y-1 mb-6">
+            {navLinks.map((link) => {
+              const Icon = link.icon;
+              const isActive = pathname === link.href;
+              return (
+                <Link key={link.href} href={link.href} className={`flex items-center justify-center md:justify-start gap-2.5 px-3 py-3 rounded-lg text-[13px] md:text-sm font-medium transition ${isActive ? 'bg-[#282A2C] text-white font-bold' : 'text-gray-400 hover:bg-[#131314] hover:text-gray-200'}`}>
+                  <Icon className="w-4 h-4" /> {link.label}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+
+        {/* 하단 컨테이너: 연락처 박스 + 패널티 박스 */}
+        <div className="flex flex-col gap-4 mt-auto shrink-0">
+          
+          {/* 연락처 박스 */}
+          <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
+            <h4 className="text-[10px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
+              <Phone className="w-3 h-3" /> 학과 연락처
+            </h4>
+            <div className="space-y-2">
+              {contacts.map((c) => (
+                <div key={c.id} className="flex justify-between items-center text-[11px]">
+                  <div className="flex items-center gap-2">
+                    {c.role_name && <span className="font-bold text-gray-400">{c.role_name}</span>}
+                    <span className="text-gray-200">{c.name}</span>
+                  </div>
+                  <a href={`tel:${c.phone_number}`} className="text-blue-400 font-mono">{c.phone_number}</a>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* 메뉴 + 하단 (모바일: 햄버거로 토글, PC: 항상 표시) */}
-          <div className={`${isOpen ? 'block mt-4' : 'hidden'} md:flex md:flex-col md:flex-1 transition-all duration-300`}>
-
-            <nav className="grid grid-cols-2 md:flex md:flex-col gap-2 md:gap-0 md:space-y-1 pb-2 md:pb-0 mb-4 md:mb-6">
-              {navLinks.map((link) => {
-                const Icon = link.icon;
-                const isActive = pathname === link.href;
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setIsOpen(false)}
-                    className={`flex items-center justify-center md:justify-start gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
-                      isActive
-                        ? 'font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm'
-                        : 'text-gray-400 hover:bg-[#131314] hover:text-gray-200 border border-transparent hover:border-[#333538]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
-                    {link.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* 하단 컨테이너: 연락처 + 패널티 */}
-            <div className="flex flex-col gap-4 md:mt-auto shrink-0">
-
-              {/* 연락처 박스 */}
-              <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
-                <h4 className="text-[10px] font-bold text-gray-500 mb-3 flex items-center gap-1.5">
-                  <Phone className="w-3 h-3" /> 학과 연락처
-                </h4>
-                <div className="space-y-2">
-                  {contacts.map((c) => (
-                    <div key={c.id} className="flex justify-between items-center text-[11px]">
-                      <div className="flex items-center gap-2">
-                        {c.role_name && <span className="font-bold text-gray-400">{c.role_name}</span>}
-                        <span className="text-gray-200">{c.name}</span>
-                      </div>
-                      <a href={`tel:${c.phone_number}`} className="text-blue-400 font-mono">{c.phone_number}</a>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* 패널티 현황 박스 */}
-              <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
-                <h4 className="text-[10px] font-bold text-gray-500 mb-2 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3 h-3" /> 패널티 현황
-                </h4>
-                <div className="flex justify-between items-center mb-3">
-                  <span className="text-xs text-gray-400">누적 점수</span>
-                  <span className="text-sm font-bold text-gray-200">{totalPenaltyPoints}점</span>
-                </div>
-                {isUserSuspended && (
-                  <p className="text-xs font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center bg-red-500/10 py-2 rounded">
-                    {new Date(userInfo.penaltyEndDate).toLocaleDateString('ko-KR')}까지 대여 제한
-                  </p>
-                )}
-                <button onClick={() => setShowPenaltyModal(true)} className="text-xs font-medium text-gray-400 w-full text-left py-1 flex items-center justify-between group outline-none">
-                  <span className="flex items-center gap-1.5 group-hover:text-gray-200">
-                    <Info className="w-3 h-3" />
-                    <span className="underline underline-offset-4">패널티 내역 확인</span>
-                    {hasRecentPenalty && (
-                      <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white leading-none">N</span>
-                    )}
-                  </span>
-                </button>
-              </div>
-
+          {/* 패널티 현황 박스 */}
+          <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
+            <h4 className="text-[10px] font-bold text-gray-500 mb-2 flex items-center gap-1.5">
+              <AlertTriangle className="w-3 h-3" /> 패널티 현황
+            </h4>
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-xs text-gray-400">누적 점수</span>
+              <span className="text-sm font-bold text-gray-200">{totalPenaltyPoints}점</span>
             </div>
+            {isUserSuspended && (
+              <p className="text-xs font-bold text-red-400 leading-relaxed mt-2 mb-4 break-keep text-center bg-red-500/10 py-2 rounded">
+                {new Date(userInfo.penaltyEndDate).toLocaleDateString('ko-KR')}까지 대여 제한
+              </p>
+            )}
+            <button onClick={() => setShowPenaltyModal(true)} className="text-xs font-medium text-gray-400 w-full text-left py-1 flex items-center justify-between group outline-none">
+              {/* 🔥 밑줄을 텍스트 쪽에만 적용하도록 분리 */}
+              <span className="flex items-center gap-1.5 group-hover:text-gray-200">
+                <Info className="w-3 h-3" /> 
+                <span className="underline underline-offset-4">패널티 내역 확인</span>
+                {hasRecentPenalty && (
+                  <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white leading-none">N</span>
+                )}
+              </span>
+            </button>
           </div>
         </div>
       </aside>

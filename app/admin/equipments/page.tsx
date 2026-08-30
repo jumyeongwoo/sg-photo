@@ -2,8 +2,8 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
+import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, GraduationCap } from 'lucide-react';
 
 const STATUS_OPTIONS = [
