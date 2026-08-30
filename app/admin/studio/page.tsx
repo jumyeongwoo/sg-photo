@@ -536,52 +536,55 @@ export default function StudioAdmin() {
 
       {schApplicantsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSchApplicantsModal(null)}>
-          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
-            <div className="bg-neutral-800 p-5 border-b border-neutral-700 flex justify-between items-center">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2 truncate pr-4">
-                <Users className="text-amber-500 w-5 h-5 shrink-0" /> [{schApplicantsModal.schedule_name}] 신청 내역
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[85vh] flex flex-col text-left" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setSchApplicantsModal(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"><X className="w-4 h-4" /></button>
+            <div className="border-b border-neutral-800 pb-4 mb-4 pr-8 flex flex-col gap-3">
+              <h3 className="text-lg md:text-xl font-bold text-neutral-100 flex items-center gap-3">
+                <span className="bg-amber-500 text-white px-2.5 py-1 rounded-md text-sm font-extrabold shadow-sm flex items-center gap-1.5 shrink-0">
+                  <CheckCircle className="w-4 h-4" /> 예약 명단
+                </span>
+                <span className="text-neutral-200 truncate">{schApplicantsModal.schedule_name}</span>
               </h3>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2">
                 <button onClick={() => handleOpenResForm(null, schApplicantsModal.id)} className="px-3 py-1.5 text-xs font-bold bg-amber-500 text-neutral-950 rounded hover:bg-amber-400 transition flex items-center gap-1"><Plus size={14}/> 예약 추가</button>
-                <button onClick={() => handleOpenSchForm(schApplicantsModal)} className="px-3 py-1.5 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded transition border border-neutral-600 flex items-center gap-1"><Edit size={14}/> 스케줄 수정</button>
-                <button onClick={() => setSchApplicantsModal(null)} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full shrink-0 ml-1"><X size={16} /></button>
+                <button onClick={() => handleOpenSchForm(schApplicantsModal)} className="px-3 py-1.5 text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-white rounded transition border border-neutral-700 flex items-center gap-1"><Edit size={14}/> 스케줄 수정</button>
               </div>
             </div>
-            <div className="p-5 overflow-y-auto custom-scrollbar space-y-3 bg-neutral-950 flex-1">
+            <div className="overflow-y-auto custom-scrollbar pr-2 flex-1 space-y-3">
               {(() => {
                 const applicants = reservations.filter(r => r.schedule_id === schApplicantsModal.id).sort((a, b) => { const timeA = a.created_at ? new Date(a.created_at).getTime() : a.id; const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id; return timeA - timeB; });
-                if (applicants.length === 0) return <div className="text-center py-10 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">신청한 인원이 없습니다.</div>;
-                return applicants.map((res, idx) => (
-                  <div key={res.id} onClick={() => setSelectedRes(res)} className="p-4 bg-neutral-900 border border-neutral-800 rounded-xl flex flex-col sm:flex-row justify-between sm:items-center gap-3 cursor-pointer hover:border-neutral-600 hover:bg-neutral-800/50 transition">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold text-neutral-600 w-4">{idx + 1}</span>
-                      <span className="text-xs font-bold text-blue-400">{res.studio_room}</span>
-                      <span className="text-sm font-bold text-neutral-200">{res.user?.name || res.student_id}{res.user && <span className="text-xs font-normal text-neutral-500"> ({res.student_id})</span>}</span>
+                if (applicants.length === 0) return <div className="py-12 text-center text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl">신청한 인원이 없습니다.</div>;
+                return applicants.map((res) => {
+                  const repName = res.user?.name || res.student_id;
+                  const repId = res.user ? `(${res.student_id})` : '';
+                  const memberParts: string[] = [`${repName}${repId}`];
+                  if (res.team_members) res.team_members.split(',').map((p: string) => p.trim()).forEach((p: string) => { if (p) memberParts.push(p); });
+                  const allMembersString = memberParts.join(', ');
+                  return (
+                    <div key={res.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-3 cursor-pointer hover:border-neutral-700 transition" onClick={() => setSelectedRes(res)}>
+                      <div className="flex justify-between items-center border-b border-neutral-800/50 pb-2 mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold px-2.5 py-1 bg-amber-500/10 text-amber-500 rounded-md border border-amber-500/20 shadow-sm">{res.studio_room}</span>
+                          <span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeClean(res.created_at)}</span>
+                          <button onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} className="p-1 text-red-500 hover:bg-red-500/10 rounded transition" title="패널티 부여"><AlertTriangle size={13}/></button>
+                          <button onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} className="p-1 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded transition" title="예약 삭제"><Trash2 size={13}/></button>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1.5 text-xs text-neutral-300">
+                        <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">신청 인원:</span><span className="break-keep leading-relaxed font-medium">{allMembersString}</span></div>
+                        <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">카메라 기종:</span><span className="break-keep">{res.camera || '없음'}</span></div>
+                        <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">추가 대여:</span><span className="break-keep">{res.extra_equipment_codes || '없음'}</span></div>
+                        <div className="flex items-start gap-2"><span className="font-semibold text-neutral-500 shrink-0 w-24">메모:</span><span className="break-keep">{res.memo || '없음'}</span></div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2.5 ml-7 sm:ml-0">
-                      <span className="text-xs text-neutral-400 truncate max-w-[150px]">{res.camera}</span>
-                      <span className={`text-[11px] font-bold shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
-                      {/* 🔥 패널티 부여 버튼 추가 */}
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} 
-                        className="p-1.5 text-red-500 bg-red-500/10 hover:bg-red-500/20 rounded border border-transparent hover:border-red-500/20 transition" 
-                        title="패널티 부여"
-                      >
-                        <AlertTriangle size={14}/>
-                      </button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} 
-                        className="p-1.5 text-red-500 bg-red-500/10 hover:bg-red-500/20 rounded border border-transparent hover:border-red-500/20 transition" 
-                        title="예약 삭제"
-                      >
-                        <Trash2 size={14}/>
-                      </button>
-                    </div>
-                  </div>
-                ));
+                  );
+                });
               })()}
             </div>
-            <div className="p-4 bg-neutral-900 border-t border-neutral-800 text-center"><span className="text-xs text-neutral-500">항목을 클릭하면 상태를 수정하거나 세부 내용을 확인할 수 있습니다.</span></div>
+            <button onClick={() => setSchApplicantsModal(null)} className="w-full py-4 mt-6 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold rounded-xl transition border border-neutral-700">닫기</button>
           </div>
         </div>
       )}
