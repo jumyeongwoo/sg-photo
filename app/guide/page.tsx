@@ -1,15 +1,11 @@
 "use client";
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
-
-const LOGO_B64 = 'data:image/png;base64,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';
 
 function Section({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-20 mb-16">
-      <div className="flex items-baseline gap-3 mb-8 pb-4 border-b border-[#333538]">
-        <h2 className="text-xl font-bold text-white">{label}</h2>
+    <section id={id} className="scroll-mt-44 mb-16 md:mb-20">
+      <div className="flex items-baseline gap-3 mb-6 md:mb-8 pb-3 md:pb-4 border-b border-[#333538]">
+        <h2 className="text-xl md:text-2xl font-bold text-white">{label}</h2>
       </div>
       {children}
     </section>
@@ -18,12 +14,12 @@ function Section({ id, label, children }: { id: string; label: string; children:
 
 function Step({ num, title, children }: { num: string; title: string; children?: React.ReactNode }) {
   return (
-    <div className="flex gap-5 mb-8 last:mb-0">
+    <div className="flex gap-4 md:gap-6 mb-7 md:mb-9 last:mb-0">
       <div className="shrink-0 pt-0.5">
-        <span className="text-xs font-bold text-amber-500 font-mono tracking-wider">{num}</span>
+        <span className="text-xs md:text-sm font-bold text-amber-500 font-mono tracking-wider">{num}</span>
       </div>
-      <div className="flex-1">
-        <div className="text-sm font-bold text-gray-100 mb-1.5 leading-snug">{title}</div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm md:text-base font-semibold text-gray-100 mb-1.5 md:mb-2 leading-snug">{title}</div>
         {children && <div className="text-sm text-gray-400 leading-relaxed">{children}</div>}
       </div>
     </div>
@@ -46,31 +42,42 @@ export default function GuidePage() {
     { id: 'equip', label: '기자재 대여' },
     { id: 'install', label: '앱 설치' },
     { id: 'rules', label: '주의사항' },
+    { id: 'penalty-check', label: '패널티 확인' },
   ];
 
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200">
+    <div className="guide-page min-h-screen bg-[#131314] text-gray-200">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&display=swap');
+        .guide-page, .guide-page * {
+          font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+        }
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
 
-      {/* 헤더 */}
-      <header className="border-b border-[#333538] bg-[#1E1F22]">
-        <div className="max-w-2xl mx-auto px-6 py-7">
-          <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과" className="h-8 w-auto mb-5 opacity-90" />
-          <h1 className="text-2xl font-bold text-white leading-tight mb-1.5">
-            스튜디오 &amp; 기자재<br className="sm:hidden" /> 이용 안내
+      {/* 상단 고정 영역: 헤더 + 탭 내비 */}
+      <div className="sticky top-0 z-30 bg-[#1E1F22] border-b border-[#333538] shadow-md">
+        {/* 헤더 */}
+        <header className="max-w-5xl mx-auto px-4 md:px-8 pt-4 md:pt-5 pb-3 md:pb-4">
+          <img
+            src="/logo_photo.png"
+            alt="신구대학교 사진영상콘텐츠과"
+            className="h-6 md:h-8 w-auto mb-2.5 md:mb-4 opacity-90"
+          />
+          <h1 className="text-base md:text-xl font-bold text-white leading-snug">
+            스튜디오 예약 및 기자재 대여 시스템 이용 안내
           </h1>
-          <p className="text-sm text-gray-500">스튜디오 예약, 기자재 대여 신청 방법을 안내합니다.</p>
-        </div>
-      </header>
+        </header>
 
-      {/* 앵커 내비 */}
-      <nav className="sticky top-0 z-30 bg-[#131314] border-b border-[#333538]">
-        <div className="max-w-2xl mx-auto px-6 flex gap-0 overflow-x-auto scrollbar-hide">
+        {/* 앵커 내비 */}
+        <nav className="max-w-5xl mx-auto px-4 md:px-8 flex gap-0 overflow-x-auto scrollbar-none">
           {navItems.map(item => (
             <a
               key={item.id}
               href={`#${item.id}`}
               onClick={() => setActiveSection(item.id)}
-              className={`shrink-0 px-4 py-3.5 text-xs font-semibold border-b-2 transition ${
+              className={`shrink-0 px-3 md:px-4 py-3 text-xs font-semibold border-b-2 transition whitespace-nowrap ${
                 activeSection === item.id
                   ? 'border-amber-500 text-amber-400'
                   : 'border-transparent text-gray-500 hover:text-gray-300'
@@ -79,17 +86,17 @@ export default function GuidePage() {
               {item.label}
             </a>
           ))}
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       {/* 본문 */}
-      <main className="max-w-2xl mx-auto px-6 py-12">
+      <main className="max-w-5xl mx-auto px-4 md:px-8 py-10 md:py-14">
 
         {/* ─── 스튜디오 예약 ─── */}
         <Section id="studio" label="스튜디오 예약 신청">
 
           <Step num="01" title="학교 G-Suite 계정으로 로그인합니다">
-            <span className="font-mono text-gray-300 text-xs">@g.shingu.ac.kr</span> 계정으로 Google 로그인합니다.
+            <span className="font-mono text-gray-300">@g.shingu.ac.kr</span> 계정으로 Google 로그인합니다.
           </Step>
 
           <Step num="02" title="스튜디오 예약 메뉴로 이동합니다">
@@ -111,9 +118,9 @@ export default function GuidePage() {
           </Step>
 
           <Step num="06" title="팀원을 추가합니다">
-            <ul className="space-y-1 mt-1">
-              <li><span className="text-gray-300">내부 학생</span> — 학번 또는 이름으로 검색하여 추가</li>
-              <li><span className="text-gray-300">외부 모델 / 헤어메이크업 / 어시스턴트</span> — 인원 수 입력</li>
+            <ul className="space-y-1.5 mt-1">
+              <li><span className="text-gray-300 font-medium">내부 학생</span> — 학번 또는 이름으로 검색하여 추가</li>
+              <li><span className="text-gray-300 font-medium">외부 모델 / 헤어메이크업 / 어시스턴트</span> — 인원 수 입력</li>
             </ul>
           </Step>
 
@@ -122,9 +129,9 @@ export default function GuidePage() {
           </Step>
 
           {/* 예약 상태 */}
-          <div className="mt-8 bg-[#1E1F22] border border-[#333538] rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#333538]">
-              <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">예약 상태 안내</span>
+          <div className="mt-8 md:mt-10 bg-[#1a1b1e] border border-[#333538] rounded-xl overflow-hidden">
+            <div className="px-4 md:px-5 py-3 border-b border-[#333538]">
+              <span className="text-xs font-bold text-gray-500 tracking-wider uppercase">예약 상태 안내</span>
             </div>
             <div className="divide-y divide-[#2a2a2a]">
               {[
@@ -132,8 +139,8 @@ export default function GuidePage() {
                 { chip: '승인완료', chipCls: 'bg-green-500/10 text-green-400', desc: '예약이 확정됐습니다. 해당 일시에 이용 가능합니다.' },
                 { chip: '거절됨', chipCls: 'bg-red-500/10 text-red-400', desc: '예약이 거절됐습니다. 담당 교수님께 문의하세요.' },
               ].map(r => (
-                <div key={r.chip} className="flex items-start gap-3 px-4 py-3">
-                  <span className={`mt-0.5 shrink-0 text-[10px] font-bold px-2 py-0.5 rounded ${r.chipCls}`}>{r.chip}</span>
+                <div key={r.chip} className="flex items-start gap-3 md:gap-4 px-4 md:px-5 py-3.5 md:py-4">
+                  <span className={`mt-0.5 shrink-0 text-xs font-bold px-2 md:px-2.5 py-0.5 md:py-1 rounded ${r.chipCls}`}>{r.chip}</span>
                   <span className="text-sm text-gray-400">{r.desc}</span>
                 </div>
               ))}
@@ -163,20 +170,20 @@ export default function GuidePage() {
 
         {/* ─── 앱 설치 ─── */}
         <Section id="install" label="스마트폰에 앱처럼 설치하기">
-          <p className="text-sm text-gray-400 mb-6">홈 화면에 추가하면 앱처럼 편리하게 사용할 수 있습니다.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <p className="text-sm text-gray-400 mb-6 md:mb-8 leading-relaxed">홈 화면에 추가하면 앱처럼 편리하게 사용할 수 있습니다.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
 
-            <div className="bg-[#1E1F22] border border-[#333538] rounded-xl p-5">
-              <div className="text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-4">🍎 iPhone / iPad</div>
-              <ol className="space-y-3">
+            <div className="bg-[#1a1b1e] border border-[#333538] rounded-xl p-5 md:p-6">
+              <div className="text-xs font-bold text-gray-500 tracking-wider uppercase mb-4 md:mb-5">🍎 iPhone / iPad</div>
+              <ol className="space-y-3 md:space-y-4">
                 {[
-                  <><strong className="text-gray-200">Safari</strong>로 접속합니다</>,
-                  <>하단 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">공유 □↑</span> 버튼을 탭합니다</>,
-                  <><span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">홈 화면에 추가</span>를 선택합니다</>,
-                  <>이름 확인 후 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">추가</span>를 탭합니다</>,
+                  <><strong className="text-gray-200 font-semibold">Safari</strong>로 접속합니다</>,
+                  <>하단 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">공유 □↑</span> 버튼을 탭합니다</>,
+                  <><span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">홈 화면에 추가</span>를 선택합니다</>,
+                  <>이름 확인 후 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">추가</span>를 탭합니다</>,
                 ].map((s, i) => (
                   <li key={i} className="flex gap-3 text-sm text-gray-400">
-                    <span className="shrink-0 w-4 h-4 mt-0.5 text-[10px] font-bold bg-[#333538] rounded-full flex items-center justify-center text-gray-400">{i + 1}</span>
+                    <span className="shrink-0 w-5 h-5 mt-0.5 text-[10px] font-bold bg-[#333538] rounded-full flex items-center justify-center text-gray-400">{i + 1}</span>
                     <span>{s}</span>
                   </li>
                 ))}
@@ -184,17 +191,17 @@ export default function GuidePage() {
               <Note>Safari에서만 홈 화면 추가가 가능합니다.</Note>
             </div>
 
-            <div className="bg-[#1E1F22] border border-[#333538] rounded-xl p-5">
-              <div className="text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-4">🤖 Android</div>
-              <ol className="space-y-3">
+            <div className="bg-[#1a1b1e] border border-[#333538] rounded-xl p-5 md:p-6">
+              <div className="text-xs font-bold text-gray-500 tracking-wider uppercase mb-4 md:mb-5">🤖 Android</div>
+              <ol className="space-y-3 md:space-y-4">
                 {[
-                  <><strong className="text-gray-200">Chrome</strong>으로 접속합니다</>,
-                  <>오른쪽 상단 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">⋮</span> 메뉴를 탭합니다</>,
-                  <><span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">홈 화면에 추가</span> 또는 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">앱 설치</span>를 선택합니다</>,
-                  <><span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-[11px] text-gray-300">설치</span>를 탭합니다</>,
+                  <><strong className="text-gray-200 font-semibold">Chrome</strong>으로 접속합니다</>,
+                  <>오른쪽 상단 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">⋮</span> 메뉴를 탭합니다</>,
+                  <><span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">홈 화면에 추가</span> 또는 <span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">앱 설치</span>를 선택합니다</>,
+                  <><span className="font-mono bg-[#2a2a2a] px-1.5 py-0.5 rounded text-xs text-gray-300">설치</span>를 탭합니다</>,
                 ].map((s, i) => (
                   <li key={i} className="flex gap-3 text-sm text-gray-400">
-                    <span className="shrink-0 w-4 h-4 mt-0.5 text-[10px] font-bold bg-[#333538] rounded-full flex items-center justify-center text-gray-400">{i + 1}</span>
+                    <span className="shrink-0 w-5 h-5 mt-0.5 text-[10px] font-bold bg-[#333538] rounded-full flex items-center justify-center text-gray-400">{i + 1}</span>
                     <span>{s}</span>
                   </li>
                 ))}
@@ -208,8 +215,8 @@ export default function GuidePage() {
         {/* ─── 주의사항 / 패널티 ─── */}
         <Section id="rules" label="주의사항 및 패널티">
 
-          <div className="text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-4">이용 규정</div>
-          <ul className="space-y-2.5 mb-10">
+          <div className="text-xs font-bold text-gray-500 tracking-wider uppercase mb-4 md:mb-5">이용 규정</div>
+          <ul className="space-y-3 mb-10 md:mb-12">
             {[
               '예약 시간을 반드시 지켜야 합니다.',
               '이용 후 장비와 소품을 원래 위치에 정리하고 퇴실해야 합니다.',
@@ -217,22 +224,22 @@ export default function GuidePage() {
               '기자재 분실 또는 파손 시 즉시 담당 교수님께 보고해야 합니다.',
             ].map((rule, i) => (
               <li key={i} className="flex gap-3 text-sm text-gray-400">
-                <span className="shrink-0 mt-1 w-1 h-1 rounded-full bg-[#555] translate-y-1.5" />
-                {rule}
+                <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-[#555]" />
+                <span>{rule}</span>
               </li>
             ))}
           </ul>
 
-          <div className="text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-4">패널티 기준</div>
-          <div className="bg-[#1E1F22] border border-[#333538] rounded-xl overflow-hidden mb-4">
+          <div className="text-xs font-bold text-gray-500 tracking-wider uppercase mb-4 md:mb-5">패널티 기준</div>
+          <div className="bg-[#1a1b1e] border border-[#333538] rounded-xl overflow-hidden mb-4">
             <div className="divide-y divide-[#2a2a2a]">
               {[
                 { count: '2회', color: 'text-amber-400', penalty: '1주 대여 정지' },
                 { count: '3회', color: 'text-orange-400', penalty: '2주 대여 정지' },
                 { count: '4회 이상', color: 'text-red-400', penalty: '학과 회의를 통한 징계 결정' },
               ].map(row => (
-                <div key={row.count} className="flex items-center gap-4 px-4 py-3">
-                  <span className={`shrink-0 w-16 text-sm font-bold font-mono ${row.color}`}>{row.count}</span>
+                <div key={row.count} className="flex items-center gap-4 md:gap-5 px-4 md:px-5 py-3.5 md:py-4">
+                  <span className={`shrink-0 w-16 md:w-20 text-sm font-bold font-mono ${row.color}`}>{row.count}</span>
                   <span className="text-sm text-gray-300">{row.penalty}</span>
                 </div>
               ))}
@@ -242,8 +249,8 @@ export default function GuidePage() {
             대여 정지 기간 중 수업 실습이 필요한 경우 <strong className="text-amber-300">후순위 반출</strong>로 처리됩니다.
           </Note>
 
-          <div className="mt-8 text-[11px] font-bold text-gray-500 tracking-wider uppercase mb-4">패널티 부여 사유</div>
-          <ul className="space-y-2.5">
+          <div className="mt-8 md:mt-10 text-xs font-bold text-gray-500 tracking-wider uppercase mb-4 md:mb-5">패널티 부여 사유</div>
+          <ul className="space-y-3">
             {[
               '무단 노쇼 — 예약 후 사전 연락 없이 이용하지 않은 경우',
               '기자재 연체 반납 — 반납 기한 초과',
@@ -252,24 +259,55 @@ export default function GuidePage() {
               '스튜디오 정리 미흡 및 기타 규정 위반',
             ].map((item, i) => (
               <li key={i} className="flex gap-3 text-sm text-gray-400">
-                <span className="shrink-0 mt-1 w-1 h-1 rounded-full bg-[#555] translate-y-1.5" />
-                {item}
+                <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-[#555]" />
+                <span>{item}</span>
               </li>
             ))}
           </ul>
 
         </Section>
 
-        {/* 홈으로 이동 */}
-        <div className="pt-6 border-t border-[#333538] flex justify-center">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 px-5 py-3 bg-[#1E1F22] border border-[#333538] rounded-xl text-sm font-semibold text-gray-300 hover:text-white hover:border-[#555] transition"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            홈페이지로 이동
-          </Link>
-        </div>
+        {/* ─── 패널티 확인 방법 ─── */}
+        <Section id="penalty-check" label="패널티 확인 방법">
+          <p className="text-sm text-gray-400 mb-6 md:mb-8 leading-relaxed">
+            내 패널티 현황과 상세 내역은 사이드바 하단에서 바로 확인할 수 있습니다.
+          </p>
+
+          <div className="bg-[#1a1b1e] border border-[#333538] rounded-xl overflow-hidden mb-6">
+            <div className="px-4 md:px-5 py-3 border-b border-[#333538]">
+              <span className="text-xs font-bold text-gray-500 tracking-wider uppercase">사이드바 하단 패널티 영역</span>
+            </div>
+            <div className="divide-y divide-[#2a2a2a]">
+              {[
+                {
+                  title: '누적 점수 표시',
+                  desc: <>사이드바 하단 <strong className="text-gray-300">패널티 현황</strong> 박스에서 현재 누적 패널티 점수를 확인할 수 있습니다.</>,
+                },
+                {
+                  title: '상세 내역 확인',
+                  desc: <><strong className="text-gray-300">패널티 내역 확인</strong> 링크를 클릭하면 부여된 패널티 사유와 날짜를 상세하게 확인할 수 있습니다.</>,
+                },
+                {
+                  title: '신규 패널티 알림',
+                  desc: <>최근 7일 이내 새로운 패널티가 부여되면 링크 옆에 <span className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-bold rounded-full bg-red-500 text-white align-middle">N</span> 표시가 나타납니다.</>,
+                },
+                {
+                  title: '초기화 주기',
+                  desc: <>패널티는 <strong className="text-gray-300">매 학기 초</strong>에 초기화됩니다.</>,
+                },
+              ].map((row, i) => (
+                <div key={i} className="px-4 md:px-5 py-4">
+                  <div className="text-sm font-semibold text-gray-200 mb-1">{row.title}</div>
+                  <div className="text-sm text-gray-400 leading-relaxed">{row.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <Note variant="warn">
+            패널티 내역에 이의가 있을 경우 담당 교수님께 직접 문의하세요.
+          </Note>
+        </Section>
 
       </main>
     </div>
