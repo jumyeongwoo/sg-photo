@@ -90,7 +90,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
         </div>
       )}
 
-      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-40">
+      <aside className="w-full md:w-72 bg-[#1E1F22] border-b md:border-b-0 md:border-r border-[#333538] p-4 md:p-6 flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-40">
         
         {/* 상단: 로고 및 메뉴 */}
         <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
@@ -106,7 +106,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
               const isActive = pathname === link.href;
               return (
                 <Link key={link.href} href={link.href} className={`flex items-center justify-center md:justify-start gap-2.5 px-3 py-3 rounded-lg text-[13px] md:text-sm font-medium transition ${isActive ? 'bg-[#282A2C] text-white font-bold' : 'text-gray-400 hover:bg-[#131314] hover:text-gray-200'}`}>
-                  <Icon className="w-4 h-4" /> {link.label}
+                  <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" /> {link.label}
                 </Link>
               )
             })}

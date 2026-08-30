@@ -415,7 +415,7 @@ const executeReservationSubmit = async () => {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <StudentPageHeader
-          title={<><Camera className="w-5 h-5 text-gray-400" />스튜디오 예약</>}
+          title={<><Camera className="w-6 h-6 text-gray-400" />스튜디오 예약</>}
           subtitle="학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요."
           userInfo={userInfo}
           onLogout={handleLogout}
