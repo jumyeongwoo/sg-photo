@@ -77,7 +77,7 @@ export default function AdminRental() {
   };
 
   const getStatusBadge = (status: string) => {
-    if (status === '승인됨') return 'bg-green-500/10 text-green-400 border-green-500/30';
+    if (status === '승인완료') return 'bg-green-500/10 text-green-400 border-green-500/30';
     if (status === '거절됨') return 'bg-red-500/10 text-red-400 border-red-500/30';
     return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
   };
@@ -169,8 +169,8 @@ export default function AdminRental() {
     setSelectedRental(null); fetchData();
   };
 
-  const handleUpdateStatus = (item: any, newStatus: '승인됨' | '거절됨') => {
-    const isApprove = newStatus === '승인됨';
+  const handleUpdateStatus = (item: any, newStatus: '승인완료' | '거절됨') => {
+    const isApprove = newStatus === '승인완료';
     setCustomAlert({
       show: true, type: 'confirm',
       message: `[${item.equipment_codes || '기자재'}] ${item.user?.name || item.student_id} 님의 예약을 ${isApprove ? '승인' : '거절'}하시겠습니까?`,
@@ -232,7 +232,7 @@ export default function AdminRental() {
   };
 
   const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = { '전체': rentals.length, '대기중': 0, '승인됨': 0, '거절됨': 0 };
+    const counts: Record<string, number> = { '전체': rentals.length, '대기중': 0, '승인완료': 0, '거절됨': 0 };
     for (const r of rentals) if (r.status in counts) counts[r.status]++;
     return counts;
   }, [rentals]);
@@ -346,7 +346,7 @@ export default function AdminRental() {
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
             <option value="전체">전체</option>
             <option value="대기중">대기중</option>
-            <option value="승인됨">승인됨</option>
+            <option value="승인완료">승인완료</option>
             <option value="거절됨">거절됨</option>
           </select>
           <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0">
@@ -356,9 +356,9 @@ export default function AdminRental() {
       </div>
 
       <div className="flex gap-2 mb-5 flex-wrap">
-        {(['전체', '대기중', '승인됨', '거절됨'] as const).map(s => {
+        {(['전체', '대기중', '승인완료', '거절됨'] as const).map(s => {
           const count = statusCounts[s] ?? 0;
-          const color = s === '대기중' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' : s === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/20' : s === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-neutral-400 bg-neutral-800 border-neutral-700';
+          const color = s === '대기중' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' : s === '승인완료' ? 'text-green-400 bg-green-500/10 border-green-500/20' : s === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-neutral-400 bg-neutral-800 border-neutral-700';
           return <div key={s} className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${color}`}>{s} {count}건</div>;
         })}
       </div>
@@ -458,7 +458,7 @@ export default function AdminRental() {
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex flex-wrap gap-2">
               {selectedRental.status === '대기중' && (
                 <>
-                  <button onClick={() => handleUpdateStatus(selectedRental, '승인됨')} className="flex-1 py-2.5 bg-emerald-500/10 text-emerald-400 font-bold rounded-lg hover:bg-emerald-500/20 transition border border-emerald-500/20 text-sm">승인</button>
+                  <button onClick={() => handleUpdateStatus(selectedRental, '승인완료')} className="flex-1 py-2.5 bg-emerald-500/10 text-emerald-400 font-bold rounded-lg hover:bg-emerald-500/20 transition border border-emerald-500/20 text-sm">승인</button>
                   <button onClick={() => handleUpdateStatus(selectedRental, '거절됨')} className="flex-1 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20 text-sm">거절</button>
                 </>
               )}
@@ -610,7 +610,7 @@ export default function AdminRental() {
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">상태</label>
                 <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500">
                   <option value="대기중">대기중</option>
-                  <option value="승인됨">승인됨</option>
+                  <option value="승인완료">승인완료</option>
                   <option value="거절됨">거절됨</option>
                 </select>
               </div>

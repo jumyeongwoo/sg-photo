@@ -360,8 +360,8 @@ const executeReservationSubmit = async () => {
     const isPast = scheduleObj?.usage_end_time && now.getTime() > new Date(scheduleObj.usage_end_time).getTime();
     let statusText = rental.status || '대기중';
     if (statusText === '대기중') return { text: '예약 승인 대기', colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
-    if (statusText === '승인됨' && isPast) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
-    if (statusText === '승인됨') return { text: '예약 승인', colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
+    if (statusText === '승인완료' && isPast) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
+    if (statusText === '승인완료') return { text: '예약 승인', colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
     return { text: '예약 거절', colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
   };
 

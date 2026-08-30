@@ -99,8 +99,8 @@ export default function AdminApprovals() {
 
   const toggleStudioGroup = (id: number) => { setExpandedStudioGroups(prev => prev.includes(id) ? prev.filter(groupId => groupId !== id) : [...prev, id]); };
 
-  const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인됨' | '거절됨') => {
-    const isApprove = newStatus === '승인됨';
+  const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인완료' | '거절됨') => {
+    const isApprove = newStatus === '승인완료';
     const actionNode = isApprove ? <span className="text-emerald-400 font-extrabold text-lg">승인</span> : <span className="text-red-400 font-extrabold text-lg">거절</span>;
     const targetName = type === 'studio' ? '스튜디오 예약' : '기자재 반출 예약';
 
@@ -125,7 +125,7 @@ export default function AdminApprovals() {
           fetchPendingLists();
           try {
             const itemName = type === 'studio' ? `${item.schedule_name} / ${item.studio_room}` : (item.equipment_codes || '기자재');
-            const isApproved = newStatus === '승인됨';
+            const isApproved = newStatus === '승인완료';
             const targetIds = [item.student_id];
             if (item.team_members) {
               item.team_members.split(/[,/]/).forEach((m: string) => {
@@ -378,7 +378,7 @@ export default function AdminApprovals() {
                                 </button>
                               ) : (
                                 <>
-                                  <button onClick={() => handleUpdateStatus('studio', item, '승인됨')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
+                                  <button onClick={() => handleUpdateStatus('studio', item, '승인완료')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
                                   <button onClick={() => handleUpdateStatus('studio', item, '거절됨')} className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition">거절</button>
                                 </>
                               )}
@@ -440,7 +440,7 @@ export default function AdminApprovals() {
 
                   {/* Action buttons */}
                   <div className="flex gap-2 pt-2 border-t border-neutral-800/50">
-                    <button onClick={() => handleUpdateStatus('rental', item, '승인됨')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
+                    <button onClick={() => handleUpdateStatus('rental', item, '승인완료')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
                     <button onClick={() => handleUpdateStatus('rental', item, '거절됨')} className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition">거절</button>
                   </div>
                 </div>

@@ -156,7 +156,7 @@ export default function AdminDashboard() {
       const allRentalIds = [...new Set([...(rentOut || []), ...(rentIn || [])].map((r: any) => r.student_id).filter(Boolean))];
       const [resCountsResult, usersForRentalsResult] = await Promise.all([
         todaySchedIds.length > 0
-          ? supabase.from('studio_reservations').select('schedule_id').eq('status', '승인됨').in('schedule_id', todaySchedIds)
+          ? supabase.from('studio_reservations').select('schedule_id').eq('status', '승인완료').in('schedule_id', todaySchedIds)
           : Promise.resolve({ data: [] as any[] }),
         allRentalIds.length > 0
           ? supabase.from('users').select('student_id, name').in('student_id', allRentalIds)
@@ -177,7 +177,7 @@ export default function AdminDashboard() {
     setSelectedSchedule(schedule);
     setIsResLoading(true);
     try {
-      const { data } = await supabase.from('studio_reservations').select('*').eq('schedule_id', schedule.id).eq('status', '승인됨').order('created_at', { ascending: true }); 
+      const { data } = await supabase.from('studio_reservations').select('*').eq('schedule_id', schedule.id).eq('status', '승인완료').order('created_at', { ascending: true }); 
       if (!data) return setScheduleReservations([]);
 
       const allStudentIds = new Set<string>();
@@ -304,7 +304,7 @@ export default function AdminDashboard() {
                 {selectedRental.memo && <div><span className="text-[10px] text-neutral-500">메모</span><p className="text-neutral-300 mt-0.5 text-xs break-keep">{selectedRental.memo}</p></div>}
                 <div className="flex justify-between items-center pt-1 border-t border-neutral-800">
                   <span className="text-[10px] text-neutral-500">상태</span>
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${selectedRental.status === '승인됨' ? 'bg-green-500/10 text-green-400 border-green-500/30' : selectedRental.status === '거절됨' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>{selectedRental.status || '대기중'}</span>
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${selectedRental.status === '승인완료' ? 'bg-green-500/10 text-green-400 border-green-500/30' : selectedRental.status === '거절됨' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>{selectedRental.status || '대기중'}</span>
                 </div>
               </div>
             </div>
@@ -393,7 +393,7 @@ export default function AdminDashboard() {
             <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-1 max-h-[350px]">
               {todayRentalsOut.length === 0 ? <div className="flex justify-center items-center py-10 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl h-full">오늘 반출 예정인 기자재 내역이 없습니다.</div> : todayRentalsOut.map(rental => (
                   <button key={rental.id} onClick={() => setSelectedRental(rental)} className="w-full text-left p-4 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 rounded-xl transition flex flex-col gap-1.5 outline-none shadow-sm">
-                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.user_name} <span className="text-neutral-500 font-normal text-[11px]">({rental.student_id})</span></span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${rental.status === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/30' : rental.status === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-amber-400 bg-amber-500/10 border-amber-500/30'}`}>{rental.status || '대기중'}</span></div>
+                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.user_name} <span className="text-neutral-500 font-normal text-[11px]">({rental.student_id})</span></span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${rental.status === '승인완료' ? 'text-green-400 bg-green-500/10 border-green-500/30' : rental.status === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-amber-400 bg-amber-500/10 border-amber-500/30'}`}>{rental.status || '대기중'}</span></div>
                      <span className="text-xs text-neutral-400 truncate">{rental.equipment_codes || '기자재 미지정'}</span>
                   </button>
               ))}
@@ -409,7 +409,7 @@ export default function AdminDashboard() {
             <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-1 max-h-[350px]">
               {todayRentalsIn.length === 0 ? <div className="flex justify-center items-center py-10 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-xl h-full">오늘 반납 예정인 기자재 내역이 없습니다.</div> : todayRentalsIn.map(rental => (
                   <button key={rental.id} onClick={() => setSelectedRental(rental)} className="w-full text-left p-4 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 rounded-xl transition flex flex-col gap-1.5 outline-none shadow-sm">
-                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.user_name} <span className="text-neutral-500 font-normal text-[11px]">({rental.student_id})</span></span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${rental.status === '승인됨' ? 'text-green-400 bg-green-500/10 border-green-500/30' : rental.status === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-amber-400 bg-amber-500/10 border-amber-500/30'}`}>{rental.status || '대기중'}</span></div>
+                     <div className="flex justify-between items-center"><span className="font-bold text-neutral-200 truncate pr-2">{rental.user_name} <span className="text-neutral-500 font-normal text-[11px]">({rental.student_id})</span></span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${rental.status === '승인완료' ? 'text-green-400 bg-green-500/10 border-green-500/30' : rental.status === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/30' : 'text-amber-400 bg-amber-500/10 border-amber-500/30'}`}>{rental.status || '대기중'}</span></div>
                      <span className="text-xs text-neutral-400 truncate">{rental.equipment_codes || '기자재 미지정'}</span>
                   </button>
               ))}

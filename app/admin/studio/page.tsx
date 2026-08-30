@@ -108,10 +108,10 @@ export default function StudioAdmin() {
   };
 
   const getResStatusBadge = (status: string) => {
-    if (status === '승인완료') return 'bg-green-500/10 text-green-400 border-green-500/30';
-    if (status === '거절됨') return 'bg-red-500/10 text-red-400 border-red-500/30';
-    if (status === '대기중') return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-    return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
+    if (status === '승인완료') return 'text-green-400';
+    if (status === '거절됨') return 'text-red-400';
+    if (status === '대기중') return 'text-amber-400';
+    return 'text-blue-400';
   };
 
   // 검색 및 필터링
@@ -473,7 +473,7 @@ export default function StudioAdmin() {
             const schStatus = getScheduleStatus(sch);
             return (
               <div key={sch.id} className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl">
-                <div className="bg-neutral-800 p-5 border-b border-neutral-700 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+                <div className="bg-neutral-800 p-5 border-b border-neutral-700 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 cursor-pointer hover:bg-neutral-700/50 transition" onClick={() => setSchApplicantsModal(sch)}>
                   <div>
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <h3 className="font-bold text-lg text-white mr-2">{sch.schedule_name}</h3>
@@ -487,9 +487,9 @@ export default function StudioAdmin() {
                     </div>
                   </div>
                   <div className="flex gap-2 w-full xl:w-auto shrink-0 mt-2 xl:mt-0">
-                    <button onClick={() => handleOpenResForm(null, sch.id)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 rounded-lg transition border border-amber-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
-                    <button onClick={() => handleOpenSchForm(sch)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
-                    <button onClick={() => handleDeleteSch(sch.id)} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
+                    <button onClick={(e) => { e.stopPropagation(); handleOpenResForm(null, sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 rounded-lg transition border border-amber-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
+                    <button onClick={(e) => { e.stopPropagation(); handleOpenSchForm(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
+                    <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
                 <div className="overflow-x-auto custom-scrollbar">
@@ -506,7 +506,7 @@ export default function StudioAdmin() {
                             <td className="p-3 pl-5 font-bold text-blue-400 text-xs truncate">{res.studio_room}</td>
                             <td className="p-3 text-neutral-300 truncate">{res.user?.name || '정보없음'} <span className="text-xs text-neutral-500">({res.student_id})</span></td>
                             <td className="p-3 text-neutral-400 text-xs truncate pr-4">{res.camera}</td>
-                            <td className="p-3 text-center"><span className={`text-[11px] px-2 py-1 rounded font-bold border ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
+                            <td className="p-3 text-center"><span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
                           </tr>
                         ))
                       )}
@@ -550,12 +550,12 @@ export default function StudioAdmin() {
                   <div key={res.id} onClick={() => setSelectedRes(res)} className="p-4 bg-neutral-900 border border-neutral-800 rounded-xl flex flex-col sm:flex-row justify-between sm:items-center gap-3 cursor-pointer hover:border-neutral-600 hover:bg-neutral-800/50 transition">
                     <div className="flex items-center gap-3">
                       <span className="text-xs font-bold text-neutral-600 w-4">{idx + 1}</span>
-                      <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded border border-blue-500/20">{res.studio_room}</span>
+                      <span className="text-xs font-bold text-blue-400">{res.studio_room}</span>
                       <span className="text-sm font-bold text-neutral-200">{res.user?.name || '정보없음'} <span className="text-xs font-normal text-neutral-500">({res.student_id})</span></span>
                     </div>
                     <div className="flex items-center gap-2.5 ml-7 sm:ml-0">
                       <span className="text-xs text-neutral-400 truncate max-w-[150px]">{res.camera}</span>
-                      <span className={`text-[11px] px-2 py-1 rounded font-bold border shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                      <span className={`text-[11px] font-bold shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
                       {/* 🔥 패널티 부여 버튼 추가 */}
                       <button 
                         onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} 
@@ -600,7 +600,7 @@ export default function StudioAdmin() {
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1"><span className="text-neutral-500">카메라 기종</span><span className="font-bold text-neutral-200">{selectedRes.camera}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-lg"><span className="text-xs font-bold text-amber-500">추가 대여 기자재</span><span className="font-medium text-neutral-200">{selectedRes.extra_equipment_codes || '없음'}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-lg"><span className="text-xs font-bold text-blue-400">전달 메모</span><span className="font-medium text-neutral-200">{selectedRes.memo || '없음'}</span></div>
-                <div className="flex justify-between items-center py-2"><span className="text-neutral-500">현재 상태</span><span className={`px-2 py-1 rounded font-bold border ${getResStatusBadge(selectedRes.status)}`}>{selectedRes.status}</span></div>
+                <div className="flex justify-between items-center py-2"><span className="text-neutral-500">현재 상태</span><span className={`font-bold ${getResStatusBadge(selectedRes.status)}`}>{selectedRes.status}</span></div>
               </div>
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex gap-3">
