@@ -121,7 +121,7 @@ export default function GuidePage() {
 
           <Step num="06" title="팀원을 추가합니다">
             <ul className="space-y-1.5 mt-1">
-              <li><span className="text-gray-300 font-medium">내부 학생</span> — 학번 또는 이름으로 검색하여 추가</li>
+              <li><span className="text-gray-300 font-medium">내부 학생</span> — 학번 또는 이름으로 검색 후 목록에서 <strong className="text-gray-200">클릭</strong>하여 등록합니다. 검색만 하고 클릭하지 않으면 추가되지 않습니다.</li>
               <li><span className="text-gray-300 font-medium">외부 모델 / 헤어메이크업 / 어시스턴트</span> — 인원 수 입력</li>
             </ul>
           </Step>
@@ -158,14 +158,20 @@ export default function GuidePage() {
           <Step num="02" title="대여할 기자재를 선택합니다">
             대여 가능한 기자재 목록에서 필요한 항목과 수량을 선택합니다.
           </Step>
-          <Step num="03" title="대여 신청을 완료합니다">
+          <Step num="03" title="추가 인원을 입력합니다">
+            <ul className="space-y-1.5 mt-1">
+              <li><span className="text-gray-300 font-medium">내부 학생</span> — 학번 또는 이름으로 검색 후 목록에서 <strong className="text-gray-200">클릭</strong>하여 등록합니다. 검색만 하고 클릭하지 않으면 추가되지 않습니다.</li>
+              <li><span className="text-gray-300 font-medium">외부 인원</span> — 함께 사용할 외부 인원 수를 입력합니다.</li>
+            </ul>
+          </Step>
+          <Step num="04" title="대여 신청을 완료합니다">
             신청 버튼을 눌러 대여 신청을 완료합니다. 담당자 승인 후 수령 가능합니다.
           </Step>
-          <Step num="04" title="승인 확인 후 기자재를 수령합니다">
+          <Step num="05" title="승인 확인 후 기자재를 수령합니다">
             <strong className="text-gray-200 font-semibold">승인완료</strong> 상태가 되면 지정 장소에서 수령합니다.
             <Note variant="warn">반납 기한을 반드시 지켜야 합니다. 연체 시 패널티가 부여됩니다.</Note>
           </Step>
-          <Step num="05" title="기자재를 반납합니다">
+          <Step num="06" title="기자재를 반납합니다">
             사용 후 지정 장소에 반납합니다.
           </Step>
         </Section>
@@ -307,7 +313,7 @@ export default function GuidePage() {
           </div>
 
           <Note variant="warn">
-            패널티 내역에 이의가 있을 경우 담당 교수님께 직접 문의하세요.
+            패널티 내역에 이의가 있을 경우 조교에게 직접 문의하세요.
           </Note>
         </Section>
 
