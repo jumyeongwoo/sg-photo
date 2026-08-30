@@ -6,46 +6,13 @@ import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import {
   FileText, Download, Info, Search, RotateCcw, X, User, Calendar, CheckCircle2,
-  ListFilter, GraduationCap, History, CheckCheck, Clock, ChevronDown, ChevronUp, Trash2
+  ListFilter, GraduationCap, History, CheckCheck, Clock, ChevronDown, ChevronUp,
+  Trash2, AlertTriangle, Plus, Pencil, BookOpen
 } from 'lucide-react';
 
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
-type ProfessorByClass = Record<string, string>;
-interface SubjectEntry { name: string; professor: string | ProfessorByClass; }
-
-const SUBJECT_CATALOG: SubjectEntry[] = [
-  { name: '생활영어(Ⅱ)', professor: '민리' },
-  { name: '셀프디자인(자기개발성공전략)', professor: { A: '진필훈', B: '황정현' } },
-  { name: '드론과영상미디어', professor: '황하민' },
-  { name: '사진디자인중급', professor: '강년수' },
-  { name: '사진의발상과표현', professor: '이준식' },
-  { name: '영상편집기초', professor: '황정현' },
-  { name: '중급사진', professor: '이호영' },
-  { name: '포토샵중급', professor: '진필훈' },
-  { name: '커리어디자인(취창업성공전략)', professor: { A: '이준식', B: '김효식' } },
-  { name: '현대사회와 AI활용', professor: '우희정' },
-  { name: '광고뮤직비디오제작', professor: '황하민' },
-  { name: '복합사진수정', professor: '한상훈' },
-  { name: '스튜디오사진조명', professor: '이준식' },
-  { name: '야외인물사진촬영', professor: '임종국' },
-  { name: 'DI색보정', professor: '윤상식' },
-  { name: '고급매체사진', professor: '노연숙' },
-  { name: '광고사진촬영', professor: '박성헌' },
-  { name: '영상제작', professor: '이걸기' },
-  { name: '특수촬영', professor: '김효식' },
-  { name: '패션사진촬영', professor: '이은재' },
-  { name: '광고사진제작워크숍', professor: '이호영' },
-  { name: '사진과 경제', professor: '진필훈' },
-  { name: '영상연출 및 제작', professor: '황정현' },
-  { name: '영상콘텐츠비평', professor: '황하민' },
-  { name: '인물사진제작워크숍', professor: '임종국' },
-];
-
-const resolveProfessor = (entry: SubjectEntry, className: string): string => {
-  if (typeof entry.professor === 'string') return entry.professor;
-  return (entry.professor as ProfessorByClass)[className] || Object.values(entry.professor as ProfessorByClass)[0] || '';
-};
+interface DBSubject { id: number; name: string; professor: string; sort_order: number; }
 
 const REASONS = [
   { id: '1', text: '국가에서 부과된 의무 이행' },
@@ -59,11 +26,22 @@ const REASONS = [
   { id: '9', text: '기타 총장이 부득이하다고 인정한 경우' }
 ];
 
+const REASON_LABELS: Record<string, string> = {
+  '1': '국가 의무', '2': '총장 승인', '3': '사망①', '4': '사망②',
+  '5': '결혼', '6': '질병', '7': '출산', '8': '조기취업', '9': '기타'
+};
+
 export default function AdminAbsenceGenerator() {
   const { userInfo, isAuthLoading } = useAdminAuth();
   const handleLogout = useLogout();
 
-  const [activeTab, setActiveTab] = useState<'issue' | 'history'>('issue');
+  const [activeTab, setActiveTab] = useState<'issue' | 'history' | 'subjects'>('issue');
+
+  // ── 수업 카탈로그 ──────────────────────────────────
+  const [subjectCatalog, setSubjectCatalog] = useState<DBSubject[]>([]);
+  const [newSubjectForm, setNewSubjectForm] = useState({ name: '', professor: '' });
+  const [editingSubjectId, setEditingSubjectId] = useState<number | null>(null);
+  const [editSubjectForm, setEditSubjectForm] = useState({ name: '', professor: '' });
 
   // ── 발급 탭 상태 ──────────────────────────────────
   const [studentInfo, setStudentInfo] = useState({
@@ -95,6 +73,63 @@ export default function AdminAbsenceGenerator() {
 
   const activeSubjects = subjects.filter(s => s.name.trim() || s.professor.trim() || s.date || s.time);
   const selectedReasonText = REASONS.find(r => r.id === reason)?.text || '';
+
+  // ── 수업 카탈로그 로드 ────────────────────────────
+  const fetchSubjectCatalog = useCallback(async () => {
+    const { data } = await supabase.from('absence_subjects').select('*').order('sort_order').order('name');
+    if (data) setSubjectCatalog(data);
+  }, []);
+
+  useEffect(() => { fetchSubjectCatalog(); }, [fetchSubjectCatalog]);
+
+  const handleAddSubject = async () => {
+    if (!newSubjectForm.name.trim()) return;
+    const maxOrder = subjectCatalog.length > 0 ? Math.max(...subjectCatalog.map(s => s.sort_order)) + 1 : 1;
+    const { data } = await supabase.from('absence_subjects')
+      .insert({ name: newSubjectForm.name.trim(), professor: newSubjectForm.professor.trim(), sort_order: maxOrder })
+      .select().single();
+    if (data) { setSubjectCatalog(prev => [...prev, data]); setNewSubjectForm({ name: '', professor: '' }); }
+  };
+
+  const handleUpdateSubject = async (id: number) => {
+    if (!editSubjectForm.name.trim()) return;
+    await supabase.from('absence_subjects').update({ name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim() }).eq('id', id);
+    setSubjectCatalog(prev => prev.map(s => s.id === id ? { ...s, name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim() } : s));
+    setEditingSubjectId(null);
+  };
+
+  const handleDeleteSubjectDB = async (id: number) => {
+    if (!confirm('이 과목을 삭제하시겠습니까?')) return;
+    await supabase.from('absence_subjects').delete().eq('id', id);
+    setSubjectCatalog(prev => prev.filter(s => s.id !== id));
+  };
+
+  // ── CSV 내보내기 ──────────────────────────────────
+  const handleExportCSV = () => {
+    const rows = [
+      ['발급일시', '이름', '학번', '학년', '반', '사유', '결석시작', '결석종료', '과목목록', '제출여부', '제출일시'],
+      ...allRecords.map(r => {
+        const subs = Array.isArray(r.subjects) ? r.subjects : [];
+        return [
+          fmtDate(r.issued_at), r.student_name, r.student_id, r.grade ? `${r.grade}학년` : '', r.class_name ? `${r.class_name}반` : '',
+          REASON_LABELS[r.reason_id] || `사유${r.reason_id}`,
+          r.start_date, r.end_date,
+          subs.map((s: any) => s.name).join(' / '),
+          r.submitted ? '제출' : '미제출',
+          r.submitted_at ? fmtDate(r.submitted_at) : ''
+        ];
+      })
+    ];
+    const csv = '﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    a.href = url;
+    a.download = `출석인정허가원_이력_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.csv`;
+    document.body.appendChild(a); a.click();
+    URL.revokeObjectURL(url); document.body.removeChild(a);
+  };
 
   // ── 학생 검색 ─────────────────────────────────────
   useEffect(() => {
@@ -139,10 +174,9 @@ export default function AdminAbsenceGenerator() {
   // ── 과목 조작 ─────────────────────────────────────
   const handleSubjectChange = (id: number, field: string, value: string) => {
     if (field === 'name') {
-      const match = SUBJECT_CATALOG.find(s => s.name === value);
+      const match = subjectCatalog.find(s => s.name === value);
       if (match) {
-        const prof = resolveProfessor(match, studentInfo.className);
-        setSubjects(subjects.map(s => s.id === id ? { ...s, name: value, professor: prof } : s));
+        setSubjects(subjects.map(s => s.id === id ? { ...s, name: value, professor: match.professor } : s));
         setSubjectSearch(prev => ({ ...prev, [id]: value }));
         return;
       }
@@ -158,15 +192,14 @@ export default function AdminAbsenceGenerator() {
     setActiveSubjectDropdown(null);
   };
 
-  const getSubjectSuggestions = (query: string) => {
+  const getSubjectSuggestions = (query: string): DBSubject[] => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    return SUBJECT_CATALOG.filter(s => s.name.toLowerCase().includes(q));
+    return subjectCatalog.filter(s => s.name.toLowerCase().includes(q));
   };
 
-  const handleSelectSubject = (id: number, entry: SubjectEntry) => {
-    const prof = resolveProfessor(entry, studentInfo.className);
-    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: prof } : s));
+  const handleSelectSubject = (id: number, entry: DBSubject) => {
+    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: entry.professor } : s));
     setSubjectSearch(prev => ({ ...prev, [id]: entry.name }));
     setActiveSubjectDropdown(null);
   };
@@ -178,12 +211,6 @@ export default function AdminAbsenceGenerator() {
       const subs = Array.isArray(rec.subjects) ? rec.subjects : [];
       return acc + subs.filter((s: any) => s.name === subjectName).length;
     }, 0);
-  };
-
-  // 사유별 발급 횟수 (현재 학생 기준)
-  const getReasonCount = (reasonId: string) => {
-    if (!reasonId || !studentHistory.length) return 0;
-    return studentHistory.filter(r => r.reason_id === reasonId).length;
   };
 
   // ── HWPX 생성 + DB 저장 ───────────────────────────
@@ -341,6 +368,10 @@ export default function AdminAbsenceGenerator() {
           className={`px-5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'history' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <History size={15} /> 이력
         </button>
+        <button onClick={() => setActiveTab('subjects')}
+          className={`px-5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'subjects' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          <BookOpen size={15} /> 수업 관리
+        </button>
       </div>
 
       {/* ══ 발급 탭 ══════════════════════════════════════════ */}
@@ -465,8 +496,10 @@ export default function AdminAbsenceGenerator() {
                     const searchVal = subjectSearch[sub.id] ?? sub.name;
                     const suggestions = getSubjectSuggestions(searchVal);
                     const isDropdownOpen = activeSubjectDropdown === sub.id && suggestions.length > 0;
+                    const subjectCount = getSubjectCount(sub.name);
+                    const isOverLimit = subjectCount >= 2;
                     return (
-                      <div key={sub.id} className="bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800/80 rounded-lg py-2 px-3 flex items-center gap-2 group transition">
+                      <div key={sub.id} className={`hover:bg-neutral-950 border rounded-lg py-2 px-3 flex items-center gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
                         <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
 
                           <div className="col-span-12 md:col-span-4 flex items-center gap-2 relative">
@@ -484,15 +517,20 @@ export default function AdminAbsenceGenerator() {
                                 }}
                                 onFocus={() => { if (getSubjectSuggestions(searchVal).length > 0) setActiveSubjectDropdown(sub.id); }}
                                 onBlur={() => setTimeout(() => setActiveSubjectDropdown(null), 150)}
-                                className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"
+                                className={`w-full rounded-md py-2 px-2 text-sm font-medium outline-none transition text-center ${isOverLimit ? 'bg-red-900/20 border border-red-500/50 text-red-300 focus:border-red-400' : 'bg-neutral-900 border border-neutral-700 text-white focus:border-amber-500'}`}
                               />
+                              {isOverLimit && (
+                                <div className="absolute -top-6 left-0 bg-red-900/90 border border-red-500/50 text-red-300 text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap flex items-center gap-1 shadow-lg z-50">
+                                  <AlertTriangle size={9}/> 이미 {subjectCount}회 발급됨
+                                </div>
+                              )}
                               {isDropdownOpen && (
                                 <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl">
                                   {suggestions.map(entry => (
                                     <li key={entry.name} onMouseDown={() => handleSelectSubject(sub.id, entry)}
                                       className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
                                       <span className="font-medium truncate">{entry.name}</span>
-                                      <span className="text-xs text-neutral-400 shrink-0">{resolveProfessor(entry, studentInfo.className)}</span>
+                                      <span className="text-xs text-neutral-400 shrink-0">{entry.professor}</span>
                                     </li>
                                   ))}
                                 </ul>
@@ -591,26 +629,42 @@ export default function AdminAbsenceGenerator() {
 
               {/* 발급 이력 요약 (학생 선택 시 표시) */}
               {studentInfo.studentId && studentHistory.length > 0 && (
-                <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-4">
-                  <p className="text-xs font-bold text-neutral-400 mb-3 flex items-center gap-1.5">
-                    <History size={12}/> 이 학생 발급 이력
-                  </p>
-                  <div className="space-y-1.5">
+                <div className="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-neutral-800 bg-neutral-900">
+                    <p className="text-xs font-bold text-neutral-300 flex items-center gap-1.5">
+                      <BookOpen size={12} className="text-amber-500"/> 이 학생 발급 이력
+                    </p>
+                    <span className="text-[10px] font-bold text-neutral-500">{studentHistory.length}건</span>
+                  </div>
+                  <div className="divide-y divide-neutral-800/60 max-h-52 overflow-y-auto custom-scrollbar">
                     {studentHistory.map((rec) => {
                       const subs: any[] = Array.isArray(rec.subjects) ? rec.subjects : [];
-                      const subNames = subs.map((s: any) => s.name).filter(Boolean).join(', ');
                       return (
-                        <div key={rec.id} className="flex items-center gap-2 text-xs py-1.5 border-b border-neutral-800/50 last:border-0">
-                          <span className="text-neutral-400 font-bold shrink-0">사유 {rec.reason_id}번</span>
-                          <span className="text-neutral-600">·</span>
-                          <span className="text-neutral-500 truncate flex-1">{subNames || '-'}</span>
-                          <span className="text-neutral-600 shrink-0">· {subs.length}과목</span>
-                          <button onClick={() => handleToggleSubmitted(rec)}
-                            className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold border transition ${rec.submitted
-                              ? 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20'
-                              : 'bg-neutral-800 text-neutral-500 border-neutral-700 hover:border-amber-500/40 hover:text-amber-400'}`}>
-                            {rec.submitted ? '제출' : '미제출'}
-                          </button>
+                        <div key={rec.id} className="px-4 py-2.5">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300">
+                              {REASON_LABELS[rec.reason_id] || `사유${rec.reason_id}`}
+                            </span>
+                            <span className="text-[10px] text-neutral-500">{rec.start_date} ~ {rec.end_date}</span>
+                            <div className="ml-auto flex items-center gap-1.5">
+                              <button onClick={() => handleToggleSubmitted(rec)}
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${rec.submitted
+                                  ? 'bg-green-500/10 text-green-400 border-green-500/30'
+                                  : 'bg-neutral-800 text-neutral-500 border-neutral-700 hover:text-amber-400 hover:border-amber-500/40'}`}>
+                                {rec.submitted ? '제출' : '미제출'}
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {subs.map((s: any, i: number) => {
+                              const cnt = getSubjectCount(s.name);
+                              return (
+                                <span key={i} className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${cnt >= 2 ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-neutral-800 text-neutral-400 border-neutral-700/50'}`}>
+                                  {s.name}{cnt >= 2 ? ` (${cnt}회)` : ''}
+                                </span>
+                              );
+                            })}
+                          </div>
                         </div>
                       );
                     })}
@@ -624,10 +678,9 @@ export default function AdminAbsenceGenerator() {
 
       {/* ══ 이력 탭 ══════════════════════════════════════════ */}
       {activeTab === 'history' && (
-        <div className="w-full max-w-5xl">
-
-          {/* 검색 + 통계 + 필터 */}
-          <div className="flex flex-col gap-3 mb-6">
+        <div className="w-full">
+          {/* 검색 + 통계 + 필터 + 내보내기 */}
+          <div className="flex flex-col gap-3 mb-5">
             <div className="flex flex-col sm:flex-row gap-3 items-stretch">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
@@ -636,21 +689,19 @@ export default function AdminAbsenceGenerator() {
                   className="w-full h-full bg-neutral-900 border border-neutral-800 rounded-xl pl-9 pr-4 py-3 text-sm text-white outline-none focus:border-amber-500 transition" />
               </div>
               <div className="flex gap-2 shrink-0">
-                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none">
-                  <div className="text-[10px] text-neutral-500 font-bold uppercase tracking-wide">전체</div>
-                  <div className="text-lg font-extrabold text-white leading-tight">{allRecords.length}</div>
-                </div>
-                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none">
-                  <div className="text-[10px] text-neutral-500 font-bold uppercase tracking-wide">제출</div>
-                  <div className="text-lg font-extrabold text-green-400 leading-tight">{allRecords.filter(r => r.submitted).length}</div>
-                </div>
-                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none">
-                  <div className="text-[10px] text-neutral-500 font-bold uppercase tracking-wide">미제출</div>
-                  <div className="text-lg font-extrabold text-amber-400 leading-tight">{allRecords.filter(r => !r.submitted).length}</div>
-                </div>
+                {[
+                  { label: '전체', value: allRecords.length, color: 'text-white' },
+                  { label: '제출', value: allRecords.filter(r => r.submitted).length, color: 'text-green-400' },
+                  { label: '미제출', value: allRecords.filter(r => !r.submitted).length, color: 'text-amber-400' },
+                ].map(s => (
+                  <div key={s.label} className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none min-w-[56px]">
+                    <div className="text-[10px] text-neutral-500 font-bold">{s.label}</div>
+                    <div className={`text-lg font-extrabold leading-tight ${s.color}`}>{s.value}</div>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 flex-wrap items-center">
               <select value={historyGrade} onChange={e => setHistoryGrade(e.target.value)}
                 className="bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
                 <option value="">학년 전체</option>
@@ -670,9 +721,18 @@ export default function AdminAbsenceGenerator() {
               {(historyGrade || historyClass || historySubmitted) && (
                 <button onClick={() => { setHistoryGrade(''); setHistoryClass(''); setHistorySubmitted(''); }}
                   className="flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-300 px-2 py-1 transition">
-                  <RotateCcw size={11}/> 필터 초기화
+                  <RotateCcw size={11}/> 초기화
                 </button>
               )}
+              <div className="flex-1"/>
+              <button onClick={handleExportCSV}
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-green-400 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 rounded-lg transition">
+                <Download size={13}/> CSV 다운로드
+              </button>
+              <button onClick={fetchAllRecords}
+                className="flex items-center gap-1 p-2 text-neutral-500 hover:text-neutral-300 bg-neutral-900 border border-neutral-800 rounded-lg transition">
+                <RotateCcw size={13}/>
+              </button>
             </div>
           </div>
 
@@ -680,76 +740,162 @@ export default function AdminAbsenceGenerator() {
             <div className="text-center py-20 text-neutral-500">불러오는 중...</div>
           ) : filteredRecords.length === 0 ? (
             <div className="text-center py-20 text-neutral-500 border border-dashed border-neutral-800 rounded-2xl">
-              {historySearch ? '검색 결과가 없습니다.' : '발급 이력이 없습니다.'}
+              {historySearch || historyGrade || historyClass || historySubmitted ? '검색 결과가 없습니다.' : '발급 이력이 없습니다.'}
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredRecords.map(rec => {
-                const isExpanded = expandedId === rec.id;
-                const subs: any[] = Array.isArray(rec.subjects) ? rec.subjects : [];
-                return (
-                  <div key={rec.id} className={`bg-neutral-900 border rounded-2xl overflow-hidden transition ${rec.submitted ? 'border-green-500/20' : 'border-neutral-800'}`}>
-                    {/* 카드 상단 */}
-                    <div className="p-4 flex items-center gap-4 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : rec.id)}>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-white">{rec.student_name}</span>
-                          <span className="text-xs text-neutral-500">({rec.student_id})</span>
-                          {rec.grade && <span className="text-xs text-neutral-500">{rec.grade}학년 {rec.class_name}반</span>}
-                        </div>
-                        <div className="text-xs text-neutral-500 mt-1 flex items-center gap-2 flex-wrap">
-                          <span className="text-neutral-400 font-medium">사유 {rec.reason_id}번</span>
-                          <span>·</span>
-                          <span>{rec.start_date} ~ {rec.end_date}</span>
-                          <span>·</span>
-                          <span>{subs.length}과목</span>
-                          <span>·</span>
-                          <span className="flex items-center gap-1"><Clock size={10}/>{fmtDate(rec.issued_at)}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button onClick={e => { e.stopPropagation(); handleToggleSubmitted(rec); }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${rec.submitted
-                            ? 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20'
-                            : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:border-amber-500/40 hover:text-amber-400'}`}>
-                          <CheckCheck size={13}/>
-                          {rec.submitted ? '제출' : '미제출'}
-                        </button>
-                        <button onClick={e => { e.stopPropagation(); if (confirm('이 이력을 삭제하시겠습니까?')) handleDeleteRecord(rec.id); }}
-                          className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="삭제">
-                          <Trash2 size={13}/>
-                        </button>
-                        {isExpanded ? <ChevronUp size={16} className="text-neutral-500"/> : <ChevronDown size={16} className="text-neutral-500"/>}
-                      </div>
-                    </div>
-
-                    {/* 펼침 상세 */}
-                    {isExpanded && (
-                      <div className="border-t border-neutral-800 p-4 bg-neutral-950/50">
-                        <p className="text-xs font-bold text-neutral-500 mb-3">결석 사유: <span className="text-neutral-300">{rec.reason_text}</span></p>
-                        <div className="space-y-2">
-                          {subs.map((s: any, i: number) => (
-                            <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-neutral-800/50 last:border-0">
-                              <span className="text-xs text-neutral-600 font-bold w-4 shrink-0">{i+1}</span>
-                              <span className="font-medium text-neutral-200 flex-1">{s.name}</span>
-                              <span className="text-neutral-400 text-xs">{s.professor} 교수</span>
-                              <span className="text-neutral-500 text-xs">{s.date}</span>
-                              <span className="text-neutral-500 text-xs">{s.time}</span>
-                            </div>
-                          ))}
-                        </div>
-                        {rec.submitted && rec.submitted_at && (
-                          <p className="text-xs text-green-400 mt-3 flex items-center gap-1.5">
-                            <CheckCheck size={12}/> 제출 확인: {fmtDate(rec.submitted_at)}
-                          </p>
+            <div className="overflow-x-auto rounded-xl border border-neutral-800">
+              <table className="w-full text-sm min-w-[900px]">
+                <thead className="bg-neutral-800/80 text-neutral-400 text-xs border-b border-neutral-700">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-bold whitespace-nowrap">발급일시</th>
+                    <th className="px-4 py-3 text-left font-bold">이름</th>
+                    <th className="px-4 py-3 text-left font-bold">학번</th>
+                    <th className="px-3 py-3 text-center font-bold whitespace-nowrap">학년/반</th>
+                    <th className="px-3 py-3 text-center font-bold">사유</th>
+                    <th className="px-4 py-3 text-left font-bold whitespace-nowrap">결석기간</th>
+                    <th className="px-4 py-3 text-left font-bold">과목</th>
+                    <th className="px-3 py-3 text-center font-bold">제출</th>
+                    <th className="px-3 py-3 text-center font-bold">삭제</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-neutral-900 divide-y divide-neutral-800">
+                  {filteredRecords.map(rec => {
+                    const isExpanded = expandedId === rec.id;
+                    const subs: any[] = Array.isArray(rec.subjects) ? rec.subjects : [];
+                    return (
+                      <React.Fragment key={rec.id}>
+                        <tr className={`hover:bg-neutral-800/40 cursor-pointer transition ${rec.submitted ? 'bg-green-500/3' : ''}`}
+                          onClick={() => setExpandedId(isExpanded ? null : rec.id)}>
+                          <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap">
+                            <span className="flex items-center gap-1"><Clock size={10}/>{fmtDate(rec.issued_at)}</span>
+                          </td>
+                          <td className="px-4 py-3 font-bold text-white whitespace-nowrap">{rec.student_name}</td>
+                          <td className="px-4 py-3 text-neutral-400 text-xs">{rec.student_id}</td>
+                          <td className="px-3 py-3 text-center text-neutral-400 text-xs whitespace-nowrap">
+                            {rec.grade ? `${rec.grade}학년` : ''} {rec.class_name ? `${rec.class_name}반` : ''}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-neutral-800 text-neutral-300 whitespace-nowrap">
+                              {REASON_LABELS[rec.reason_id] || `사유${rec.reason_id}`}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-neutral-400 text-xs whitespace-nowrap">{rec.start_date} ~ {rec.end_date}</td>
+                          <td className="px-4 py-3 text-neutral-500 text-xs max-w-[200px] truncate">
+                            {subs.map((s: any) => s.name).join(', ')}
+                          </td>
+                          <td className="px-3 py-3 text-center" onClick={e => e.stopPropagation()}>
+                            <button onClick={() => handleToggleSubmitted(rec)}
+                              className={`px-2.5 py-1 rounded text-[11px] font-bold border transition whitespace-nowrap flex items-center gap-1 mx-auto ${rec.submitted
+                                ? 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20'
+                                : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:border-amber-500/40 hover:text-amber-400'}`}>
+                              <CheckCheck size={11}/>{rec.submitted ? '제출' : '미제출'}
+                            </button>
+                          </td>
+                          <td className="px-3 py-3 text-center" onClick={e => e.stopPropagation()}>
+                            <button onClick={() => { if (confirm('이 이력을 삭제하시겠습니까?')) handleDeleteRecord(rec.id); }}
+                              className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition mx-auto block">
+                              <Trash2 size={13}/>
+                            </button>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={9} className="px-6 py-4 bg-neutral-950/70">
+                              <p className="text-xs text-neutral-500 mb-2.5">
+                                <span className="font-bold text-neutral-400">결석 사유: </span>{rec.reason_text}
+                              </p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                {subs.map((s: any, i: number) => (
+                                  <div key={i} className="flex items-center gap-2 text-xs py-1.5 px-3 bg-neutral-900 rounded-lg border border-neutral-800">
+                                    <span className="text-neutral-600 font-bold w-4 shrink-0">{i+1}</span>
+                                    <span className="font-medium text-neutral-200 flex-1">{s.name}</span>
+                                    <span className="text-neutral-400">{s.professor} 교수</span>
+                                    <span className="text-neutral-500">{s.date}</span>
+                                    <span className="text-neutral-500">{s.time}</span>
+                                  </div>
+                                ))}
+                              </div>
+                              {rec.submitted && rec.submitted_at && (
+                                <p className="text-xs text-green-400 mt-2.5 flex items-center gap-1.5">
+                                  <CheckCheck size={11}/> 제출 확인: {fmtDate(rec.submitted_at)}
+                                </p>
+                              )}
+                            </td>
+                          </tr>
                         )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* ══ 수업 관리 탭 ══════════════════════════════════════ */}
+      {activeTab === 'subjects' && (
+        <div className="w-full max-w-2xl">
+          {/* 새 과목 추가 */}
+          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 mb-6">
+            <h3 className="text-sm font-bold text-neutral-300 mb-4 flex items-center gap-2">
+              <Plus size={15} className="text-amber-500"/> 과목 추가
+            </h3>
+            <div className="flex gap-3">
+              <input type="text" value={newSubjectForm.name} onChange={e => setNewSubjectForm(p => ({ ...p, name: e.target.value }))}
+                placeholder="과목명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
+                className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+              <input type="text" value={newSubjectForm.professor} onChange={e => setNewSubjectForm(p => ({ ...p, professor: e.target.value }))}
+                placeholder="교수명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
+                className="w-28 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+              <button onClick={handleAddSubject} disabled={!newSubjectForm.name.trim()}
+                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-sm transition disabled:opacity-40 shrink-0">
+                추가
+              </button>
+            </div>
+          </section>
+
+          {/* 과목 목록 */}
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+            <div className="bg-neutral-800/60 px-4 py-2.5 border-b border-neutral-800 flex items-center justify-between">
+              <span className="text-xs font-bold text-neutral-400">등록된 과목 ({subjectCatalog.length}개)</span>
+            </div>
+            {subjectCatalog.length === 0 ? (
+              <div className="text-center py-16 text-neutral-500 text-sm">등록된 과목이 없습니다.</div>
+            ) : (
+              <div className="divide-y divide-neutral-800">
+                {subjectCatalog.map((sub, idx) => (
+                  editingSubjectId === sub.id ? (
+                    <div key={sub.id} className="px-4 py-3 flex items-center gap-3 bg-amber-500/5">
+                      <span className="text-xs text-neutral-600 w-6 text-right shrink-0">{idx + 1}.</span>
+                      <input type="text" value={editSubjectForm.name} onChange={e => setEditSubjectForm(p => ({ ...p, name: e.target.value }))}
+                        className="flex-1 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition" />
+                      <input type="text" value={editSubjectForm.professor} onChange={e => setEditSubjectForm(p => ({ ...p, professor: e.target.value }))}
+                        className="w-24 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                      <button onClick={() => handleUpdateSubject(sub.id)}
+                        className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-xs transition shrink-0">저장</button>
+                      <button onClick={() => setEditingSubjectId(null)}
+                        className="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-lg text-xs transition shrink-0">취소</button>
+                    </div>
+                  ) : (
+                    <div key={sub.id} className="px-4 py-3 flex items-center gap-3 hover:bg-neutral-800/30 transition group">
+                      <span className="text-xs text-neutral-600 w-6 text-right shrink-0">{idx + 1}.</span>
+                      <span className="text-sm font-medium text-neutral-200 flex-1">{sub.name}</span>
+                      <span className="text-xs text-neutral-400 w-28 text-center shrink-0">{sub.professor}</span>
+                      <button onClick={() => { setEditingSubjectId(sub.id); setEditSubjectForm({ name: sub.name, professor: sub.professor }); }}
+                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition shrink-0" title="수정">
+                        <Pencil size={13}/>
+                      </button>
+                      <button onClick={() => handleDeleteSubjectDB(sub.id)}
+                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition shrink-0" title="삭제">
+                        <Trash2 size={13}/>
+                      </button>
+                    </div>
+                  )
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
