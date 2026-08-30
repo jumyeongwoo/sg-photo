@@ -2,6 +2,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Settings } from 'lucide-react';
+import { getRoleBadge } from '@/lib/utils';
 
 interface Props {
   title: React.ReactNode;
@@ -17,18 +18,19 @@ export default function StudentPageHeader({ title, subtitle, userInfo, onLogout 
         <h2 className="text-xl md:text-2xl font-bold text-gray-100 flex items-center gap-2">{title}</h2>
         <p className="text-xs md:text-sm text-gray-400 mt-1">{subtitle}</p>
       </div>
-      <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
+      <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
         {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
-          <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/20 rounded-xl flex items-center gap-1.5 transition shrink-0 shadow-sm">
-            <Settings className="w-4 h-4" /> 관리자
+          <Link href="/admin" className="px-3 py-2 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-center gap-1.5">
+            <Settings className="w-3.5 h-3.5" /> 관리자
           </Link>
         )}
-        <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+        <div className="bg-[#1E1F22] border border-[#333538] px-3 py-2 rounded-xl flex items-center space-x-3 truncate">
+          <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
           <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
             {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
           </span>
         </div>
-        <button onClick={onLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+        <button onClick={onLogout} className="px-3 py-2 text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl">로그아웃</button>
       </div>
     </header>
   );

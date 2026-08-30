@@ -61,7 +61,7 @@ export default function Dashboard() {
           .from('equipment_rentals')
           .select('*')
           .or(`student_id.eq.${userInfo.rawStudentId},team_members.ilike.%${userInfo.rawStudentId}%`)
-          .in('status', ['대기중', '승인완료'])
+          .in('status', ['대기중', '승인됨'])
           .order('start_date', { ascending: true });
         setEquipmentRentals(data || []);
       };
@@ -119,7 +119,7 @@ export default function Dashboard() {
     const isPast = usageEnd > 0 && now.getTime() > usageEnd;
     let statusText = rental.status || '대기중';
     if (statusText === '대기중') statusText = '예약 승인 대기';
-    if (statusText === '승인완료') statusText = '예약 승인';
+    if (statusText === '승인됨') statusText = '예약 승인';
     if (statusText === '거절됨') statusText = '예약 거절';
     if (isPast && (statusText === '예약 승인')) return { text: '사용 완료', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20' };
     if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
@@ -181,7 +181,7 @@ export default function Dashboard() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <StudentPageHeader
-          title={<><LayoutDashboard className="w-6 h-6 text-gray-400" />대시보드</>}
+          title={<><LayoutDashboard className="w-5 h-5 text-gray-400" />대시보드</>}
           subtitle="예약된 일정 및 현황을 한눈에 확인하세요."
           userInfo={userInfo}
           onLogout={handleLogout}
@@ -239,12 +239,12 @@ export default function Dashboard() {
                 {equipmentRentals.length === 0 ? (
                   <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl h-full"><p>예정된 기자재 대여 일정이 없습니다.</p></div>
                 ) : equipmentRentals.map(rental => {
-                  const isApproved = rental.status === '승인완료';
+                  const isApproved = rental.status === '승인됨';
                   return (
                     <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2 hover:border-[#44474A] transition">
                       <div className="flex justify-between items-start border-b border-[#333538]/50 pb-2.5 gap-2">
                         <h4 className="font-bold text-gray-100 text-sm break-keep line-clamp-2">{rental.equipment_codes || '기자재 미지정'}</h4>
-                        <span className={`text-xs font-bold shrink-0 ${isApproved ? 'text-green-400' : 'text-blue-400'}`}>
+                        <span className={`px-2.5 py-1 text-xs font-bold rounded-lg border shrink-0 ${isApproved ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'}`}>
                           {isApproved ? '예약 승인' : '승인 대기'}
                         </span>
                       </div>

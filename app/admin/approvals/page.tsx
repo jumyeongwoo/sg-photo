@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
-import { formatDateTimeClean, formatDateTimeWithSeconds } from '@/lib/utils';
+import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import {
   GraduationCap, Package, Sparkles, Crown, Camera,
   AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass, ClipboardCheck,
@@ -58,8 +58,7 @@ export default function AdminApprovals() {
           }
           acc[cur.schedule_id].reservations.push({
             ...cur,
-            user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || cur.student_id,
-            is_manual: !usersData?.find(u => u.student_id === cur.student_id),
+            user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || '알 수 없음',
             studio_room: cur.studio_room || '스튜디오',
             schedule_name: allSchedules.find(s => s.id === cur.schedule_id)?.schedule_name || '스케줄'
           });
@@ -100,8 +99,8 @@ export default function AdminApprovals() {
 
   const toggleStudioGroup = (id: number) => { setExpandedStudioGroups(prev => prev.includes(id) ? prev.filter(groupId => groupId !== id) : [...prev, id]); };
 
-  const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인완료' | '거절됨') => {
-    const isApprove = newStatus === '승인완료';
+  const handleUpdateStatus = (type: 'studio' | 'rental', item: any, newStatus: '승인됨' | '거절됨') => {
+    const isApprove = newStatus === '승인됨';
     const actionNode = isApprove ? <span className="text-emerald-400 font-extrabold text-lg">승인</span> : <span className="text-red-400 font-extrabold text-lg">거절</span>;
     const targetName = type === 'studio' ? '스튜디오 예약' : '기자재 반출 예약';
 
@@ -126,7 +125,7 @@ export default function AdminApprovals() {
           fetchPendingLists();
           try {
             const itemName = type === 'studio' ? `${item.schedule_name} / ${item.studio_room}` : (item.equipment_codes || '기자재');
-            const isApproved = newStatus === '승인완료';
+            const isApproved = newStatus === '승인됨';
             const targetIds = [item.student_id];
             if (item.team_members) {
               item.team_members.split(/[,/]/).forEach((m: string) => {
@@ -222,7 +221,7 @@ export default function AdminApprovals() {
                   {penaltyModal.targets.map((t, i) => (
                     <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-amber-500' : 'text-neutral-400'}`}>{t.role}</span>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.role === '신청자' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-neutral-800 text-neutral-400 border border-neutral-700'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
                       <span className="text-xs text-neutral-500 font-mono">{t.studentId}</span>
@@ -281,6 +280,7 @@ export default function AdminApprovals() {
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
           <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
@@ -294,7 +294,7 @@ export default function AdminApprovals() {
           <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
             <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
               <Camera className="w-5 h-5 text-indigo-400" /> 스튜디오 예약 대기
-              <span className="text-xs font-bold text-indigo-400 ml-1">총 {totalStudioPendingCount}건</span>
+              <span className="text-xs font-bold bg-indigo-500/10 px-2 py-0.5 rounded-md text-indigo-400 border border-indigo-500/20 ml-1">총 {totalStudioPendingCount}건</span>
             </h3>
           </div>
           <div className="space-y-3">
@@ -316,7 +316,7 @@ export default function AdminApprovals() {
                       <div className="flex flex-col gap-1.5 pr-4 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-extrabold text-neutral-200 text-sm">{group.schedule_name}</span>
-                          <span className={`text-[10px] font-bold whitespace-nowrap flex items-center gap-1 ${isBookingActive ? 'text-blue-400' : 'text-neutral-400'}`}>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded border whitespace-nowrap flex items-center gap-1 ${isBookingActive ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-neutral-800 text-neutral-400 border-neutral-700'}`}>
                             {!isBookingActive && <Hourglass className="w-3 h-3" />}
                             {isBookingActive ? '예약 진행 중' : '예약 마감'}
                           </span>
@@ -324,7 +324,7 @@ export default function AdminApprovals() {
                         <span className="text-[11px] text-neutral-400">사용 {formatDateTimeClean(group.usage_start_time)} ~ {formatDateTimeClean(group.usage_end_time)}</span>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-[11px] font-bold text-amber-500 whitespace-nowrap">{group.reservations.length}건 대기</span>
+                        <span className="text-[11px] font-bold bg-amber-500/10 text-amber-500 px-2.5 py-1 rounded-md border border-amber-500/20 whitespace-nowrap">{group.reservations.length}건 대기</span>
                         <div className="text-neutral-500 bg-neutral-900 p-1.5 rounded-lg border border-neutral-800 flex items-center justify-center">
                           {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </div>
@@ -338,7 +338,7 @@ export default function AdminApprovals() {
                             {/* Card header */}
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[10px] font-bold text-indigo-400 shrink-0">선착순 {idx + 1}위</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shrink-0">선착순 {idx + 1}위</span>
                                 <span className="font-bold text-neutral-100 text-sm truncate">{item.studio_room}</span>
                               </div>
                               <button
@@ -355,11 +355,13 @@ export default function AdminApprovals() {
                             {/* Detail grid */}
                             <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px] bg-neutral-950/80 p-3 rounded-lg border border-neutral-800/50">
                               <span className="text-neutral-500 font-semibold whitespace-nowrap">신청인</span>
-                              <span className="text-amber-400 font-bold break-all">{item.user_name}{item.is_manual ? '' : `(${item.student_id})`}</span>
+                              <span className="text-amber-400 font-bold break-all">{item.user_name}({item.student_id})</span>
                               {item.team_members && <>
                                 <span className="text-neutral-500 font-semibold whitespace-nowrap">추가인원</span>
                                 <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members}</span>
                               </>}
+                              <span className="text-neutral-500 font-semibold whitespace-nowrap">카메라</span>
+                              <span className="text-neutral-400">{item.camera || '없음'}</span>
                               <span className="text-neutral-500 font-semibold whitespace-nowrap">추가기자재</span>
                               <span className="text-neutral-400 break-keep">{item.extra_equipment_codes || '없음'}</span>
                               {item.memo && <>
@@ -376,7 +378,7 @@ export default function AdminApprovals() {
                                 </button>
                               ) : (
                                 <>
-                                  <button onClick={() => handleUpdateStatus('studio', item, '승인완료')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
+                                  <button onClick={() => handleUpdateStatus('studio', item, '승인됨')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
                                   <button onClick={() => handleUpdateStatus('studio', item, '거절됨')} className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition">거절</button>
                                 </>
                               )}
@@ -397,7 +399,7 @@ export default function AdminApprovals() {
           <div className="flex items-center justify-between mb-5 border-b border-neutral-800 pb-4">
             <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2">
               <Package className="w-5 h-5 text-emerald-400" /> 외부 반출 예약 대기
-              <span className="text-xs font-bold text-emerald-400 ml-1">총 {pendingRentalList.length}건</span>
+              <span className="text-xs font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md text-emerald-400 border border-emerald-500/20 ml-1">총 {pendingRentalList.length}건</span>
             </h3>
           </div>
           <div className="space-y-3">
@@ -412,7 +414,7 @@ export default function AdminApprovals() {
                   {/* Card header */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[10px] font-bold text-blue-400 shrink-0">반출</span>
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">반출</span>
                       <span className="font-extrabold text-neutral-100 text-sm truncate">{item.user_name || '이름 없음'}</span>
                     </div>
                     <button
@@ -438,7 +440,7 @@ export default function AdminApprovals() {
 
                   {/* Action buttons */}
                   <div className="flex gap-2 pt-2 border-t border-neutral-800/50">
-                    <button onClick={() => handleUpdateStatus('rental', item, '승인완료')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
+                    <button onClick={() => handleUpdateStatus('rental', item, '승인됨')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
                     <button onClick={() => handleUpdateStatus('rental', item, '거절됨')} className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition">거절</button>
                   </div>
                 </div>

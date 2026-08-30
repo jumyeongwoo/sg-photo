@@ -2,6 +2,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
+import { getRoleBadge } from '@/lib/utils';
 import {
   GraduationCap, Wrench, FolderOpen, Upload, X,
   Download, RefreshCw, Scissors, Trash2, List,
@@ -412,6 +413,7 @@ export default function UtilitiesPage() {
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">
               {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
             </span>
