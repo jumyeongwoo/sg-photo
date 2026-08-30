@@ -3,9 +3,9 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { 
-  LayoutDashboard, Camera, Truck, Package, 
-  Phone, AlertTriangle, Info, X 
+import {
+  LayoutDashboard, Camera, Truck, Package,
+  Phone, AlertTriangle, Info, X, BookOpen
 } from 'lucide-react';
 
 export default function StudentSidebar({ userInfo }: { userInfo: any }) {
@@ -45,7 +45,8 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
     { href: '/', label: '대시보드', icon: LayoutDashboard },
     { href: '/studio', label: '스튜디오 예약', icon: Camera },
     { href: '/rental', label: '외부 반출 예약', icon: Truck },
-    { href: '/equipments', label: '기자재 목록', icon: Package }
+    { href: '/equipments', label: '기자재 목록', icon: Package },
+    { href: '/guide', label: '이용 가이드', icon: BookOpen }
   ];
 
   const hasRecentPenalty = penaltiesList.some(p => (now.getTime() - new Date(p.created_at).getTime()) <= 7 * 24 * 60 * 60 * 1000);
