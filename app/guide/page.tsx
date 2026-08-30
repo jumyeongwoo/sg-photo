@@ -139,7 +139,7 @@ export default function GuidePage() {
               {[
                 { chip: '대기중', chipCls: 'bg-amber-500/10 text-amber-400', desc: '담당자가 검토 중입니다.' },
                 { chip: '승인완료', chipCls: 'bg-green-500/10 text-green-400', desc: '예약이 확정됐습니다. 해당 일시에 이용 가능합니다.' },
-                { chip: '거절됨', chipCls: 'bg-red-500/10 text-red-400', desc: '예약이 거절됐습니다. 담당 교수님께 문의하세요.' },
+                { chip: '거절됨', chipCls: 'bg-red-500/10 text-red-400', desc: '예약이 거절됐습니다. 조교에게 문의하세요.' },
               ].map(r => (
                 <div key={r.chip} className="flex items-start gap-3 md:gap-4 px-4 md:px-5 py-3.5 md:py-4">
                   <span className={`mt-0.5 shrink-0 text-xs font-bold px-2 md:px-2.5 py-0.5 md:py-1 rounded ${r.chipCls}`}>{r.chip}</span>
