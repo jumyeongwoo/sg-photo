@@ -110,7 +110,6 @@ export default function StudioReservation() {
   useEffect(() => {
     if (existingReservation) {
       setSelectedRoom(existingReservation.studio_room || '');
-      setCameraModel(existingReservation.camera || '');
       setExtraEquip(existingReservation.extra_equipment_codes || '');
       setMemo(existingReservation.memo || '');
       

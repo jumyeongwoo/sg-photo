@@ -12,7 +12,7 @@ import {
 
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
-interface DBSubject { id: number; name: string; professor: string; sort_order: number; }
+interface DBSubject { id: number; name: string; professor: string; class_section: string; sort_order: number; }
 
 const REASONS = [
   { id: '1', text: '국가에서 부과된 의무 이행' },
@@ -39,9 +39,9 @@ export default function AdminAbsenceGenerator() {
 
   // ── 수업 카탈로그 ──────────────────────────────────
   const [subjectCatalog, setSubjectCatalog] = useState<DBSubject[]>([]);
-  const [newSubjectForm, setNewSubjectForm] = useState({ name: '', professor: '' });
+  const [newSubjectForm, setNewSubjectForm] = useState({ name: '', professor: '', class_section: '' });
   const [editingSubjectId, setEditingSubjectId] = useState<number | null>(null);
-  const [editSubjectForm, setEditSubjectForm] = useState({ name: '', professor: '' });
+  const [editSubjectForm, setEditSubjectForm] = useState({ name: '', professor: '', class_section: '' });
 
   // ── 발급 탭 상태 ──────────────────────────────────
   const [studentInfo, setStudentInfo] = useState({
@@ -86,15 +86,15 @@ export default function AdminAbsenceGenerator() {
     if (!newSubjectForm.name.trim()) return;
     const maxOrder = subjectCatalog.length > 0 ? Math.max(...subjectCatalog.map(s => s.sort_order)) + 1 : 1;
     const { data } = await supabase.from('absence_subjects')
-      .insert({ name: newSubjectForm.name.trim(), professor: newSubjectForm.professor.trim(), sort_order: maxOrder })
+      .insert({ name: newSubjectForm.name.trim(), professor: newSubjectForm.professor.trim(), class_section: newSubjectForm.class_section.trim(), sort_order: maxOrder })
       .select().single();
-    if (data) { setSubjectCatalog(prev => [...prev, data]); setNewSubjectForm({ name: '', professor: '' }); }
+    if (data) { setSubjectCatalog(prev => [...prev, data]); setNewSubjectForm({ name: '', professor: '', class_section: '' }); }
   };
 
   const handleUpdateSubject = async (id: number) => {
     if (!editSubjectForm.name.trim()) return;
-    await supabase.from('absence_subjects').update({ name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim() }).eq('id', id);
-    setSubjectCatalog(prev => prev.map(s => s.id === id ? { ...s, name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim() } : s));
+    await supabase.from('absence_subjects').update({ name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim(), class_section: editSubjectForm.class_section.trim() }).eq('id', id);
+    setSubjectCatalog(prev => prev.map(s => s.id === id ? { ...s, name: editSubjectForm.name.trim(), professor: editSubjectForm.professor.trim(), class_section: editSubjectForm.class_section.trim() } : s));
     setEditingSubjectId(null);
   };
 
@@ -195,16 +195,12 @@ export default function AdminAbsenceGenerator() {
   const getSubjectSuggestions = (query: string): DBSubject[] => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    const matched = subjectCatalog.filter(s => s.name.toLowerCase().includes(q));
-    return matched.flatMap(s => {
-      const profs = s.professor.split('/').map(p => p.trim()).filter(Boolean);
-      if (profs.length <= 1) return [s];
-      return profs.map((prof, i) => ({ ...s, id: s.id * 100 + i, professor: prof }));
-    });
+    return subjectCatalog.filter(s => s.name.toLowerCase().includes(q));
   };
 
   const handleSelectSubject = (id: number, entry: DBSubject) => {
-    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: entry.professor } : s));
+    const autoDate = startDate && endDate && startDate === endDate ? startDate : undefined;
+    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: entry.professor, ...(autoDate ? { date: autoDate } : {}) } : s));
     setSubjectSearch(prev => ({ ...prev, [id]: entry.name }));
     setActiveSubjectDropdown(null);
   };
@@ -532,9 +528,9 @@ export default function AdminAbsenceGenerator() {
                               {isDropdownOpen && (
                                 <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl">
                                   {suggestions.map(entry => (
-                                    <li key={`${entry.id}-${entry.professor}`} onMouseDown={() => handleSelectSubject(sub.id, entry)}
+                                    <li key={entry.id} onMouseDown={() => handleSelectSubject(sub.id, entry)}
                                       className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
-                                      <span className="font-medium truncate">{entry.name}</span>
+                                      <span className="font-medium truncate">{entry.name}{entry.class_section && <span className="ml-1.5 text-[10px] text-amber-400 font-bold">({entry.class_section})</span>}</span>
                                       <span className="text-xs text-neutral-400 shrink-0">{entry.professor}</span>
                                     </li>
                                   ))}
@@ -850,6 +846,9 @@ export default function AdminAbsenceGenerator() {
               <input type="text" value={newSubjectForm.name} onChange={e => setNewSubjectForm(p => ({ ...p, name: e.target.value }))}
                 placeholder="과목명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
                 className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+              <input type="text" value={newSubjectForm.class_section} onChange={e => setNewSubjectForm(p => ({ ...p, class_section: e.target.value }))}
+                placeholder="반 (선택)" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
+                className="w-24 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input type="text" value={newSubjectForm.professor} onChange={e => setNewSubjectForm(p => ({ ...p, professor: e.target.value }))}
                 placeholder="교수명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
                 className="w-28 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
@@ -875,6 +874,8 @@ export default function AdminAbsenceGenerator() {
                       <span className="text-xs text-neutral-600 w-6 text-right shrink-0">{idx + 1}.</span>
                       <input type="text" value={editSubjectForm.name} onChange={e => setEditSubjectForm(p => ({ ...p, name: e.target.value }))}
                         className="flex-1 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition" />
+                      <input type="text" value={editSubjectForm.class_section} onChange={e => setEditSubjectForm(p => ({ ...p, class_section: e.target.value }))}
+                        placeholder="반" className="w-20 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
                       <input type="text" value={editSubjectForm.professor} onChange={e => setEditSubjectForm(p => ({ ...p, professor: e.target.value }))}
                         className="w-24 bg-neutral-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
                       <button onClick={() => handleUpdateSubject(sub.id)}
@@ -885,9 +886,9 @@ export default function AdminAbsenceGenerator() {
                   ) : (
                     <div key={sub.id} className="px-4 py-3 flex items-center gap-3 hover:bg-neutral-800/30 transition group">
                       <span className="text-xs text-neutral-600 w-6 text-right shrink-0">{idx + 1}.</span>
-                      <span className="text-sm font-medium text-neutral-200 flex-1">{sub.name}</span>
+                      <span className="text-sm font-medium text-neutral-200 flex-1">{sub.name}{sub.class_section && <span className="ml-2 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">{sub.class_section}</span>}</span>
                       <span className="text-xs text-neutral-400 w-28 text-center shrink-0">{sub.professor}</span>
-                      <button onClick={() => { setEditingSubjectId(sub.id); setEditSubjectForm({ name: sub.name, professor: sub.professor }); }}
+                      <button onClick={() => { setEditingSubjectId(sub.id); setEditSubjectForm({ name: sub.name, professor: sub.professor, class_section: sub.class_section }); }}
                         className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition shrink-0" title="수정">
                         <Pencil size={13}/>
                       </button>
