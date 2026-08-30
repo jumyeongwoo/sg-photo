@@ -77,9 +77,9 @@ export default function AdminRental() {
   };
 
   const getStatusBadge = (status: string) => {
-    if (status === '승인완료') return 'bg-green-500/10 text-green-400 border-green-500/30';
-    if (status === '거절됨') return 'bg-red-500/10 text-red-400 border-red-500/30';
-    return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+    if (status === '승인완료') return 'text-green-400';
+    if (status === '거절됨') return 'text-red-400';
+    return 'text-amber-400';
   };
 
   const filtered = useMemo(() => {
@@ -269,7 +269,7 @@ export default function AdminRental() {
                   {penaltyModal.targets.map((t, i) => (
                     <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.role === '신청자' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-neutral-800 text-neutral-400 border border-neutral-700'}`}>{t.role}</span>
+                        <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-amber-500' : 'text-neutral-400'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium">[{t.deptInfo}]</span></span>
                       </div>
                       <span className="text-xs text-neutral-500">{t.studentId}</span>
@@ -358,8 +358,8 @@ export default function AdminRental() {
       <div className="flex gap-2 mb-5 flex-wrap">
         {(['전체', '대기중', '승인완료', '거절됨'] as const).map(s => {
           const count = statusCounts[s] ?? 0;
-          const color = s === '대기중' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' : s === '승인완료' ? 'text-green-400 bg-green-500/10 border-green-500/20' : s === '거절됨' ? 'text-red-400 bg-red-500/10 border-red-500/20' : 'text-neutral-400 bg-neutral-800 border-neutral-700';
-          return <div key={s} className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${color}`}>{s} {count}건</div>;
+          const color = s === '대기중' ? 'text-amber-400' : s === '승인완료' ? 'text-green-400' : s === '거절됨' ? 'text-red-400' : 'text-neutral-400';
+          return <div key={s} className={`text-xs font-bold ${color}`}>{s} {count}건</div>;
         })}
       </div>
 
@@ -388,7 +388,7 @@ export default function AdminRental() {
                   <p>{rental.start_date ? formatDateTimeClean(rental.start_date) : '-'}</p>
                   <p>~ {rental.end_date ? formatDateTimeClean(rental.end_date) : '-'}</p>
                 </div>
-                <span className={`text-[11px] px-2 py-1 rounded font-bold border ${getStatusBadge(rental.status)}`}>{rental.status || '대기중'}</span>
+                <span className={`text-[11px] font-bold ${getStatusBadge(rental.status)}`}>{rental.status || '대기중'}</span>
               </div>
             </div>
           ))}
@@ -451,7 +451,7 @@ export default function AdminRental() {
                 </div>
                 <div className="flex justify-between items-center py-2">
                   <span className="text-neutral-500">현재 상태</span>
-                  <span className={`px-2 py-1 rounded font-bold border text-xs ${getStatusBadge(selectedRental.status)}`}>{selectedRental.status}</span>
+                  <span className={`font-bold text-xs ${getStatusBadge(selectedRental.status)}`}>{selectedRental.status}</span>
                 </div>
               </div>
             </div>

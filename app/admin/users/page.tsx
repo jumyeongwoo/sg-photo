@@ -91,22 +91,27 @@ export default function UsersManager() {
       return matchGrade && matchClass && matchRole && matchSearch;
     });
 
+    const roleOrder: Record<string, number> = { '조교': 0, '근로학생': 1, '학생': 2 };
+    const classOrder: Record<string, number> = { 'Y': 0, 'A': 1, 'B': 2 };
+
     filtered.sort((a, b) => {
+      const aRole = roleOrder[a.role] ?? 3;
+      const bRole = roleOrder[b.role] ?? 3;
+      if (aRole !== bRole) return aRole - bRole;
+
       const aGradeNum = parseInt(a.grade);
       const bGradeNum = parseInt(b.grade);
       const aIsNum = !isNaN(aGradeNum);
       const bIsNum = !isNaN(bGradeNum);
-
-      if (!aIsNum && bIsNum) return -1;
+      if (aIsNum && bIsNum && aGradeNum !== bGradeNum) return bGradeNum - aGradeNum;
       if (aIsNum && !bIsNum) return 1;
+      if (!aIsNum && bIsNum) return -1;
 
-      if (aIsNum && bIsNum) {
-        if (aGradeNum !== bGradeNum) return bGradeNum - aGradeNum; 
-        const aClass = a.class_name || '';
-        const bClass = b.class_name || '';
-        return aClass.localeCompare(bClass); 
-      }
-      return (a.name || '').localeCompare(b.name || '');
+      const aC = classOrder[a.class_name] ?? 3;
+      const bC = classOrder[b.class_name] ?? 3;
+      if (aC !== bC) return aC - bC;
+
+      return (a.student_id || '').localeCompare(b.student_id || '');
     });
 
     return filtered;
@@ -279,7 +284,10 @@ export default function UsersManager() {
     setResetModal(prev => ({ ...prev, isLoading: true }));
     const ops: any[] = [];
 
-    if (resetModal.items.studioRes) ops.push(supabase.from('studio_reservations').delete().gte('id', 0));
+    if (resetModal.items.studioRes) {
+      ops.push(supabase.from('studio_reservations').delete().gte('id', 0));
+      ops.push(supabase.from('studio_schedules').delete().gte('id', 0));
+    }
     if (resetModal.items.equipRentals) ops.push(supabase.from('equipment_rentals').delete().gte('id', 0));
     if (resetModal.items.users) {
       let q: any = supabase.from('users').delete().neq('role', '조교');
@@ -477,7 +485,7 @@ export default function UsersManager() {
                       <div key={p.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-2">
                         <div className="flex justify-between items-start gap-2">
                           <span className="text-sm font-medium text-neutral-200 leading-snug break-keep">{p.reason}</span>
-                          <span className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded border ${isAdd ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
+                          <span className={`shrink-0 text-xs font-bold ${isAdd ? 'text-red-400' : 'text-green-400'}`}>
                             {isAdd ? `+${pts}점` : `${pts}점`}
                           </span>
                         </div>

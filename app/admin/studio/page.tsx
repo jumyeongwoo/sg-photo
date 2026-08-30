@@ -49,8 +49,10 @@ export default function StudioAdmin() {
   const [availableRooms, setAvailableRooms] = useState<string[]>([]);
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
-  const [repUser, setRepUser] = useState<any>(null); 
-  const [selectedAttendees, setSelectedAttendees] = useState<any[]>([]); 
+  const [repUser, setRepUser] = useState<any>(null);
+  const [selectedAttendees, setSelectedAttendees] = useState<any[]>([]);
+  const [isManualRep, setIsManualRep] = useState(false);
+  const [manualRepInput, setManualRepInput] = useState('');
   const [extModel, setExtModel] = useState(0);
   const [extHair, setExtHair] = useState(0);
   const [extAssistant, setExtAssistant] = useState(0);
@@ -268,6 +270,7 @@ export default function StudioAdmin() {
   // 4. 예약 폼 및 제어
   const handleOpenResForm = (res: any = null, defaultSchId: string | number = '') => {
     setSearchUserQuery(''); setSearchResults([]);
+    setIsManualRep(false); setManualRepInput('');
     if (res) {
       setResFormData({ id: res.id, schedule_id: res.schedule_id, studio_room: res.studio_room, student_id: res.student_id, camera: res.camera || '', extra_equipment_codes: res.extra_equipment_codes || '', memo: res.memo || '', status: res.status });
       setRepUser(res.user);
@@ -308,13 +311,15 @@ export default function StudioAdmin() {
 
   const handleSaveRes = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resFormData.schedule_id || !resFormData.studio_room || !resFormData.student_id) return alert('스케줄, 호실, 대표자는 필수입니다.');
+    const repMissing = isManualRep ? !manualRepInput.trim() : !resFormData.student_id;
+    if (!resFormData.schedule_id || !resFormData.studio_room || repMissing) return alert('스케줄, 호실, 대표자는 필수입니다.');
     setIsSubmitting(true);
     const membersArray = selectedAttendees.map(a => `${a.name}(${a.student_id})`);
     if (extModel > 0) membersArray.push(`외부 모델 ${extModel}명`);
     if (extHair > 0) membersArray.push(`외부 헤어메이크업 ${extHair}명`);
     if (extAssistant > 0) membersArray.push(`외부 어시스턴트 ${extAssistant}명`);
-    const payload = { schedule_id: resFormData.schedule_id, studio_room: resFormData.studio_room, student_id: resFormData.student_id, team_members: membersArray.join(', '), camera: resFormData.camera, extra_equipment_codes: resFormData.extra_equipment_codes, memo: resFormData.memo, status: resFormData.status };
+    const finalStudentId = isManualRep ? manualRepInput.trim() : resFormData.student_id;
+    const payload = { schedule_id: resFormData.schedule_id, studio_room: resFormData.studio_room, student_id: finalStudentId, team_members: membersArray.join(', '), camera: resFormData.camera, extra_equipment_codes: resFormData.extra_equipment_codes, memo: resFormData.memo, status: resFormData.status };
     if (resFormData.id) await supabase.from('studio_reservations').update(payload).eq('id', resFormData.id);
     else await supabase.from('studio_reservations').insert([payload]);
     setIsSubmitting(false); setIsResFormOpen(false); fetchData();
@@ -345,7 +350,7 @@ export default function StudioAdmin() {
                   {penaltyModal.targets.map((t, i) => (
                     <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.role === '신청자' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-neutral-800 text-neutral-400 border border-neutral-700'}`}>{t.role}</span>
+                        <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-amber-500' : 'text-neutral-400'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
                       <span className="text-xs text-neutral-500">{t.studentId}</span>
@@ -644,25 +649,42 @@ export default function StudioAdmin() {
               <div className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl space-y-4">
                 <div className="relative z-20">
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5 flex items-center justify-between">
-                    <span>이름/학번 검색 추가</span>{!repUser && <span className="text-amber-500 text-[10px]">최초 선택시 대표자로 지정</span>}
+                    <span>{isManualRep ? '직접 입력 (기타)' : '이름/학번 검색 추가'}</span>
+                    <button
+                      type="button"
+                      onClick={() => { setIsManualRep(!isManualRep); setRepUser(null); setManualRepInput(''); setResFormData({...resFormData, student_id: ''}); }}
+                      className="text-xs text-blue-400 hover:text-blue-300 underline transition"
+                    >{isManualRep ? '목록에서 검색' : '직접 입력 (기타)'}</button>
                   </label>
-                  <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="검색어 입력 후 아래에서 선택" className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
-                  {searchResults.length > 0 && (
-                    <ul className="absolute w-full mt-1 bg-[#1E1F22] border border-[#333538] rounded-xl shadow-xl overflow-hidden">
-                      {searchResults.map(u => (
-                        <li key={u.student_id} onClick={() => handleAddUserToForm(u)} className="px-4 py-2.5 hover:bg-[#282A2C] border-b border-[#333538]/50 cursor-pointer flex justify-between items-center text-sm transition">
-                          <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span><Plus size={14} className="text-blue-400" />
-                        </li>
-                      ))}
-                    </ul>
+                  {isManualRep ? (
+                    <input
+                      type="text"
+                      value={manualRepInput}
+                      onChange={e => setManualRepInput(e.target.value)}
+                      placeholder="이름 또는 식별자 입력 (예: 홍길동, 기타)"
+                      className="w-full bg-neutral-900 border border-amber-500/30 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500"
+                    />
+                  ) : (
+                    <>
+                      <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="검색어 입력 후 아래에서 선택" className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
+                      {searchResults.length > 0 && (
+                        <ul className="absolute w-full mt-1 bg-[#1E1F22] border border-[#333538] rounded-xl shadow-xl overflow-hidden">
+                          {searchResults.map(u => (
+                            <li key={u.student_id} onClick={() => handleAddUserToForm(u)} className="px-4 py-2.5 hover:bg-[#282A2C] border-b border-[#333538]/50 cursor-pointer flex justify-between items-center text-sm transition">
+                              <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span><Plus size={14} className="text-blue-400" />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
                   )}
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between items-center bg-neutral-900 border border-neutral-800 p-2.5 rounded-lg">
                     <span className="text-xs font-bold text-amber-500 w-12 shrink-0">대표자</span>
-                    <span className="text-sm font-medium text-gray-200 flex-1">{repUser ? `${repUser.name} (${repUser.student_id})` : '지정안됨'}</span>
-                    {repUser && <button type="button" onClick={() => {setRepUser(null); setResFormData({...resFormData, student_id: ''});}} className="text-red-400 hover:text-red-300 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>}
+                    <span className="text-sm font-medium text-gray-200 flex-1">{isManualRep ? (manualRepInput || '입력 중...') : (repUser ? `${repUser.name} (${repUser.student_id})` : '지정안됨')}</span>
+                    {(repUser || (isManualRep && manualRepInput)) && <button type="button" onClick={() => { setRepUser(null); setManualRepInput(''); setResFormData({...resFormData, student_id: ''}); }} className="text-red-400 hover:text-red-300 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>}
                   </div>
                   {selectedAttendees.map(a => (
                     <div key={a.student_id} className="flex justify-between items-center bg-neutral-900 border border-neutral-800 p-2.5 rounded-lg">

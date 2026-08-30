@@ -244,7 +244,7 @@ export default function Dashboard() {
                     <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2 hover:border-[#44474A] transition">
                       <div className="flex justify-between items-start border-b border-[#333538]/50 pb-2.5 gap-2">
                         <h4 className="font-bold text-gray-100 text-sm break-keep line-clamp-2">{rental.equipment_codes || '기자재 미지정'}</h4>
-                        <span className={`px-2.5 py-1 text-xs font-bold rounded-lg border shrink-0 ${isApproved ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'}`}>
+                        <span className={`text-xs font-bold shrink-0 ${isApproved ? 'text-green-400' : 'text-blue-400'}`}>
                           {isApproved ? '예약 승인' : '승인 대기'}
                         </span>
                       </div>
