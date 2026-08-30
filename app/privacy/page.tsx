@@ -4,11 +4,11 @@ import { Phone } from 'lucide-react';
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen bg-[#1B160F] text-gray-200 font-sans p-4 md:p-8 flex justify-center">
+    <div className="min-h-screen bg-[#131314] text-gray-200 font-sans p-4 md:p-8 flex justify-center">
       {/* 🔥 max-w-3xl -> max-w-4xl 로 가로 너비 확장 */}
-      <div className="w-full max-w-4xl bg-[#241F18] border border-[#4A4030] rounded-2xl overflow-hidden shadow-2xl flex flex-col my-8">
+      <div className="w-full max-w-4xl bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-2xl flex flex-col my-8">
         
-        <div className="p-6 md:p-8 border-b border-[#4A4030] flex items-center justify-between sticky top-0 bg-[#241F18] z-10">
+        <div className="p-6 md:p-8 border-b border-[#333538] flex items-center justify-between sticky top-0 bg-[#1E1F22] z-10">
           <div className="flex flex-col gap-3">
             <Link href="/">
               <img src="/logo_photo.png" alt="로고" className="h-6 md:h-8 w-auto opacity-90 hover:opacity-100 transition cursor-pointer" />
@@ -78,4 +78,4 @@ export default function PrivacyPolicy() {
       </div>
     </div>
   );
-}
+}

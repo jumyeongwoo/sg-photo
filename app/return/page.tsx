@@ -139,12 +139,12 @@ export default function ReturnSurveyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#1B160F] text-neutral-200 flex flex-col items-center justify-center p-4 md:p-8 font-sans selection:bg-amber-500/30">
+    <div className="min-h-screen bg-[#131314] text-neutral-200 flex flex-col items-center justify-center p-4 md:p-8 font-sans selection:bg-amber-500/30">
 
       {/* 커스텀 팝업 모달 */}
       {customAlert.show && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-[#241F18] border border-[#4A4030] rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
+          <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center mb-4">
               <Info className="w-6 h-6 text-amber-400" />
             </div>
@@ -172,7 +172,7 @@ export default function ReturnSurveyPage() {
       </div>
 
       {/* 메인 카드 */}
-      <div className="w-full max-w-2xl bg-[#241F18] border border-[#4A4030] rounded-2xl shadow-2xl overflow-hidden mb-6">
+      <div className="w-full max-w-2xl bg-[#1E1F22] border border-[#333538] rounded-2xl shadow-2xl overflow-hidden mb-6">
         <div className="p-6 md:p-10">
 
           {/* STEP 1: 이름 검색 */}
@@ -192,7 +192,7 @@ export default function ReturnSurveyPage() {
                   value={searchName}
                   onChange={(e) => setSearchName(e.target.value)}
                   placeholder="이름 입력 (예: 홍길동)"
-                  className="w-full bg-[#1B160F] border border-[#4A4030] rounded-xl pl-12 pr-4 py-3.5 text-neutral-200 placeholder:text-neutral-600 focus:outline-none focus:border-amber-500 transition"
+                  className="w-full bg-[#131314] border border-[#333538] rounded-xl pl-12 pr-4 py-3.5 text-neutral-200 placeholder:text-neutral-600 focus:outline-none focus:border-amber-500 transition"
                   autoFocus
                 />
               </div>
@@ -220,7 +220,7 @@ export default function ReturnSurveyPage() {
                   <button
                     key={res.id}
                     onClick={() => handleSelectStudent(res)}
-                    className="w-full bg-[#1B160F] hover:bg-[#362F24] border border-[#4A4030] p-4 rounded-xl flex items-center justify-between transition group text-left"
+                    className="w-full bg-[#131314] hover:bg-[#282A2C] border border-[#333538] p-4 rounded-xl flex items-center justify-between transition group text-left"
                   >
                     <div>
                       <div className="font-bold text-neutral-100 text-base">{res.name}</div>
@@ -243,7 +243,7 @@ export default function ReturnSurveyPage() {
             <div className="flex flex-col gap-6">
 
               {/* 내 정보 */}
-              <div className="bg-[#1B160F] border border-[#4A4030] rounded-xl p-5 flex items-start gap-4">
+              <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 flex items-start gap-4">
                 <div className="w-1 self-stretch bg-amber-500 rounded-full shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-3">
@@ -273,7 +273,7 @@ export default function ReturnSurveyPage() {
                 <button
                   onClick={() => { setIsReturning(true); setSubIntention(''); }}
                   className={`py-5 rounded-xl border text-sm font-bold transition flex flex-col items-center gap-2
-                    ${isReturning === true ? 'bg-blue-500/20 border-blue-500 text-blue-300' : 'bg-[#1B160F] border-[#4A4030] text-neutral-400 hover:bg-[#362F24]'}`}
+                    ${isReturning === true ? 'bg-blue-500/20 border-blue-500 text-blue-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}
                 >
                   <CheckCircle size={22} className={isReturning === true ? 'text-blue-400' : 'text-neutral-600'} />
                   네, 복학합니다
@@ -281,7 +281,7 @@ export default function ReturnSurveyPage() {
                 <button
                   onClick={() => setIsReturning(false)}
                   className={`py-5 rounded-xl border text-sm font-bold transition flex flex-col items-center gap-2
-                    ${isReturning === false ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#1B160F] border-[#4A4030] text-neutral-400 hover:bg-[#362F24]'}`}
+                    ${isReturning === false ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}
                 >
                   <AlertCircle size={22} className={isReturning === false ? 'text-red-400' : 'text-neutral-600'} />
                   아니요, 안 합니다
@@ -305,7 +305,7 @@ export default function ReturnSurveyPage() {
                       <div className="grid grid-cols-3 gap-2">
                         {['자퇴예정', '제적예정', '미결정'].map(opt => (
                           <label key={opt} className={`flex items-center justify-center gap-2 p-3 rounded-xl border cursor-pointer transition text-sm font-bold
-                            ${subIntention === opt ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#1B160F] border-[#4A4030] text-neutral-400 hover:bg-[#362F24]'}`}>
+                            ${subIntention === opt ? 'bg-red-500/20 border-red-500 text-red-300' : 'bg-[#131314] border-[#333538] text-neutral-400 hover:bg-[#282A2C]'}`}>
                             <input type="radio" name="subIntention" value={opt} checked={subIntention === opt} onChange={() => setSubIntention(opt)} className="hidden" />
                             {opt}
                           </label>
@@ -317,7 +317,7 @@ export default function ReturnSurveyPage() {
                           <div className="relative">
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                             <input type="date" value={dropoutDate} onChange={e => setDropoutDate(e.target.value)}
-                              className="w-full bg-[#1B160F] border border-[#4A4030] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition" />
+                              className="w-full bg-[#131314] border border-[#333538] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition" />
                           </div>
                           <p className="text-xs text-neutral-500">정확한 날짜는 이후 조교를 통해 연락 후 확정됩니다.</p>
                         </div>
@@ -332,7 +332,7 @@ export default function ReturnSurveyPage() {
                       onChange={e => setNotReturnReason(e.target.value)}
                       placeholder="사유를 간략하게 입력해주세요."
                       rows={3}
-                      className="w-full bg-[#1B160F] border border-[#4A4030] rounded-xl px-4 py-3 text-sm text-neutral-200 placeholder:text-neutral-600 outline-none focus:border-amber-500 transition resize-none"
+                      className="w-full bg-[#131314] border border-[#333538] rounded-xl px-4 py-3 text-sm text-neutral-200 placeholder:text-neutral-600 outline-none focus:border-amber-500 transition resize-none"
                     />
                   </div>
                 </div>
@@ -341,7 +341,7 @@ export default function ReturnSurveyPage() {
               <button
                 onClick={handleSubmit}
                 disabled={isLoading || isReturning === null || (isReturning === false && !notReturnReason.trim()) || (isReturning === false && !student.can_extend_leave && !subIntention) || (subIntention === '자퇴예정' && !dropoutDate)}
-                className="w-full bg-neutral-100 hover:bg-white text-[#1B160F] font-extrabold rounded-xl py-4 transition disabled:opacity-30 disabled:bg-[#4A4030] disabled:text-neutral-500"
+                className="w-full bg-neutral-100 hover:bg-white text-[#131314] font-extrabold rounded-xl py-4 transition disabled:opacity-30 disabled:bg-[#333538] disabled:text-neutral-500"
               >
                 {isLoading ? '처리 중...' : '최종 답변 제출하기'}
               </button>
@@ -360,7 +360,7 @@ export default function ReturnSurveyPage() {
                 <p className="text-sm text-neutral-400">{student.name} 학생의 현재 답변 상태입니다.</p>
               </div>
 
-              <div className="bg-[#1B160F] border border-[#4A4030] rounded-xl p-5 text-center">
+              <div className="bg-[#131314] border border-[#333538] rounded-xl p-5 text-center">
                 <span className="text-xs text-neutral-500 block mb-2">제출된 복학 의사</span>
                 <span className="text-xl font-extrabold text-amber-400">{student.intention}</span>
               </div>
@@ -389,7 +389,7 @@ export default function ReturnSurveyPage() {
                 {student.intention === '자퇴예정' && (
                   <div className="flex flex-col gap-4 text-sm text-neutral-300 leading-relaxed">
                     <p>자퇴 절차를 위해 원서 작성 및 상담을 위한 <strong>학과 사무실 방문이 필수</strong>입니다.</p>
-                    <div className="bg-[#1B160F] border border-[#4A4030] rounded-xl p-4">
+                    <div className="bg-[#131314] border border-[#333538] rounded-xl p-4">
                       <label className="block text-xs font-bold text-amber-400 mb-2">자퇴 접수(사무실 방문) 예정일</label>
                       <div className="flex gap-2">
                         <div className="relative flex-1">
@@ -398,7 +398,7 @@ export default function ReturnSurveyPage() {
                             type="date"
                             value={dropoutDate}
                             onChange={e => setDropoutDate(e.target.value)}
-                            className="w-full bg-[#241F18] border border-[#4A4030] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition"
+                            className="w-full bg-[#1E1F22] border border-[#333538] rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 outline-none focus:border-amber-500 transition"
                           />
                         </div>
                         <button
@@ -434,4 +434,4 @@ export default function ReturnSurveyPage() {
 
     </div>
   );
-}
+}

@@ -668,9 +668,9 @@ export default function StudioAdmin() {
                     <>
                       <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="검색어 입력 후 아래에서 선택" className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
                       {searchResults.length > 0 && (
-                        <ul className="absolute w-full mt-1 bg-[#241F18] border border-[#4A4030] rounded-xl shadow-xl overflow-hidden">
+                        <ul className="absolute w-full mt-1 bg-[#1E1F22] border border-[#333538] rounded-xl shadow-xl overflow-hidden">
                           {searchResults.map(u => (
-                            <li key={u.student_id} onClick={() => handleAddUserToForm(u)} className="px-4 py-2.5 hover:bg-[#362F24] border-b border-[#4A4030]/50 cursor-pointer flex justify-between items-center text-sm transition">
+                            <li key={u.student_id} onClick={() => handleAddUserToForm(u)} className="px-4 py-2.5 hover:bg-[#282A2C] border-b border-[#333538]/50 cursor-pointer flex justify-between items-center text-sm transition">
                               <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span><Plus size={14} className="text-blue-400" />
                             </li>
                           ))}
@@ -771,4 +771,4 @@ export default function StudioAdmin() {
 
     </div>
   );
-}
+}

@@ -67,10 +67,10 @@ export default function NoticeList() {
   const totalPages = Math.max(1, Math.ceil(normalNotices.length / itemsPerPage));
   const paginatedNormalNotices = normalNotices.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#1B160F]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#1B160F] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
@@ -85,7 +85,7 @@ export default function NoticeList() {
         />
       )}
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#4A4030]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Megaphone className="w-5 h-5 text-gray-400" />공지사항</>}
           subtitle="학과의 주요 일정 및 안내 사항을 확인하세요."
@@ -94,10 +94,10 @@ export default function NoticeList() {
         />
 
         <div className="w-full max-w-5xl">
-          {loading ? <div className="py-20 text-center text-gray-500">공지사항을 불러오는 중입니다...</div> : notices.length === 0 ? <div className="bg-[#241F18] p-12 text-center text-gray-500 rounded-2xl">등록된 공지사항이 없습니다.</div> : (
+          {loading ? <div className="py-20 text-center text-gray-500">공지사항을 불러오는 중입니다...</div> : notices.length === 0 ? <div className="bg-[#1E1F22] p-12 text-center text-gray-500 rounded-2xl">등록된 공지사항이 없습니다.</div> : (
             <>
-              <div className="bg-[#241F18] border border-[#4A4030] rounded-2xl overflow-hidden shadow-xl divide-y divide-[#4A4030]">
-                <div className="hidden sm:grid grid-cols-5 p-4 bg-[#362F24] text-xs font-semibold text-gray-400">
+              <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl divide-y divide-[#333538]">
+                <div className="hidden sm:grid grid-cols-5 p-4 bg-[#282A2C] text-xs font-semibold text-gray-400">
                   <div className="col-span-3 text-center">제목</div><div className="text-center">작성자</div><div className="text-center">작성일시</div>
                 </div>
                 
@@ -109,7 +109,7 @@ export default function NoticeList() {
                 ))}
 
                 {paginatedNormalNotices.map((notice) => (
-                  <button key={notice.id} onClick={() => handleOpenNotice(notice)} className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center hover:bg-[#362F24]/50">
+                  <button key={notice.id} onClick={() => handleOpenNotice(notice)} className="w-full text-left grid grid-cols-1 sm:grid-cols-5 p-4 items-center hover:bg-[#282A2C]/50">
                     <div className="col-span-3 flex items-center gap-3"><span className="px-2 py-0.5 text-[10px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span><span className="text-sm font-semibold text-gray-300 truncate">{notice.title}</span></div>
                     <div className="hidden sm:block text-center text-xs text-gray-400">{notice.author || '관리자'}</div><div className="hidden sm:block text-center text-xs text-gray-400">{new Date(notice.created_at).toLocaleDateString('ko-KR')}</div>
                   </button>
@@ -118,9 +118,9 @@ export default function NoticeList() {
 
               {totalPages > 1 && (
                 <div className="flex justify-center items-center gap-2 mt-6">
-                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 rounded-lg bg-[#241F18] border border-[#4A4030] text-sm disabled:opacity-50">이전</button>
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-50">이전</button>
                   <span className="text-gray-400 text-sm font-bold">{currentPage} / {totalPages}</span>
-                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1.5 rounded-lg bg-[#241F18] border border-[#4A4030] text-sm disabled:opacity-50">다음</button>
+                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-50">다음</button>
                 </div>
               )}
             </>
@@ -129,4 +129,4 @@ export default function NoticeList() {
       </main>
     </div>
   );
-}
+}

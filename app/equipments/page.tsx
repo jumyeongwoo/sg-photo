@@ -80,14 +80,14 @@ export default function EquipmentList() {
   const totalPages = Math.ceil(filteredEquipment.length / itemsPerPage);
   const paginatedEquipment = filteredEquipment.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#1B160F]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#1B160F] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#4A4030]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Package className="w-5 h-5 text-gray-400" />기자재 목록</>}
           subtitle="학과에서 보유 중인 모든 기자재의 현황을 확인하세요."
@@ -100,7 +100,7 @@ export default function EquipmentList() {
           <div className="flex overflow-x-auto gap-2 scrollbar-hide pb-1">
             {categoryStats.map(cat => (
               <button key={cat.name} onClick={() => setActiveCategory(cat.name)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${activeCategory === cat.name ? 'bg-[#362F24] text-gray-100 border border-[#504736]' : 'bg-[#241F18] text-gray-400 border border-[#4A4030]'}`}>
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 ${activeCategory === cat.name ? 'bg-[#282A2C] text-gray-100 border border-[#44474A]' : 'bg-[#1E1F22] text-gray-400 border border-[#333538]'}`}>
                 {cat.label}
               </button>
             ))}
@@ -108,20 +108,20 @@ export default function EquipmentList() {
           <div className="relative w-full sm:w-72">
             <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input type="text" placeholder="기자재명 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#241F18] border border-[#4A4030] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-[#6B604A] transition placeholder:text-gray-600" />
+              className="w-full bg-[#1E1F22] border border-[#333538] text-sm text-gray-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
           </div>
         </div>
 
         {loading ? (
           <div className="py-20 text-center text-gray-500 text-sm">불러오는 중입니다...</div>
         ) : paginatedEquipment.length === 0 ? (
-          <div className="p-12 text-center text-gray-500 bg-[#241F18] rounded-2xl text-sm">데이터가 없습니다.</div>
+          <div className="p-12 text-center text-gray-500 bg-[#1E1F22] rounded-2xl text-sm">데이터가 없습니다.</div>
         ) : (
           <>
             {/* 모바일 카드 레이아웃 */}
             <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
               {paginatedEquipment.map((item) => (
-                <div key={item.id} className="bg-[#241F18] border border-[#4A4030] rounded-2xl overflow-hidden flex gap-3 p-3">
+                <div key={item.id} className="bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden flex gap-3 p-3">
                   <div className="w-20 h-20 bg-white border border-gray-200 rounded-xl flex items-center justify-center shrink-0">
                     {item.image_url
                       ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1 rounded-xl" />
@@ -137,7 +137,7 @@ export default function EquipmentList() {
                         <p className="text-xs text-gray-500 mt-0.5">보유 {item.total_count}</p>
                       )}
                     </div>
-                    <div className="pt-2 border-t border-[#4A4030]">
+                    <div className="pt-2 border-t border-[#333538]">
                       <StatusBadges status={item.status} />
                     </div>
                   </div>
@@ -146,20 +146,20 @@ export default function EquipmentList() {
             </div>
 
             {/* 데스크탑 테이블 레이아웃 */}
-            <div className="hidden md:block bg-[#241F18] border border-[#4A4030] rounded-2xl overflow-hidden shadow-xl">
+            <div className="hidden md:block bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#4A4030] bg-[#362F24] text-xs text-gray-400">
+                    <tr className="border-b border-[#333538] bg-[#282A2C] text-xs text-gray-400">
                       <th className="p-4 w-28 text-center">이미지</th>
                       <th className="p-4">기자재명</th>
                       <th className="p-4 w-56 text-center">보유</th>
                       <th className="p-4 w-72">상태</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#4A4030] text-sm">
+                  <tbody className="divide-y divide-[#333538] text-sm">
                     {paginatedEquipment.map((item) => (
-                      <tr key={item.id} className="hover:bg-[#362F24]/50 transition">
+                      <tr key={item.id} className="hover:bg-[#282A2C]/50 transition">
                         <td className="p-4 text-center">
                           <div className="w-20 h-20 bg-white border border-gray-200 rounded-xl flex items-center justify-center p-1 mx-auto">
                             {item.image_url
@@ -185,10 +185,10 @@ export default function EquipmentList() {
             {totalPages > 1 && (
               <div className="flex justify-center items-center gap-3 mt-5">
                 <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-                  className="px-3 py-1.5 rounded-lg bg-[#241F18] border border-[#4A4030] text-sm disabled:opacity-40 hover:bg-[#362F24] transition">이전</button>
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-40 hover:bg-[#282A2C] transition">이전</button>
                 <span className="text-gray-400 text-sm font-bold">{currentPage} / {totalPages}</span>
                 <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
-                  className="px-3 py-1.5 rounded-lg bg-[#241F18] border border-[#4A4030] text-sm disabled:opacity-40 hover:bg-[#362F24] transition">다음</button>
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1F22] border border-[#333538] text-sm disabled:opacity-40 hover:bg-[#282A2C] transition">다음</button>
               </div>
             )}
           </>
