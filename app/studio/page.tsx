@@ -134,7 +134,7 @@ export default function StudioReservation() {
       });
       setExtModel(model); setExtHair(hair); setExtAssistant(assistant);
     } else {
-      setCameraModel(''); setExtraEquip(''); setMemo(''); setSelectedAttendees([]); setExtModel(0); setExtHair(0); setExtAssistant(0);
+      setExtraEquip(''); setMemo(''); setSelectedAttendees([]); setExtModel(0); setExtHair(0); setExtAssistant(0);
     }
   }, [existingReservation]);
 
