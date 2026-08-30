@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
+import { formatDateTimeClean } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { 
   CalendarDays, Search, ChevronLeft, ChevronRight, 
@@ -412,7 +412,6 @@ export default function StudioAdmin() {
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
-            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
           <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>

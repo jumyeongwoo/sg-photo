@@ -2,7 +2,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { Settings } from 'lucide-react';
-import { getRoleBadge } from '@/lib/utils';
 
 interface Props {
   title: React.ReactNode;
@@ -25,7 +24,6 @@ export default function StudentPageHeader({ title, subtitle, userInfo, onLogout 
           </Link>
         )}
         <div className="bg-[#1E1F22] border border-[#333538] px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
-          <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '학생')}`}>{userInfo?.role || '학생'}</span>
           <span className="text-xs md:text-sm font-medium text-gray-300 truncate">
             {userInfo ? <>{userInfo.prefix}<span className="font-bold text-gray-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
           </span>
