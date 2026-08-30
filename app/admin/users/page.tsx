@@ -33,7 +33,7 @@ export default function UsersManager() {
 
   const [resetModal, setResetModal] = useState({
     show: false, step: 1 as 1 | 2,
-    items: { studioRes: false, equipRentals: false, users: false, penalties: false },
+    items: { studioRes: false, equipRentals: false, users: false, penalties: false, absenceRecords: false },
     gradeFilter: '전체', classFilter: '전체', isLoading: false
   });
 
@@ -299,6 +299,7 @@ export default function UsersManager() {
       ops.push(supabase.from('penalties').delete().gte('id', 0));
       ops.push(supabase.from('users').update({ penalty_end_date: null }).not('penalty_end_date', 'is', null));
     }
+    if (resetModal.items.absenceRecords) ops.push(supabase.from('absence_records').delete().gte('id', 0));
 
     await Promise.all(ops);
     closeResetModal();
@@ -639,6 +640,7 @@ export default function UsersManager() {
                     { key: 'studioRes' as const, label: '스튜디오 예약 목록', desc: '모든 스튜디오 예약 내역 삭제' },
                     { key: 'equipRentals' as const, label: '기자재 외부반출 예약 목록', desc: '모든 기자재 대여 신청 내역 삭제' },
                     { key: 'penalties' as const, label: '패널티', desc: '모든 패널티 내역 삭제 및 정지 해제' },
+                    { key: 'absenceRecords' as const, label: '출석인정허가원 이력', desc: '모든 출석인정허가원 발급 이력 삭제' },
                   ]).map(({ key, label, desc }) => (
                     <label key={key} className="flex items-start gap-3 p-3.5 bg-neutral-950 border border-neutral-800 rounded-xl cursor-pointer hover:border-neutral-600 transition">
                       <input type="checkbox" checked={resetModal.items[key]} onChange={e => setResetModal(prev => ({ ...prev, items: { ...prev.items, [key]: e.target.checked } }))} className="w-4 h-4 mt-0.5 accent-red-500" />
@@ -691,6 +693,7 @@ export default function UsersManager() {
                   {resetModal.items.equipRentals && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 기자재 외부반출 예약 목록 전체</p>}
                   {resetModal.items.users && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 학생 목록 ({resetModal.gradeFilter === '전체' ? '전체 학년' : `${resetModal.gradeFilter}학년`} / {resetModal.classFilter === '전체' ? '전체 반' : `${resetModal.classFilter}반`})</p>}
                   {resetModal.items.penalties && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 패널티 내역 전체 및 정지 상태 해제</p>}
+                  {resetModal.items.absenceRecords && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 출석인정허가원 발급 이력 전체</p>}
                 </div>
                 <div className="flex gap-3">
                   <button onClick={() => setResetModal(prev => ({ ...prev, step: 1 }))} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition text-sm">이전</button>

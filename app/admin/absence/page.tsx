@@ -6,7 +6,7 @@ import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import {
   FileText, Download, Info, Search, RotateCcw, X, User, Calendar, CheckCircle2,
-  ListFilter, GraduationCap, History, CheckCheck, Clock, ChevronDown, ChevronUp, BookOpen
+  ListFilter, GraduationCap, History, CheckCheck, Clock, ChevronDown, ChevronUp, Trash2
 } from 'lucide-react';
 
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
@@ -85,6 +85,9 @@ export default function AdminAbsenceGenerator() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [historyGrade, setHistoryGrade] = useState('');
+  const [historyClass, setHistoryClass] = useState('');
+  const [historySubmitted, setHistorySubmitted] = useState('');
 
   // ── 공통 ──────────────────────────────────────────
   const [customAlert, setCustomAlert] = useState<{ show: boolean; message: React.ReactNode | string }>({ show: false, message: '' });
@@ -252,20 +255,29 @@ export default function AdminAbsenceGenerator() {
 
   const handleToggleSubmitted = async (rec: any) => {
     const newVal = !rec.submitted;
-    await supabase.from('absence_records').update({
-      submitted: newVal,
-      submitted_at: newVal ? new Date().toISOString() : null
-    }).eq('id', rec.id);
-    setAllRecords(prev => prev.map(r => r.id === rec.id
-      ? { ...r, submitted: newVal, submitted_at: newVal ? new Date().toISOString() : null }
-      : r
-    ));
+    const newAt = newVal ? new Date().toISOString() : null;
+    await supabase.from('absence_records').update({ submitted: newVal, submitted_at: newAt }).eq('id', rec.id);
+    const updater = (r: any) => r.id === rec.id ? { ...r, submitted: newVal, submitted_at: newAt } : r;
+    setAllRecords(prev => prev.map(updater));
+    setStudentHistory(prev => prev.map(updater));
+  };
+
+  const handleDeleteRecord = async (id: number) => {
+    await supabase.from('absence_records').delete().eq('id', id);
+    setAllRecords(prev => prev.filter(r => r.id !== id));
+    setStudentHistory(prev => prev.filter(r => r.id !== id));
   };
 
   const filteredRecords = allRecords.filter(r => {
-    if (!historySearch.trim()) return true;
-    const q = historySearch.toLowerCase();
-    return r.student_name?.toLowerCase().includes(q) || r.student_id?.toLowerCase().includes(q);
+    if (historySearch.trim()) {
+      const q = historySearch.toLowerCase();
+      if (!r.student_name?.toLowerCase().includes(q) && !r.student_id?.toLowerCase().includes(q)) return false;
+    }
+    if (historyGrade && r.grade !== historyGrade) return false;
+    if (historyClass && r.class_name !== historyClass) return false;
+    if (historySubmitted === 'submitted' && !r.submitted) return false;
+    if (historySubmitted === 'not_submitted' && r.submitted) return false;
+    return true;
   });
 
   const getDisplayGrade = (g: string) => (!g ? '' : /^\d+$/.test(g.trim()) ? `${g}학년` : g);
@@ -371,23 +383,6 @@ export default function AdminAbsenceGenerator() {
                 )}
               </div>
 
-              {/* 학생 발급 이력 요약 */}
-              {studentInfo.studentId && studentHistory.length > 0 && (
-                <div className="mb-4 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl">
-                  <p className="text-xs font-bold text-amber-400 mb-2 flex items-center gap-1.5"><BookOpen size={13}/> 이 학생 발급 이력 ({studentHistory.length}건)</p>
-                  <div className="space-y-1 max-h-28 overflow-y-auto custom-scrollbar">
-                    {studentHistory.map((rec, i) => (
-                      <div key={i} className="text-xs text-neutral-400 flex items-center justify-between gap-2">
-                        <span className="truncate">{rec.start_date} ~ {rec.end_date} · 사유 {rec.reason_id}번</span>
-                        <span className={`shrink-0 font-bold ${rec.submitted ? 'text-green-400' : 'text-neutral-500'}`}>
-                          {rec.submitted ? '제출완료' : '미제출'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="flex flex-col md:flex-row gap-4 relative z-10 w-full">
                 <div className="flex-1 min-w-[120px]">
                   <label className="text-xs text-neutral-400 font-bold block mb-1.5 text-center">소속</label>
@@ -422,18 +417,12 @@ export default function AdminAbsenceGenerator() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 auto-rows-fr">
                 {REASONS.map(r => {
                   const isSelected = reason === r.id;
-                  const cnt = getReasonCount(r.id);
                   return (
                     <label key={r.id} className={`relative flex items-center gap-3 py-3 px-4 rounded-xl border min-h-[54px] cursor-pointer transition-all duration-200 ${isSelected ? 'bg-amber-500/10 border-amber-500 shadow-sm' : 'bg-neutral-950 border-neutral-800 hover:border-neutral-600'}`}>
                       <input type="radio" name="reason" value={r.id} checked={isSelected} onChange={e => setReason(e.target.value)} className="w-4 h-4 accent-amber-500 shrink-0" />
                       <span className={`text-[13.5px] font-bold tracking-tight flex-1 ${isSelected ? 'text-amber-400' : 'text-neutral-200'}`}>
                         {r.id}. {r.text}
                       </span>
-                      {cnt > 0 && (
-                        <span className="shrink-0 text-xs font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
-                          {cnt}회
-                        </span>
-                      )}
                     </label>
                   );
                 })}
@@ -476,7 +465,6 @@ export default function AdminAbsenceGenerator() {
                     const searchVal = subjectSearch[sub.id] ?? sub.name;
                     const suggestions = getSubjectSuggestions(searchVal);
                     const isDropdownOpen = activeSubjectDropdown === sub.id && suggestions.length > 0;
-                    const subjectCount = getSubjectCount(sub.name);
                     return (
                       <div key={sub.id} className="bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800/80 rounded-lg py-2 px-3 flex items-center gap-2 group transition">
                         <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
@@ -510,11 +498,6 @@ export default function AdminAbsenceGenerator() {
                                 </ul>
                               )}
                             </div>
-                            {subjectCount > 0 && (
-                              <span className="shrink-0 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 whitespace-nowrap">
-                                이전 {subjectCount}회
-                              </span>
-                            )}
                           </div>
 
                           <div className="col-span-4 md:col-span-2">
@@ -597,16 +580,6 @@ export default function AdminAbsenceGenerator() {
                   </div>
                 </div>
 
-                {studentHistory.length > 0 && (
-                  <div className="py-3.5 flex flex-col gap-1.5">
-                    <span className="text-neutral-500 font-bold flex items-center gap-1.5"><History size={14}/> 총 발급 횟수</span>
-                    <span className="text-amber-400 font-bold pl-5">{studentHistory.length}건
-                      <span className="text-neutral-500 font-normal text-xs ml-2">
-                        (제출 {studentHistory.filter(r => r.submitted).length}건)
-                      </span>
-                    </span>
-                  </div>
-                )}
               </div>
 
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
@@ -615,6 +588,35 @@ export default function AdminAbsenceGenerator() {
                   <><Download size={22} /><span className="text-base">HWPX 파일 생성 및 다운로드</span></>
                 )}
               </button>
+
+              {/* 발급 이력 요약 (학생 선택 시 표시) */}
+              {studentInfo.studentId && studentHistory.length > 0 && (
+                <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-4">
+                  <p className="text-xs font-bold text-neutral-400 mb-3 flex items-center gap-1.5">
+                    <History size={12}/> 이 학생 발급 이력
+                  </p>
+                  <div className="space-y-1.5">
+                    {studentHistory.map((rec) => {
+                      const subs: any[] = Array.isArray(rec.subjects) ? rec.subjects : [];
+                      const subNames = subs.map((s: any) => s.name).filter(Boolean).join(', ');
+                      return (
+                        <div key={rec.id} className="flex items-center gap-2 text-xs py-1.5 border-b border-neutral-800/50 last:border-0">
+                          <span className="text-neutral-400 font-bold shrink-0">사유 {rec.reason_id}번</span>
+                          <span className="text-neutral-600">·</span>
+                          <span className="text-neutral-500 truncate flex-1">{subNames || '-'}</span>
+                          <span className="text-neutral-600 shrink-0">· {subs.length}과목</span>
+                          <button onClick={() => handleToggleSubmitted(rec)}
+                            className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold border transition ${rec.submitted
+                              ? 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20'
+                              : 'bg-neutral-800 text-neutral-500 border-neutral-700 hover:border-amber-500/40 hover:text-amber-400'}`}>
+                            {rec.submitted ? '제출' : '미제출'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -624,27 +626,53 @@ export default function AdminAbsenceGenerator() {
       {activeTab === 'history' && (
         <div className="w-full max-w-5xl">
 
-          {/* 검색 + 통계 */}
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
-              <input type="text" value={historySearch} onChange={e => setHistorySearch(e.target.value)}
-                placeholder="이름 또는 학번으로 검색..."
-                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl pl-9 pr-4 py-3 text-sm text-white outline-none focus:border-amber-500 transition" />
+          {/* 검색 + 통계 + 필터 */}
+          <div className="flex flex-col gap-3 mb-6">
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
+                <input type="text" value={historySearch} onChange={e => setHistorySearch(e.target.value)}
+                  placeholder="이름 또는 학번으로 검색..."
+                  className="w-full h-full bg-neutral-900 border border-neutral-800 rounded-xl pl-9 pr-4 py-3 text-sm text-white outline-none focus:border-amber-500 transition" />
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none">
+                  <div className="text-[10px] text-neutral-500 font-bold uppercase tracking-wide">전체</div>
+                  <div className="text-lg font-extrabold text-white leading-tight">{allRecords.length}</div>
+                </div>
+                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none">
+                  <div className="text-[10px] text-neutral-500 font-bold uppercase tracking-wide">제출</div>
+                  <div className="text-lg font-extrabold text-green-400 leading-tight">{allRecords.filter(r => r.submitted).length}</div>
+                </div>
+                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 text-center flex-1 sm:flex-none">
+                  <div className="text-[10px] text-neutral-500 font-bold uppercase tracking-wide">미제출</div>
+                  <div className="text-lg font-extrabold text-amber-400 leading-tight">{allRecords.filter(r => !r.submitted).length}</div>
+                </div>
+              </div>
             </div>
-            <div className="flex gap-3 shrink-0">
-              <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-center">
-                <div className="text-xs text-neutral-500 font-bold">전체</div>
-                <div className="text-lg font-extrabold text-white">{allRecords.length}</div>
-              </div>
-              <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-center">
-                <div className="text-xs text-neutral-500 font-bold">제출완료</div>
-                <div className="text-lg font-extrabold text-green-400">{allRecords.filter(r => r.submitted).length}</div>
-              </div>
-              <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-center">
-                <div className="text-xs text-neutral-500 font-bold">미제출</div>
-                <div className="text-lg font-extrabold text-amber-400">{allRecords.filter(r => !r.submitted).length}</div>
-              </div>
+            <div className="flex gap-2 flex-wrap">
+              <select value={historyGrade} onChange={e => setHistoryGrade(e.target.value)}
+                className="bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
+                <option value="">학년 전체</option>
+                {['1','2','3','4'].map(g => <option key={g} value={g}>{g}학년</option>)}
+              </select>
+              <select value={historyClass} onChange={e => setHistoryClass(e.target.value)}
+                className="bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
+                <option value="">반 전체</option>
+                {['A','B','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
+              </select>
+              <select value={historySubmitted} onChange={e => setHistorySubmitted(e.target.value)}
+                className="bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
+                <option value="">제출여부 전체</option>
+                <option value="submitted">제출</option>
+                <option value="not_submitted">미제출</option>
+              </select>
+              {(historyGrade || historyClass || historySubmitted) && (
+                <button onClick={() => { setHistoryGrade(''); setHistoryClass(''); setHistorySubmitted(''); }}
+                  className="flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-300 px-2 py-1 transition">
+                  <RotateCcw size={11}/> 필터 초기화
+                </button>
+              )}
             </div>
           </div>
 
@@ -685,7 +713,11 @@ export default function AdminAbsenceGenerator() {
                             ? 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20'
                             : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:border-amber-500/40 hover:text-amber-400'}`}>
                           <CheckCheck size={13}/>
-                          {rec.submitted ? '제출완료' : '미제출'}
+                          {rec.submitted ? '제출' : '미제출'}
+                        </button>
+                        <button onClick={e => { e.stopPropagation(); if (confirm('이 이력을 삭제하시겠습니까?')) handleDeleteRecord(rec.id); }}
+                          className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="삭제">
+                          <Trash2 size={13}/>
                         </button>
                         {isExpanded ? <ChevronUp size={16} className="text-neutral-500"/> : <ChevronDown size={16} className="text-neutral-500"/>}
                       </div>
