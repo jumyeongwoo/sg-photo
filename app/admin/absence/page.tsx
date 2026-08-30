@@ -926,7 +926,7 @@ export default function AdminAbsenceGenerator() {
                             className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="수업 전체 삭제">
                             <Trash2 size={13}/>
                           </button>
-                          <button onClick={() => { setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: '', class_time: '' }); }}
+                          <button onClick={() => { setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: sections[sections.length - 1]?.professor || '', class_time: '' }); }}
                             className="flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition">
                             <Plus size={12}/> 분반 추가
                           </button>
