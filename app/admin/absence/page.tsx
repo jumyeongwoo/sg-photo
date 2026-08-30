@@ -10,6 +10,46 @@ import {
 
 const defaultSubjects = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
 
+type ProfessorByClass = Record<string, string>;
+interface SubjectEntry { name: string; professor: string | ProfessorByClass; }
+
+const SUBJECT_CATALOG: SubjectEntry[] = [
+  // 1학년
+  { name: '생활영어(Ⅱ)', professor: '민리' },
+  { name: '셀프디자인(자기개발성공전략)', professor: { A: '진필훈', B: '황정현' } },
+  { name: '드론과영상미디어', professor: '황하민' },
+  { name: '사진디자인중급', professor: '강년수' },
+  { name: '사진의발상과표현', professor: '이준식' },
+  { name: '영상편집기초', professor: '황정현' },
+  { name: '중급사진', professor: '이호영' },
+  { name: '포토샵중급', professor: '진필훈' },
+  // 2학년
+  { name: '커리어디자인(취창업성공전략)', professor: { A: '이준식', B: '김효식' } },
+  { name: '현대사회와 AI활용', professor: '우희정' },
+  { name: '광고뮤직비디오제작', professor: '황하민' },
+  { name: '복합사진수정', professor: '한상훈' },
+  { name: '스튜디오사진조명', professor: '이준식' },
+  { name: '야외인물사진촬영', professor: '임종국' },
+  { name: 'DI색보정', professor: '윤상식' },
+  // 3학년
+  { name: '고급매체사진', professor: '노연숙' },
+  { name: '광고사진촬영', professor: '박성헌' },
+  { name: '영상제작', professor: '이걸기' },
+  { name: '특수촬영', professor: '김효식' },
+  { name: '패션사진촬영', professor: '이은재' },
+  // 4학년(Y반)
+  { name: '광고사진제작워크숍', professor: '이호영' },
+  { name: '사진과 경제', professor: '진필훈' },
+  { name: '영상연출 및 제작', professor: '황정현' },
+  { name: '영상콘텐츠비평', professor: '황하민' },
+  { name: '인물사진제작워크숍', professor: '임종국' },
+];
+
+const resolveProfessor = (entry: SubjectEntry, className: string): string => {
+  if (typeof entry.professor === 'string') return entry.professor;
+  return (entry.professor as ProfessorByClass)[className] || Object.values(entry.professor as ProfessorByClass)[0] || '';
+};
+
 export default function AdminAbsenceGenerator() {
   const { userInfo, isAuthLoading } = useAdminAuth();
   const handleLogout = useLogout();
@@ -30,6 +70,8 @@ export default function AdminAbsenceGenerator() {
   const [endDate, setEndDate] = useState('');
   const [subjects, setSubjects] = useState(defaultSubjects);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [subjectSearch, setSubjectSearch] = useState<Record<number, string>>({});
+  const [activeSubjectDropdown, setActiveSubjectDropdown] = useState<number | null>(null);
 
   const [customAlert, setCustomAlert] = useState<{ show: boolean, message: React.ReactNode | string }>({ show: false, message: '' });
 
@@ -98,11 +140,37 @@ export default function AdminAbsenceGenerator() {
   };
 
   const handleSubjectChange = (id: number, field: string, value: string) => {
+    if (field === 'name') {
+      const match = SUBJECT_CATALOG.find(s => s.name === value);
+      if (match) {
+        const prof = resolveProfessor(match, studentInfo.className);
+        setSubjects(subjects.map(s => s.id === id ? { ...s, name: value, professor: prof } : s));
+        setSubjectSearch(prev => ({ ...prev, [id]: value }));
+        return;
+      }
+      setSubjects(subjects.map(s => s.id === id ? { ...s, name: value } : s));
+      return;
+    }
     setSubjects(subjects.map(s => s.id === id ? { ...s, [field]: value } : s));
   };
 
   const handleClearSubject = (id: number) => {
     setSubjects(subjects.map(s => s.id === id ? { ...s, name: '', professor: '', date: '', time: '' } : s));
+    setSubjectSearch(prev => ({ ...prev, [id]: '' }));
+    setActiveSubjectDropdown(null);
+  };
+
+  const getSubjectSuggestions = (query: string) => {
+    if (!query.trim()) return [];
+    const q = query.trim().toLowerCase();
+    return SUBJECT_CATALOG.filter(s => s.name.toLowerCase().includes(q));
+  };
+
+  const handleSelectSubject = (id: number, entry: SubjectEntry) => {
+    const prof = resolveProfessor(entry, studentInfo.className);
+    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: prof } : s));
+    setSubjectSearch(prev => ({ ...prev, [id]: entry.name }));
+    setActiveSubjectDropdown(null);
   };
 
   const handleDownloadHWP = async () => {
@@ -321,7 +389,7 @@ export default function AdminAbsenceGenerator() {
                 </button>
               </div>
               <div className="flex items-center gap-3">
-                <input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-3 text-base text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
+                <input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); if (!endDate || endDate < e.target.value) setEndDate(e.target.value); }} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-3 text-base text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
                 <span className="text-neutral-500 font-bold">~</span>
                 <input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg p-3 text-base text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
               </div>
@@ -336,37 +404,71 @@ export default function AdminAbsenceGenerator() {
               </div>
               
               <div className="space-y-2">
-                {subjects.map((sub, index) => (
-                  <div key={sub.id} className="bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800/80 rounded-lg py-2 px-3 flex items-center gap-2 group transition">
-                    <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
-                      
-                      <div className="col-span-12 md:col-span-4 flex items-center gap-2">
-                        <span className="w-3 text-xs font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
-                        <input type="text" placeholder="과목명" value={sub.name} onChange={e => handleSubjectChange(sub.id, 'name', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
+                {subjects.map((sub, index) => {
+                  const searchVal = subjectSearch[sub.id] ?? sub.name;
+                  const suggestions = getSubjectSuggestions(searchVal);
+                  const isDropdownOpen = activeSubjectDropdown === sub.id && suggestions.length > 0;
+                  return (
+                    <div key={sub.id} className="bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800/80 rounded-lg py-2 px-3 flex items-center gap-2 group transition">
+                      <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
+
+                        <div className="col-span-12 md:col-span-4 flex items-center gap-2 relative">
+                          <span className="w-3 text-xs font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
+                          <div className="relative w-full">
+                            <input
+                              type="text"
+                              placeholder="과목명 입력 또는 검색"
+                              value={searchVal}
+                              onChange={e => {
+                                const v = e.target.value;
+                                setSubjectSearch(prev => ({ ...prev, [sub.id]: v }));
+                                setActiveSubjectDropdown(sub.id);
+                                handleSubjectChange(sub.id, 'name', v);
+                              }}
+                              onFocus={() => { if (getSubjectSuggestions(searchVal).length > 0) setActiveSubjectDropdown(sub.id); }}
+                              onBlur={() => setTimeout(() => setActiveSubjectDropdown(null), 150)}
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"
+                            />
+                            {isDropdownOpen && (
+                              <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl">
+                                {suggestions.map(entry => (
+                                  <li
+                                    key={entry.name}
+                                    onMouseDown={() => handleSelectSubject(sub.id, entry)}
+                                    className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2"
+                                  >
+                                    <span className="font-medium truncate">{entry.name}</span>
+                                    <span className="text-xs text-neutral-400 shrink-0">{resolveProfessor(entry, studentInfo.className)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="col-span-4 md:col-span-2">
+                          <input type="text" placeholder="교수명" value={sub.professor} onChange={e => handleSubjectChange(sub.id, 'professor', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
+                        </div>
+
+                        <div className="col-span-5 md:col-span-4">
+                          <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)} style={{ colorScheme: 'dark' }} min={startDate || undefined} max={endDate || undefined} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
+                        </div>
+
+                        <div className="col-span-3 md:col-span-2">
+                          <input type="text" placeholder="교시" value={sub.time} onChange={e => handleSubjectChange(sub.id, 'time', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
+                        </div>
                       </div>
 
-                      <div className="col-span-4 md:col-span-2">
-                        <input type="text" placeholder="교수명" value={sub.professor} onChange={e => handleSubjectChange(sub.id, 'professor', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
-                      </div>
-
-                      <div className="col-span-5 md:col-span-4">
-                        <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)} style={{ colorScheme: 'dark' }} min={startDate || undefined} max={endDate || undefined} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
-                      </div>
-
-                      <div className="col-span-3 md:col-span-2">
-                        <input type="text" placeholder="교시" value={sub.time} onChange={e => handleSubjectChange(sub.id, 'time', e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
-                      </div>
+                      <button
+                        onClick={() => handleClearSubject(sub.id)}
+                        className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition"
+                        title="이 줄 초기화"
+                      >
+                        <X size={16} />
+                      </button>
                     </div>
-                    
-                    <button 
-                      onClick={() => handleClearSubject(sub.id)} 
-                      className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition" 
-                      title="이 줄 초기화"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
