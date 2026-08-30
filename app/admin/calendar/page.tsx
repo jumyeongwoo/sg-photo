@@ -3,6 +3,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
+import { getRoleBadge } from '@/lib/utils';
 import { ChevronLeft, ChevronRight, Plus, X, Calendar, Camera, Truck, GraduationCap, Edit2, Trash2, Tag } from 'lucide-react';
 
 /* ── constants ── */
@@ -289,6 +290,7 @@ export default function AdminCalendar() {
             <GraduationCap className="w-4 h-4" /> 학생
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 py-2 rounded-xl flex items-center gap-3 truncate">
+            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role||'조교')}`}>{userInfo?.role||'조교'}</span>
             <span className="text-xs font-medium text-neutral-300 truncate">{userInfo?<>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</>:'사용자'}</span>
           </div>
           <button onClick={handleLogout} className="px-3 py-2 text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl">로그아웃</button>
