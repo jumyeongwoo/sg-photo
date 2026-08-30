@@ -278,7 +278,7 @@ export default function UsersManager() {
     setConfirmAlert(prev => ({ ...prev, show: false }));
   };
 
-  const closeResetModal = () => setResetModal({ show: false, step: 1, items: { studioRes: false, equipRentals: false, users: false, penalties: false }, gradeFilter: '전체', classFilter: '전체', isLoading: false });
+  const closeResetModal = () => setResetModal({ show: false, step: 1, items: { studioRes: false, equipRentals: false, users: false, penalties: false, absenceRecords: false }, gradeFilter: '전체', classFilter: '전체', isLoading: false });
 
   const handleResetSemester = async () => {
     setResetModal(prev => ({ ...prev, isLoading: true }));
