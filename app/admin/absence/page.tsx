@@ -44,6 +44,8 @@ export default function AdminAbsenceGenerator() {
   const [editSubjectForm, setEditSubjectForm] = useState({ name: '', class_section: '', professor: '', class_time: '' });
   const [addingSectionTo, setAddingSectionTo] = useState<string | null>(null);
   const [newSectionForm, setNewSectionForm] = useState({ class_section: '', professor: '', class_time: '' });
+  const [editingGroupName, setEditingGroupName] = useState<string | null>(null);
+  const [groupRenameValue, setGroupRenameValue] = useState('');
 
   // ── 발급 탭 상태 ──────────────────────────────────
   const [studentInfo, setStudentInfo] = useState({
@@ -112,6 +114,20 @@ export default function AdminAbsenceGenerator() {
     if (!confirm('이 과목을 삭제하시겠습니까?')) return;
     await supabase.from('absence_subjects').delete().eq('id', id);
     setSubjectCatalog(prev => prev.filter(s => s.id !== id));
+  };
+
+  const handleRenameSubjectGroup = async (oldName: string) => {
+    const newName = groupRenameValue.trim();
+    if (!newName || newName === oldName) { setEditingGroupName(null); return; }
+    await supabase.from('absence_subjects').update({ name: newName }).eq('name', oldName);
+    setSubjectCatalog(prev => prev.map(s => s.name === oldName ? { ...s, name: newName } : s));
+    setEditingGroupName(null);
+  };
+
+  const handleDeleteSubjectGroup = async (subjectName: string) => {
+    if (!confirm(`"${subjectName}" 수업을 분반 전체 삭제하시겠습니까?`)) return;
+    await supabase.from('absence_subjects').delete().eq('name', subjectName);
+    setSubjectCatalog(prev => prev.filter(s => s.name !== subjectName));
   };
 
   // ── CSV 내보내기 ──────────────────────────────────
@@ -186,7 +202,7 @@ export default function AdminAbsenceGenerator() {
     if (field === 'name') {
       const match = subjectCatalog.find(s => s.name === value);
       if (match) {
-        setSubjects(subjects.map(s => s.id === id ? { ...s, name: value, professor: match.professor } : s));
+        setSubjects(subjects.map(s => s.id === id ? { ...s, name: value, professor: match.professor, time: match.class_time } : s));
         setSubjectSearch(prev => ({ ...prev, [id]: value }));
         return;
       }
@@ -210,7 +226,7 @@ export default function AdminAbsenceGenerator() {
 
   const handleSelectSubject = (id: number, entry: DBSubject) => {
     const autoDate = startDate && endDate && startDate === endDate ? startDate : undefined;
-    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: entry.professor, ...(autoDate ? { date: autoDate } : {}) } : s));
+    setSubjects(subjects.map(s => s.id === id ? { ...s, name: entry.name, professor: entry.professor, time: entry.class_time, ...(autoDate ? { date: autoDate } : {}) } : s));
     setSubjectSearch(prev => ({ ...prev, [id]: entry.name }));
     setActiveSubjectDropdown(null);
   };
@@ -888,12 +904,35 @@ export default function AdminAbsenceGenerator() {
               {groupedSubjects.map(([subjectName, sections]) => (
                 <div key={subjectName} className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
                   {/* 과목 헤더 */}
-                  <div className="px-4 py-3 bg-neutral-800/50 border-b border-neutral-800 flex items-center justify-between">
-                    <span className="text-sm font-bold text-neutral-100">{subjectName}</span>
-                    <button onClick={() => { setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: '', class_time: '' }); }}
-                      className="flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition">
-                      <Plus size={12}/> 분반 추가
-                    </button>
+                  <div className="px-4 py-3 bg-neutral-800/50 border-b border-neutral-800 flex items-center justify-between gap-2">
+                    {editingGroupName === subjectName ? (
+                      <div className="flex items-center gap-2 flex-1">
+                        <input value={groupRenameValue} onChange={e => setGroupRenameValue(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') handleRenameSubjectGroup(subjectName); if (e.key === 'Escape') setEditingGroupName(null); }}
+                          autoFocus
+                          className="flex-1 bg-neutral-950 border border-amber-500/40 rounded-md px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                        <button onClick={() => handleRenameSubjectGroup(subjectName)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
+                        <button onClick={() => setEditingGroupName(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="text-sm font-bold text-neutral-100">{subjectName}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button onClick={() => { setEditingGroupName(subjectName); setGroupRenameValue(subjectName); }}
+                            className="p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition" title="수업 이름 변경">
+                            <Pencil size={13}/>
+                          </button>
+                          <button onClick={() => handleDeleteSubjectGroup(subjectName)}
+                            className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="수업 전체 삭제">
+                            <Trash2 size={13}/>
+                          </button>
+                          <button onClick={() => { setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: '', class_time: '' }); }}
+                            className="flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition">
+                            <Plus size={12}/> 분반 추가
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {/* 분반 목록 */}
