@@ -1,5 +1,7 @@
 "use client";
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 
 function Section({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
@@ -308,6 +310,17 @@ export default function GuidePage() {
             패널티 내역에 이의가 있을 경우 담당 교수님께 직접 문의하세요.
           </Note>
         </Section>
+
+        {/* 홈으로 이동 */}
+        <div className="border-t border-[#333538] pt-6">
+          <Link
+            href="/"
+            className="flex items-center justify-center gap-2 w-full py-4 bg-[#1E1F22] border border-[#333538] rounded-xl text-sm font-semibold text-gray-400 hover:text-white hover:border-[#555] transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            홈페이지로 이동
+          </Link>
+        </div>
 
       </main>
     </div>
