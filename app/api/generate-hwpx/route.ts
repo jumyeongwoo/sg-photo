@@ -99,10 +99,13 @@ export async function POST(req: Request) {
         }
       }
 
+      const trimmedTime = sub?.time?.trim() || '';
+      const formattedSubTime = trimmedTime && !trimmedTime.endsWith('교시') ? `${trimmedTime}교시` : trimmedTime;
+
       xmlContent = xmlContent.replace(new RegExp(`{{과목명${idx}}}`, 'g'), sub?.name || '');
       xmlContent = xmlContent.replace(new RegExp(`{{담당교수${idx}}}`, 'g'), sub?.professor || '');
       xmlContent = xmlContent.replace(new RegExp(`{{수업일${idx}}}`, 'g'), formattedSubDate);
-      xmlContent = xmlContent.replace(new RegExp(`{{수업시간${idx}}}`, 'g'), sub?.time || '');
+      xmlContent = xmlContent.replace(new RegExp(`{{수업시간${idx}}}`, 'g'), formattedSubTime);
     }
 
     // --- 4. 파일 압축 및 응답 반환 ---
