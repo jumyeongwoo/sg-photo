@@ -124,10 +124,11 @@ export default function PublicAbsenceForm() {
         if (error) throw error;
         setAllDepartments(data || []);
         const params = new URLSearchParams(window.location.search);
-        const targetId = params.get('dept') || getCookie(COOKIE_KEY);
-        if (targetId) {
-          const found = (data || []).find(d => String(d.id) === String(targetId));
-          if (found) { setDepartment(found); setCookie(COOKIE_KEY, String(found.id)); }
+        const target = params.get('dept') || getCookie(COOKIE_KEY);
+        if (target) {
+          // 학과명으로 우선 매칭하되, 예전 링크(?dept=<id>)와의 호환을 위해 id로도 매칭한다
+          const found = (data || []).find(d => d.name === target) || (data || []).find(d => String(d.id) === String(target));
+          if (found) { setDepartment(found); setCookie(COOKIE_KEY, found.name); }
         }
       } catch {
         setDeptLoadError(true);
@@ -139,9 +140,9 @@ export default function PublicAbsenceForm() {
 
   const selectDepartment = (d: Department) => {
     setDepartment(d);
-    setCookie(COOKIE_KEY, String(d.id));
+    setCookie(COOKIE_KEY, d.name);
     const url = new URL(window.location.href);
-    url.searchParams.set('dept', String(d.id));
+    url.searchParams.set('dept', d.name);
     window.history.replaceState({}, '', url.toString());
   };
 
@@ -171,7 +172,8 @@ export default function PublicAbsenceForm() {
     const { error } = await supabase.from('public_departments').delete().eq('id', d.id);
     if (error) { showAlert('학과 삭제 중 오류가 발생했습니다.'); return; }
     setAllDepartments(prev => prev.filter(x => x.id !== d.id));
-    if (String(getCookie(COOKIE_KEY)) === String(d.id)) {
+    const currentTarget = getCookie(COOKIE_KEY);
+    if (currentTarget === d.name || String(currentTarget) === String(d.id)) {
       clearCookie(COOKIE_KEY);
       const url = new URL(window.location.href);
       url.searchParams.delete('dept');
