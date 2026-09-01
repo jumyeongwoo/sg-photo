@@ -91,6 +91,7 @@ export default function PublicAbsenceForm() {
   // ── 시간표 탭 상태 ──
   const subjectFileRef = useRef<HTMLInputElement>(null);
   const [newSubjectForm, setNewSubjectForm] = useState({ grade: '', class_section: '', name: '', professor: '', class_time: '' });
+  const [subjectListSearch, setSubjectListSearch] = useState('');
   const [editingSubjectRowId, setEditingSubjectRowId] = useState<number | null>(null);
   const [editSubjectRowForm, setEditSubjectRowForm] = useState({ grade: '', class_section: '', name: '', professor: '', class_time: '' });
 
@@ -222,7 +223,16 @@ export default function PublicAbsenceForm() {
   const getSubjectRowSuggestions = (query: string) => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    return subjects.filter(s => s.name.toLowerCase().includes(q)).slice(0, 8);
+    const matches = subjects.filter(s => s.name.toLowerCase().includes(q));
+    // 과목명이 같으면 분반·교수가 달라도 같은 수업으로 취급 — 과목명당 하나만 제안
+    const seen = new Set<string>();
+    const deduped: PublicSubject[] = [];
+    for (const s of matches) {
+      if (seen.has(s.name)) continue;
+      seen.add(s.name);
+      deduped.push(s);
+    }
+    return deduped.slice(0, 8);
   };
 
   const handleSubjectRowChange = (id: number, field: string, value: string) => {
@@ -398,6 +408,12 @@ export default function PublicAbsenceForm() {
     return s.name.toLowerCase().includes(q) || s.student_id.includes(q);
   });
 
+  const filteredSubjects = subjects.filter(s => {
+    const q = subjectListSearch.trim().toLowerCase();
+    if (!q) return true;
+    return s.name.toLowerCase().includes(q) || s.professor.toLowerCase().includes(q);
+  });
+
   // ── 시간표 관리 ──
   const handleSubjectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -410,8 +426,8 @@ export default function PublicAbsenceForm() {
       return;
     }
     // 파일에 적힌 학과명은 무시하고 현재 선택된 학과로 전부 등록한다
-    const subjectKey = (v: { grade: string; class_section: string; name: string; professor: string; class_time: string }) =>
-      [v.grade, v.class_section, v.name, v.professor, v.class_time].join('|');
+    // 과목명이 같으면 분반·교수·교시가 달라도 같은 수업으로 취급한다
+    const subjectKey = (v: { name: string }) => v.name;
 
     // 파일 안에서의 중복 제거
     const dedupedMap = new Map<string, typeof parsed[number]>();
@@ -1083,22 +1099,29 @@ export default function PublicAbsenceForm() {
           </section>
 
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
-            {subjects.length === 0 ? (
-              <div className="text-center py-14 text-neutral-500 text-sm">등록된 시간표가 없습니다.</div>
+            <div className="p-3 border-b border-neutral-800">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+                <input value={subjectListSearch} onChange={e => setSubjectListSearch(e.target.value)} placeholder="과목명 또는 교수명 검색"
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
+              </div>
+            </div>
+            {filteredSubjects.length === 0 ? (
+              <div className="text-center py-14 text-neutral-500 text-sm">{subjects.length === 0 ? '등록된 시간표가 없습니다.' : '검색 결과가 없습니다.'}</div>
             ) : (
               <div className="max-h-[560px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
-                <div className="px-4 py-1.5 grid grid-cols-[50px_1fr_80px_90px_120px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
-                  <span>학년</span><span>과목명</span><span>분반</span><span>교수명</span><span>교시</span><span></span>
+                <div className="px-4 py-1.5 grid grid-cols-[50px_80px_1fr_90px_120px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
+                  <span>학년</span><span>분반</span><span>과목명</span><span>교수명</span><span>교시</span><span></span>
                 </div>
-                {subjects.map(s => (
+                {filteredSubjects.map(s => (
                   editingSubjectRowId === s.id ? (
-                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[50px_1fr_80px_90px_120px] gap-2 items-center">
+                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[50px_80px_1fr_90px_120px] gap-2 items-center">
                       <input value={editSubjectRowForm.grade} onChange={e => setEditSubjectRowForm(p => ({ ...p, grade: e.target.value }))}
+                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
+                      <input value={editSubjectRowForm.class_section} onChange={e => setEditSubjectRowForm(p => ({ ...p, class_section: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editSubjectRowForm.name} onChange={e => setEditSubjectRowForm(p => ({ ...p, name: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
-                      <input value={editSubjectRowForm.class_section} onChange={e => setEditSubjectRowForm(p => ({ ...p, class_section: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editSubjectRowForm.professor} onChange={e => setEditSubjectRowForm(p => ({ ...p, professor: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editSubjectRowForm.class_time} onChange={e => setEditSubjectRowForm(p => ({ ...p, class_time: e.target.value }))}
@@ -1109,10 +1132,10 @@ export default function PublicAbsenceForm() {
                       </div>
                     </div>
                   ) : (
-                    <div key={s.id} className="px-4 py-2 grid grid-cols-[50px_1fr_80px_90px_120px_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
+                    <div key={s.id} className="px-4 py-2 grid grid-cols-[50px_80px_1fr_90px_120px_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
                       <span className="text-xs text-neutral-400">{s.grade || '—'}</span>
-                      <span className="text-sm text-neutral-200 truncate">{s.name}</span>
                       <span className="text-xs font-bold text-amber-400">{s.class_section || '—'}</span>
+                      <span className="text-sm text-neutral-200 truncate">{s.name}</span>
                       <span className="text-xs text-neutral-400">{s.professor || '—'}</span>
                       <span className="text-xs text-neutral-400">{s.class_time || '—'}</span>
                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
