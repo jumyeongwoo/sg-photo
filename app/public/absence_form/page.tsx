@@ -1,10 +1,11 @@
 "use client";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import JSZip from 'jszip';
 import { supabase } from '@/lib/supabase';
 import { parseStudentRosterFile, parseTimetableFile, ParsedStudentRow, ParsedSubjectRow } from '@/lib/publicAbsenceParsers';
 import {
   FileText, Download, Info, Search, RotateCcw, X, Building2, Upload,
-  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle
+  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle, Archive
 } from 'lucide-react';
 
 const COOKIE_KEY = 'pubdept_id';
@@ -91,6 +92,7 @@ export default function PublicAbsenceForm() {
   // ── 시간표 탭 상태 ──
   const subjectFileRef = useRef<HTMLInputElement>(null);
   const [newSubjectForm, setNewSubjectForm] = useState({ grade: '', class_section: '', name: '', professor: '', class_time: '' });
+  const [subjectListSearch, setSubjectListSearch] = useState('');
   const [editingSubjectRowId, setEditingSubjectRowId] = useState<number | null>(null);
   const [editSubjectRowForm, setEditSubjectRowForm] = useState({ grade: '', class_section: '', name: '', professor: '', class_time: '' });
 
@@ -102,6 +104,8 @@ export default function PublicAbsenceForm() {
   const [historyClass, setHistoryClass] = useState('');
   const [historySubmitted, setHistorySubmitted] = useState('');
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
+  const [redownloadingId, setRedownloadingId] = useState<number | null>(null);
+  const [isBulkDownloading, setIsBulkDownloading] = useState(false);
 
   const [customAlert, setCustomAlert] = useState<{ show: boolean; message: React.ReactNode | string }>({ show: false, message: '' });
   const showAlert = (message: React.ReactNode | string) => setCustomAlert({ show: true, message });
@@ -177,7 +181,7 @@ export default function PublicAbsenceForm() {
   // ── 데이터 로드 ──
   const fetchStudents = useCallback(async (deptId: number) => {
     const { data } = await supabase.from('public_students').select('*').eq('department_id', deptId).order('grade').order('class_name').order('student_id').order('name');
-    setStudents(data || []);
+    setStudents((data || []).sort(studentSortCompare));
   }, []);
   const fetchSubjects = useCallback(async (deptId: number) => {
     const { data } = await supabase.from('public_subjects').select('*').eq('department_id', deptId).order('sort_order');
@@ -222,7 +226,16 @@ export default function PublicAbsenceForm() {
   const getSubjectRowSuggestions = (query: string) => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    return subjects.filter(s => s.name.toLowerCase().includes(q)).slice(0, 8);
+    const matches = subjects.filter(s => s.name.toLowerCase().includes(q));
+    // 과목명이 같으면 분반·교수가 달라도 같은 수업으로 취급 — 과목명당 하나만 제안
+    const seen = new Set<string>();
+    const deduped: PublicSubject[] = [];
+    for (const s of matches) {
+      if (seen.has(s.name)) continue;
+      seen.add(s.name);
+      deduped.push(s);
+    }
+    return deduped.slice(0, 8);
   };
 
   const handleSubjectRowChange = (id: number, field: string, value: string) => {
@@ -398,6 +411,12 @@ export default function PublicAbsenceForm() {
     return s.name.toLowerCase().includes(q) || s.student_id.includes(q);
   });
 
+  const filteredSubjects = subjects.filter(s => {
+    const q = subjectListSearch.trim().toLowerCase();
+    if (!q) return true;
+    return s.name.toLowerCase().includes(q) || s.professor.toLowerCase().includes(q);
+  });
+
   // ── 시간표 관리 ──
   const handleSubjectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -410,8 +429,8 @@ export default function PublicAbsenceForm() {
       return;
     }
     // 파일에 적힌 학과명은 무시하고 현재 선택된 학과로 전부 등록한다
-    const subjectKey = (v: { grade: string; class_section: string; name: string; professor: string; class_time: string }) =>
-      [v.grade, v.class_section, v.name, v.professor, v.class_time].join('|');
+    // 과목명이 같으면 분반·교수·교시가 달라도 같은 수업으로 취급한다
+    const subjectKey = (v: { name: string }) => v.name;
 
     // 파일 안에서의 중복 제거
     const dedupedMap = new Map<string, typeof parsed[number]>();
@@ -511,6 +530,48 @@ export default function PublicAbsenceForm() {
     setStudentHistory(prev => prev.filter(r => r.id !== id));
   };
 
+  const buildHwpxFileName = (r: PublicRecord) => {
+    const issued = new Date(r.issued_at);
+    const dp = `${issued.getFullYear()}${String(issued.getMonth() + 1).padStart(2, '0')}${String(issued.getDate()).padStart(2, '0')}`;
+    const tp = `${String(issued.getHours()).padStart(2, '0')}${String(issued.getMinutes()).padStart(2, '0')}${String(issued.getSeconds()).padStart(2, '0')}`;
+    return `${dp}_${tp}_출석인정허가원_${r.student_name}(${r.student_id}).hwpx`;
+  };
+
+  const fetchRecordHwpxBlob = async (r: PublicRecord, deptName: string) => {
+    const response = await fetch('/api/generate-hwpx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentInfo: { department: deptName, grade: r.grade, className: r.class_name, studentId: r.student_id, name: r.student_name },
+        reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: r.subjects,
+      })
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      let parsed; try { parsed = JSON.parse(errorText); } catch { /* ignore */ }
+      throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 파일 생성 실패`);
+    }
+    return response.blob();
+  };
+
+  const handleRedownloadHistoryRecord = async (r: PublicRecord) => {
+    if (!department) return;
+    setRedownloadingId(r.id);
+    try {
+      const blob = await fetchRecordHwpxBlob(r, department.name);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = buildHwpxFileName(r);
+      document.body.appendChild(a); a.click();
+      window.URL.revokeObjectURL(url); document.body.removeChild(a);
+    } catch (e: any) {
+      showAlert(`❌ 오류 발생: ${e.message}`);
+    } finally {
+      setRedownloadingId(null);
+    }
+  };
+
   const handleResetHistory = async () => {
     if (!department) return;
     if (!confirm(`"${department.name}" 학과의 발급이력을 전체 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) return;
@@ -519,13 +580,19 @@ export default function PublicAbsenceForm() {
     setStudentHistory([]);
   };
 
-  const filteredHistory = historyRecords.filter(r => {
+  const historyBaseFiltered = historyRecords.filter(r => {
     if (historySearch.trim()) {
       const q = historySearch.toLowerCase();
       if (!r.student_name?.toLowerCase().includes(q) && !r.student_id?.toLowerCase().includes(q)) return false;
     }
     if (historyGrade && r.grade !== historyGrade) return false;
     if (historyClass && r.class_name !== historyClass) return false;
+    return true;
+  });
+  const historySubmittedCount = historyBaseFiltered.filter(r => r.submitted).length;
+  const historyNotSubmittedCount = historyBaseFiltered.length - historySubmittedCount;
+
+  const filteredHistory = historyBaseFiltered.filter(r => {
     if (historySubmitted === 'submitted' && !r.submitted) return false;
     if (historySubmitted === 'not_submitted' && r.submitted) return false;
     return true;
@@ -556,6 +623,36 @@ export default function PublicAbsenceForm() {
     a.download = `${department.name}_출석인정허가원_발급이력_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.csv`;
     document.body.appendChild(a); a.click();
     URL.revokeObjectURL(url); document.body.removeChild(a);
+  };
+
+  const handleBulkDownloadHistory = async () => {
+    if (!department) return;
+    if (filteredHistory.length === 0) { showAlert('다운로드할 발급 이력이 없습니다.'); return; }
+    setIsBulkDownloading(true);
+    try {
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+      for (const r of filteredHistory) {
+        const blob = await fetchRecordHwpxBlob(r, department.name);
+        let filename = buildHwpxFileName(r);
+        let n = 2;
+        while (usedNames.has(filename)) { filename = filename.replace(/\.hwpx$/, `_${n}.hwpx`); n++; }
+        usedNames.add(filename);
+        zip.file(filename, blob);
+      }
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      const url = window.URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      const d = new Date();
+      a.href = url;
+      a.download = `${department.name}_출석인정허가원_전체_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.zip`;
+      document.body.appendChild(a); a.click();
+      window.URL.revokeObjectURL(url); document.body.removeChild(a);
+    } catch (e: any) {
+      showAlert(`❌ 오류 발생: ${e.message}`);
+    } finally {
+      setIsBulkDownloading(false);
+    }
   };
 
   if (deptLoading) return null;
@@ -724,7 +821,10 @@ export default function PublicAbsenceForm() {
                     </ul>
                   )}
                   {students.length === 0 && (
-                    <p className="text-[11px] text-neutral-600 mt-2">이 학과에 등록된 학생명단이 없습니다. [학생명단] 탭에서 먼저 등록해주세요.</p>
+                    <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-300/90 bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
+                      <Info size={12} className="shrink-0" />
+                      이 학과에 등록된 학생명단이 없습니다. [학생명단] 탭에서 먼저 등록해주세요.
+                    </div>
                   )}
                 </div>
               )}
@@ -838,7 +938,7 @@ export default function PublicAbsenceForm() {
                   <div className="flex items-center gap-1.5 font-bold mb-1.5"><AlertTriangle size={13} /> 질병 사유 2회 이상 발급 과목</div>
                   <ul className="space-y-0.5">
                     {overLimitSubjectNames.map(name => (
-                      <li key={name}>· {name} ({getSubjectCount(name)}회째)</li>
+                      <li key={name}>· {name} ({getSubjectCount(name)}회)</li>
                     ))}
                   </ul>
                 </div>
@@ -855,9 +955,10 @@ export default function PublicAbsenceForm() {
                   ) : (
                     <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar">
                       {studentHistory.slice(0, 5).map(r => (
-                        <div key={r.id} className="text-[11px] text-neutral-400 flex justify-between gap-2">
-                          <span>{REASON_LABELS[r.reason_id] || r.reason_text}</span>
-                          <span className="text-neutral-600">{fmtDate(r.issued_at).slice(0, 10)}</span>
+                        <div key={r.id} className="text-[11px] text-neutral-400 flex items-center justify-between gap-2">
+                          <span className="text-neutral-600 shrink-0">{fmtDate(r.issued_at).slice(0, 10)}</span>
+                          <span className="text-neutral-500 truncate">{r.start_date}{r.start_date !== r.end_date ? ` ~ ${r.end_date}` : ''}</span>
+                          <span className="font-bold text-neutral-300 shrink-0">{REASON_LABELS[r.reason_id] || r.reason_text}</span>
                         </div>
                       ))}
                     </div>
@@ -880,6 +981,10 @@ export default function PublicAbsenceForm() {
                   className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition">
                   <Download size={13} /> 엑셀 다운로드
                 </button>
+                <button onClick={handleBulkDownloadHistory} disabled={isBulkDownloading}
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-40">
+                  <Archive size={13} /> {isBulkDownloading ? '압축 중...' : '전체 다운로드'}
+                </button>
                 <button onClick={handleResetHistory}
                   className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
                   <RotateCcw size={13} /> 전체 초기화
@@ -899,9 +1004,14 @@ export default function PublicAbsenceForm() {
               <select value={historySubmitted} onChange={e => setHistorySubmitted(e.target.value)}
                 className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
                 <option value="">전체</option>
-                <option value="submitted">제출완료</option>
+                <option value="submitted">제출</option>
                 <option value="not_submitted">미제출</option>
               </select>
+            </div>
+            <div className="flex items-center gap-3 mt-3 text-xs font-medium">
+              <span className="text-neutral-400">전체 <span className="font-bold text-neutral-100">{historyBaseFiltered.length}</span>명</span>
+              <span className="text-emerald-400">제출 <span className="font-bold">{historySubmittedCount}</span>명</span>
+              <span className="text-neutral-500">미제출 <span className="font-bold text-neutral-400">{historyNotSubmittedCount}</span>명</span>
             </div>
           </section>
 
@@ -928,8 +1038,10 @@ export default function PublicAbsenceForm() {
                         <span className="text-xs text-neutral-500 flex-1 truncate">{r.start_date} ~ {r.end_date}</span>
                         <button onClick={e => { e.stopPropagation(); handleToggleSubmitted(r); }}
                           className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 transition ${r.submitted ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-neutral-500 bg-neutral-800/50 border-neutral-700'}`}>
-                          <CheckCircle2 size={12} /> {r.submitted ? '제출완료' : '미제출'}
+                          <CheckCircle2 size={12} /> {r.submitted ? '제출' : '미제출'}
                         </button>
+                        <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드"
+                          className="p-1.5 rounded text-neutral-600 hover:text-amber-400 hover:bg-amber-500/10 transition shrink-0 disabled:opacity-40"><Download size={13} /></button>
                         <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }}
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"><Trash2 size={13} /></button>
                       </div>
@@ -1001,33 +1113,33 @@ export default function PublicAbsenceForm() {
               <div className="text-center py-14 text-neutral-500 text-sm">등록된 학생이 없습니다.</div>
             ) : (
               <div className="max-h-[520px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
-                <div className="px-4 py-1.5 grid grid-cols-[60px_60px_1fr_100px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
-                  <span>학년</span><span>반</span><span>이름</span><span>학번</span><span></span>
+                <div className="px-4 py-1.5 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
+                  <span>학년</span><span>반</span><span>학번</span><span>이름</span><span></span>
                 </div>
                 {filteredStudents.map(s => (
                   editingStudentId === s.id ? (
-                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[60px_60px_1fr_100px] gap-2 items-center">
+                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[60px_60px_100px_1fr] gap-2 items-center">
                       <input value={editStudentForm.grade} onChange={e => setEditStudentForm(p => ({ ...p, grade: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editStudentForm.class_name} onChange={e => setEditStudentForm(p => ({ ...p, class_name: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
-                      <input value={editStudentForm.name} onChange={e => setEditStudentForm(p => ({ ...p, name: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
                       <div className="flex gap-1 items-center">
                         <input value={editStudentForm.student_id} onChange={e => setEditStudentForm(p => ({ ...p, student_id: e.target.value }))}
                           className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
                       </div>
+                      <input value={editStudentForm.name} onChange={e => setEditStudentForm(p => ({ ...p, name: e.target.value }))}
+                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
                       <div className="col-span-4 flex gap-1.5 justify-end">
                         <button onClick={() => handleSaveEditStudent(s.id)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
                         <button onClick={() => setEditingStudentId(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
                       </div>
                     </div>
                   ) : (
-                    <div key={s.id} className="px-4 py-2 grid grid-cols-[60px_60px_1fr_100px_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
+                    <div key={s.id} className="px-4 py-2 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
                       <span className="text-xs text-neutral-400">{s.grade || '—'}</span>
                       <span className="text-xs font-bold text-amber-400">{s.class_name || '—'}</span>
-                      <span className="text-sm text-neutral-200">{s.name}</span>
                       <span className="text-xs text-neutral-500">{s.student_id}</span>
+                      <span className="text-sm text-neutral-200">{s.name}</span>
                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
                         <button onClick={() => handleStartEditStudent(s)}
                           className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
@@ -1082,22 +1194,29 @@ export default function PublicAbsenceForm() {
           </section>
 
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
-            {subjects.length === 0 ? (
-              <div className="text-center py-14 text-neutral-500 text-sm">등록된 시간표가 없습니다.</div>
+            <div className="p-3 border-b border-neutral-800">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+                <input value={subjectListSearch} onChange={e => setSubjectListSearch(e.target.value)} placeholder="과목명 또는 교수명 검색"
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
+              </div>
+            </div>
+            {filteredSubjects.length === 0 ? (
+              <div className="text-center py-14 text-neutral-500 text-sm">{subjects.length === 0 ? '등록된 시간표가 없습니다.' : '검색 결과가 없습니다.'}</div>
             ) : (
               <div className="max-h-[560px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
-                <div className="px-4 py-1.5 grid grid-cols-[50px_1fr_80px_90px_120px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
-                  <span>학년</span><span>과목명</span><span>분반</span><span>교수명</span><span>교시</span><span></span>
+                <div className="px-4 py-1.5 grid grid-cols-[50px_80px_1fr_90px_120px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
+                  <span>학년</span><span>분반</span><span>과목명</span><span>교수명</span><span>교시</span><span></span>
                 </div>
-                {subjects.map(s => (
+                {filteredSubjects.map(s => (
                   editingSubjectRowId === s.id ? (
-                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[50px_1fr_80px_90px_120px] gap-2 items-center">
+                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[50px_80px_1fr_90px_120px] gap-2 items-center">
                       <input value={editSubjectRowForm.grade} onChange={e => setEditSubjectRowForm(p => ({ ...p, grade: e.target.value }))}
+                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
+                      <input value={editSubjectRowForm.class_section} onChange={e => setEditSubjectRowForm(p => ({ ...p, class_section: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editSubjectRowForm.name} onChange={e => setEditSubjectRowForm(p => ({ ...p, name: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
-                      <input value={editSubjectRowForm.class_section} onChange={e => setEditSubjectRowForm(p => ({ ...p, class_section: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editSubjectRowForm.professor} onChange={e => setEditSubjectRowForm(p => ({ ...p, professor: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editSubjectRowForm.class_time} onChange={e => setEditSubjectRowForm(p => ({ ...p, class_time: e.target.value }))}
@@ -1108,10 +1227,10 @@ export default function PublicAbsenceForm() {
                       </div>
                     </div>
                   ) : (
-                    <div key={s.id} className="px-4 py-2 grid grid-cols-[50px_1fr_80px_90px_120px_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
+                    <div key={s.id} className="px-4 py-2 grid grid-cols-[50px_80px_1fr_90px_120px_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
                       <span className="text-xs text-neutral-400">{s.grade || '—'}</span>
-                      <span className="text-sm text-neutral-200 truncate">{s.name}</span>
                       <span className="text-xs font-bold text-amber-400">{s.class_section || '—'}</span>
+                      <span className="text-sm text-neutral-200 truncate">{s.name}</span>
                       <span className="text-xs text-neutral-400">{s.professor || '—'}</span>
                       <span className="text-xs text-neutral-400">{s.class_time || '—'}</span>
                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
