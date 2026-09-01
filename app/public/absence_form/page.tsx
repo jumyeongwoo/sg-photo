@@ -22,7 +22,17 @@ function clearCookie(key: string) {
   document.cookie = `${key}=; path=/; max-age=0`;
 }
 
-const defaultSubjectRows = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '' }));
+const defaultSubjectRows = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: '', professor: '', date: '', time: '', lectureTitle: '' }));
+// 과목명에 이 키워드 중 하나가 포함되면 특강명/강좌명을 추가로 입력받는다 (매주 다른 특강으로 구성되는 과목)
+const LECTURE_TITLE_KEYWORDS = ['비전디자인', '셀프디자인', '커리어디자인'];
+const needsLectureTitle = (name: string) => LECTURE_TITLE_KEYWORDS.some(k => name.includes(k));
+// 과목명에 붙어있는 괄호 내용(있다면)을 특강명으로 대체한다 — 예: "셀프디자인(0000)" + "OOO특강" → "셀프디자인(OOO특강)"
+const composeSubjectName = (name: string, lectureTitle?: string) => {
+  const trimmed = lectureTitle?.trim();
+  if (!trimmed) return name;
+  const base = name.replace(/\([^)]*\)\s*$/, '').trim();
+  return `${base}(${trimmed})`;
+};
 
 const REASONS = [
   { id: '1', text: '국가에서 부과된 의무 이행' },
@@ -56,7 +66,7 @@ const fmtDate = (iso: string) => {
 interface Department { id: number; name: string; }
 interface PublicStudent { id: number; department_id: number; student_id: string; name: string; grade: string; class_name: string; gender: string; admission_type: string; note: string; }
 interface PublicSubject { id: number; department_id: number; grade: string; class_section: string; name: string; professor: string; location: string; class_time: string; sort_order: number; }
-interface PublicRecord { id: number; department_id: number; student_id: string; student_name: string; grade: string; class_name: string; reason_id: string; reason_text: string; start_date: string; end_date: string; subjects: { name: string; professor: string; date: string; time: string }[]; issued_at: string; submitted: boolean; submitted_at: string | null; }
+interface PublicRecord { id: number; department_id: number; student_id: string; student_name: string; grade: string; class_name: string; reason_id: string; reason_text: string; start_date: string; end_date: string; subjects: { name: string; professor: string; date: string; time: string; lectureTitle?: string }[]; issued_at: string; submitted: boolean; submitted_at: string | null; }
 
 export default function PublicAbsenceForm() {
   const [department, setDepartment] = useState<Department | null>(null);
@@ -71,6 +81,7 @@ export default function PublicAbsenceForm() {
 
   // ── 발급 탭 상태 ──
   const [studentInfo, setStudentInfo] = useState({ grade: '', className: '', studentId: '', name: '' });
+  const [deptOverride, setDeptOverride] = useState('');
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [issueSearchOpen, setIssueSearchOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -155,6 +166,11 @@ export default function PublicAbsenceForm() {
     window.history.replaceState({}, '', url.toString());
   };
 
+  // 발급 문서에 표시할 소속 — 기본값은 현재 학과명이지만 학생별로 덮어쓸 수 있다
+  useEffect(() => {
+    if (department) setDeptOverride(department.name);
+  }, [department]);
+
   const handleAddDepartment = async () => {
     const name = newDeptName.trim();
     if (!name) return;
@@ -221,6 +237,7 @@ export default function PublicAbsenceForm() {
     setStudentInfo({ grade: '', className: '', studentId: '', name: '' });
     setSearchUserQuery('');
     setStudentHistory([]);
+    if (department) setDeptOverride(department.name);
   };
 
   // ── 발급: 과목 행 ──
@@ -247,7 +264,7 @@ export default function PublicAbsenceForm() {
   };
 
   const handleClearSubjectRow = (id: number) => {
-    setSubjectRows(prev => prev.map(s => s.id === id ? { ...s, name: '', professor: '', date: '', time: '' } : s));
+    setSubjectRows(prev => prev.map(s => s.id === id ? { ...s, name: '', professor: '', date: '', time: '', lectureTitle: '' } : s));
     setSubjectSearch(prev => ({ ...prev, [id]: '' }));
     setActiveSubjectDropdown(null);
   };
@@ -285,10 +302,15 @@ export default function PublicAbsenceForm() {
 
     setIsSubmitting(true);
     try {
+      // 특강명/강좌명이 입력된 과목은 문서상 과목명에 함께 표기한다 (템플릿에 별도 칸이 없음)
+      const hwpxSubjects = subjectRows.map(s => ({
+        ...s,
+        name: composeSubjectName(s.name, s.lectureTitle),
+      }));
       const response = await fetch('/api/generate-hwpx', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentInfo: { department: department.name, ...studentInfo }, reason, startDate, endDate, subjects: subjectRows })
+        body: JSON.stringify({ studentInfo: { department: deptOverride.trim() || department.name, ...studentInfo }, reason, startDate, endDate, subjects: hwpxSubjects })
       });
       if (!response.ok) {
         const errorText = await response.text();
@@ -317,7 +339,7 @@ export default function PublicAbsenceForm() {
           reason_text: selectedReasonText,
           start_date: startDate,
           end_date: endDate,
-          subjects: activeSubjectRows.map(s => ({ name: s.name, professor: s.professor, date: s.date, time: s.time })),
+          subjects: activeSubjectRows.map(s => ({ name: s.name, professor: s.professor, date: s.date, time: s.time, lectureTitle: s.lectureTitle || '' })),
         });
         await fetchStudentHistory(studentInfo.studentId);
       }
@@ -535,12 +557,16 @@ export default function PublicAbsenceForm() {
   };
 
   const fetchRecordHwpxBlob = async (r: PublicRecord, deptName: string) => {
+    const hwpxSubjects = r.subjects.map(s => ({
+      ...s,
+      name: composeSubjectName(s.name, s.lectureTitle),
+    }));
     const response = await fetch('/api/generate-hwpx', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         studentInfo: { department: deptName, grade: r.grade, className: r.class_name, studentId: r.student_id, name: r.student_name },
-        reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: r.subjects,
+        reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: hwpxSubjects,
       })
     });
     if (!response.ok) {
@@ -605,7 +631,7 @@ export default function PublicAbsenceForm() {
           fmtDate(r.issued_at), r.student_name, r.student_id, r.grade ? `${r.grade}학년` : '', r.class_name ? `${r.class_name}반` : '',
           REASON_LABELS[r.reason_id] || r.reason_text,
           r.start_date, r.end_date,
-          subs.map(s => s.name).join(' / '),
+          subs.map(s => composeSubjectName(s.name, s.lectureTitle)).join(' / '),
           r.submitted ? '제출' : '미제출',
           r.submitted_at ? fmtDate(r.submitted_at) : ''
         ];
@@ -788,14 +814,21 @@ export default function PublicAbsenceForm() {
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
               <h3 className="text-sm font-bold text-neutral-300 mb-3">발급 대상</h3>
               {studentInfo.name ? (
-                <div className="flex items-center justify-between bg-neutral-950 border border-amber-500/30 rounded-xl px-4 py-3">
-                  <div className="text-sm">
-                    <span className="font-bold text-amber-400">{studentInfo.grade}학년 {studentInfo.className}반</span>
-                    <span className="mx-2 text-neutral-600">|</span>
-                    <span className="font-bold text-neutral-100">{studentInfo.name}</span>
-                    <span className="text-neutral-500 ml-1.5">({studentInfo.studentId})</span>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between bg-neutral-950 border border-amber-500/30 rounded-xl px-4 py-3">
+                    <div className="text-sm">
+                      <span className="font-bold text-amber-400">{studentInfo.grade}학년 {studentInfo.className}반</span>
+                      <span className="mx-2 text-neutral-600">|</span>
+                      <span className="font-bold text-neutral-100">{studentInfo.name}</span>
+                      <span className="text-neutral-500 ml-1.5">({studentInfo.studentId})</span>
+                    </div>
+                    <button onClick={handleClearStudentInfo} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
                   </div>
-                  <button onClick={handleClearStudentInfo} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
+                  <div className="flex items-center gap-2 px-1">
+                    <label className="text-xs font-bold text-neutral-500 shrink-0">소속</label>
+                    <input value={deptOverride} onChange={e => setDeptOverride(e.target.value)} placeholder="문서에 표시할 소속"
+                      className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                  </div>
                 </div>
               ) : (
                 <div>
@@ -871,9 +904,11 @@ export default function PublicAbsenceForm() {
                   const isDropdownOpen = activeSubjectDropdown === sub.id && suggestions.length > 0;
                   const subjectCount = getSubjectCount(sub.name);
                   const isOverLimit = reason === '6' && subjectCount >= 2;
+                  const showLectureTitle = needsLectureTitle(sub.name);
                   return (
-                    <div key={sub.id} className={`hover:bg-neutral-950 border rounded-lg py-2 px-3 flex items-center gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
-                      <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
+                    <div key={sub.id} className={`hover:bg-neutral-950 border rounded-lg py-2 px-3 flex ${showLectureTitle ? 'items-start' : 'items-center'} gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
+                      <div className="flex-1 space-y-2">
+                      <div className="grid grid-cols-12 gap-2.5 items-center">
                         <div className="col-span-12 md:col-span-5 flex items-center gap-2 relative">
                           <span className="w-3 text-xs font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
                           <div className="relative w-full">
@@ -914,6 +949,14 @@ export default function PublicAbsenceForm() {
                             className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
                         </div>
                       </div>
+                      {showLectureTitle && (
+                        <div className="pl-5">
+                          <input type="text" placeholder="특강명 / 강좌명 입력" value={sub.lectureTitle}
+                            onChange={e => handleSubjectRowChange(sub.id, 'lectureTitle', e.target.value)}
+                            className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition" />
+                        </div>
+                      )}
+                      </div>
                       <button onClick={() => handleClearSubjectRow(sub.id)}
                         className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition"><X size={16} /></button>
                     </div>
@@ -927,6 +970,7 @@ export default function PublicAbsenceForm() {
             <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 sticky top-4 space-y-4">
               <h3 className="text-sm font-bold text-neutral-300">발급 요약</h3>
               <div className="text-xs text-neutral-400 space-y-1.5">
+                <p>소속: <span className="text-neutral-200 font-medium">{deptOverride || department.name}</span></p>
                 <p>대상: <span className="text-neutral-200 font-medium">{studentInfo.name || '미선택'}</span></p>
                 <p>사유: <span className="text-neutral-200 font-medium">{selectedReasonText || '미선택'}</span></p>
                 <p>기간: <span className="text-neutral-200 font-medium">{startDate && endDate ? `${startDate} ~ ${endDate}` : '미입력'}</span></p>
@@ -1055,7 +1099,7 @@ export default function PublicAbsenceForm() {
                           <p className="text-neutral-500">사유: {r.reason_text}</p>
                           <div className="mt-1 space-y-0.5">
                             {(Array.isArray(r.subjects) ? r.subjects : []).map((s, i) => (
-                              <p key={i} className="text-neutral-400">· {s.name} {s.professor && `(${s.professor})`} {s.date} {s.time}</p>
+                              <p key={i} className="text-neutral-400">· {composeSubjectName(s.name, s.lectureTitle)} {s.professor && `(${s.professor})`} {s.date} {s.time}</p>
                             ))}
                           </div>
                         </div>
