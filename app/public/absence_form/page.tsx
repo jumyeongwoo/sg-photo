@@ -103,6 +103,7 @@ export default function PublicAbsenceForm() {
   const [historyClass, setHistoryClass] = useState('');
   const [historySubmitted, setHistorySubmitted] = useState('');
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
+  const [redownloadingId, setRedownloadingId] = useState<number | null>(null);
 
   const [customAlert, setCustomAlert] = useState<{ show: boolean; message: React.ReactNode | string }>({ show: false, message: '' });
   const showAlert = (message: React.ReactNode | string) => setCustomAlert({ show: true, message });
@@ -525,6 +526,40 @@ export default function PublicAbsenceForm() {
     await supabase.from('public_absence_records').delete().eq('id', id);
     setHistoryRecords(prev => prev.filter(r => r.id !== id));
     setStudentHistory(prev => prev.filter(r => r.id !== id));
+  };
+
+  const handleRedownloadHistoryRecord = async (r: PublicRecord) => {
+    if (!department) return;
+    setRedownloadingId(r.id);
+    try {
+      const response = await fetch('/api/generate-hwpx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentInfo: { department: department.name, grade: r.grade, className: r.class_name, studentId: r.student_id, name: r.student_name },
+          reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: r.subjects,
+        })
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        let parsed; try { parsed = JSON.parse(errorText); } catch { /* ignore */ }
+        throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 파일 생성 실패`);
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const issued = new Date(r.issued_at);
+      const dp = `${issued.getFullYear()}${String(issued.getMonth() + 1).padStart(2, '0')}${String(issued.getDate()).padStart(2, '0')}`;
+      const tp = `${String(issued.getHours()).padStart(2, '0')}${String(issued.getMinutes()).padStart(2, '0')}${String(issued.getSeconds()).padStart(2, '0')}`;
+      a.download = `${dp}_${tp}_출석인정허가원_${r.student_name}(${r.student_id}).hwpx`;
+      document.body.appendChild(a); a.click();
+      window.URL.revokeObjectURL(url); document.body.removeChild(a);
+    } catch (e: any) {
+      showAlert(`❌ 오류 발생: ${e.message}`);
+    } finally {
+      setRedownloadingId(null);
+    }
   };
 
   const handleResetHistory = async () => {
@@ -958,6 +993,8 @@ export default function PublicAbsenceForm() {
                           className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 transition ${r.submitted ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-neutral-500 bg-neutral-800/50 border-neutral-700'}`}>
                           <CheckCircle2 size={12} /> {r.submitted ? '제출' : '미제출'}
                         </button>
+                        <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드"
+                          className="p-1.5 rounded text-neutral-600 hover:text-amber-400 hover:bg-amber-500/10 transition shrink-0 disabled:opacity-40"><Download size={13} /></button>
                         <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }}
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"><Trash2 size={13} /></button>
                       </div>
