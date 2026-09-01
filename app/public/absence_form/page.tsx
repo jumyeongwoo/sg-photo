@@ -181,7 +181,7 @@ export default function PublicAbsenceForm() {
   // ── 데이터 로드 ──
   const fetchStudents = useCallback(async (deptId: number) => {
     const { data } = await supabase.from('public_students').select('*').eq('department_id', deptId).order('grade').order('class_name').order('student_id').order('name');
-    setStudents(data || []);
+    setStudents((data || []).sort(studentSortCompare));
   }, []);
   const fetchSubjects = useCallback(async (deptId: number) => {
     const { data } = await supabase.from('public_subjects').select('*').eq('department_id', deptId).order('sort_order');
@@ -821,7 +821,10 @@ export default function PublicAbsenceForm() {
                     </ul>
                   )}
                   {students.length === 0 && (
-                    <p className="text-[11px] text-neutral-600 mt-2">이 학과에 등록된 학생명단이 없습니다. [학생명단] 탭에서 먼저 등록해주세요.</p>
+                    <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-300/90 bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
+                      <Info size={12} className="shrink-0" />
+                      이 학과에 등록된 학생명단이 없습니다. [학생명단] 탭에서 먼저 등록해주세요.
+                    </div>
                   )}
                 </div>
               )}
@@ -1110,33 +1113,33 @@ export default function PublicAbsenceForm() {
               <div className="text-center py-14 text-neutral-500 text-sm">등록된 학생이 없습니다.</div>
             ) : (
               <div className="max-h-[520px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
-                <div className="px-4 py-1.5 grid grid-cols-[60px_60px_1fr_100px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
-                  <span>학년</span><span>반</span><span>이름</span><span>학번</span><span></span>
+                <div className="px-4 py-1.5 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
+                  <span>학년</span><span>반</span><span>학번</span><span>이름</span><span></span>
                 </div>
                 {filteredStudents.map(s => (
                   editingStudentId === s.id ? (
-                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[60px_60px_1fr_100px] gap-2 items-center">
+                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[60px_60px_100px_1fr] gap-2 items-center">
                       <input value={editStudentForm.grade} onChange={e => setEditStudentForm(p => ({ ...p, grade: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
                       <input value={editStudentForm.class_name} onChange={e => setEditStudentForm(p => ({ ...p, class_name: e.target.value }))}
                         className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
-                      <input value={editStudentForm.name} onChange={e => setEditStudentForm(p => ({ ...p, name: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
                       <div className="flex gap-1 items-center">
                         <input value={editStudentForm.student_id} onChange={e => setEditStudentForm(p => ({ ...p, student_id: e.target.value }))}
                           className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
                       </div>
+                      <input value={editStudentForm.name} onChange={e => setEditStudentForm(p => ({ ...p, name: e.target.value }))}
+                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
                       <div className="col-span-4 flex gap-1.5 justify-end">
                         <button onClick={() => handleSaveEditStudent(s.id)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
                         <button onClick={() => setEditingStudentId(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
                       </div>
                     </div>
                   ) : (
-                    <div key={s.id} className="px-4 py-2 grid grid-cols-[60px_60px_1fr_100px_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
+                    <div key={s.id} className="px-4 py-2 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
                       <span className="text-xs text-neutral-400">{s.grade || '—'}</span>
                       <span className="text-xs font-bold text-amber-400">{s.class_name || '—'}</span>
-                      <span className="text-sm text-neutral-200">{s.name}</span>
                       <span className="text-xs text-neutral-500">{s.student_id}</span>
+                      <span className="text-sm text-neutral-200">{s.name}</span>
                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
                         <button onClick={() => handleStartEditStudent(s)}
                           className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
