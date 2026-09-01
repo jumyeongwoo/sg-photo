@@ -26,6 +26,13 @@ const defaultSubjectRows = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, nam
 // 과목명에 이 키워드 중 하나가 포함되면 특강명/강좌명을 추가로 입력받는다 (매주 다른 특강으로 구성되는 과목)
 const LECTURE_TITLE_KEYWORDS = ['비전디자인', '셀프디자인', '커리어디자인'];
 const needsLectureTitle = (name: string) => LECTURE_TITLE_KEYWORDS.some(k => name.includes(k));
+// 과목명에 붙어있는 괄호 내용(있다면)을 특강명으로 대체한다 — 예: "셀프디자인(0000)" + "OOO특강" → "셀프디자인(OOO특강)"
+const composeSubjectName = (name: string, lectureTitle?: string) => {
+  const trimmed = lectureTitle?.trim();
+  if (!trimmed) return name;
+  const base = name.replace(/\([^)]*\)\s*$/, '').trim();
+  return `${base}(${trimmed})`;
+};
 
 const REASONS = [
   { id: '1', text: '국가에서 부과된 의무 이행' },
@@ -298,7 +305,7 @@ export default function PublicAbsenceForm() {
       // 특강명/강좌명이 입력된 과목은 문서상 과목명에 함께 표기한다 (템플릿에 별도 칸이 없음)
       const hwpxSubjects = subjectRows.map(s => ({
         ...s,
-        name: s.lectureTitle?.trim() ? `${s.name} - ${s.lectureTitle.trim()}` : s.name,
+        name: composeSubjectName(s.name, s.lectureTitle),
       }));
       const response = await fetch('/api/generate-hwpx', {
         method: 'POST',
@@ -552,7 +559,7 @@ export default function PublicAbsenceForm() {
   const fetchRecordHwpxBlob = async (r: PublicRecord, deptName: string) => {
     const hwpxSubjects = r.subjects.map(s => ({
       ...s,
-      name: s.lectureTitle?.trim() ? `${s.name} - ${s.lectureTitle.trim()}` : s.name,
+      name: composeSubjectName(s.name, s.lectureTitle),
     }));
     const response = await fetch('/api/generate-hwpx', {
       method: 'POST',
@@ -624,7 +631,7 @@ export default function PublicAbsenceForm() {
           fmtDate(r.issued_at), r.student_name, r.student_id, r.grade ? `${r.grade}학년` : '', r.class_name ? `${r.class_name}반` : '',
           REASON_LABELS[r.reason_id] || r.reason_text,
           r.start_date, r.end_date,
-          subs.map(s => s.lectureTitle ? `${s.name} - ${s.lectureTitle}` : s.name).join(' / '),
+          subs.map(s => composeSubjectName(s.name, s.lectureTitle)).join(' / '),
           r.submitted ? '제출' : '미제출',
           r.submitted_at ? fmtDate(r.submitted_at) : ''
         ];
@@ -1092,7 +1099,7 @@ export default function PublicAbsenceForm() {
                           <p className="text-neutral-500">사유: {r.reason_text}</p>
                           <div className="mt-1 space-y-0.5">
                             {(Array.isArray(r.subjects) ? r.subjects : []).map((s, i) => (
-                              <p key={i} className="text-neutral-400">· {s.name}{s.lectureTitle && ` - ${s.lectureTitle}`} {s.professor && `(${s.professor})`} {s.date} {s.time}</p>
+                              <p key={i} className="text-neutral-400">· {composeSubjectName(s.name, s.lectureTitle)} {s.professor && `(${s.professor})`} {s.date} {s.time}</p>
                             ))}
                           </div>
                         </div>
