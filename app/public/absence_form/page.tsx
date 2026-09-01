@@ -739,7 +739,12 @@ export default function PublicAbsenceForm() {
             </section>
 
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
-              <h3 className="text-sm font-bold text-neutral-300 mb-3">결석 기간</h3>
+              <div className="flex justify-between items-end mb-3">
+                <h3 className="text-sm font-bold text-neutral-300">결석 기간</h3>
+                <button onClick={() => { setStartDate(''); setEndDate(''); }} className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
+                  <RotateCcw size={14} /> 초기화
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); if (!endDate || endDate < e.target.value) setEndDate(e.target.value); }}
                   style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
@@ -752,7 +757,7 @@ export default function PublicAbsenceForm() {
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
               <div className="flex justify-between items-end mb-3">
                 <h3 className="text-sm font-bold text-neutral-300">결석 과목 정보 (최대 7개)</h3>
-                <button onClick={() => setSubjectRows(defaultSubjectRows)} className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
+                <button onClick={() => { setSubjectRows(defaultSubjectRows); setSubjectSearch({}); setActiveSubjectDropdown(null); }} className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
                   <RotateCcw size={14} /> 표 전체 초기화
                 </button>
               </div>
