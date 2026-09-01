@@ -15,7 +15,6 @@ export interface ParsedStudentRow {
 export interface ParsedSubjectRow {
   department_name: string;
   grade: string;
-  day_of_week: string;
   class_section: string;
   name: string;
   professor: string;
@@ -164,8 +163,9 @@ export function parseTimetableFile(buf: ArrayBuffer): ParsedSubjectRow[] {
     groups.get(key)!.push(r);
   }
 
-  const result: ParsedSubjectRow[] = [];
-  let sortOrder = 0;
+  // 요일별로 연속 교시를 먼저 합친 뒤(예: 1-2교시), 요일 정보는 최종 결과에서 제외하고
+  // 같은 (학과/학년/분반/과목/교수/장소/교시)가 여러 요일에 겹치면 하나로 합친다.
+  const merged: { department_name: string; grade: string; class_section: string; name: string; professor: string; location: string; class_time: string }[] = [];
   for (const entries of groups.values()) {
     entries.sort((a, b) => a.period - b.period);
     let i = 0;
@@ -174,19 +174,27 @@ export function parseTimetableFile(buf: ArrayBuffer): ParsedSubjectRow[] {
       while (j + 1 < entries.length && entries[j + 1].period === entries[j].period + 1) j++;
       const first = entries[i], last = entries[j];
       const periodLabel = first.period === last.period ? `${first.period}교시` : `${first.period}-${last.period}교시`;
-      result.push({
+      merged.push({
         department_name: first.department_name,
         grade: first.grade,
-        day_of_week: first.day_of_week,
         class_section: first.class_section,
         name: first.name,
         professor: first.professor,
         location: first.location,
-        class_time: first.day_of_week ? `${first.day_of_week} ${periodLabel}` : periodLabel,
-        sort_order: sortOrder++,
+        class_time: periodLabel,
       });
       i = j + 1;
     }
+  }
+
+  const seen = new Set<string>();
+  const result: ParsedSubjectRow[] = [];
+  let sortOrder = 0;
+  for (const m of merged) {
+    const dedupeKey = [m.department_name, m.grade, m.class_section, m.name, m.professor, m.location, m.class_time].join('|');
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    result.push({ ...m, sort_order: sortOrder++ });
   }
   return result;
 }
