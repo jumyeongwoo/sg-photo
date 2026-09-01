@@ -43,6 +43,9 @@ const REASON_LABELS: Record<string, string> = {
 const studentSortCompare = (a: { grade: string; class_name: string; student_id: string; name: string }, b: { grade: string; class_name: string; student_id: string; name: string }) =>
   a.grade.localeCompare(b.grade) || a.class_name.localeCompare(b.class_name) || a.student_id.localeCompare(b.student_id) || a.name.localeCompare(b.name);
 
+const subjectSortCompare = (a: { grade: string; class_section: string; name: string; professor: string; class_time: string }, b: { grade: string; class_section: string; name: string; professor: string; class_time: string }) =>
+  a.grade.localeCompare(b.grade) || a.class_section.localeCompare(b.class_section) || a.name.localeCompare(b.name) || a.professor.localeCompare(b.professor) || a.class_time.localeCompare(b.class_time);
+
 const fmtDate = (iso: string) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -178,7 +181,7 @@ export default function PublicAbsenceForm() {
   }, []);
   const fetchSubjects = useCallback(async (deptId: number) => {
     const { data } = await supabase.from('public_subjects').select('*').eq('department_id', deptId).order('sort_order');
-    setSubjects(data || []);
+    setSubjects((data || []).sort(subjectSortCompare));
   }, []);
 
   useEffect(() => {
@@ -252,6 +255,7 @@ export default function PublicAbsenceForm() {
   const getSubjectCount = (subjectName: string) => {
     if (!subjectName.trim() || !studentHistory.length) return 0;
     return studentHistory.reduce((acc, rec) => {
+      if (rec.reason_id !== '6') return acc;
       const subs = Array.isArray(rec.subjects) ? rec.subjects : [];
       return acc + subs.filter((s) => s.name === subjectName).length;
     }, 0);
@@ -446,7 +450,7 @@ export default function PublicAbsenceForm() {
       .insert({ department_id: department.id, grade: f.grade.trim(), class_section: f.class_section.trim(), name: f.name.trim(), professor: f.professor.trim(), class_time: f.class_time.trim(), sort_order: maxOrder })
       .select().single();
     if (error || !data) { showAlert('시간표 추가 중 오류가 발생했습니다.'); return; }
-    setSubjects(prev => [...prev, data]);
+    setSubjects(prev => [...prev, data].sort(subjectSortCompare));
     setNewSubjectForm({ grade: '', class_section: '', name: '', professor: '', class_time: '' });
   };
 
@@ -462,7 +466,7 @@ export default function PublicAbsenceForm() {
       .update({ grade: f.grade.trim(), class_section: f.class_section.trim(), name: f.name.trim(), professor: f.professor.trim(), class_time: f.class_time.trim() })
       .eq('id', id);
     if (error) { showAlert('수업 수정 중 오류가 발생했습니다: ' + error.message); return; }
-    setSubjects(prev => prev.map(s => s.id === id ? { ...s, grade: f.grade.trim(), class_section: f.class_section.trim(), name: f.name.trim(), professor: f.professor.trim(), class_time: f.class_time.trim() } : s));
+    setSubjects(prev => prev.map(s => s.id === id ? { ...s, grade: f.grade.trim(), class_section: f.class_section.trim(), name: f.name.trim(), professor: f.professor.trim(), class_time: f.class_time.trim() } : s).sort(subjectSortCompare));
     setEditingSubjectRowId(null);
   };
 
