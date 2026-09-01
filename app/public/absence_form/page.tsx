@@ -77,6 +77,7 @@ export default function PublicAbsenceForm() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [subjectRows, setSubjectRows] = useState(defaultSubjectRows);
+  const [saveToHistory, setSaveToHistory] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [subjectSearch, setSubjectSearch] = useState<Record<number, string>>({});
   const [activeSubjectDropdown, setActiveSubjectDropdown] = useState<number | null>(null);
@@ -123,10 +124,11 @@ export default function PublicAbsenceForm() {
         if (error) throw error;
         setAllDepartments(data || []);
         const params = new URLSearchParams(window.location.search);
-        const targetId = params.get('dept') || getCookie(COOKIE_KEY);
-        if (targetId) {
-          const found = (data || []).find(d => String(d.id) === String(targetId));
-          if (found) { setDepartment(found); setCookie(COOKIE_KEY, String(found.id)); }
+        const target = params.get('dept') || getCookie(COOKIE_KEY);
+        if (target) {
+          // 학과명으로 우선 매칭하되, 예전 링크(?dept=<id>)와의 호환을 위해 id로도 매칭한다
+          const found = (data || []).find(d => d.name === target) || (data || []).find(d => String(d.id) === String(target));
+          if (found) { setDepartment(found); setCookie(COOKIE_KEY, found.name); }
         }
       } catch {
         setDeptLoadError(true);
@@ -138,9 +140,9 @@ export default function PublicAbsenceForm() {
 
   const selectDepartment = (d: Department) => {
     setDepartment(d);
-    setCookie(COOKIE_KEY, String(d.id));
+    setCookie(COOKIE_KEY, d.name);
     const url = new URL(window.location.href);
-    url.searchParams.set('dept', String(d.id));
+    url.searchParams.set('dept', d.name);
     window.history.replaceState({}, '', url.toString());
   };
 
@@ -170,7 +172,8 @@ export default function PublicAbsenceForm() {
     const { error } = await supabase.from('public_departments').delete().eq('id', d.id);
     if (error) { showAlert('학과 삭제 중 오류가 발생했습니다.'); return; }
     setAllDepartments(prev => prev.filter(x => x.id !== d.id));
-    if (String(getCookie(COOKIE_KEY)) === String(d.id)) {
+    const currentTarget = getCookie(COOKIE_KEY);
+    if (currentTarget === d.name || String(currentTarget) === String(d.id)) {
       clearCookie(COOKIE_KEY);
       const url = new URL(window.location.href);
       url.searchParams.delete('dept');
@@ -226,16 +229,7 @@ export default function PublicAbsenceForm() {
   const getSubjectRowSuggestions = (query: string) => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    const matches = subjects.filter(s => s.name.toLowerCase().includes(q));
-    // 과목명이 같으면 분반·교수가 달라도 같은 수업으로 취급 — 과목명당 하나만 제안
-    const seen = new Set<string>();
-    const deduped: PublicSubject[] = [];
-    for (const s of matches) {
-      if (seen.has(s.name)) continue;
-      seen.add(s.name);
-      deduped.push(s);
-    }
-    return deduped.slice(0, 8);
+    return subjects.filter(s => s.name.toLowerCase().includes(q)).slice(0, 8);
   };
 
   const handleSubjectRowChange = (id: number, field: string, value: string) => {
@@ -312,19 +306,21 @@ export default function PublicAbsenceForm() {
       document.body.appendChild(a); a.click();
       window.URL.revokeObjectURL(url); document.body.removeChild(a);
 
-      await supabase.from('public_absence_records').insert({
-        department_id: department.id,
-        student_id: studentInfo.studentId,
-        student_name: studentInfo.name,
-        grade: studentInfo.grade,
-        class_name: studentInfo.className,
-        reason_id: reason,
-        reason_text: selectedReasonText,
-        start_date: startDate,
-        end_date: endDate,
-        subjects: activeSubjectRows.map(s => ({ name: s.name, professor: s.professor, date: s.date, time: s.time })),
-      });
-      await fetchStudentHistory(studentInfo.studentId);
+      if (saveToHistory) {
+        await supabase.from('public_absence_records').insert({
+          department_id: department.id,
+          student_id: studentInfo.studentId,
+          student_name: studentInfo.name,
+          grade: studentInfo.grade,
+          class_name: studentInfo.className,
+          reason_id: reason,
+          reason_text: selectedReasonText,
+          start_date: startDate,
+          end_date: endDate,
+          subjects: activeSubjectRows.map(s => ({ name: s.name, professor: s.professor, date: s.date, time: s.time })),
+        });
+        await fetchStudentHistory(studentInfo.studentId);
+      }
       showAlert('✅ 출석인정허가원 생성이 완료되었습니다!');
     } catch (e: any) {
       showAlert(`❌ 오류 발생: ${e.message}`);
@@ -429,8 +425,9 @@ export default function PublicAbsenceForm() {
       return;
     }
     // 파일에 적힌 학과명은 무시하고 현재 선택된 학과로 전부 등록한다
-    // 과목명이 같으면 분반·교수·교시가 달라도 같은 수업으로 취급한다
-    const subjectKey = (v: { name: string }) => v.name;
+    // 분반이 다르면 별개의 수업이므로 학년·분반·과목명·교수·교시를 모두 키로 사용한다
+    const subjectKey = (v: { grade: string; class_section: string; name: string; professor: string; class_time: string }) =>
+      [v.grade, v.class_section, v.name, v.professor, v.class_time].join('|');
 
     // 파일 안에서의 중복 제거
     const dedupedMap = new Map<string, typeof parsed[number]>();
@@ -696,7 +693,7 @@ export default function PublicAbsenceForm() {
         <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8">
           <div className="flex items-center gap-2 mb-1">
             <Building2 className="w-6 h-6 text-amber-500" />
-            <h1 className="text-lg font-bold">출석인정허가원 (공개)</h1>
+            <h1 className="text-lg font-bold">출석인정허가원</h1>
           </div>
           <p className="text-sm text-neutral-400 mb-6">소속 학과를 선택해주세요.</p>
 
@@ -750,7 +747,7 @@ export default function PublicAbsenceForm() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원 (공개)
+            <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원
           </h2>
         </div>
         <div className="flex items-center gap-2">
@@ -801,25 +798,27 @@ export default function PublicAbsenceForm() {
                   <button onClick={handleClearStudentInfo} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
                 </div>
               ) : (
-                <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
-                  <input value={searchUserQuery}
-                    onChange={e => { setSearchUserQuery(e.target.value); setIssueSearchOpen(true); }}
-                    onFocus={() => setIssueSearchOpen(true)}
-                    onBlur={() => setTimeout(() => setIssueSearchOpen(false), 150)}
-                    placeholder="이름 또는 학번으로 검색"
-                    className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
-                  {issueSearchOpen && studentSuggestions.length > 0 && (
-                    <ul className="absolute z-30 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-48 overflow-y-auto shadow-2xl custom-scrollbar">
-                      {studentSuggestions.map(s => (
-                        <li key={s.id} onMouseDown={() => handleSelectStudentRow(s)}
-                          className="px-3 py-2 text-sm hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
-                          <span className="font-medium">{s.name} <span className="text-xs text-neutral-500">({s.student_id})</span></span>
-                          <span className="text-xs text-neutral-400 shrink-0">{s.grade}학년 {s.class_name}반</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                <div>
+                  <div className="relative">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+                    <input value={searchUserQuery}
+                      onChange={e => { setSearchUserQuery(e.target.value); setIssueSearchOpen(true); }}
+                      onFocus={() => setIssueSearchOpen(true)}
+                      onBlur={() => setTimeout(() => setIssueSearchOpen(false), 150)}
+                      placeholder="이름 또는 학번으로 검색"
+                      className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
+                    {issueSearchOpen && studentSuggestions.length > 0 && (
+                      <ul className="absolute z-30 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-48 overflow-y-auto shadow-2xl custom-scrollbar">
+                        {studentSuggestions.map(s => (
+                          <li key={s.id} onMouseDown={() => handleSelectStudentRow(s)}
+                            className="px-3 py-2 text-sm hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
+                            <span className="font-medium">{s.name} <span className="text-xs text-neutral-500">({s.student_id})</span></span>
+                            <span className="text-xs text-neutral-400 shrink-0">{s.grade}학년 {s.class_name}반</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                   {students.length === 0 && (
                     <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-300/90 bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
                       <Info size={12} className="shrink-0" />
@@ -947,6 +946,11 @@ export default function PublicAbsenceForm() {
                 className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2">
                 <Download size={18} /> {isSubmitting ? '생성 중...' : 'HWPX 생성 및 다운로드'}
               </button>
+              <label className="flex items-center gap-2 text-xs text-neutral-400 cursor-pointer select-none">
+                <input type="checkbox" checked={saveToHistory} onChange={e => setSaveToHistory(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded accent-amber-500" />
+                발급이력에 저장
+              </label>
               {studentInfo.studentId && (
                 <div>
                   <p className="text-xs font-bold text-neutral-500 mb-1.5">이 학생의 최근 발급 이력</p>
