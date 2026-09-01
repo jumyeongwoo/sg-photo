@@ -535,13 +535,19 @@ export default function PublicAbsenceForm() {
     setStudentHistory([]);
   };
 
-  const filteredHistory = historyRecords.filter(r => {
+  const historyBaseFiltered = historyRecords.filter(r => {
     if (historySearch.trim()) {
       const q = historySearch.toLowerCase();
       if (!r.student_name?.toLowerCase().includes(q) && !r.student_id?.toLowerCase().includes(q)) return false;
     }
     if (historyGrade && r.grade !== historyGrade) return false;
     if (historyClass && r.class_name !== historyClass) return false;
+    return true;
+  });
+  const historySubmittedCount = historyBaseFiltered.filter(r => r.submitted).length;
+  const historyNotSubmittedCount = historyBaseFiltered.length - historySubmittedCount;
+
+  const filteredHistory = historyBaseFiltered.filter(r => {
     if (historySubmitted === 'submitted' && !r.submitted) return false;
     if (historySubmitted === 'not_submitted' && r.submitted) return false;
     return true;
@@ -916,9 +922,14 @@ export default function PublicAbsenceForm() {
               <select value={historySubmitted} onChange={e => setHistorySubmitted(e.target.value)}
                 className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
                 <option value="">전체</option>
-                <option value="submitted">제출완료</option>
+                <option value="submitted">제출</option>
                 <option value="not_submitted">미제출</option>
               </select>
+            </div>
+            <div className="flex items-center gap-3 mt-3 text-xs font-medium">
+              <span className="text-neutral-400">전체 <span className="font-bold text-neutral-100">{historyBaseFiltered.length}</span>명</span>
+              <span className="text-emerald-400">제출 <span className="font-bold">{historySubmittedCount}</span>명</span>
+              <span className="text-neutral-500">미제출 <span className="font-bold text-neutral-400">{historyNotSubmittedCount}</span>명</span>
             </div>
           </section>
 
@@ -945,7 +956,7 @@ export default function PublicAbsenceForm() {
                         <span className="text-xs text-neutral-500 flex-1 truncate">{r.start_date} ~ {r.end_date}</span>
                         <button onClick={e => { e.stopPropagation(); handleToggleSubmitted(r); }}
                           className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 transition ${r.submitted ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-neutral-500 bg-neutral-800/50 border-neutral-700'}`}>
-                          <CheckCircle2 size={12} /> {r.submitted ? '제출완료' : '미제출'}
+                          <CheckCircle2 size={12} /> {r.submitted ? '제출' : '미제출'}
                         </button>
                         <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }}
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"><Trash2 size={13} /></button>
