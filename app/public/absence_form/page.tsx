@@ -1,10 +1,11 @@
 "use client";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import JSZip from 'jszip';
 import { supabase } from '@/lib/supabase';
 import { parseStudentRosterFile, parseTimetableFile, ParsedStudentRow, ParsedSubjectRow } from '@/lib/publicAbsenceParsers';
 import {
   FileText, Download, Info, Search, RotateCcw, X, Building2, Upload,
-  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle
+  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle, Archive
 } from 'lucide-react';
 
 const COOKIE_KEY = 'pubdept_id';
@@ -104,6 +105,7 @@ export default function PublicAbsenceForm() {
   const [historySubmitted, setHistorySubmitted] = useState('');
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
   const [redownloadingId, setRedownloadingId] = useState<number | null>(null);
+  const [isBulkDownloading, setIsBulkDownloading] = useState(false);
 
   const [customAlert, setCustomAlert] = useState<{ show: boolean; message: React.ReactNode | string }>({ show: false, message: '' });
   const showAlert = (message: React.ReactNode | string) => setCustomAlert({ show: true, message });
@@ -528,31 +530,39 @@ export default function PublicAbsenceForm() {
     setStudentHistory(prev => prev.filter(r => r.id !== id));
   };
 
+  const buildHwpxFileName = (r: PublicRecord) => {
+    const issued = new Date(r.issued_at);
+    const dp = `${issued.getFullYear()}${String(issued.getMonth() + 1).padStart(2, '0')}${String(issued.getDate()).padStart(2, '0')}`;
+    const tp = `${String(issued.getHours()).padStart(2, '0')}${String(issued.getMinutes()).padStart(2, '0')}${String(issued.getSeconds()).padStart(2, '0')}`;
+    return `${dp}_${tp}_출석인정허가원_${r.student_name}(${r.student_id}).hwpx`;
+  };
+
+  const fetchRecordHwpxBlob = async (r: PublicRecord, deptName: string) => {
+    const response = await fetch('/api/generate-hwpx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentInfo: { department: deptName, grade: r.grade, className: r.class_name, studentId: r.student_id, name: r.student_name },
+        reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: r.subjects,
+      })
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      let parsed; try { parsed = JSON.parse(errorText); } catch { /* ignore */ }
+      throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 파일 생성 실패`);
+    }
+    return response.blob();
+  };
+
   const handleRedownloadHistoryRecord = async (r: PublicRecord) => {
     if (!department) return;
     setRedownloadingId(r.id);
     try {
-      const response = await fetch('/api/generate-hwpx', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentInfo: { department: department.name, grade: r.grade, className: r.class_name, studentId: r.student_id, name: r.student_name },
-          reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: r.subjects,
-        })
-      });
-      if (!response.ok) {
-        const errorText = await response.text();
-        let parsed; try { parsed = JSON.parse(errorText); } catch { /* ignore */ }
-        throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 파일 생성 실패`);
-      }
-      const blob = await response.blob();
+      const blob = await fetchRecordHwpxBlob(r, department.name);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const issued = new Date(r.issued_at);
-      const dp = `${issued.getFullYear()}${String(issued.getMonth() + 1).padStart(2, '0')}${String(issued.getDate()).padStart(2, '0')}`;
-      const tp = `${String(issued.getHours()).padStart(2, '0')}${String(issued.getMinutes()).padStart(2, '0')}${String(issued.getSeconds()).padStart(2, '0')}`;
-      a.download = `${dp}_${tp}_출석인정허가원_${r.student_name}(${r.student_id}).hwpx`;
+      a.download = buildHwpxFileName(r);
       document.body.appendChild(a); a.click();
       window.URL.revokeObjectURL(url); document.body.removeChild(a);
     } catch (e: any) {
@@ -613,6 +623,36 @@ export default function PublicAbsenceForm() {
     a.download = `${department.name}_출석인정허가원_발급이력_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.csv`;
     document.body.appendChild(a); a.click();
     URL.revokeObjectURL(url); document.body.removeChild(a);
+  };
+
+  const handleBulkDownloadHistory = async () => {
+    if (!department) return;
+    if (filteredHistory.length === 0) { showAlert('다운로드할 발급 이력이 없습니다.'); return; }
+    setIsBulkDownloading(true);
+    try {
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+      for (const r of filteredHistory) {
+        const blob = await fetchRecordHwpxBlob(r, department.name);
+        let filename = buildHwpxFileName(r);
+        let n = 2;
+        while (usedNames.has(filename)) { filename = filename.replace(/\.hwpx$/, `_${n}.hwpx`); n++; }
+        usedNames.add(filename);
+        zip.file(filename, blob);
+      }
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      const url = window.URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      const d = new Date();
+      a.href = url;
+      a.download = `${department.name}_출석인정허가원_전체_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.zip`;
+      document.body.appendChild(a); a.click();
+      window.URL.revokeObjectURL(url); document.body.removeChild(a);
+    } catch (e: any) {
+      showAlert(`❌ 오류 발생: ${e.message}`);
+    } finally {
+      setIsBulkDownloading(false);
+    }
   };
 
   if (deptLoading) return null;
@@ -937,6 +977,10 @@ export default function PublicAbsenceForm() {
                 <button onClick={handleExportHistoryCSV}
                   className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition">
                   <Download size={13} /> 엑셀 다운로드
+                </button>
+                <button onClick={handleBulkDownloadHistory} disabled={isBulkDownloading}
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-40">
+                  <Archive size={13} /> {isBulkDownloading ? '압축 중...' : '전체 다운로드'}
                 </button>
                 <button onClick={handleResetHistory}
                   className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
