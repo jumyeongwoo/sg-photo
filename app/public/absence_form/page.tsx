@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { parseStudentRosterFile, parseTimetableFile, ParsedStudentRow, ParsedSubjectRow } from '@/lib/publicAbsenceParsers';
 import {
   FileText, Download, Info, Search, RotateCcw, X, Building2, Upload,
-  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle, Archive, Printer
+  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle, Archive
 } from 'lucide-react';
 
 const COOKIE_KEY = 'pubdept_id';
@@ -90,7 +90,6 @@ export default function PublicAbsenceForm() {
   const [subjectRows, setSubjectRows] = useState(defaultSubjectRows);
   const [saveToHistory, setSaveToHistory] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isPrinting, setIsPrinting] = useState(false);
   const [subjectSearch, setSubjectSearch] = useState<Record<number, string>>({});
   const [activeSubjectDropdown, setActiveSubjectDropdown] = useState<number | null>(null);
   const [studentHistory, setStudentHistory] = useState<PublicRecord[]>([]);
@@ -118,7 +117,6 @@ export default function PublicAbsenceForm() {
   const [historySubmitted, setHistorySubmitted] = useState('');
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
   const [redownloadingId, setRedownloadingId] = useState<number | null>(null);
-  const [printingId, setPrintingId] = useState<number | null>(null);
   const [isBulkDownloading, setIsBulkDownloading] = useState(false);
 
   const [customAlert, setCustomAlert] = useState<{ show: boolean; message: React.ReactNode | string }>({ show: false, message: '' });
@@ -324,30 +322,6 @@ export default function PublicAbsenceForm() {
     await fetchStudentHistory(studentInfo.studentId);
   };
 
-  // 숨김 iframe에 PDF blob을 로드해 바로 인쇄 대화상자를 띄운다
-  const printPdfBlob = (blob: Blob) => {
-    const url = window.URL.createObjectURL(blob);
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.src = url;
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      }, 300);
-    };
-    setTimeout(() => {
-      if (iframe.parentNode) document.body.removeChild(iframe);
-      window.URL.revokeObjectURL(url);
-    }, 60000);
-  };
-
   const handleDownloadHWP = async () => {
     if (!department) return;
     if (!validateIssueForm()) return;
@@ -389,39 +363,6 @@ export default function PublicAbsenceForm() {
       showAlert(`❌ 오류 발생: ${e.message}`);
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const handlePrintHWP = async () => {
-    if (!department) return;
-    if (!validateIssueForm()) return;
-
-    setIsPrinting(true);
-    try {
-      const issuedAt = new Date();
-      const deptNameForDoc = deptOverride.trim() || department.name;
-      const pdfSubjects = subjectRows.map(s => ({
-        ...s,
-        name: composeSubjectName(s.name, s.lectureTitle),
-      }));
-      const response = await fetch('/api/generate-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentInfo: { department: deptNameForDoc, ...studentInfo }, reason, startDate, endDate, subjects: pdfSubjects })
-      });
-      if (!response.ok) {
-        const errorText = await response.text();
-        let parsed; try { parsed = JSON.parse(errorText); } catch { /* ignore */ }
-        throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 인쇄용 파일 생성 실패`);
-      }
-      const blob = await response.blob();
-      printPdfBlob(blob);
-
-      if (saveToHistory) await saveIssuanceRecord(issuedAt, deptNameForDoc);
-    } catch (e: any) {
-      showAlert(`❌ 오류 발생: ${e.message}`);
-    } finally {
-      setIsPrinting(false);
     }
   };
 
@@ -649,40 +590,6 @@ export default function PublicAbsenceForm() {
       throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 파일 생성 실패`);
     }
     return response.blob();
-  };
-
-  const fetchRecordPdfBlob = async (r: PublicRecord, deptName: string) => {
-    const pdfSubjects = r.subjects.map(s => ({
-      ...s,
-      name: composeSubjectName(s.name, s.lectureTitle),
-    }));
-    const response = await fetch('/api/generate-pdf', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        studentInfo: { department: deptName, grade: r.grade, className: r.class_name, studentId: r.student_id, name: r.student_name },
-        reason: r.reason_id, startDate: r.start_date, endDate: r.end_date, subjects: pdfSubjects,
-      })
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      let parsed; try { parsed = JSON.parse(errorText); } catch { /* ignore */ }
-      throw new Error(parsed?.error || `[HTTP ${response.status} 에러] 인쇄용 파일 생성 실패`);
-    }
-    return response.blob();
-  };
-
-  const handlePrintHistoryRecord = async (r: PublicRecord) => {
-    if (!department) return;
-    setPrintingId(r.id);
-    try {
-      const blob = await fetchRecordPdfBlob(r, r.department_name || department.name);
-      printPdfBlob(blob);
-    } catch (e: any) {
-      showAlert(`❌ 오류 발생: ${e.message}`);
-    } finally {
-      setPrintingId(null);
-    }
   };
 
   const handleRedownloadHistoryRecord = async (r: PublicRecord) => {
@@ -1065,8 +972,8 @@ export default function PublicAbsenceForm() {
                         </div>
                       )}
                       </div>
-                      <button onClick={() => handleClearSubjectRow(sub.id)}
-                        className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition"><X size={16} /></button>
+                      <button onClick={() => handleClearSubjectRow(sub.id)} title="이 과목 초기화"
+                        className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition"><RotateCcw size={15} /></button>
                     </div>
                   );
                 })}
@@ -1094,10 +1001,6 @@ export default function PublicAbsenceForm() {
                   </ul>
                 </div>
               )}
-              <button onClick={handlePrintHWP} disabled={isPrinting}
-                className="w-full py-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2 border border-neutral-700">
-                <Printer size={17} /> {isPrinting ? '인쇄 준비 중...' : '인쇄'}
-              </button>
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
                 className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2">
                 <Download size={18} /> {isSubmitting ? '생성 중...' : 'HWPX 생성 및 다운로드'}
@@ -1202,8 +1105,6 @@ export default function PublicAbsenceForm() {
                         </button>
                         <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드"
                           className="p-1.5 rounded text-neutral-600 hover:text-amber-400 hover:bg-amber-500/10 transition shrink-0 disabled:opacity-40"><Download size={13} /></button>
-                        <button onClick={e => { e.stopPropagation(); handlePrintHistoryRecord(r); }} disabled={printingId === r.id} title="인쇄"
-                          className="p-1.5 rounded text-neutral-600 hover:text-blue-400 hover:bg-blue-500/10 transition shrink-0 disabled:opacity-40"><Printer size={13} /></button>
                         <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }}
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"><Trash2 size={13} /></button>
                       </div>
