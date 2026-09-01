@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { parseStudentRosterFile, parseTimetableFile, ParsedStudentRow, ParsedSubjectRow } from '@/lib/publicAbsenceParsers';
 import {
   FileText, Download, Info, Search, RotateCcw, X, Building2, Upload,
-  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp
+  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle
 } from 'lucide-react';
 
 const COOKIE_KEY = 'pubdept_id';
@@ -39,6 +39,9 @@ const REASON_LABELS: Record<string, string> = {
   '1': '국가 의무', '2': '총장 승인', '3': '사망①', '4': '사망②',
   '5': '결혼', '6': '질병', '7': '출산', '8': '조기취업', '9': '기타'
 };
+
+const studentSortCompare = (a: { grade: string; class_name: string; student_id: string; name: string }, b: { grade: string; class_name: string; student_id: string; name: string }) =>
+  a.grade.localeCompare(b.grade) || a.class_name.localeCompare(b.class_name) || a.student_id.localeCompare(b.student_id) || a.name.localeCompare(b.name);
 
 const fmtDate = (iso: string) => {
   if (!iso) return '';
@@ -155,9 +158,22 @@ export default function PublicAbsenceForm() {
     setNewDeptName('');
   };
 
+  const handleDeleteDepartment = async (d: Department) => {
+    if (!confirm(`"${d.name}" 학과를 삭제하시겠습니까?\n학생명단, 시간표, 발급이력 등 해당 학과의 모든 데이터가 영구적으로 삭제됩니다.\n이 작업은 되돌릴 수 없습니다.`)) return;
+    const { error } = await supabase.from('public_departments').delete().eq('id', d.id);
+    if (error) { showAlert('학과 삭제 중 오류가 발생했습니다.'); return; }
+    setAllDepartments(prev => prev.filter(x => x.id !== d.id));
+    if (String(getCookie(COOKIE_KEY)) === String(d.id)) {
+      clearCookie(COOKIE_KEY);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('dept');
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+
   // ── 데이터 로드 ──
   const fetchStudents = useCallback(async (deptId: number) => {
-    const { data } = await supabase.from('public_students').select('*').eq('department_id', deptId).order('grade').order('class_name').order('name');
+    const { data } = await supabase.from('public_students').select('*').eq('department_id', deptId).order('grade').order('class_name').order('student_id').order('name');
     setStudents(data || []);
   }, []);
   const fetchSubjects = useCallback(async (deptId: number) => {
@@ -243,6 +259,11 @@ export default function PublicAbsenceForm() {
 
   const selectedReasonText = REASONS.find(r => r.id === reason)?.text || '';
 
+  // 질병(사유6)으로 이미 2회 이상 발급된 과목 — 과목 정보란/요약에 경고 표시용
+  const overLimitSubjectNames = reason === '6'
+    ? [...new Set(activeSubjectRows.map(s => s.name).filter(Boolean))].filter(name => getSubjectCount(name) >= 2)
+    : [];
+
   const handleDownloadHWP = async () => {
     if (!department) return;
     if (!studentInfo.name || !studentInfo.studentId || !studentInfo.grade || !studentInfo.className)
@@ -269,7 +290,8 @@ export default function PublicAbsenceForm() {
       a.href = url;
       const today = new Date();
       const dp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
-      a.download = `${dp}_출석인정허가원_${studentInfo.name}(${studentInfo.studentId}).hwpx`;
+      const tp = `${String(today.getHours()).padStart(2, '0')}${String(today.getMinutes()).padStart(2, '0')}${String(today.getSeconds()).padStart(2, '0')}`;
+      a.download = `${dp}_${tp}_출석인정허가원_${studentInfo.name}(${studentInfo.studentId}).hwpx`;
       document.body.appendChild(a); a.click();
       window.URL.revokeObjectURL(url); document.body.removeChild(a);
 
@@ -300,20 +322,17 @@ export default function PublicAbsenceForm() {
     if (!file || !department) return;
     let parsed: ParsedStudentRow[] = [];
     try { parsed = parseStudentRosterFile(await file.arrayBuffer()); } catch { showAlert('엑셀 파일을 읽는 중 오류가 발생했습니다.'); e.target.value = ''; return; }
-    const matched = parsed.filter(p => p.department_name === department.name);
-    const otherDepts = [...new Set(parsed.filter(p => p.department_name !== department.name).map(p => p.department_name))];
     e.target.value = '';
-    if (matched.length === 0) {
-      showAlert(otherDepts.length > 0
-        ? `이 파일에는 "${department.name}" 학과 데이터가 없습니다.\n(파일에 포함된 학과: ${otherDepts.join(', ')})`
-        : '엑셀에서 학생 데이터를 찾지 못했습니다. 양식을 확인해주세요.');
+    if (parsed.length === 0) {
+      showAlert('엑셀에서 학생 데이터를 찾지 못했습니다. 양식을 확인해주세요.');
       return;
     }
+    // 파일에 적힌 학과명은 무시하고 현재 선택된 학과로 전부 등록한다 (전공심화 등 소속 표기가 다른 경우 대비)
     // 같은 학번이 파일 안에 여러 번 나오면 마지막 값만 남긴다 (동일 학번을 한 요청에서 두 번 upsert할 수 없음)
-    const dedupedMap = new Map<string, typeof matched[number]>();
-    for (const p of matched) dedupedMap.set(p.student_id, p);
+    const dedupedMap = new Map<string, typeof parsed[number]>();
+    for (const p of parsed) dedupedMap.set(p.student_id, p);
     const deduped = [...dedupedMap.values()];
-    const dupCount = matched.length - deduped.length;
+    const dupCount = parsed.length - deduped.length;
 
     const rows = deduped.map(p => ({
       department_id: department.id, student_id: p.student_id, name: p.name, grade: p.grade,
@@ -322,7 +341,7 @@ export default function PublicAbsenceForm() {
     const { error } = await supabase.from('public_students').upsert(rows, { onConflict: 'department_id,student_id' });
     if (error) { showAlert('업로드 중 오류가 발생했습니다: ' + error.message); return; }
     await fetchStudents(department.id);
-    showAlert(`✅ ${deduped.length}명 추가/갱신됨${dupCount ? ` (파일 내 중복 ${dupCount}명 제거)` : ''}${otherDepts.length ? `\n(다른 학과 ${parsed.length - matched.length}명은 제외됨: ${otherDepts.join(', ')})` : ''}`);
+    showAlert(`✅ ${deduped.length}명 추가/갱신됨${dupCount ? ` (파일 내 중복 ${dupCount}명 제거)` : ''}`);
   };
 
   const handleAddStudent = async () => {
@@ -335,7 +354,7 @@ export default function PublicAbsenceForm() {
     if (error || !data) { showAlert('학생 추가 중 오류가 발생했습니다.'); return; }
     setStudents(prev => {
       const others = prev.filter(s => s.student_id !== data.student_id);
-      return [...others, data].sort((a, b) => a.grade.localeCompare(b.grade) || a.class_name.localeCompare(b.class_name) || a.name.localeCompare(b.name));
+      return [...others, data].sort(studentSortCompare);
     });
     setNewStudentForm({ student_id: '', name: '', grade: '', class_name: '' });
   };
@@ -352,7 +371,7 @@ export default function PublicAbsenceForm() {
       .update({ student_id: f.student_id.trim(), name: f.name.trim(), grade: f.grade.trim(), class_name: f.class_name.trim() })
       .eq('id', id);
     if (error) { showAlert('학생 정보 수정 중 오류가 발생했습니다: ' + error.message); return; }
-    setStudents(prev => prev.map(s => s.id === id ? { ...s, student_id: f.student_id.trim(), name: f.name.trim(), grade: f.grade.trim(), class_name: f.class_name.trim() } : s));
+    setStudents(prev => prev.map(s => s.id === id ? { ...s, student_id: f.student_id.trim(), name: f.name.trim(), grade: f.grade.trim(), class_name: f.class_name.trim() } : s).sort(studentSortCompare));
     setEditingStudentId(null);
   };
 
@@ -381,23 +400,20 @@ export default function PublicAbsenceForm() {
     if (!file || !department) return;
     let parsed: ParsedSubjectRow[] = [];
     try { parsed = parseTimetableFile(await file.arrayBuffer()); } catch { showAlert('엑셀 파일을 읽는 중 오류가 발생했습니다.'); e.target.value = ''; return; }
-    const matched = parsed.filter(p => p.department_name === department.name);
-    const otherDepts = [...new Set(parsed.filter(p => p.department_name !== department.name).map(p => p.department_name))];
     e.target.value = '';
-    if (matched.length === 0) {
-      showAlert(otherDepts.length > 0
-        ? `이 파일에는 "${department.name}" 학과 데이터가 없습니다.\n(파일에 포함된 학과: ${otherDepts.join(', ')})`
-        : '엑셀에서 시간표 데이터를 찾지 못했습니다. 양식을 확인해주세요.');
+    if (parsed.length === 0) {
+      showAlert('엑셀에서 시간표 데이터를 찾지 못했습니다. 양식을 확인해주세요.');
       return;
     }
+    // 파일에 적힌 학과명은 무시하고 현재 선택된 학과로 전부 등록한다
     const subjectKey = (v: { grade: string; class_section: string; name: string; professor: string; class_time: string }) =>
       [v.grade, v.class_section, v.name, v.professor, v.class_time].join('|');
 
     // 파일 안에서의 중복 제거
-    const dedupedMap = new Map<string, typeof matched[number]>();
-    for (const p of matched) dedupedMap.set(subjectKey(p), p);
+    const dedupedMap = new Map<string, typeof parsed[number]>();
+    for (const p of parsed) dedupedMap.set(subjectKey(p), p);
     const deduped = [...dedupedMap.values()];
-    const fileDupCount = matched.length - deduped.length;
+    const fileDupCount = parsed.length - deduped.length;
 
     // 이미 등록된 시간표와 겹치는 항목 제거
     const existingKeys = new Set(subjects.map(subjectKey));
@@ -418,7 +434,7 @@ export default function PublicAbsenceForm() {
     if (error) { showAlert('업로드 중 오류가 발생했습니다: ' + error.message); return; }
     await fetchSubjects(department.id);
     const dupNote = [fileDupCount && `파일 내 중복 ${fileDupCount}개`, alreadyExistCount && `이미 등록됨 ${alreadyExistCount}개`].filter(Boolean).join(', ');
-    showAlert(`✅ ${newRows.length}개 수업 추가됨${dupNote ? ` (${dupNote} 제외)` : ''}${otherDepts.length ? `\n(다른 학과 ${parsed.length - matched.length}개는 제외됨: ${otherDepts.join(', ')})` : ''}`);
+    showAlert(`✅ ${newRows.length}개 수업 추가됨${dupNote ? ` (${dupNote} 제외)` : ''}`);
   };
 
   const handleAddSubjectRow = async () => {
@@ -511,6 +527,33 @@ export default function PublicAbsenceForm() {
     return true;
   });
 
+  const handleExportHistoryCSV = () => {
+    if (!department) return;
+    const rows = [
+      ['발급일시', '이름', '학번', '학년', '반', '사유', '결석시작', '결석종료', '과목목록', '제출여부', '제출일시'],
+      ...filteredHistory.map(r => {
+        const subs = Array.isArray(r.subjects) ? r.subjects : [];
+        return [
+          fmtDate(r.issued_at), r.student_name, r.student_id, r.grade ? `${r.grade}학년` : '', r.class_name ? `${r.class_name}반` : '',
+          REASON_LABELS[r.reason_id] || r.reason_text,
+          r.start_date, r.end_date,
+          subs.map(s => s.name).join(' / '),
+          r.submitted ? '제출' : '미제출',
+          r.submitted_at ? fmtDate(r.submitted_at) : ''
+        ];
+      })
+    ];
+    const csv = '﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    a.href = url;
+    a.download = `${department.name}_출석인정허가원_발급이력_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.csv`;
+    document.body.appendChild(a); a.click();
+    URL.revokeObjectURL(url); document.body.removeChild(a);
+  };
+
   if (deptLoading) return null;
 
   if (deptLoadError) {
@@ -562,12 +605,18 @@ export default function PublicAbsenceForm() {
               className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
           </div>
 
-          <div className="max-h-56 overflow-y-auto space-y-1.5 mb-5">
+          <div className="max-h-56 overflow-y-auto space-y-1.5 mb-5 custom-scrollbar">
             {filteredDepts.map(d => (
-              <button key={d.id} onClick={() => selectDepartment(d)}
-                className="w-full text-left px-3.5 py-2.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/40 rounded-lg text-sm font-medium transition">
-                {d.name}
-              </button>
+              <div key={d.id} className="flex items-center gap-1.5">
+                <button onClick={() => selectDepartment(d)}
+                  className="flex-1 text-left px-3.5 py-2.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/40 rounded-lg text-sm font-medium transition">
+                  {d.name}
+                </button>
+                <button onClick={() => handleDeleteDepartment(d)} title="학과 삭제"
+                  className="p-2.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-neutral-800 hover:border-red-500/30 transition shrink-0">
+                  <Trash2 size={14} />
+                </button>
+              </div>
             ))}
             {filteredDepts.length === 0 && (
               <p className="text-xs text-neutral-600 text-center py-4">
@@ -593,9 +642,10 @@ export default function PublicAbsenceForm() {
   }
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
       {AlertModal}
 
+      <div className="max-w-6xl mx-auto px-4 md:px-8 py-4 md:py-8">
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
@@ -635,7 +685,7 @@ export default function PublicAbsenceForm() {
 
       {/* ══ 발급 탭 ══════════════════════════════════════ */}
       {activeTab === 'issue' && (
-        <div className="flex flex-col xl:flex-row gap-5 max-w-5xl">
+        <div className="flex flex-col xl:flex-row gap-5">
           <div className="flex-1 space-y-5">
             <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
               <h3 className="text-sm font-bold text-neutral-300 mb-3">발급 대상</h3>
@@ -659,7 +709,7 @@ export default function PublicAbsenceForm() {
                     placeholder="이름 또는 학번으로 검색"
                     className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
                   {issueSearchOpen && studentSuggestions.length > 0 && (
-                    <ul className="absolute z-30 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-48 overflow-y-auto shadow-2xl">
+                    <ul className="absolute z-30 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-48 overflow-y-auto shadow-2xl custom-scrollbar">
                       {studentSuggestions.map(s => (
                         <li key={s.id} onMouseDown={() => handleSelectStudentRow(s)}
                           className="px-3 py-2 text-sm hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
@@ -716,7 +766,7 @@ export default function PublicAbsenceForm() {
                   return (
                     <div key={sub.id} className={`hover:bg-neutral-950 border rounded-lg py-2 px-3 flex items-center gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
                       <div className="flex-1 grid grid-cols-12 gap-2.5 items-center">
-                        <div className="col-span-12 md:col-span-4 flex items-center gap-2 relative">
+                        <div className="col-span-12 md:col-span-5 flex items-center gap-2 relative">
                           <span className="w-3 text-xs font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
                           <div className="relative w-full">
                             <input type="text" placeholder="과목명 입력 또는 검색" value={searchVal}
@@ -724,11 +774,16 @@ export default function PublicAbsenceForm() {
                               onFocus={() => { if (getSubjectRowSuggestions(searchVal).length > 0) setActiveSubjectDropdown(sub.id); }}
                               onBlur={() => setTimeout(() => setActiveSubjectDropdown(null), 150)}
                               className={`w-full rounded-md py-2 px-2 text-sm font-medium outline-none transition text-center ${isOverLimit ? 'bg-red-900/20 border border-red-500/50 text-red-300' : 'bg-neutral-900 border border-neutral-700 text-white focus:border-amber-500'}`} />
+                            {isOverLimit && (
+                              <div className="absolute -top-6 left-0 bg-red-900/90 border border-red-500/50 text-red-300 text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap flex items-center gap-1 shadow-lg z-50">
+                                <AlertTriangle size={9} /> 이미 {subjectCount}회 발급됨
+                              </div>
+                            )}
                             {isDropdownOpen && (
-                              <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl">
+                              <ul className="absolute z-40 left-0 top-full mt-1 w-max min-w-full max-w-[420px] bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl custom-scrollbar">
                                 {suggestions.map(entry => (
                                   <li key={entry.id} onMouseDown={() => handleSelectSubjectRow(sub.id, entry)}
-                                    className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
+                                    className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-3">
                                     <span className="font-medium truncate">{entry.name}{entry.class_section && <span className="ml-1.5 text-[10px] text-amber-400 font-bold">({entry.class_section})</span>}</span>
                                     <span className="text-xs text-neutral-500 shrink-0">{entry.professor}{entry.class_time && <span className="text-[10px] text-neutral-600"> · {entry.class_time}</span>}</span>
                                   </li>
@@ -741,7 +796,7 @@ export default function PublicAbsenceForm() {
                           <input type="text" placeholder="교수명" value={sub.professor} onChange={e => handleSubjectRowChange(sub.id, 'professor', e.target.value)}
                             className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
                         </div>
-                        <div className="col-span-5 md:col-span-4">
+                        <div className="col-span-5 md:col-span-3">
                           <input type="date" value={sub.date} onChange={e => handleSubjectRowChange(sub.id, 'date', e.target.value)}
                             style={{ colorScheme: 'dark' }} min={startDate || undefined} max={endDate || undefined}
                             className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
@@ -769,6 +824,16 @@ export default function PublicAbsenceForm() {
                 <p>기간: <span className="text-neutral-200 font-medium">{startDate && endDate ? `${startDate} ~ ${endDate}` : '미입력'}</span></p>
                 <p>과목: <span className="text-neutral-200 font-medium">{activeSubjectRows.length}개</span></p>
               </div>
+              {overLimitSubjectNames.length > 0 && (
+                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-xs text-red-300">
+                  <div className="flex items-center gap-1.5 font-bold mb-1.5"><AlertTriangle size={13} /> 질병 사유 2회 이상 발급 과목</div>
+                  <ul className="space-y-0.5">
+                    {overLimitSubjectNames.map(name => (
+                      <li key={name}>· {name} ({getSubjectCount(name)}회째)</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
                 className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2">
                 <Download size={18} /> {isSubmitting ? '생성 중...' : 'HWPX 생성 및 다운로드'}
@@ -779,7 +844,7 @@ export default function PublicAbsenceForm() {
                   {studentHistory.length === 0 ? (
                     <p className="text-xs text-neutral-600">이력 없음</p>
                   ) : (
-                    <div className="space-y-1 max-h-40 overflow-y-auto">
+                    <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar">
                       {studentHistory.slice(0, 5).map(r => (
                         <div key={r.id} className="text-[11px] text-neutral-400 flex justify-between gap-2">
                           <span>{REASON_LABELS[r.reason_id] || r.reason_text}</span>
@@ -797,14 +862,20 @@ export default function PublicAbsenceForm() {
 
       {/* ══ 발급이력 탭 ══════════════════════════════════════ */}
       {activeTab === 'history' && (
-        <div className="w-full max-w-5xl space-y-4">
+        <div className="w-full space-y-4">
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><History size={15} className="text-amber-500" /> 발급이력</h3>
-              <button onClick={handleResetHistory}
-                className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
-                <RotateCcw size={13} /> 전체 초기화
-              </button>
+              <div className="flex items-center gap-2">
+                <button onClick={handleExportHistoryCSV}
+                  className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition">
+                  <Download size={13} /> 엑셀 다운로드
+                </button>
+                <button onClick={handleResetHistory}
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
+                  <RotateCcw size={13} /> 전체 초기화
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <div className="relative flex-1 min-w-[180px]">
@@ -818,7 +889,7 @@ export default function PublicAbsenceForm() {
                 className="w-20 bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition text-center" />
               <select value={historySubmitted} onChange={e => setHistorySubmitted(e.target.value)}
                 className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
-                <option value="">제출 전체</option>
+                <option value="">전체</option>
                 <option value="submitted">제출완료</option>
                 <option value="not_submitted">미제출</option>
               </select>
@@ -831,7 +902,7 @@ export default function PublicAbsenceForm() {
             ) : filteredHistory.length === 0 ? (
               <div className="text-center py-14 text-neutral-500 text-sm">발급 이력이 없습니다.</div>
             ) : (
-              <div className="max-h-[600px] overflow-y-auto divide-y divide-neutral-800/60">
+              <div className="max-h-[600px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
                 {filteredHistory.map(r => {
                   const isExpanded = expandedHistoryId === r.id;
                   return (
@@ -875,7 +946,7 @@ export default function PublicAbsenceForm() {
 
       {/* ══ 학생명단 탭 ══════════════════════════════════════ */}
       {activeTab === 'students' && (
-        <div className="w-full max-w-3xl space-y-4">
+        <div className="w-full space-y-4">
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><UserPlus size={15} className="text-amber-500" /> 학생명단 관리</h3>
@@ -920,7 +991,7 @@ export default function PublicAbsenceForm() {
             {filteredStudents.length === 0 ? (
               <div className="text-center py-14 text-neutral-500 text-sm">등록된 학생이 없습니다.</div>
             ) : (
-              <div className="max-h-[520px] overflow-y-auto divide-y divide-neutral-800/60">
+              <div className="max-h-[520px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
                 <div className="px-4 py-1.5 grid grid-cols-[60px_60px_1fr_100px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
                   <span>학년</span><span>반</span><span>이름</span><span>학번</span><span></span>
                 </div>
@@ -965,7 +1036,7 @@ export default function PublicAbsenceForm() {
 
       {/* ══ 시간표 탭 ══════════════════════════════════════ */}
       {activeTab === 'subjects' && (
-        <div className="w-full max-w-4xl space-y-4">
+        <div className="w-full space-y-4">
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><Clock size={15} className="text-amber-500" /> 시간표 관리</h3>
@@ -1005,7 +1076,7 @@ export default function PublicAbsenceForm() {
             {subjects.length === 0 ? (
               <div className="text-center py-14 text-neutral-500 text-sm">등록된 시간표가 없습니다.</div>
             ) : (
-              <div className="max-h-[560px] overflow-y-auto divide-y divide-neutral-800/60">
+              <div className="max-h-[560px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
                 <div className="px-4 py-1.5 grid grid-cols-[50px_1fr_80px_90px_120px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
                   <span>학년</span><span>과목명</span><span>분반</span><span>교수명</span><span>교시</span><span></span>
                 </div>
@@ -1048,6 +1119,7 @@ export default function PublicAbsenceForm() {
           </section>
         </div>
       )}
+      </div>
     </div>
   );
 }
