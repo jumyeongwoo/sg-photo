@@ -229,16 +229,7 @@ export default function PublicAbsenceForm() {
   const getSubjectRowSuggestions = (query: string) => {
     if (!query.trim()) return [];
     const q = query.trim().toLowerCase();
-    const matches = subjects.filter(s => s.name.toLowerCase().includes(q));
-    // 과목명이 같으면 분반·교수가 달라도 같은 수업으로 취급 — 과목명당 하나만 제안
-    const seen = new Set<string>();
-    const deduped: PublicSubject[] = [];
-    for (const s of matches) {
-      if (seen.has(s.name)) continue;
-      seen.add(s.name);
-      deduped.push(s);
-    }
-    return deduped.slice(0, 8);
+    return subjects.filter(s => s.name.toLowerCase().includes(q)).slice(0, 8);
   };
 
   const handleSubjectRowChange = (id: number, field: string, value: string) => {
@@ -434,8 +425,9 @@ export default function PublicAbsenceForm() {
       return;
     }
     // 파일에 적힌 학과명은 무시하고 현재 선택된 학과로 전부 등록한다
-    // 과목명이 같으면 분반·교수·교시가 달라도 같은 수업으로 취급한다
-    const subjectKey = (v: { name: string }) => v.name;
+    // 분반이 다르면 별개의 수업이므로 학년·분반·과목명·교수·교시를 모두 키로 사용한다
+    const subjectKey = (v: { grade: string; class_section: string; name: string; professor: string; class_time: string }) =>
+      [v.grade, v.class_section, v.name, v.professor, v.class_time].join('|');
 
     // 파일 안에서의 중복 제거
     const dedupedMap = new Map<string, typeof parsed[number]>();
