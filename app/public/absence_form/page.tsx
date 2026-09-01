@@ -838,7 +838,7 @@ export default function PublicAbsenceForm() {
                   <div className="flex items-center gap-1.5 font-bold mb-1.5"><AlertTriangle size={13} /> 질병 사유 2회 이상 발급 과목</div>
                   <ul className="space-y-0.5">
                     {overLimitSubjectNames.map(name => (
-                      <li key={name}>· {name} ({getSubjectCount(name)}회째)</li>
+                      <li key={name}>· {name} ({getSubjectCount(name)}회)</li>
                     ))}
                   </ul>
                 </div>
@@ -855,9 +855,10 @@ export default function PublicAbsenceForm() {
                   ) : (
                     <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar">
                       {studentHistory.slice(0, 5).map(r => (
-                        <div key={r.id} className="text-[11px] text-neutral-400 flex justify-between gap-2">
-                          <span>{REASON_LABELS[r.reason_id] || r.reason_text}</span>
-                          <span className="text-neutral-600">{fmtDate(r.issued_at).slice(0, 10)}</span>
+                        <div key={r.id} className="text-[11px] text-neutral-400 flex items-center justify-between gap-2">
+                          <span className="text-neutral-600 shrink-0">{fmtDate(r.issued_at).slice(0, 10)}</span>
+                          <span className="text-neutral-500 truncate">{r.start_date}{r.start_date !== r.end_date ? ` ~ ${r.end_date}` : ''}</span>
+                          <span className="font-bold text-neutral-300 shrink-0">{REASON_LABELS[r.reason_id] || r.reason_text}</span>
                         </div>
                       ))}
                     </div>
