@@ -26,9 +26,10 @@ export function useStudentAuth(setCustomAlert: any) {
 
         const gradeNum = String(userData.grade || '');
         const classStr = userData.class_name || '';
+        const isNumericGrade = gradeNum !== '' && !isNaN(Number(gradeNum));
 
         setUserInfo({
-          prefix: userData.class_name ? `[${gradeNum}학년/${classStr}반] ` : `[${gradeNum}] `,
+          prefix: !isNumericGrade ? '' : (classStr ? `[${gradeNum}학년/${classStr}반] ` : `[${gradeNum}] `),
           name: userData.name || '사용자',
           studentId: ` (${userData.student_id || ''})`,
           rawStudentId: userData.student_id || '',
@@ -71,8 +72,11 @@ export function useAdminAuth() {
         return;
       }
 
+      const gradeStr = String(data.grade || '');
+      const isNumericGrade = gradeStr !== '' && !isNaN(Number(gradeStr));
+
       setUserInfo({
-        prefix: data.class_name ? `[${data.grade}학년/${data.class_name}반] ` : `[${data.grade}] `,
+        prefix: !isNumericGrade ? '' : (data.class_name ? `[${gradeStr}학년/${data.class_name}반] ` : `[${gradeStr}] `),
         name: data.name || '사용자',
         studentId: ` (${data.student_id || ''})`,
         rawStudentId: data.student_id || '',

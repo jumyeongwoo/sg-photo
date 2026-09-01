@@ -137,7 +137,7 @@ export default function RentalReservation() {
 
   const getRentalStatus = (rental: any) => {
     if (rental.status === '대기중') return { text: '예약 승인 대기', colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
-    if (rental.status === '승인됨') return { text: '예약 승인', colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
+    if (rental.status === '승인완료') return { text: '예약 승인', colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
     return { text: '예약 거절', colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
   };
 
@@ -183,7 +183,7 @@ export default function RentalReservation() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <StudentPageHeader
-          title={<><Truck className="w-5 h-5 text-gray-400" />외부 반출 예약</>}
+          title={<><Truck className="w-6 h-6 text-gray-400" />외부 반출 예약</>}
           subtitle="학과 기자재를 외부로 반출하여 사용할 수 있습니다."
           userInfo={userInfo}
           onLogout={handleLogout}

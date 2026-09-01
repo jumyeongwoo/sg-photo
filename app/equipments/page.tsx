@@ -89,7 +89,7 @@ export default function EquipmentList() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
         <StudentPageHeader
-          title={<><Package className="w-5 h-5 text-gray-400" />기자재 목록</>}
+          title={<><Package className="w-6 h-6 text-gray-400" />기자재 목록</>}
           subtitle="학과에서 보유 중인 모든 기자재의 현황을 확인하세요."
           userInfo={userInfo}
           onLogout={handleLogout}
