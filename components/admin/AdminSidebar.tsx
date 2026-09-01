@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ClipboardCheck, Camera, Truck,
   Users, BellRing, Package, Megaphone, ScanBarcode,
-  Menu, X, FileText
+  Menu, X, FileText, ExternalLink
 } from "lucide-react";
 
 const ADMIN_MENUS = [
@@ -19,7 +19,7 @@ const ADMIN_MENUS = [
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
   { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
-  { name: "출석인정허가원", href: "/admin/absence", icon: FileText },
+  { name: "출석인정허가원", href: `/public/absence_form?dept=${encodeURIComponent('사진영상콘텐츠과')}`, icon: FileText, external: true },
 ];
 
 export default function AdminSidebar() {
@@ -62,15 +62,17 @@ export default function AdminSidebar() {
                 <Link
                   key={menu.href}
                   href={menu.href}
+                  {...(menu.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   onClick={() => setIsOpen(false)} // 클릭 시 모바일 메뉴 자동 닫힘
                   className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
-                    isActive 
-                      ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm" 
+                    isActive
+                      ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm"
                       : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 border border-transparent hover:border-neutral-800"
                   }`}
                 >
                   <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
                   {menu.name}
+                  {menu.external && <ExternalLink className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0 opacity-60" />}
                 </Link>
               );
             })}
