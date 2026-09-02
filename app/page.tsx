@@ -179,7 +179,7 @@ export default function Dashboard() {
         />
       )}
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
         <StudentPageHeader
           title={<><LayoutDashboard className="w-6 h-6 text-gray-400" />대시보드</>}
           subtitle="예약된 일정 및 현황을 한눈에 확인하세요."

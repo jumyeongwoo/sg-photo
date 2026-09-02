@@ -115,6 +115,9 @@ export default function PublicAbsenceForm() {
   const [historyGrade, setHistoryGrade] = useState('');
   const [historyClass, setHistoryClass] = useState('');
   const [historySubmitted, setHistorySubmitted] = useState('');
+  const [historyDateField, setHistoryDateField] = useState<'issued' | 'period'>('issued');
+  const [historyDateFrom, setHistoryDateFrom] = useState('');
+  const [historyDateTo, setHistoryDateTo] = useState('');
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
   const [redownloadingId, setRedownloadingId] = useState<number | null>(null);
   const [isBulkDownloading, setIsBulkDownloading] = useState(false);
@@ -164,6 +167,31 @@ export default function PublicAbsenceForm() {
     const url = new URL(window.location.href);
     url.searchParams.delete('dept');
     window.history.replaceState({}, '', url.toString());
+
+    // 이전 학과에 종속된 데이터/입력값이 새 학과 선택 후에도 남아있지 않도록 초기화한다
+    setStudents([]);
+    setSubjects([]);
+    setHistoryRecords([]);
+    setStudentInfo({ grade: '', className: '', studentId: '', name: '' });
+    setDeptOverride('');
+    setSearchUserQuery('');
+    setIssueSearchOpen(false);
+    setReason('');
+    setStartDate('');
+    setEndDate('');
+    setSubjectRows(defaultSubjectRows);
+    setSubjectSearch({});
+    setActiveSubjectDropdown(null);
+    setStudentHistory([]);
+    setStudentListSearch('');
+    setEditingStudentId(null);
+    setSubjectListSearch('');
+    setEditingSubjectRowId(null);
+    setExpandedHistoryId(null);
+    setHistorySearch('');
+    setHistoryGrade('');
+    setHistoryClass('');
+    setHistorySubmitted('');
   };
 
   // 발급 문서에 표시할 소속 — 기본값은 현재 학과명이지만 학생별로 덮어쓸 수 있다
@@ -450,6 +478,28 @@ export default function PublicAbsenceForm() {
     return s.name.toLowerCase().includes(q) || s.professor.toLowerCase().includes(q);
   });
 
+  // 학년+반 조합별 학생 수 (예: "1A" 5명) — 검색어와 무관하게 전체 명단 기준
+  const studentGradeClassCounts = (() => {
+    const map = new Map<string, number>();
+    for (const s of students) {
+      const key = `${s.grade}${s.class_name}`.trim();
+      if (!key) continue;
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  })();
+
+  // 학년+분반 조합별 수업 수 (예: "1A" 3개) — 검색어와 무관하게 전체 시간표 기준
+  const subjectGradeClassCounts = (() => {
+    const map = new Map<string, number>();
+    for (const s of subjects) {
+      const key = `${s.grade}${s.class_section}`.trim();
+      if (!key) continue;
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  })();
+
   // ── 시간표 관리 ──
   const handleSubjectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -625,6 +675,17 @@ export default function PublicAbsenceForm() {
     }
     if (historyGrade && r.grade !== historyGrade) return false;
     if (historyClass && r.class_name !== historyClass) return false;
+    if (historyDateFrom || historyDateTo) {
+      if (historyDateField === 'issued') {
+        const issuedDate = r.issued_at ? r.issued_at.slice(0, 10) : '';
+        if (historyDateFrom && issuedDate < historyDateFrom) return false;
+        if (historyDateTo && issuedDate > historyDateTo) return false;
+      } else {
+        // 결석기간(start_date~end_date)이 검색 범위와 겹치는지 확인
+        if (historyDateFrom && r.end_date < historyDateFrom) return false;
+        if (historyDateTo && r.start_date > historyDateTo) return false;
+      }
+    }
     return true;
   });
   const historySubmittedCount = historyBaseFiltered.filter(r => r.submitted).length;
@@ -853,6 +914,7 @@ export default function PublicAbsenceForm() {
                       onChange={e => { setSearchUserQuery(e.target.value); setIssueSearchOpen(true); }}
                       onFocus={() => setIssueSearchOpen(true)}
                       onBlur={() => setTimeout(() => setIssueSearchOpen(false), 150)}
+                      onKeyDown={e => { if (e.key === 'Enter' && studentSuggestions.length === 1) { e.preventDefault(); handleSelectStudentRow(studentSuggestions[0]); } }}
                       placeholder="이름 또는 학번으로 검색"
                       className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
                     {issueSearchOpen && studentSuggestions.length > 0 && (
@@ -931,6 +993,7 @@ export default function PublicAbsenceForm() {
                               onChange={e => { const v = e.target.value; setSubjectSearch(prev => ({ ...prev, [sub.id]: v })); setActiveSubjectDropdown(sub.id); handleSubjectRowChange(sub.id, 'name', v); }}
                               onFocus={() => { if (getSubjectRowSuggestions(searchVal).length > 0) setActiveSubjectDropdown(sub.id); }}
                               onBlur={() => setTimeout(() => setActiveSubjectDropdown(null), 150)}
+                              onKeyDown={e => { if (e.key === 'Enter' && suggestions.length === 1) { e.preventDefault(); handleSelectSubjectRow(sub.id, suggestions[0]); } }}
                               className={`w-full rounded-md py-2 px-2 text-sm font-medium outline-none transition text-center ${isOverLimit ? 'bg-red-900/20 border border-red-500/50 text-red-300' : 'bg-neutral-900 border border-neutral-700 text-white focus:border-amber-500'}`} />
                             {isOverLimit && (
                               <div className="absolute -top-6 left-0 bg-red-900/90 border border-red-500/50 text-red-300 text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap flex items-center gap-1 shadow-lg z-50">
@@ -1071,6 +1134,24 @@ export default function PublicAbsenceForm() {
                 <option value="not_submitted">미제출</option>
               </select>
             </div>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <select value={historyDateField} onChange={e => setHistoryDateField(e.target.value as 'issued' | 'period')}
+                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
+                <option value="issued">발급일 기준</option>
+                <option value="period">결석기간 기준</option>
+              </select>
+              <input type="date" value={historyDateFrom} onChange={e => setHistoryDateFrom(e.target.value)}
+                style={{ colorScheme: 'dark' }} className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition" />
+              <span className="text-neutral-500 text-sm">~</span>
+              <input type="date" value={historyDateTo} onChange={e => setHistoryDateTo(e.target.value)}
+                style={{ colorScheme: 'dark' }} className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition" />
+              {(historyDateFrom || historyDateTo) && (
+                <button onClick={() => { setHistoryDateFrom(''); setHistoryDateTo(''); }}
+                  className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
+                  <RotateCcw size={13} /> 기간 초기화
+                </button>
+              )}
+            </div>
             <div className="flex items-center gap-3 mt-3 text-xs font-medium">
               <span className="text-neutral-400">전체 <span className="font-bold text-neutral-100">{historyBaseFiltered.length}</span>명</span>
               <span className="text-emerald-400">제출 <span className="font-bold">{historySubmittedCount}</span>명</span>
@@ -1084,7 +1165,8 @@ export default function PublicAbsenceForm() {
             ) : filteredHistory.length === 0 ? (
               <div className="text-center py-14 text-neutral-500 text-sm">발급 이력이 없습니다.</div>
             ) : (
-              <div className="max-h-[600px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
+              <div className="max-h-[600px] overflow-auto custom-scrollbar">
+                <div className="min-w-[820px] divide-y divide-neutral-800/60">
                 {filteredHistory.map(r => {
                   const isExpanded = expandedHistoryId === r.id;
                   return (
@@ -1122,6 +1204,7 @@ export default function PublicAbsenceForm() {
                     </div>
                   );
                 })}
+                </div>
               </div>
             )}
           </section>
@@ -1165,53 +1248,64 @@ export default function PublicAbsenceForm() {
           </section>
 
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
-            <div className="p-3 border-b border-neutral-800">
+            <div className="p-3 border-b border-neutral-800 space-y-2">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                 <input value={studentListSearch} onChange={e => setStudentListSearch(e.target.value)} placeholder="이름 또는 학번 검색"
                   className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
               </div>
+              {studentGradeClassCounts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {studentGradeClassCounts.map(([key, count]) => (
+                    <span key={key} className="px-2 py-1 rounded-md bg-neutral-950 border border-neutral-800 text-neutral-400">
+                      <span className="font-bold text-amber-400">{key}</span> {count}명
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             {filteredStudents.length === 0 ? (
               <div className="text-center py-14 text-neutral-500 text-sm">등록된 학생이 없습니다.</div>
             ) : (
-              <div className="max-h-[520px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
-                <div className="px-4 py-1.5 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
-                  <span>학년</span><span>반</span><span>학번</span><span>이름</span><span></span>
+              <div className="max-h-[520px] overflow-auto custom-scrollbar">
+                <div className="min-w-[460px] divide-y divide-neutral-800/60">
+                  <div className="px-4 py-1.5 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
+                    <span>학년</span><span>반</span><span>학번</span><span>이름</span><span></span>
+                  </div>
+                    {filteredStudents.map(s => (
+                      editingStudentId === s.id ? (
+                        <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[60px_60px_100px_1fr] gap-2 items-center">
+                          <input value={editStudentForm.grade} onChange={e => setEditStudentForm(p => ({ ...p, grade: e.target.value }))}
+                            className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
+                          <input value={editStudentForm.class_name} onChange={e => setEditStudentForm(p => ({ ...p, class_name: e.target.value }))}
+                            className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
+                          <div className="flex gap-1 items-center">
+                            <input value={editStudentForm.student_id} onChange={e => setEditStudentForm(p => ({ ...p, student_id: e.target.value }))}
+                              className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
+                          </div>
+                          <input value={editStudentForm.name} onChange={e => setEditStudentForm(p => ({ ...p, name: e.target.value }))}
+                            className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
+                          <div className="col-span-4 flex gap-1.5 justify-end">
+                            <button onClick={() => handleSaveEditStudent(s.id)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
+                            <button onClick={() => setEditingStudentId(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div key={s.id} className="px-4 py-2 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
+                          <span className="text-xs text-neutral-400">{s.grade || '—'}</span>
+                          <span className="text-xs font-bold text-amber-400">{s.class_name || '—'}</span>
+                          <span className="text-xs text-neutral-500">{s.student_id}</span>
+                          <span className="text-sm text-neutral-200">{s.name}</span>
+                          <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
+                            <button onClick={() => handleStartEditStudent(s)}
+                              className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
+                            <button onClick={() => handleDeleteStudent(s.id)}
+                              className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
+                          </div>
+                        </div>
+                      )
+                    ))}
                 </div>
-                {filteredStudents.map(s => (
-                  editingStudentId === s.id ? (
-                    <div key={s.id} className="px-4 py-2 bg-amber-500/5 grid grid-cols-[60px_60px_100px_1fr] gap-2 items-center">
-                      <input value={editStudentForm.grade} onChange={e => setEditStudentForm(p => ({ ...p, grade: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
-                      <input value={editStudentForm.class_name} onChange={e => setEditStudentForm(p => ({ ...p, class_name: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
-                      <div className="flex gap-1 items-center">
-                        <input value={editStudentForm.student_id} onChange={e => setEditStudentForm(p => ({ ...p, student_id: e.target.value }))}
-                          className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
-                      </div>
-                      <input value={editStudentForm.name} onChange={e => setEditStudentForm(p => ({ ...p, name: e.target.value }))}
-                        className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
-                      <div className="col-span-4 flex gap-1.5 justify-end">
-                        <button onClick={() => handleSaveEditStudent(s.id)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
-                        <button onClick={() => setEditingStudentId(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={s.id} className="px-4 py-2 grid grid-cols-[60px_60px_100px_1fr_68px] gap-2 items-center hover:bg-neutral-800/20 transition group">
-                      <span className="text-xs text-neutral-400">{s.grade || '—'}</span>
-                      <span className="text-xs font-bold text-amber-400">{s.class_name || '—'}</span>
-                      <span className="text-xs text-neutral-500">{s.student_id}</span>
-                      <span className="text-sm text-neutral-200">{s.name}</span>
-                      <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
-                        <button onClick={() => handleStartEditStudent(s)}
-                          className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                        <button onClick={() => handleDeleteStudent(s.id)}
-                          className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
-                      </div>
-                    </div>
-                  )
-                ))}
               </div>
             )}
           </section>
@@ -1257,17 +1351,27 @@ export default function PublicAbsenceForm() {
           </section>
 
           <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
-            <div className="p-3 border-b border-neutral-800">
+            <div className="p-3 border-b border-neutral-800 space-y-2">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                 <input value={subjectListSearch} onChange={e => setSubjectListSearch(e.target.value)} placeholder="과목명 또는 교수명 검색"
                   className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
               </div>
+              {subjectGradeClassCounts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {subjectGradeClassCounts.map(([key, count]) => (
+                    <span key={key} className="px-2 py-1 rounded-md bg-neutral-950 border border-neutral-800 text-neutral-400">
+                      <span className="font-bold text-amber-400">{key}</span> {count}개
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             {filteredSubjects.length === 0 ? (
               <div className="text-center py-14 text-neutral-500 text-sm">{subjects.length === 0 ? '등록된 시간표가 없습니다.' : '검색 결과가 없습니다.'}</div>
             ) : (
-              <div className="max-h-[560px] overflow-y-auto divide-y divide-neutral-800/60 custom-scrollbar">
+              <div className="max-h-[560px] overflow-auto custom-scrollbar">
+                <div className="min-w-[620px] divide-y divide-neutral-800/60">
                 <div className="px-4 py-1.5 grid grid-cols-[50px_80px_1fr_90px_120px_68px] gap-2 text-[10px] font-bold text-neutral-600 uppercase tracking-wide sticky top-0 bg-neutral-900">
                   <span>학년</span><span>분반</span><span>과목명</span><span>교수명</span><span>교시</span><span></span>
                 </div>
@@ -1305,6 +1409,7 @@ export default function PublicAbsenceForm() {
                     </div>
                   )
                 ))}
+                </div>
               </div>
             )}
           </section>

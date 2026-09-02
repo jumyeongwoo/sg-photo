@@ -87,7 +87,7 @@ export default function EquipmentList() {
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Package className="w-6 h-6 text-gray-400" />기자재 목록</>}
           subtitle="학과에서 보유 중인 모든 기자재의 현황을 확인하세요."
@@ -147,7 +147,7 @@ export default function EquipmentList() {
 
             {/* 데스크탑 테이블 레이아웃 */}
             <div className="hidden md:block bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-xl">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto custom-scrollbar">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#333538] bg-[#282A2C] text-xs text-gray-400">

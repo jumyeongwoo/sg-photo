@@ -61,7 +61,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // 🔥 flex-col md:flex-row 추가! 모바일에서는 위아래로, PC에서는 좌우로 분할됩니다.
     <div className="flex flex-col md:flex-row h-screen bg-neutral-950 overflow-hidden text-gray-100 selection:bg-amber-500/30 font-sans">
       <AdminSidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto custom-scrollbar">
         {children}
       </main>
     </div>
