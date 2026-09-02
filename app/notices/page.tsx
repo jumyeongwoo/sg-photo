@@ -85,7 +85,7 @@ export default function NoticeList() {
         />
       )}
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Megaphone className="w-6 h-6 text-gray-400" />공지사항</>}
           subtitle="학과의 주요 일정 및 안내 사항을 확인하세요."

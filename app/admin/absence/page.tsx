@@ -558,7 +558,7 @@ export default function AdminAbsenceGenerator() {
                                 </div>
                               )}
                               {isDropdownOpen && (
-                                <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl">
+                                <ul className="absolute z-40 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl custom-scrollbar">
                                   {suggestions.map(entry => (
                                     <li key={entry.id} onMouseDown={() => handleSelectSubject(sub.id, entry)}
                                       className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
@@ -776,7 +776,7 @@ export default function AdminAbsenceGenerator() {
               {historySearch || historyGrade || historyClass || historySubmitted ? '검색 결과가 없습니다.' : '발급 이력이 없습니다.'}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-neutral-800">
+            <div className="overflow-x-auto rounded-xl border border-neutral-800 custom-scrollbar">
               <table className="w-full text-sm min-w-[900px]">
                 <thead className="bg-neutral-800/80 text-neutral-400 text-xs border-b border-neutral-700">
                   <tr>

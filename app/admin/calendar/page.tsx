@@ -513,7 +513,7 @@ export default function AdminCalendar() {
                 <button onClick={()=>setDaySheet(null)} className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400"><X className="w-4 h-4"/></button>
               </div>
             </div>
-            <div className="flex flex-col divide-y divide-neutral-800/50 max-h-[60vh] overflow-y-auto">
+            <div className="flex flex-col divide-y divide-neutral-800/50 max-h-[60vh] overflow-y-auto custom-scrollbar">
               {daySheet.events.map(ev=>(
                 <button key={ev.id} onClick={()=>{setDaySheet(null);openView(ev);}}
                   className="w-full text-left flex items-center gap-3 px-5 py-3.5 hover:bg-neutral-800/50 transition">

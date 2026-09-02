@@ -413,7 +413,7 @@ const executeReservationSubmit = async () => {
         </div>
       )}
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Camera className="w-6 h-6 text-gray-400" />스튜디오 예약</>}
           subtitle="학과에서 등록한 스케줄에 맞추어 스튜디오를 예약하세요."
@@ -426,7 +426,7 @@ const executeReservationSubmit = async () => {
             <h3 className="text-sm md:text-base font-bold text-gray-100 flex items-center gap-2 mb-4">
               <Megaphone className="w-5 h-5 text-blue-400" /> 오픈된 예약 스케줄 목록
             </h3>
-            <div className="flex overflow-x-auto gap-4 pb-4 w-full custom-horizontal-scroll">
+            <div className="flex overflow-x-auto gap-4 pb-4 w-full custom-scrollbar">
               {sortedSchedules.length === 0 ? <div className="p-8 bg-[#1E1F22] border border-[#333538] rounded-2xl text-sm text-gray-500 w-full text-center">스케줄이 없습니다.</div> : sortedSchedules.map(schedule => {
                 const isActive = selectedSchedule?.id === schedule.id;
                 const applyStart = new Date(schedule.apply_start_time).getTime(), applyEnd = new Date(schedule.apply_end_time).getTime(), currentTime = now.getTime();

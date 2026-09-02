@@ -423,7 +423,7 @@ export default function UtilitiesPage() {
       </header>
 
       {/* Tab bar */}
-      <div className="flex gap-0 mb-6 border-b border-neutral-800 overflow-x-auto">
+      <div className="flex gap-0 mb-6 border-b border-neutral-800 overflow-x-auto scrollbar-none">
         {TABS.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

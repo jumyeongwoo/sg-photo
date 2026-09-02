@@ -181,7 +181,7 @@ export default function RentalReservation() {
         </div>
       )}
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto selection:bg-[#333538]">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Truck className="w-6 h-6 text-gray-400" />외부 반출 예약</>}
           subtitle="학과 기자재를 외부로 반출하여 사용할 수 있습니다."
