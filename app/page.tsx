@@ -256,7 +256,7 @@ export default function Dashboard() {
                   );
                 })}
               </div>
-              <p className="text-[11px] text-gray-600 mt-3 pt-3 border-t border-[#333538]/50">진행 완료된 예약은 표시되지 않습니다.</p>
+              <p className="text-[11px] text-gray-600 mt-3 pt-3 border-t border-[#333538]/50">진행 완료된 대여는 표시되지 않습니다.</p>
             </section>
           </div>
         </div>
