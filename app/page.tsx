@@ -208,7 +208,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Camera className="w-4 h-4 text-indigo-400" /> 진행 예정 스튜디오 대여</h3>
+                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Camera className="w-4 h-4 text-indigo-400" /> 예약한 스튜디오 대여</h3>
                 <Link href="/studio" className="text-xs text-indigo-400 hover:text-indigo-300 underline underline-offset-2 transition">예약하기</Link>
               </div>
               <div className="space-y-4 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[500px]">
@@ -228,11 +228,12 @@ export default function Dashboard() {
                   )
                 })}
               </div>
+              <p className="text-[11px] text-gray-600 mt-3 pt-3 border-t border-[#333538]/50">진행 완료된 예약은 표시되지 않습니다.</p>
             </section>
-            
+
             <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
               <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Truck className="w-4 h-4 text-emerald-400" /> 진행 예정 기자재 대여</h3>
+                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Truck className="w-4 h-4 text-emerald-400" /> 예약한 기자재 대여</h3>
                 <Link href="/rental" className="text-xs text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition">예약하기</Link>
               </div>
               <div className="space-y-4 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[500px]">
@@ -255,6 +256,7 @@ export default function Dashboard() {
                   );
                 })}
               </div>
+              <p className="text-[11px] text-gray-600 mt-3 pt-3 border-t border-[#333538]/50">진행 완료된 예약은 표시되지 않습니다.</p>
             </section>
           </div>
         </div>
