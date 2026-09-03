@@ -74,12 +74,18 @@ export default function Dashboard() {
       const fetchUpcomingReservations = async () => {
         const { data: resData } = await supabase
           .from('studio_reservations')
-          .select('*, studio_schedules(*)')
+          .select('*')
           .or(`student_id.eq.${userInfo.rawStudentId},team_members.ilike.%${userInfo.rawStudentId}%`);
-        if (!resData || resData.length === 0) return;
+        if (!resData || resData.length === 0) { setUpcomingReservations([]); return; }
+
+        const { data: schedData } = await supabase
+          .from('studio_schedules')
+          .select('*')
+          .in('id', [...new Set(resData.map(r => r.schedule_id))]);
 
         const currentTime = new Date().getTime();
         const mergedData = resData
+          .map(r => ({ ...r, studio_schedules: schedData?.find(s => s.id === r.schedule_id) || null }))
           .filter(r => r.studio_schedules && r.status !== '거절됨' && new Date(r.studio_schedules.usage_end_time).getTime() > currentTime)
           .sort((a, b) => new Date(a.studio_schedules.usage_start_time).getTime() - new Date(b.studio_schedules.usage_start_time).getTime());
 
