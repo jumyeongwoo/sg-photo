@@ -117,7 +117,7 @@ export default function StudioAdmin() {
   };
 
   // 검색 및 필터링
-  const ongoingSchedules = useMemo(() => schedules.filter(s => new Date(s.usage_end_time).getTime() > now.getTime()), [schedules, now]);
+  const ongoingSchedules = useMemo(() => schedules.filter(s => new Date(s.usage_end_time).getTime() > now.getTime()).sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime()), [schedules, now]);
   const filteredSchedules = useMemo(() => {
     return schedules.filter(sch => {
       const q = searchQuery.toLowerCase();
