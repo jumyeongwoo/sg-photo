@@ -138,11 +138,13 @@ export default function StudioReservation() {
     }
   }, [existingReservation]);
 
-  const fetchSchedules = async (userGrade: string, userClass: string) => {
+  const fetchSchedules = async (userGrade: string, userClass: string, userRole?: string) => {
     const { data } = await supabase.from('studio_schedules').select('*').order('usage_start_time', { ascending: true });
     if (data) {
+      const isPrivileged = userRole === '조교' || userRole === '근로학생';
       setSchedules(data.filter(s => {
         const isValidTime = new Date(s.usage_end_time || Date.now()) > new Date();
+        if (isPrivileged) return isValidTime;
         const safeAllowedGrade = String(s.allowed_grade || '');
         const safeAllowedClass = String(s.allowed_class || '');
         return isValidTime && (!s.allowed_grade || safeAllowedGrade === '전체' || safeAllowedGrade.includes(userGrade)) && (!s.allowed_class || safeAllowedClass === '전체' || safeAllowedClass.includes(userClass));
@@ -187,11 +189,11 @@ export default function StudioReservation() {
 
   useEffect(() => {
     if (!userInfo) return;
-    fetchSchedules(userInfo.grade, userInfo.className);
+    fetchSchedules(userInfo.grade, userInfo.className, userInfo.role);
     fetchMyReservations(userInfo.rawStudentId);
 
     const schedulesChannel = supabase.channel('realtime_studio_schedules')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, () => fetchSchedules(userInfo.grade, userInfo.className))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_schedules' }, () => fetchSchedules(userInfo.grade, userInfo.className, userInfo.role))
       .subscribe();
     const resChannel = supabase.channel('realtime_studio_reservations')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_reservations' }, () => {

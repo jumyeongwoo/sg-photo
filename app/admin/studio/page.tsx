@@ -7,7 +7,7 @@ import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { 
   CalendarDays, Search, ChevronLeft, ChevronRight, 
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
-  GraduationCap, AlertTriangle, CheckCircle // 🔥 아이콘 추가
+  GraduationCap, AlertTriangle, CheckCircle, Copy // 🔥 아이콘 추가
 } from 'lucide-react';
 
 const toDatetimeLocal = (isoStr: string) => {
@@ -205,6 +205,11 @@ export default function StudioAdmin() {
     } else {
       setSchFormData({ id: null, schedule_name: '', apply_start_time: '', apply_end_time: '', usage_start_time: '', usage_end_time: '', studio_room: '4호실, 5호실, 6호실, 7호실, 8호실, 9호실, 0호실', allowed_grade: ['전체'], allowed_class: ['전체'], ignore_penalty: false });
     }
+    setIsSchFormOpen(true);
+  };
+
+  const handleDuplicateSch = (sch: any) => {
+    setSchFormData({ id: null, schedule_name: `${sch.schedule_name} (사본)`, apply_start_time: toDatetimeLocal(sch.apply_start_time), apply_end_time: toDatetimeLocal(sch.apply_end_time), usage_start_time: toDatetimeLocal(sch.usage_start_time), usage_end_time: toDatetimeLocal(sch.usage_end_time), studio_room: sch.studio_room || '', allowed_grade: parseMulti(sch.allowed_grade), allowed_class: parseMulti(sch.allowed_class), ignore_penalty: sch.ignore_penalty || false });
     setIsSchFormOpen(true);
   };
 
@@ -494,6 +499,7 @@ export default function StudioAdmin() {
                   <div className="flex gap-2 w-full xl:w-auto shrink-0 mt-2 xl:mt-0">
                     <button onClick={(e) => { e.stopPropagation(); handleOpenResForm(null, sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 rounded-lg transition border border-amber-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
                     <button onClick={(e) => { e.stopPropagation(); handleOpenSchForm(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
+                    <button onClick={(e) => { e.stopPropagation(); handleDuplicateSch(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded-lg transition border border-blue-500/20 flex items-center justify-center gap-1.5" title="이 스케줄 정보를 복사하여 새 스케줄 만들기"><Copy size={14}/> 복사</button>
                     <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
@@ -547,6 +553,7 @@ export default function StudioAdmin() {
               <div className="flex items-center gap-2">
                 <button onClick={() => handleOpenResForm(null, schApplicantsModal.id)} className="px-3 py-1.5 text-xs font-bold bg-amber-500 text-neutral-950 rounded hover:bg-amber-400 transition flex items-center gap-1"><Plus size={14}/> 예약 추가</button>
                 <button onClick={() => handleOpenSchForm(schApplicantsModal)} className="px-3 py-1.5 text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-white rounded transition border border-neutral-700 flex items-center gap-1"><Edit size={14}/> 스케줄 수정</button>
+                <button onClick={() => { setSchApplicantsModal(null); handleDuplicateSch(schApplicantsModal); }} className="px-3 py-1.5 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded transition border border-blue-500/20 flex items-center gap-1"><Copy size={14}/> 복사</button>
               </div>
             </div>
             <div className="overflow-y-auto custom-scrollbar pr-2 flex-1 space-y-3">
