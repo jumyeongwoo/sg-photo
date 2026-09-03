@@ -327,8 +327,7 @@ const executeReservationSubmit = async () => {
       const getRank = (start: number, end: number) => currentTime > end ? 3 : currentTime >= start ? 1 : 2;
       const aRank = getRank(aStart, aEnd), bRank = getRank(bStart, bEnd);
       if (aRank !== bRank) return aRank - bRank;
-      if (aRank === 3) return new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime();
-      return aStart - bStart;
+      return new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime();
     });
   }, [schedules, now]);
 
