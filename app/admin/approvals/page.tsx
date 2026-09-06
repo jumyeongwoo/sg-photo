@@ -24,7 +24,7 @@ export default function AdminApprovals() {
   }>({ show: false, message: '', type: 'alert' });
 
   const [penaltyModal, setPenaltyModal] = useState({
-    show: false, targets: [] as { name: string, studentId: string, role: string, deptInfo: string }[], reason: '', points: 1, isLoading: false
+    show: false, targets: [] as { name: string, studentId: string, role: string, deptInfo: string, currentPoints: number }[], reason: '', points: 1, isLoading: false
   });
 
   const [penaltyResultModal, setPenaltyResultModal] = useState({
@@ -44,10 +44,17 @@ export default function AdminApprovals() {
   const fetchPendingLists = useCallback(async () => {
     try {
       const { data: allSchedules } = await supabase.from('studio_schedules').select('*');
-      const { data: srData } = await supabase.from('studio_reservations').select('*').eq('status', '대기중').order('created_at', { ascending: true });
+      // 선착순 순위는 거절되지 않은 전체 신청(대기중+승인완료) 기준의 신청 순서로 고정 부여 — 승인/거절로 목록에서 빠져도 남은 건들의 순위가 당겨지지 않도록 함
+      const { data: allSrData } = await supabase.from('studio_reservations').select('*').neq('status', '거절됨').order('created_at', { ascending: true });
       let groupedStudio: any[] = [];
 
-      if (srData && srData.length > 0 && allSchedules) {
+      if (allSrData && allSrData.length > 0 && allSchedules) {
+        const scheduleRankCounters: Record<number, number> = {};
+        const rankedAll = allSrData.map(r => {
+          scheduleRankCounters[r.schedule_id] = (scheduleRankCounters[r.schedule_id] || 0) + 1;
+          return { ...r, rank: scheduleRankCounters[r.schedule_id] };
+        });
+        const srData = rankedAll.filter(r => r.status === '대기중');
         const studentIds = [...new Set(srData.map(r => r.student_id))];
         const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
         const groupMap = srData.reduce((acc: any, cur: any) => {
@@ -158,7 +165,12 @@ export default function AdminApprovals() {
       });
     }
     const { data: usersData } = await supabase.from('users').select('student_id, grade, class_name').in('student_id', rawTargets.map(t => t.studentId));
-    setPenaltyModal({ show: true, reason: '', points: 1, isLoading: false, targets: rawTargets.map(t => { const matchUser = usersData?.find(u => u.student_id === t.studentId); return { ...t, deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음' }; }) });
+    const { data: penaltiesData } = await supabase.from('penalties').select('student_id, points').in('student_id', rawTargets.map(t => t.studentId));
+    setPenaltyModal({ show: true, reason: '', points: 1, isLoading: false, targets: rawTargets.map(t => {
+      const matchUser = usersData?.find(u => u.student_id === t.studentId);
+      const currentTotal = (penaltiesData || []).filter(p => p.student_id === t.studentId).reduce((acc, p) => acc + (Number(p.points) || 0), 0);
+      return { ...t, deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음', currentPoints: Math.max(0, currentTotal) };
+    }) });
   };
 
   const executePenalty = async () => {
@@ -225,7 +237,10 @@ export default function AdminApprovals() {
                         <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-amber-500' : 'text-neutral-400'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
-                      <span className="text-xs text-neutral-500 font-mono">{t.studentId}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20 whitespace-nowrap">현재 {t.currentPoints}점</span>
+                        <span className="text-xs text-neutral-500 font-mono">{t.studentId}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -334,12 +349,12 @@ export default function AdminApprovals() {
 
                     {isExpanded && (
                       <div className="p-3 space-y-3 border-t border-neutral-800/80">
-                        {group.reservations.map((item: any, idx: number) => (
+                        {group.reservations.map((item: any) => (
                           <div key={item.id} className="bg-neutral-900/50 border border-neutral-800 rounded-xl p-4 flex flex-col gap-3">
                             {/* Card header */}
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[10px] font-bold text-indigo-400 shrink-0">선착순 {idx + 1}위</span>
+                                <span className="text-[10px] font-bold text-indigo-400 shrink-0">선착순 {item.rank}위</span>
                                 <span className="font-bold text-neutral-100 text-sm truncate">{item.studio_room}</span>
                               </div>
                               <button
@@ -371,16 +386,8 @@ export default function AdminApprovals() {
 
                             {/* Action buttons */}
                             <div className="flex gap-2 pt-2 border-t border-neutral-800/50">
-                              {isBookingActive ? (
-                                <button disabled className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold bg-neutral-900 text-neutral-600 border border-neutral-800 cursor-not-allowed">
-                                  <Hourglass className="w-3 h-3" /> 예약 마감 후 승인 가능
-                                </button>
-                              ) : (
-                                <>
-                                  <button onClick={() => handleUpdateStatus('studio', item, '승인완료')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
-                                  <button onClick={() => handleUpdateStatus('studio', item, '거절됨')} className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition">거절</button>
-                                </>
-                              )}
+                              <button onClick={() => handleUpdateStatus('studio', item, '승인완료')} className="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 py-2.5 rounded-lg text-xs font-bold transition">승인</button>
+                              <button onClick={() => handleUpdateStatus('studio', item, '거절됨')} className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2.5 rounded-lg text-xs font-bold transition">거절</button>
                             </div>
                           </div>
                         ))}
