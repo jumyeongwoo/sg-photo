@@ -13,7 +13,7 @@ export function useStudentAuth(setCustomAlert: any) {
         const { data: userData, error } = await supabase
           .from('users')
           .select('name, student_id, grade, class_name, role, penalty_end_date')
-          .eq('email', userEmail)
+          .ilike('email', userEmail)
           .single();
 
         if (error || !userData) {
@@ -64,7 +64,7 @@ export function useAdminAuth() {
       const { data, error } = await supabase
         .from('users')
         .select('name, student_id, grade, class_name, role')
-        .eq('email', session.user.email)
+        .ilike('email', session.user.email)
         .single();
 
       if (error || !data || (data.role !== '조교' && data.role !== '근로학생')) {

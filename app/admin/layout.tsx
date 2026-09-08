@@ -19,7 +19,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return;
       }
 
-      const { data: user } = await supabase.from("users").select("role").eq("email", session.user.email).single();
+      const { data: user } = await supabase.from("users").select("role").ilike("email", session.user.email || "").single();
 
       if (user?.role !== "조교" && user?.role !== "근로학생") {
         setCustomAlert({ show: true, message: "관리자 페이지에 접근할 권한이 없습니다.", onConfirm: () => router.push("/") });
