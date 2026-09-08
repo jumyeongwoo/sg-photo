@@ -84,7 +84,7 @@ export default function PushNotificationManager() {
       const { data: userData } = await supabase
         .from('users')
         .select('student_id')
-        .eq('email', session.user.email)
+        .ilike('email', session.user.email)
         .single();
 
       if (!userData?.student_id) return;

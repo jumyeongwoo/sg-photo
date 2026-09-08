@@ -49,7 +49,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchUserInfo = async (currentSession: any) => {
       if (!currentSession) return;
-      const { data: userData } = await supabase.from('users').select('*').eq('email', currentSession.user.email).single();
+      const { data: userData } = await supabase.from('users').select('*').ilike('email', currentSession.user.email).single();
       if (userData) {
         const gradeStr = String(userData.grade || '');
         const isNumericGrade = gradeStr !== '' && !isNaN(Number(gradeStr));
