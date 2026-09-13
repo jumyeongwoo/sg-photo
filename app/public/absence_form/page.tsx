@@ -812,7 +812,7 @@ export default function PublicAbsenceForm() {
                   className="flex-1 text-left px-3.5 py-2.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/40 rounded-lg text-sm font-medium transition">
                   {d.name}
                 </button>
-                <button onClick={() => handleDeleteDepartment(d)} title="학과 삭제"
+                <button onClick={() => handleDeleteDepartment(d)} title="학과 삭제" aria-label="학과 삭제"
                   className="p-2.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-neutral-800 hover:border-red-500/30 transition shrink-0">
                   <Trash2 size={14} />
                 </button>

@@ -153,7 +153,7 @@ export default function RentalReservation() {
       {showAllModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowAllModal(false)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setShowAllModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
+            <button onClick={() => setShowAllModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-gray-400 hover:text-white w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
             <h3 className="text-lg font-bold text-gray-100 mb-4 flex items-center gap-2">
               <FolderOpen className="w-5 h-5" /> 전체 외부 반출 예약 내역
             </h3>

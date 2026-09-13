@@ -256,7 +256,7 @@ export default function AdminDashboard() {
       {selectedSchedule && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedSchedule(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[85vh] flex flex-col text-left" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setSelectedSchedule(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800">
+            <button onClick={() => setSelectedSchedule(null)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800">
               <X className="w-4 h-4" />
             </button>
             <h3 className="text-lg md:text-xl font-bold text-neutral-100 flex items-center gap-3 border-b border-neutral-800 pb-4 mb-4 pr-8">

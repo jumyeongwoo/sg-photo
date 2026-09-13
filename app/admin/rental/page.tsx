@@ -468,7 +468,7 @@ export default function AdminRental() {
               <button onClick={() => openForm(selectedRental)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-lg hover:bg-neutral-700 transition border border-neutral-700 text-sm flex items-center justify-center gap-1.5">
                 <Edit size={14}/> 수정
               </button>
-              <button onClick={() => handleDelete(selectedRental.id)} className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20">
+              <button onClick={() => handleDelete(selectedRental.id)} aria-label="삭제" className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20">
                 <Trash2 size={14}/>
               </button>
             </div>

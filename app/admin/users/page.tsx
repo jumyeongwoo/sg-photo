@@ -408,7 +408,7 @@ export default function UsersManager() {
                             <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
                             <span className="font-bold">{pPoints}점</span>
                           </button>
-                          <button onClick={() => openHistoryModal(user)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="패널티 내역 확인">
+                          <button onClick={() => openHistoryModal(user)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="패널티 내역 확인" aria-label="패널티 내역 확인">
                             <FileText size={16} />
                           </button>
                         </div>
@@ -427,10 +427,10 @@ export default function UsersManager() {
                       </td>
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-2">
-                          <button onClick={() => openModal('edit', user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="사용자 수정">
+                          <button onClick={() => openModal('edit', user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="사용자 수정" aria-label="사용자 수정">
                             <Edit size={16} />
                           </button>
-                          <button onClick={() => handleDeleteUser(user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="사용자 삭제">
+                          <button onClick={() => handleDeleteUser(user)} className="p-2 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="사용자 삭제" aria-label="사용자 삭제">
                             <Trash2 size={16} />
                           </button>
                         </div>

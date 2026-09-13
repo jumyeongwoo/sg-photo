@@ -25,6 +25,7 @@ export default function ReservationDetailModal({ rental, userInfo, onClose, getR
       >
         <button
           onClick={onClose}
+          aria-label="닫기"
           className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"
         >
           ✕
@@ -38,7 +39,7 @@ export default function ReservationDetailModal({ rental, userInfo, onClose, getR
               <span className="px-3 py-1.5 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-extrabold shrink-0">
                 {rental.studio_room || '호실 없음'}
               </span>
-              <h4 className="text-xl md:text-2xl font-extrabold text-gray-100">
+              <h4 className="text-xl md:text-2xl font-extrabold text-gray-100 text-balance">
                 {scheduleObj?.schedule_name || '알 수 없는 스케줄'}
               </h4>
             </div>
