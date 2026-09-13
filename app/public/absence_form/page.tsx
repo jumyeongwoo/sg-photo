@@ -759,10 +759,10 @@ export default function PublicAbsenceForm() {
   if (deptLoadError) {
     return (
       <div className="min-h-dvh bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-neutral-900 border border-neutral-800 rounded-2xl p-6 text-center">
+        <div className="w-full max-w-sm bg-neutral-900 border border-neutral-800 rounded-xl p-6 text-center">
           <Info className="w-8 h-8 text-red-400 mx-auto mb-3" />
           <p className="text-sm text-neutral-300 mb-4">데이터를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 새로고침해주세요.</p>
-          <button onClick={() => window.location.reload()} className="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition">
+          <button onClick={() => window.location.reload()} className="w-full py-2.5 rounded-md bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition">
             새로고침
           </button>
         </div>
@@ -772,7 +772,7 @@ export default function PublicAbsenceForm() {
 
   const AlertModal = customAlert.show && (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
+      <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
         <div className="w-12 h-12 bg-amber-500/20 border border-amber-500/50 rounded-full flex items-center justify-center mb-4 text-amber-500">
           <Info className="w-6 h-6" />
         </div>
@@ -780,7 +780,7 @@ export default function PublicAbsenceForm() {
           {customAlert.message}
         </div>
         <button onClick={() => setCustomAlert({ show: false, message: '' })}
-          className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition">
+          className="w-full py-3.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">
           확인
         </button>
       </div>
@@ -792,7 +792,7 @@ export default function PublicAbsenceForm() {
     const filteredDepts = allDepartments.filter(d => d.name.toLowerCase().includes(deptSearch.trim().toLowerCase()));
     return (
       <div className="min-h-dvh bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8">
+        <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8">
           <div className="flex items-center gap-2 mb-1">
             <Building2 className="w-6 h-6 text-amber-500" />
             <h1 className="text-lg font-bold">출석인정허가원</h1>
@@ -802,18 +802,18 @@ export default function PublicAbsenceForm() {
           <div className="relative mb-3">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input value={deptSearch} onChange={e => setDeptSearch(e.target.value)} placeholder="학과명 검색"
-              className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
+              className="w-full bg-neutral-950 border border-neutral-700 rounded-md pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
           </div>
 
           <div className="max-h-56 overflow-y-auto space-y-1.5 mb-5 custom-scrollbar">
             {filteredDepts.map(d => (
               <div key={d.id} className="flex items-center gap-1.5">
                 <button onClick={() => selectDepartment(d)}
-                  className="flex-1 text-left px-3.5 py-2.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/40 rounded-lg text-sm font-medium transition">
+                  className="flex-1 text-left px-3.5 py-2.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/40 rounded-md text-sm font-medium transition">
                   {d.name}
                 </button>
                 <button onClick={() => handleDeleteDepartment(d)} title="학과 삭제" aria-label="학과 삭제"
-                  className="p-2.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-neutral-800 hover:border-red-500/30 transition shrink-0">
+                  className="p-2.5 rounded-md text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-neutral-800 hover:border-red-500/30 transition shrink-0">
                   <Trash2 size={14} />
                 </button>
               </div>
@@ -830,9 +830,9 @@ export default function PublicAbsenceForm() {
             <div className="flex gap-2">
               <input value={newDeptName} onChange={e => setNewDeptName(e.target.value)} placeholder="학과명 입력"
                 onKeyDown={e => { if (e.key === 'Enter') handleAddDepartment(); }}
-                className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
+                className="flex-1 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
               <button onClick={handleAddDepartment} disabled={!newDeptName.trim()}
-                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold rounded-lg text-sm transition shrink-0 active:scale-[0.97]">추가</button>
+                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold rounded-md text-sm transition shrink-0 active:scale-[0.97]">추가</button>
             </div>
           </div>
         </div>
@@ -853,32 +853,32 @@ export default function PublicAbsenceForm() {
           </h2>
         </div>
         <div className="flex items-center gap-2">
-          <div className="bg-neutral-900 border border-neutral-800 px-3.5 py-2 rounded-xl flex items-center gap-2">
+          <div className="bg-neutral-900 border border-neutral-800 px-3.5 py-2 rounded-lg flex items-center gap-2">
             <Building2 className="w-4 h-4 text-amber-500" />
             <span className="text-sm font-bold text-neutral-100">{department.name}</span>
           </div>
           <button onClick={changeDepartment}
-            className="px-3.5 py-2 text-xs font-bold text-neutral-400 hover:text-white bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl transition">
+            className="px-3.5 py-2 text-xs font-bold text-neutral-400 hover:text-white bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-lg transition">
             학과 변경
           </button>
         </div>
       </header>
 
-      <div className="flex gap-1 mb-6 bg-neutral-900 border border-neutral-800 p-1 rounded-xl w-fit flex-wrap">
+      <div className="flex gap-1 mb-6 bg-neutral-900 border border-neutral-800 p-1 rounded-lg w-fit flex-wrap">
         <button onClick={() => setActiveTab('issue')}
-          className={`px-5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'issue' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'issue' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <Download size={15} /> 발급
         </button>
         <button onClick={() => setActiveTab('history')}
-          className={`px-5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'history' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'history' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <History size={15} /> 발급이력
         </button>
         <button onClick={() => setActiveTab('students')}
-          className={`px-5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'students' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'students' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <Users size={15} /> 학생명단 ({students.length})
         </button>
         <button onClick={() => setActiveTab('subjects')}
-          className={`px-5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 ${activeTab === 'subjects' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'subjects' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <Clock size={15} /> 시간표 ({subjects.length})
         </button>
       </div>
@@ -887,23 +887,23 @@ export default function PublicAbsenceForm() {
       {activeTab === 'issue' && (
         <div className="flex flex-col xl:flex-row gap-5">
           <div className="flex-1 space-y-5">
-            <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
+            <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
               <h3 className="text-sm font-bold text-neutral-300 mb-3">발급 대상</h3>
               {studentInfo.name ? (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between bg-neutral-950 border border-amber-500/30 rounded-xl px-4 py-3">
+                  <div className="flex items-center justify-between bg-neutral-950 border border-amber-500/30 rounded-lg px-4 py-3">
                     <div className="text-sm">
                       <span className="font-bold text-amber-400">{studentInfo.grade}학년 {studentInfo.className}반</span>
                       <span className="mx-2 text-neutral-600">|</span>
                       <span className="font-bold text-neutral-100">{studentInfo.name}</span>
                       <span className="text-neutral-500 ml-1.5">({studentInfo.studentId})</span>
                     </div>
-                    <button onClick={handleClearStudentInfo} aria-label="선택 초기화" className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition active:scale-[0.97]"><X size={16} /></button>
+                    <button onClick={handleClearStudentInfo} aria-label="선택 초기화" className="p-1.5 rounded-md text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition active:scale-[0.97]"><X size={16} /></button>
                   </div>
                   <div className="flex items-center gap-2 px-1">
                     <label className="text-xs font-bold text-neutral-500 shrink-0">소속</label>
                     <input value={deptOverride} onChange={e => setDeptOverride(e.target.value)} placeholder="문서에 표시할 소속"
-                      className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                      className="flex-1 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-1.5 text-sm text-white outline-none focus:border-amber-500 transition" />
                   </div>
                 </div>
               ) : (
@@ -916,9 +916,9 @@ export default function PublicAbsenceForm() {
                       onBlur={() => setTimeout(() => setIssueSearchOpen(false), 150)}
                       onKeyDown={e => { if (e.key === 'Enter' && studentSuggestions.length === 1) { e.preventDefault(); handleSelectStudentRow(studentSuggestions[0]); } }}
                       placeholder="이름 또는 학번으로 검색"
-                      className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
+                      className="w-full bg-neutral-950 border border-neutral-700 rounded-md pl-9 pr-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
                     {issueSearchOpen && studentSuggestions.length > 0 && (
-                      <ul className="absolute z-30 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-lg max-h-48 overflow-y-auto shadow-2xl custom-scrollbar">
+                      <ul className="absolute z-30 left-0 top-full mt-1 w-full bg-neutral-800 border border-neutral-700 rounded-md max-h-48 overflow-y-auto shadow-2xl custom-scrollbar">
                         {studentSuggestions.map(s => (
                           <li key={s.id} onMouseDown={() => handleSelectStudentRow(s)}
                             className="px-3 py-2 text-sm hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
@@ -930,7 +930,7 @@ export default function PublicAbsenceForm() {
                     )}
                   </div>
                   {students.length === 0 && (
-                    <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-300/90 bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
+                    <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-300/90 bg-amber-500/5 border border-amber-500/20 rounded-md px-3 py-2">
                       <Info size={12} className="shrink-0" />
                       이 학과에 등록된 학생명단이 없습니다. [학생명단] 탭에서 먼저 등록해주세요.
                     </div>
@@ -939,19 +939,19 @@ export default function PublicAbsenceForm() {
               )}
             </section>
 
-            <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
+            <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
               <h3 className="text-sm font-bold text-neutral-300 mb-3">결석 사유</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {REASONS.map(r => (
                   <button key={r.id} onClick={() => setReason(r.id)}
-                    className={`text-left px-3.5 py-2.5 rounded-lg text-xs font-medium border transition ${reason === r.id ? 'bg-amber-500/10 border-amber-500 text-amber-300' : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700'}`}>
+                    className={`text-left px-3.5 py-2.5 rounded-md text-xs font-medium border transition ${reason === r.id ? 'bg-amber-500/10 border-amber-500 text-amber-300' : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700'}`}>
                     {r.text}
                   </button>
                 ))}
               </div>
             </section>
 
-            <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
+            <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
               <div className="flex justify-between items-end mb-3">
                 <h3 className="text-sm font-bold text-neutral-300">결석 기간</h3>
                 <button onClick={() => { setStartDate(''); setEndDate(''); }} className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
@@ -960,14 +960,14 @@ export default function PublicAbsenceForm() {
               </div>
               <div className="flex items-center gap-2">
                 <input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); if (!endDate || endDate < e.target.value) setEndDate(e.target.value); }}
-                  style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
+                  style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
                 <span className="text-neutral-500 font-bold">~</span>
                 <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
-                  style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
+                  style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center" />
               </div>
             </section>
 
-            <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
+            <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
               <div className="flex justify-between items-end mb-3">
                 <h3 className="text-sm font-bold text-neutral-300">결석 과목 정보 (최대 7개)</h3>
                 <button onClick={() => { setSubjectRows(defaultSubjectRows); setSubjectSearch({}); setActiveSubjectDropdown(null); }} className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
@@ -983,7 +983,7 @@ export default function PublicAbsenceForm() {
                   const isOverLimit = reason === '6' && subjectCount >= 2;
                   const showLectureTitle = needsLectureTitle(sub.name);
                   return (
-                    <div key={sub.id} className={`hover:bg-neutral-950 border rounded-lg py-2 px-3 flex ${showLectureTitle ? 'items-start' : 'items-center'} gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
+                    <div key={sub.id} className={`hover:bg-neutral-950 border rounded-md py-2 px-3 flex ${showLectureTitle ? 'items-start' : 'items-center'} gap-2 group transition ${isOverLimit ? 'bg-red-500/5 border-red-500/30' : 'bg-neutral-950/50 border-neutral-800/80'}`}>
                       <div className="flex-1 space-y-2">
                       <div className="grid grid-cols-12 gap-2.5 items-center">
                         <div className="col-span-12 md:col-span-5 flex items-center gap-2 relative">
@@ -1001,7 +1001,7 @@ export default function PublicAbsenceForm() {
                               </div>
                             )}
                             {isDropdownOpen && (
-                              <ul className="absolute z-40 left-0 top-full mt-1 w-max min-w-full max-w-[420px] bg-neutral-800 border border-neutral-700 rounded-lg max-h-44 overflow-y-auto shadow-2xl custom-scrollbar">
+                              <ul className="absolute z-40 left-0 top-full mt-1 w-max min-w-full max-w-[420px] bg-neutral-800 border border-neutral-700 rounded-md max-h-44 overflow-y-auto shadow-2xl custom-scrollbar">
                                 {suggestions.map(entry => (
                                   <li key={entry.id} onMouseDown={() => handleSelectSubjectRow(sub.id, entry)}
                                     className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-3">
@@ -1045,7 +1045,7 @@ export default function PublicAbsenceForm() {
           </div>
 
           <div className="w-full xl:w-[300px] shrink-0">
-            <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 sticky top-4 space-y-4">
+            <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 sticky top-4 space-y-4">
               <h3 className="text-sm font-bold text-neutral-300">발급 요약</h3>
               <div className="text-xs text-neutral-400 space-y-1.5">
                 <p>소속: <span className="text-neutral-200 font-medium">{deptOverride || department.name}</span></p>
@@ -1055,7 +1055,7 @@ export default function PublicAbsenceForm() {
                 <p>과목: <span className="text-neutral-200 font-medium">{activeSubjectRows.length}개</span></p>
               </div>
               {overLimitSubjectNames.length > 0 && (
-                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-xs text-red-300">
+                <div className="bg-red-500/10 border border-red-500/30 rounded-md p-3 text-xs text-red-300">
                   <div className="flex items-center gap-1.5 font-bold mb-1.5"><AlertTriangle size={13} /> 질병 사유 2회 이상 발급 과목</div>
                   <ul className="space-y-0.5">
                     {overLimitSubjectNames.map(name => (
@@ -1065,7 +1065,7 @@ export default function PublicAbsenceForm() {
                 </div>
               )}
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
-                className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2 active:scale-[0.97]">
+                className="w-full py-3.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Download size={18} /> {isSubmitting ? '생성 중...' : 'HWPX 생성 및 다운로드'}
               </button>
               <label className="flex items-center gap-2 text-xs text-neutral-400 cursor-pointer select-none">
@@ -1099,20 +1099,20 @@ export default function PublicAbsenceForm() {
       {/* ══ 발급이력 탭 ══════════════════════════════════════ */}
       {activeTab === 'history' && (
         <div className="w-full space-y-4">
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><History size={15} className="text-amber-500" /> 발급이력</h3>
               <div className="flex items-center gap-2">
                 <button onClick={handleExportHistoryCSV}
-                  className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition active:scale-[0.97]">
+                  className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition active:scale-[0.97]">
                   <Download size={13} /> 엑셀 다운로드
                 </button>
                 <button onClick={handleBulkDownloadHistory} disabled={isBulkDownloading}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-40 active:scale-[0.97]">
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-md bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-40 active:scale-[0.97]">
                   <Archive size={13} /> {isBulkDownloading ? '압축 중...' : '전체 다운로드'}
                 </button>
                 <button onClick={handleResetHistory}
-                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
                   <RotateCcw size={13} /> 전체 초기화
                 </button>
               </div>
@@ -1121,14 +1121,14 @@ export default function PublicAbsenceForm() {
               <div className="relative flex-1 min-w-[180px]">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                 <input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="이름 또는 학번 검색"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-md pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
               </div>
               <input value={historyGrade} onChange={e => setHistoryGrade(e.target.value)} placeholder="학년"
-                className="w-20 bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition text-center" />
+                className="w-20 bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition text-center" />
               <input value={historyClass} onChange={e => setHistoryClass(e.target.value)} placeholder="반"
-                className="w-20 bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition text-center" />
+                className="w-20 bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition text-center" />
               <select value={historySubmitted} onChange={e => setHistorySubmitted(e.target.value)}
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
                 <option value="">전체</option>
                 <option value="submitted">제출</option>
                 <option value="not_submitted">미제출</option>
@@ -1136,15 +1136,15 @@ export default function PublicAbsenceForm() {
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <select value={historyDateField} onChange={e => setHistoryDateField(e.target.value as 'issued' | 'period')}
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
                 <option value="issued">발급일 기준</option>
                 <option value="period">결석기간 기준</option>
               </select>
               <input type="date" value={historyDateFrom} onChange={e => setHistoryDateFrom(e.target.value)}
-                style={{ colorScheme: 'dark' }} className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition" />
+                style={{ colorScheme: 'dark' }} className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition" />
               <span className="text-neutral-500 text-sm">~</span>
               <input type="date" value={historyDateTo} onChange={e => setHistoryDateTo(e.target.value)}
-                style={{ colorScheme: 'dark' }} className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm outline-none focus:border-amber-500 transition" />
+                style={{ colorScheme: 'dark' }} className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition" />
               {(historyDateFrom || historyDateTo) && (
                 <button onClick={() => { setHistoryDateFrom(''); setHistoryDateTo(''); }}
                   className="flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">
@@ -1159,7 +1159,7 @@ export default function PublicAbsenceForm() {
             </div>
           </section>
 
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
             {historyLoading ? (
               <div className="text-center py-14 text-neutral-500 text-sm">불러오는 중...</div>
             ) : filteredHistory.length === 0 ? (
@@ -1214,17 +1214,17 @@ export default function PublicAbsenceForm() {
       {/* ══ 학생명단 탭 ══════════════════════════════════════ */}
       {activeTab === 'students' && (
         <div className="w-full space-y-4">
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><UserPlus size={15} className="text-amber-500" /> 학생명단 관리</h3>
               <div className="flex items-center gap-2">
                 <input ref={studentFileRef} type="file" accept=".xls,.xlsx" className="hidden" onChange={handleStudentFileUpload} />
                 <button onClick={() => studentFileRef.current?.click()}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition">
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-md bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition">
                   <Upload size={13} /> 엑셀 업로드
                 </button>
                 <button onClick={handleResetStudents}
-                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
                   <RotateCcw size={13} /> 전체 초기화
                 </button>
               </div>
@@ -1233,26 +1233,26 @@ export default function PublicAbsenceForm() {
 
             <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 mt-4">
               <input value={newStudentForm.name} onChange={e => setNewStudentForm(p => ({ ...p, name: e.target.value }))} placeholder="이름 *"
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
               <input value={newStudentForm.student_id} onChange={e => setNewStudentForm(p => ({ ...p, student_id: e.target.value }))} placeholder="학번 *"
-                className="w-32 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-32 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input value={newStudentForm.grade} onChange={e => setNewStudentForm(p => ({ ...p, grade: e.target.value }))} placeholder="학년"
-                className="w-16 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-16 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input value={newStudentForm.class_name} onChange={e => setNewStudentForm(p => ({ ...p, class_name: e.target.value }))} placeholder="반"
-                className="w-16 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-16 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
             </div>
             <button onClick={handleAddStudent} disabled={!newStudentForm.name.trim() || !newStudentForm.student_id.trim()}
-              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition active:scale-[0.97]">
+              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition active:scale-[0.97]">
               <Plus size={13} /> 학생 추가
             </button>
           </section>
 
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
             <div className="p-3 border-b border-neutral-800 space-y-2">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                 <input value={studentListSearch} onChange={e => setStudentListSearch(e.target.value)} placeholder="이름 또는 학번 검색"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-md pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
               </div>
               {studentGradeClassCounts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1315,17 +1315,17 @@ export default function PublicAbsenceForm() {
       {/* ══ 시간표 탭 ══════════════════════════════════════ */}
       {activeTab === 'subjects' && (
         <div className="w-full space-y-4">
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><Clock size={15} className="text-amber-500" /> 시간표 관리</h3>
               <div className="flex items-center gap-2">
                 <input ref={subjectFileRef} type="file" accept=".xls,.xlsx" className="hidden" onChange={handleSubjectFileUpload} />
                 <button onClick={() => subjectFileRef.current?.click()}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition">
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-md bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition">
                   <Upload size={13} /> 엑셀 업로드
                 </button>
                 <button onClick={handleResetSubjects}
-                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
                   <RotateCcw size={13} /> 전체 초기화
                 </button>
               </div>
@@ -1334,28 +1334,28 @@ export default function PublicAbsenceForm() {
 
             <div className="grid grid-cols-[1fr_70px_60px_90px_100px] gap-2 mt-4">
               <input value={newSubjectForm.name} onChange={e => setNewSubjectForm(p => ({ ...p, name: e.target.value }))} placeholder="과목명 *"
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
               <input value={newSubjectForm.grade} onChange={e => setNewSubjectForm(p => ({ ...p, grade: e.target.value }))} placeholder="학년"
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input value={newSubjectForm.class_section} onChange={e => setNewSubjectForm(p => ({ ...p, class_section: e.target.value }))} placeholder="분반"
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input value={newSubjectForm.professor} onChange={e => setNewSubjectForm(p => ({ ...p, professor: e.target.value }))} placeholder="교수명"
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <input value={newSubjectForm.class_time} onChange={e => setNewSubjectForm(p => ({ ...p, class_time: e.target.value }))} placeholder="교시"
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
             </div>
             <button onClick={handleAddSubjectRow} disabled={!newSubjectForm.name.trim()}
-              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition active:scale-[0.97]">
+              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition active:scale-[0.97]">
               <Plus size={13} /> 수업 추가
             </button>
           </section>
 
-          <section className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
             <div className="p-3 border-b border-neutral-800 space-y-2">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                 <input value={subjectListSearch} onChange={e => setSubjectListSearch(e.target.value)} placeholder="과목명 또는 교수명 검색"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-md pl-9 pr-3 py-2 text-sm outline-none focus:border-amber-500 transition" />
               </div>
               {subjectGradeClassCounts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">

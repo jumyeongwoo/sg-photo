@@ -185,27 +185,27 @@ export default function AssetManager2026_1() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">2026년 1차 재물조사 결과를 확인합니다. (읽기 전용)</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
-          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-lg flex items-center space-x-3 truncate shadow-sm">
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
       <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full mb-6">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             {locations.map(loc => <option key={loc} value={loc}>{loc === '전체' ? '장소 전체' : loc}</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <CheckSquare className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="전체">상태 전체</option>
             <option value="미확인">미확인 (체크전)</option>
             <option value="정상">정상</option>
@@ -218,7 +218,7 @@ export default function AssetManager2026_1() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <Hash className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedMatch} onChange={(e) => setSelectedMatch(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+          <select value={selectedMatch} onChange={(e) => setSelectedMatch(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="전체">수량 전체</option>
             <option value="불일치">수량 불일치</option>
             <option value="일치">수량 일치</option>
@@ -226,17 +226,17 @@ export default function AssetManager2026_1() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
-        <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm active:scale-[0.97]">
+        <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-md transition shrink-0 border border-emerald-500 shadow-sm active:scale-[0.97]">
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
         </button>
-        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10">
+        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-md transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10">
           <ScanBarcode size={16} /> 현재 재물조사
         </Link>
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6 shadow-sm">
+      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 mb-6 shadow-sm">
         <div className="flex justify-between items-end mb-2.5">
           <span className="text-sm font-bold text-neutral-300">재물조사 진행 상태</span>
           <span className="text-sm font-bold text-amber-500">
@@ -271,7 +271,7 @@ export default function AssetManager2026_1() {
         </div>
       </div>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
+      <div className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden shadow-xl flex flex-col">
         <div className="hidden md:block overflow-x-auto custom-scrollbar flex-1">
           <table className="w-full text-sm whitespace-nowrap table-fixed min-w-[1000px]">
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
@@ -335,7 +335,7 @@ export default function AssetManager2026_1() {
                           {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                             const isActive = asset.status === label;
                             return (
-                              <div key={label} className={`flex flex-col items-center justify-center p-2 w-[56px] rounded-lg border cursor-default ${isActive ? activeClass : 'border-transparent text-neutral-600'}`}>
+                              <div key={label} className={`flex flex-col items-center justify-center p-2 w-[56px] rounded-md border cursor-default ${isActive ? activeClass : 'border-transparent text-neutral-600'}`}>
                                 <Icon size={16} className="mb-1 shrink-0" />
                                 <span className="text-[10px] font-medium leading-none w-full truncate text-center">{label}</span>
                               </div>
@@ -364,13 +364,13 @@ export default function AssetManager2026_1() {
               const currentActual = asset.actual_quantity ?? asset.quantity;
               const isMismatch = currentActual !== asset.quantity;
               return (
-                <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 shadow-sm flex flex-col gap-4">
+                <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 shadow-sm flex flex-col gap-4">
                   <div className="flex justify-between items-start gap-2">
                     <div className="flex flex-col gap-2">
                       <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded w-fit border border-amber-500/20">{asset.location}</span>
                       <span className="text-sm font-bold text-neutral-200 tracking-tight">{asset.managed_id}</span>
                     </div>
-                    <div className="flex items-stretch gap-2 bg-neutral-950 px-3 py-2 rounded-xl border border-neutral-800 shrink-0">
+                    <div className="flex items-stretch gap-2 bg-neutral-950 px-3 py-2 rounded-lg border border-neutral-800 shrink-0">
                       <div className="flex flex-col items-center justify-center">
                         <span className="text-[10px] text-neutral-500 mb-0.5">수량</span>
                         <span className="text-sm font-bold text-neutral-300">{asset.quantity}</span>
@@ -384,7 +384,7 @@ export default function AssetManager2026_1() {
                       </div>
                     </div>
                   </div>
-                  <div className="bg-neutral-950/50 p-3 rounded-lg border border-neutral-800/50">
+                  <div className="bg-neutral-950/50 p-3 rounded-md border border-neutral-800/50">
                     <div className="text-sm font-extrabold text-neutral-100 leading-snug">{asset.name}</div>
                     <div className="text-[11px] text-neutral-400 mt-2 flex flex-col gap-1.5">
                       <div className="flex items-start gap-1.5">
@@ -398,7 +398,7 @@ export default function AssetManager2026_1() {
                     </div>
                   </div>
                   {asset.memo && (
-                    <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-xs text-neutral-400 leading-relaxed">
+                    <div className="bg-neutral-950 border border-neutral-800 rounded-md p-2.5 text-xs text-neutral-400 leading-relaxed">
                       {asset.memo}
                     </div>
                   )}
@@ -406,7 +406,7 @@ export default function AssetManager2026_1() {
                     {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                       const isActive = asset.status === label;
                       return (
-                        <div key={label} className={`flex flex-col items-center justify-center p-2.5 rounded-lg border cursor-default overflow-hidden ${isActive ? activeClass : 'border-neutral-800 bg-neutral-950/50 text-neutral-600'}`}>
+                        <div key={label} className={`flex flex-col items-center justify-center p-2.5 rounded-md border cursor-default overflow-hidden ${isActive ? activeClass : 'border-neutral-800 bg-neutral-950/50 text-neutral-600'}`}>
                           <Icon size={16} className="mb-1.5 shrink-0" />
                           <span className="text-[10px] font-bold leading-none truncate w-full text-center">{label}</span>
                         </div>

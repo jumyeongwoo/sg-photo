@@ -244,14 +244,14 @@ export default function AdminRental() {
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5">
               <AlertTriangle className="w-6 h-6 text-amber-500" />
             </div>
             <div className="w-full mb-8 text-sm text-neutral-200 break-keep">{customAlert.message}</div>
             <div className="flex gap-3 w-full">
-              {customAlert.type === 'confirm' && <button onClick={() => setCustomAlert({ ...customAlert, show: false })} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-400 font-bold transition">취소</button>}
-              <button onClick={() => { if (customAlert.onConfirm) customAlert.onConfirm(); setCustomAlert({ ...customAlert, show: false }); }} className="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition">확인</button>
+              {customAlert.type === 'confirm' && <button onClick={() => setCustomAlert({ ...customAlert, show: false })} className="flex-1 py-3 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-400 font-bold transition">취소</button>}
+              <button onClick={() => { if (customAlert.onConfirm) customAlert.onConfirm(); setCustomAlert({ ...customAlert, show: false }); }} className="flex-1 py-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">확인</button>
             </div>
           </div>
         </div>
@@ -259,15 +259,15 @@ export default function AdminRental() {
 
       {penaltyModal.show && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
+          <div className="bg-neutral-900 border border-red-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
             <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white"><X className="w-5 h-5"/></button>
             <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4"><AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여</h3>
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 대상 ({penaltyModal.targets.length}명)</label>
-                <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-40 overflow-y-auto custom-scrollbar">
                   {penaltyModal.targets.map((t, i) => (
-                    <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                    <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50">
                       <div className="flex items-center gap-2">
                         <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-amber-500' : 'text-neutral-400'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium">[{t.deptInfo}]</span></span>
@@ -280,18 +280,18 @@ export default function AdminRental() {
               <div>
                 <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 점수</label>
                 <div className="relative w-32">
-                  <input type="number" min="1" max="10" value={penaltyModal.points} onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition no-spinner" />
+                  <input type="number" min="1" max="10" value={penaltyModal.points} onChange={e => setPenaltyModal({...penaltyModal, points: Number(e.target.value)})} className="w-full bg-neutral-950 border border-neutral-800 rounded-lg px-4 py-3 text-neutral-200 font-bold focus:outline-none focus:border-red-500/50 transition no-spinner" />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 text-sm pointer-events-none">점</span>
                 </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-2">패널티 사유</label>
-                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
               </div>
             </div>
             <div className="flex gap-3 w-full mt-6">
-              <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
-              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여'}</button>
+              <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여'}</button>
             </div>
           </div>
         </div>
@@ -299,12 +299,12 @@ export default function AdminRental() {
 
       {penaltyResultModal.show && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col text-center">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col text-center">
             <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
             <h3 className="text-xl font-extrabold text-neutral-100 mb-6">패널티 부여 완료</h3>
-            <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-6 text-left">
+            <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-6 text-left">
               {penaltyResultModal.results.map((res, i) => (
-                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-lg border border-neutral-800/50">
+                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50">
                   <span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500">({res.studentId})</span></span>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-red-400 font-bold">+{res.added}점</span>
@@ -313,7 +313,7 @@ export default function AdminRental() {
                 </div>
               ))}
             </div>
-            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
+            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
           </div>
         </div>
       )}
@@ -326,30 +326,30 @@ export default function AdminRental() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들의 기자재 외부 반출 예약을 관리합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5">
+          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
-          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-lg flex items-center space-x-3 truncate shadow-sm">
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="이름, 학번, 기자재명 검색..." aria-label="이름, 학번, 기자재명 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <input type="text" placeholder="이름, 학번, 기자재명 검색..." aria-label="이름, 학번, 기자재명 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
         <div className="flex gap-2">
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
             <option value="전체">전체</option>
             <option value="대기중">대기중</option>
             <option value="승인완료">승인완료</option>
             <option value="거절됨">거절됨</option>
           </select>
-          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-neutral-950 font-bold rounded-lg hover:bg-amber-400 transition shrink-0">
+          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-neutral-950 font-bold rounded-md hover:bg-amber-400 transition shrink-0">
             <Plus size={16} /> 수동 예약
           </button>
         </div>
@@ -366,11 +366,11 @@ export default function AdminRental() {
       {loading ? (
         <div className="py-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div>
       ) : paginated.length === 0 ? (
-        <div className="py-16 border border-dashed border-neutral-800 rounded-2xl text-center text-neutral-500">예약 내역이 없습니다.</div>
+        <div className="py-16 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">예약 내역이 없습니다.</div>
       ) : (
         <div className="space-y-3">
           {paginated.map(rental => (
-            <div key={rental.id} onClick={() => setSelectedRental(rental)} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center gap-3 cursor-pointer hover:border-neutral-600 transition">
+            <div key={rental.id} onClick={() => setSelectedRental(rental)} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 flex flex-col md:flex-row md:items-center gap-3 cursor-pointer hover:border-neutral-600 transition">
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-neutral-800 flex items-center justify-center shrink-0">
                   <User size={18} className="text-amber-500" />
@@ -396,7 +396,7 @@ export default function AdminRental() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex justify-between items-center p-4 bg-neutral-900 border border-neutral-800 rounded-xl mt-4">
+        <div className="flex justify-between items-center p-4 bg-neutral-900 border border-neutral-800 rounded-lg mt-4">
           <span className="text-xs text-neutral-400">총 {filtered.length}건</span>
           <div className="flex items-center gap-4">
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="이전 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16}/></button>
@@ -408,13 +408,13 @@ export default function AdminRental() {
 
       {selectedRental && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRental(null)}>
-          <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700">
               <h3 className="text-lg font-bold text-white flex items-center gap-2"><FileText className="text-amber-500 w-5 h-5" /> 예약 상세</h3>
               <button onClick={() => setSelectedRental(null)} aria-label="닫기" className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
             </div>
             <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
-              <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
+              <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-lg border border-neutral-800">
                 <div className="w-12 h-12 bg-amber-500/10 rounded-full flex items-center justify-center text-amber-500 shrink-0"><User size={24}/></div>
                 <div>
                   <div className="text-lg font-bold text-white">{selectedRental.user?.name || selectedRental.student_id || '정보없음'}</div>
@@ -458,17 +458,17 @@ export default function AdminRental() {
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex flex-wrap gap-2">
               {selectedRental.status === '대기중' && (
                 <>
-                  <button onClick={() => handleUpdateStatus(selectedRental, '승인완료')} className="flex-1 py-2.5 bg-emerald-500/10 text-emerald-400 font-bold rounded-lg hover:bg-emerald-500/20 transition border border-emerald-500/20 text-sm">승인</button>
-                  <button onClick={() => handleUpdateStatus(selectedRental, '거절됨')} className="flex-1 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20 text-sm">거절</button>
+                  <button onClick={() => handleUpdateStatus(selectedRental, '승인완료')} className="flex-1 py-2.5 bg-emerald-500/10 text-emerald-400 font-bold rounded-md hover:bg-emerald-500/20 transition border border-emerald-500/20 text-sm">승인</button>
+                  <button onClick={() => handleUpdateStatus(selectedRental, '거절됨')} className="flex-1 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-md hover:bg-red-500/20 transition border border-red-500/20 text-sm">거절</button>
                 </>
               )}
-              <button onClick={() => openPenaltyModal(selectedRental)} className="flex-1 py-2.5 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20 text-sm flex items-center justify-center gap-1.5">
+              <button onClick={() => openPenaltyModal(selectedRental)} className="flex-1 py-2.5 bg-red-500/10 text-red-500 font-bold rounded-md hover:bg-red-500/20 transition border border-red-500/20 text-sm flex items-center justify-center gap-1.5">
                 <AlertTriangle size={14}/> 패널티
               </button>
-              <button onClick={() => openForm(selectedRental)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-lg hover:bg-neutral-700 transition border border-neutral-700 text-sm flex items-center justify-center gap-1.5">
+              <button onClick={() => openForm(selectedRental)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-md hover:bg-neutral-700 transition border border-neutral-700 text-sm flex items-center justify-center gap-1.5">
                 <Edit size={14}/> 수정
               </button>
-              <button onClick={() => handleDelete(selectedRental.id)} aria-label="삭제" className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20">
+              <button onClick={() => handleDelete(selectedRental.id)} aria-label="삭제" className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-md hover:bg-red-500/20 transition border border-red-500/20">
                 <Trash2 size={14}/>
               </button>
             </div>
@@ -478,8 +478,8 @@ export default function AdminRental() {
 
       {isFormOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <form onSubmit={handleSave} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-2xl">
+          <form onSubmit={handleSave} className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 {formData.id ? <Edit className="text-amber-500 w-5 h-5"/> : <Plus className="text-amber-500 w-5 h-5"/>}
                 예약 {formData.id ? '수정' : '수동 추가'}
@@ -490,11 +490,11 @@ export default function AdminRental() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5">반출일시 <span className="text-amber-500">*</span></label>
-                  <input type="datetime-local" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
+                  <input type="datetime-local" value={formData.start_date} onChange={e => setFormData({...formData, start_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2 text-xs text-white outline-none focus:border-amber-500" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5">반납일시 <span className="text-amber-500">*</span></label>
-                  <input type="datetime-local" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white outline-none focus:border-amber-500" />
+                  <input type="datetime-local" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2 text-xs text-white outline-none focus:border-amber-500" />
                 </div>
               </div>
 
@@ -525,10 +525,10 @@ export default function AdminRental() {
                         setFormData({...formData, student_id: e.target.value});
                       }}
                       placeholder="이름 또는 식별자 입력 (예: 홍길동, 기타)"
-                      className="w-full bg-neutral-950 border border-amber-500/30 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500"
+                      className="w-full bg-neutral-950 border border-amber-500/30 rounded-md p-2.5 text-sm text-white outline-none focus:border-amber-500"
                     />
                     {manualRepInput && (
-                      <div className="mt-2 flex items-center gap-2 bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
+                      <div className="mt-2 flex items-center gap-2 bg-neutral-950 p-2.5 rounded-md border border-neutral-800">
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700 shrink-0">기타</span>
                         <span className="text-sm text-amber-400 font-bold">{manualRepInput}</span>
                       </div>
@@ -536,9 +536,9 @@ export default function AdminRental() {
                   </div>
                 ) : (
                   <div className="relative">
-                    <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="이름 또는 학번 검색" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500" />
+                    <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)} placeholder="이름 또는 학번 검색" className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-amber-500" />
                     {searchResults.length > 0 && (
-                      <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl overflow-hidden">
+                      <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl overflow-hidden">
                         {searchResults.map(u => (
                           <li key={u.student_id} onClick={() => { setFormRepUser(u); setFormData({...formData, student_id: u.student_id}); setSearchUserQuery(''); setSearchResults([]); }} className="px-4 py-2.5 hover:bg-neutral-800 cursor-pointer flex justify-between items-center text-sm transition">
                             <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span>
@@ -550,7 +550,7 @@ export default function AdminRental() {
                   </div>
                 )}
                 {formRepUser && !isManualRep && (
-                  <div className="mt-2 flex justify-between items-center bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
+                  <div className="mt-2 flex justify-between items-center bg-neutral-950 p-2.5 rounded-md border border-neutral-800">
                     <span className="text-sm text-amber-400 font-bold">{formRepUser.name} ({formRepUser.student_id})</span>
                     <button type="button" onClick={() => { setFormRepUser(null); setFormData({...formData, student_id: ''}); }} className="text-red-400 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>
                   </div>
@@ -565,10 +565,10 @@ export default function AdminRental() {
                     value={searchAttendeeQuery}
                     onChange={e => setSearchAttendeeQuery(e.target.value)}
                     placeholder="이름 또는 학번 검색"
-                    className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500"
+                    className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-amber-500"
                   />
                   {searchAttendeeResults.length > 0 && (
-                    <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl overflow-hidden">
+                    <ul className="absolute z-10 w-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl overflow-hidden">
                       {searchAttendeeResults.map(u => (
                         <li key={u.student_id} onClick={() => { setFormAttendees(prev => [...prev, u]); setSearchAttendeeQuery(''); setSearchAttendeeResults([]); }} className="px-4 py-2.5 hover:bg-neutral-800 cursor-pointer flex justify-between items-center text-sm transition">
                           <span>{u.name} <span className="text-neutral-500">({u.student_id})</span></span>
@@ -581,7 +581,7 @@ export default function AdminRental() {
                 {formAttendees.length > 0 && (
                   <div className="mt-2 flex flex-col gap-1.5">
                     {formAttendees.map((a: any) => (
-                      <div key={a.student_id} className="flex justify-between items-center bg-neutral-950 p-2.5 rounded-lg border border-neutral-800">
+                      <div key={a.student_id} className="flex justify-between items-center bg-neutral-950 p-2.5 rounded-md border border-neutral-800">
                         <span className="text-sm text-neutral-300">{a.name} <span className="text-xs text-neutral-500">({a.student_id})</span></span>
                         <button type="button" onClick={() => setFormAttendees(prev => prev.filter((x: any) => x.student_id !== a.student_id))} className="text-red-400 text-xs px-2 py-1 bg-red-500/10 rounded">삭제</button>
                       </div>
@@ -597,27 +597,27 @@ export default function AdminRental() {
                   onChange={e => setFormData({...formData, equipment_codes: e.target.value})}
                   placeholder="예: KENKO 노출계 1개, Manfrotto 삼각대 1개"
                   rows={3}
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none"
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">메모 / 사유</label>
-                <textarea value={formData.memo} onChange={e => setFormData({...formData, memo: e.target.value})} rows={2} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none" />
+                <textarea value={formData.memo} onChange={e => setFormData({...formData, memo: e.target.value})} rows={2} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-amber-500 resize-none" />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">상태</label>
-                <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-amber-500">
+                <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-amber-500">
                   <option value="대기중">대기중</option>
                   <option value="승인완료">승인완료</option>
                   <option value="거절됨">거절됨</option>
                 </select>
               </div>
             </div>
-            <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 shrink-0 rounded-b-2xl">
+            <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 shrink-0 rounded-b-xl">
               <button type="button" onClick={() => setIsFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-amber-400 transition shadow-lg shadow-amber-500/20 disabled:opacity-50 active:scale-[0.97]">
+              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-md hover:bg-amber-400 transition shadow-lg shadow-amber-500/20 disabled:opacity-50 active:scale-[0.97]">
                 {isSubmitting ? '처리 중...' : formData.id ? '수정' : '추가'}
               </button>
             </div>

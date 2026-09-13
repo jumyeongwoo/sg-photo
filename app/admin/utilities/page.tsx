@@ -409,16 +409,16 @@ export default function UtilitiesPage() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 업무에 필요한 다양한 기능을 제공합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" onClick={() => sessionStorage.setItem('viewAsStudent', 'true')} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+          <Link href="/" onClick={() => sessionStorage.setItem('viewAsStudent', 'true')} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
-          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-lg flex items-center space-x-3 truncate shadow-sm">
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">
               {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
             </span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -448,7 +448,7 @@ export default function UtilitiesPage() {
         <div className="flex flex-col gap-5">
 
           {/* Settings */}
-          <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden">
             <div className="px-5 py-3.5 border-b border-neutral-800">
               <span className="text-sm font-bold text-neutral-200">기본 설정</span>
             </div>
@@ -457,7 +457,7 @@ export default function UtilitiesPage() {
                 <label className="text-xs font-bold text-neutral-500 uppercase tracking-wider">학과명</label>
                 <input
                   type="text" value={deptName} onChange={e => setDeptName(e.target.value)}
-                  className="bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition"
+                  className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition"
                 />
               </div>
               <div className="flex flex-col gap-2">
@@ -465,11 +465,11 @@ export default function UtilitiesPage() {
                   학과 로고 <span className="text-neutral-600 font-normal normal-case">(선택, PNG/JPG)</span>
                 </label>
                 <div className="flex items-center gap-3 flex-wrap">
-                  <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-neutral-300 hover:bg-neutral-700 transition">
+                  <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-md text-sm text-neutral-300 hover:bg-neutral-700 transition">
                     <Upload size={13} /> 로고 업로드
                   </button>
                   {logoPreview ? (
-                    <div className="flex items-center gap-2 bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1">
+                    <div className="flex items-center gap-2 bg-neutral-800 border border-neutral-700 rounded-md px-2 py-1">
                       <img src={logoPreview} alt="logo" className="h-7 w-auto rounded" />
                       <button onClick={() => { setLogoPreview(null); setLogoBase64(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} aria-label="로고 제거" className="text-neutral-500 hover:text-red-400 transition">
                         <X size={13} />
@@ -486,9 +486,9 @@ export default function UtilitiesPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
                     <input type="number" value={startYear} onChange={e => setStartYear(Number(e.target.value))}
-                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500 text-center" />
+                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500 text-center" />
                     <select value={startSem} onChange={e => setStartSem(e.target.value as SemType)}
-                      className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                      className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
                       <option value="1">1학기</option>
                       <option value="2">2학기</option>
                     </select>
@@ -496,9 +496,9 @@ export default function UtilitiesPage() {
                   <span className="text-neutral-500 font-bold">~</span>
                   <div className="flex items-center gap-2">
                     <input type="number" value={endYear} onChange={e => setEndYear(Number(e.target.value))}
-                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500 text-center" />
+                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500 text-center" />
                     <select value={endSem} onChange={e => setEndSem(e.target.value as SemType)}
-                      className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                      className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
                       <option value="1">1학기</option>
                       <option value="2">2학기</option>
                     </select>
@@ -506,7 +506,7 @@ export default function UtilitiesPage() {
                   <button
                     onClick={handleApply}
                     disabled={!valid}
-                    className="flex items-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed border border-neutral-700 rounded-lg text-sm text-neutral-200 font-semibold transition"
+                    className="flex items-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed border border-neutral-700 rounded-md text-sm text-neutral-200 font-semibold transition"
                   >
                     <List size={14} /> 목록 생성
                   </button>
@@ -519,7 +519,7 @@ export default function UtilitiesPage() {
           {applied && (
             <>
               {/* Semester chips */}
-              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex flex-col gap-3">
+              <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 flex flex-col gap-3">
                 <div className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
                   학기 선택 <span className="text-neutral-600 font-normal normal-case ml-1">— 클릭으로 해당 학기 항목 제외/포함</span>
                 </div>
@@ -563,7 +563,7 @@ export default function UtilitiesPage() {
                   const isCollapsed = collapsedBoxes.has(boxId);
                   const enabledCount = boxItems.filter(i => i.enabled).length;
                   return (
-                    <div key={boxId} className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
+                    <div key={boxId} className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden">
                       <button
                         onClick={() => toggleBox(boxId)}
                         className="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/40 transition text-left"
@@ -661,7 +661,7 @@ export default function UtilitiesPage() {
                 <button
                   onClick={handleDownload}
                   disabled={enabledItems.length === 0 || generating}
-                  className="flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-800 disabled:text-neutral-600 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-lg shadow-amber-500/10 active:scale-[0.97]"
+                  className="flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-800 disabled:text-neutral-600 disabled:cursor-not-allowed text-white font-bold rounded-lg transition shadow-lg shadow-amber-500/10 active:scale-[0.97]"
                 >
                   {generating
                     ? <><RefreshCw size={15} className="animate-spin" /> 생성 중...</>
