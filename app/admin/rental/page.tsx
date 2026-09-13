@@ -243,7 +243,7 @@ export default function AdminRental() {
     <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans">
 
       {customAlert.show && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5">
               <AlertTriangle className="w-6 h-6 text-indigo-400" />
