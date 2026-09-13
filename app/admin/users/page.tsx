@@ -170,7 +170,7 @@ export default function UsersManager() {
   const handleDeleteUser = (user: any) => {
     setConfirmAlert({
       show: true, title: '사용자 삭제', isDanger: true,
-      message: <><span className="text-indigo-400 font-bold">{user.name}({user.student_id})</span> 사용자를 데이터베이스에서 완전히 삭제하시겠습니까?<br/>이 작업은 되돌릴 수 없습니다.</>,
+      message: <><span className="text-indigo-300 font-bold">{user.name}({user.student_id})</span> 사용자를 데이터베이스에서 완전히 삭제하시겠습니까?<br/>이 작업은 되돌릴 수 없습니다.</>,
       onConfirm: async () => {
         await supabase.from('users').delete().eq('student_id', user.student_id);
         setConfirmAlert(prev => ({ ...prev, show: false }));
@@ -186,7 +186,7 @@ export default function UsersManager() {
     if (type === 'add') {
       setConfirmAlert({
         show: true, title: '사용자 등록',
-        message: <><span className="text-indigo-400 font-bold">{userForm.name}</span> 사용자를 시스템에 등록하시겠습니까?</>,
+        message: <><span className="text-indigo-300 font-bold">{userForm.name}</span> 사용자를 시스템에 등록하시겠습니까?</>,
         onConfirm: async () => {
           await supabase.from('users').insert([{ ...userForm }]);
           closeModals(); fetchUsers();
@@ -196,7 +196,7 @@ export default function UsersManager() {
     else if (type === 'edit') {
       setConfirmAlert({
         show: true, title: '사용자 수정',
-        message: <><span className="text-indigo-400 font-bold">{userForm.name}</span> 사용자의 정보를 수정하시겠습니까?</>,
+        message: <><span className="text-indigo-300 font-bold">{userForm.name}</span> 사용자의 정보를 수정하시겠습니까?</>,
         onConfirm: async () => {
           await supabase.from('users').update({ 
             name: userForm.name,
@@ -212,7 +212,7 @@ export default function UsersManager() {
     else if (type === 'role') {
       setConfirmAlert({
         show: true, title: '권한 변경',
-        message: <><span className="text-indigo-400 font-bold">{user.name}</span>님의 권한을 <span className="text-blue-400 font-bold">[{roleForm}]</span>(으)로 변경하시겠습니까?</>,
+        message: <><span className="text-indigo-300 font-bold">{user.name}</span>님의 권한을 <span className="text-blue-400 font-bold">[{roleForm}]</span>(으)로 변경하시겠습니까?</>,
         onConfirm: async () => {
           await supabase.from('users').update({ role: roleForm }).eq('student_id', user.student_id);
           closeModals(); fetchUsers();
@@ -227,7 +227,7 @@ export default function UsersManager() {
       
       setConfirmAlert({
         show: true, title: '패널티 점수 조정', isDanger: !isAdd,
-        message: <><span className="text-indigo-400 font-bold">{user.name}</span>님의 패널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
+        message: <><span className="text-indigo-300 font-bold">{user.name}</span>님의 패널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
         onConfirm: async () => {
           const reasonText = penaltyForm.reason.trim() 
             ? penaltyForm.reason.trim() 
@@ -263,8 +263,8 @@ export default function UsersManager() {
       setConfirmAlert({
         show: true, title: isClearing ? '정지 해제' : '대여/예약 정지',
         message: isClearing 
-          ? <><span className="text-indigo-400 font-bold">{user.name}</span>님의 정지 상태를 해제하시겠습니까?</>
-          : <><span className="text-indigo-400 font-bold">{user.name}</span>님을 <span className="text-red-400 font-bold">{suspendForm}</span>일까지 대여 및 예약 정지 처리하시겠습니까?</>,
+          ? <><span className="text-indigo-300 font-bold">{user.name}</span>님의 정지 상태를 해제하시겠습니까?</>
+          : <><span className="text-indigo-300 font-bold">{user.name}</span>님을 <span className="text-red-400 font-bold">{suspendForm}</span>일까지 대여 및 예약 정지 처리하시겠습니까?</>,
         onConfirm: async () => {
           const targetDate = isClearing ? null : new Date(suspendForm + 'T23:59:59').toISOString();
           await supabase.from('users').update({ penalty_end_date: targetDate }).eq('student_id', user.student_id);
@@ -310,12 +310,12 @@ export default function UsersManager() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-500/30 flex flex-col">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-400/30 flex flex-col">
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4 shrink-0">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <Users className="w-6 h-6 text-indigo-500" /> 사용자 및 패널티 관리
+            <Users className="w-6 h-6 text-indigo-400" /> 사용자 및 패널티 관리
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생, 근로학생, 조교의 권한을 관리하고 패널티 및 대여 정지 상태를 제어합니다.</p>
         </div>
@@ -334,33 +334,33 @@ export default function UsersManager() {
       <div className="flex flex-wrap lg:flex-nowrap w-full mb-6 gap-3 shrink-0">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">학년 전체</option>
             {['1', '2', '3', '4'].map(g => <option key={g} value={g}>{g}학년</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">반 전체</option>
             {['A', 'B', 'Y'].map(c => <option key={c} value={c}>{c}반</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-36 shrink-0">
           <Shield className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">역할 전체</option>
             {['학생', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="이름, 학번, 이메일 검색..." aria-label="이름, 학번, 이메일 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition" />
+          <input type="text" placeholder="이름, 학번, 이메일 검색..." aria-label="이름, 학번, 이메일 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
         </div>
         <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-md hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
           <RotateCcw size={18} /> 학기 초기화
         </button>
-        <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-500 text-neutral-950 font-bold rounded-md hover:bg-indigo-400 transition shrink-0 shadow-lg shadow-indigo-500/10">
+        <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0 shadow-lg shadow-indigo-400/10">
           <UserPlus size={18} /> 사용자 등록
         </button>
       </div>
@@ -464,13 +464,13 @@ export default function UsersManager() {
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <FileText className="text-indigo-500 w-5 h-5"/> 패널티 상세 내역
+                <FileText className="text-indigo-400 w-5 h-5"/> 패널티 상세 내역
               </h3>
               <button type="button" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
             <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
               <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-lg mb-4">
-                <span className="text-sm font-bold text-indigo-500">{historyModal.user?.name}</span>
+                <span className="text-sm font-bold text-indigo-400">{historyModal.user?.name}</span>
                 <span className="text-xs text-neutral-400 font-medium">({historyModal.user?.student_id})</span>
               </div>
               
@@ -511,7 +511,7 @@ export default function UsersManager() {
             
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                {actionModal.type === 'add' && <><UserPlus className="text-indigo-500 w-5 h-5"/> 사용자 등록</>}
+                {actionModal.type === 'add' && <><UserPlus className="text-indigo-400 w-5 h-5"/> 사용자 등록</>}
                 {actionModal.type === 'edit' && <><Edit className="text-blue-500 w-5 h-5"/> 사용자 수정</>}
                 {actionModal.type === 'role' && <><Shield className="text-blue-500 w-5 h-5"/> 권한 변경</>}
                 {actionModal.type === 'penalty' && <><AlertTriangle className="text-red-500 w-5 h-5"/> 패널티 점수 관리</>}
@@ -523,29 +523,29 @@ export default function UsersManager() {
             <div className="p-6 space-y-5">
               {actionModal.user && actionModal.type !== 'edit' && (
                 <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-lg mb-2">
-                  <span className="text-sm font-bold text-indigo-500">{actionModal.user.name}</span>
+                  <span className="text-sm font-bold text-indigo-400">{actionModal.user.name}</span>
                   <span className="text-xs text-neutral-400 font-medium">({actionModal.user.student_id})</span>
                 </div>
               )}
 
               {(actionModal.type === 'add' || actionModal.type === 'edit') && (
                 <>
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={userForm.name} onChange={e=>setUserForm({...userForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-500" placeholder="홍길동" /></div>
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이름 *</label><input required type="text" value={userForm.name} onChange={e=>setUserForm({...userForm, name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-400" placeholder="홍길동" /></div>
                   
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" disabled={actionModal.type === 'edit'} value={userForm.student_id} onChange={e=>setUserForm({...userForm, student_id: e.target.value})} className={`w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm focus:outline-none focus:border-indigo-500 ${actionModal.type === 'edit' ? 'text-neutral-500 cursor-not-allowed' : 'text-white'}`} placeholder="2024108000" /></div>
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">학번 *</label><input required type="text" disabled={actionModal.type === 'edit'} value={userForm.student_id} onChange={e=>setUserForm({...userForm, student_id: e.target.value})} className={`w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm focus:outline-none focus:border-indigo-400 ${actionModal.type === 'edit' ? 'text-neutral-500 cursor-not-allowed' : 'text-white'}`} placeholder="2024108000" /></div>
                   
-                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={userForm.email} onChange={e=>setUserForm({...userForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-500" placeholder="example@gmail.com" /></div>
+                  <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">이메일 (선택)</label><input type="email" value={userForm.email} onChange={e=>setUserForm({...userForm, email: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-400" placeholder="example@gmail.com" /></div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-neutral-400 mb-1.5">학년</label>
-                      <select value={userForm.grade} onChange={e=>setUserForm({...userForm, grade: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-500">
+                      <select value={userForm.grade} onChange={e=>setUserForm({...userForm, grade: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-400">
                         {['1','2','3','4'].map(g => <option key={g} value={g}>{g}학년</option>)}
                         <option value="조교">기타(조교 등)</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-neutral-400 mb-1.5">반</label>
-                      <select value={userForm.class_name} onChange={e=>setUserForm({...userForm, class_name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-500">
+                      <select value={userForm.class_name} onChange={e=>setUserForm({...userForm, class_name: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-400">
                         {['A','B','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
                         <option value="">해당없음</option>
                       </select>
@@ -553,7 +553,7 @@ export default function UsersManager() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-neutral-400 mb-1.5">권한</label>
-                    <select value={userForm.role} onChange={e=>setUserForm({...userForm, role: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <select value={userForm.role} onChange={e=>setUserForm({...userForm, role: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white focus:outline-none focus:border-indigo-400">
                       {['학생', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </div>
@@ -570,7 +570,7 @@ export default function UsersManager() {
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-neutral-500 mt-3 flex items-start gap-1"><ShieldAlert size={14} className="text-indigo-500 shrink-0"/> '조교' 권한 부여 시 관리자 대시보드의 모든 기능에 접근할 수 있게 됩니다.</p>
+                  <p className="text-[11px] text-neutral-500 mt-3 flex items-start gap-1"><ShieldAlert size={14} className="text-indigo-400 shrink-0"/> '조교' 권한 부여 시 관리자 대시보드의 모든 기능에 접근할 수 있게 됩니다.</p>
                 </div>
               )}
 
@@ -614,7 +614,7 @@ export default function UsersManager() {
 
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl">
               <button type="button" onClick={closeModals} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" className="px-6 py-2.5 bg-indigo-500 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-400 transition shadow-lg shadow-indigo-500/20 active:scale-[0.97]">저장하기</button>
+              <button type="submit" className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 active:scale-[0.97]">저장하기</button>
             </div>
           </form>
         </div>
@@ -633,7 +633,7 @@ export default function UsersManager() {
 
             {resetModal.step === 1 ? (
               <div className="p-6 space-y-4">
-                <p className="text-xs text-neutral-400 border border-indigo-500/20 bg-indigo-500/5 rounded-md p-3 break-keep">
+                <p className="text-xs text-neutral-400 border border-indigo-400/20 bg-indigo-400/5 rounded-md p-3 break-keep">
                   초기화할 항목을 선택하세요. 삭제된 데이터는 복구할 수 없습니다.
                 </p>
                 <div className="space-y-3">
@@ -710,12 +710,12 @@ export default function UsersManager() {
       {infoAlert.show && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
-            <div className="w-12 h-12 bg-indigo-500/20 border border-indigo-500/50 rounded-full flex items-center justify-center mb-4 text-indigo-500">
+            <div className="w-12 h-12 bg-indigo-400/20 border border-indigo-400/50 rounded-full flex items-center justify-center mb-4 text-indigo-400">
               <Lightbulb className="w-6 h-6" />
             </div>
             <p className="text-base text-neutral-200 font-medium mb-6 break-keep whitespace-pre-line">{infoAlert.message}</p>
             <button onClick={() => setInfoAlert({ show: false, message: '' })}
-              className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">확인</button>
+              className="w-full py-3 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold transition">확인</button>
           </div>
         </div>
       )}
@@ -724,14 +724,14 @@ export default function UsersManager() {
       {confirmAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
-            <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-5 ${confirmAlert.isDanger ? 'bg-red-500/20 border-red-500/50 text-red-500' : 'bg-indigo-500/20 border-indigo-500/50 text-indigo-500'} border shadow-inner`}>
+            <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-5 ${confirmAlert.isDanger ? 'bg-red-500/20 border-red-500/50 text-red-500' : 'bg-indigo-400/20 border-indigo-400/50 text-indigo-400'} border shadow-inner`}>
               <HelpCircle className="w-7 h-7" />
             </div>
             <h3 className="text-xl font-bold text-white mb-3">{confirmAlert.title}</h3>
             <div className="text-sm text-neutral-400 mb-8 leading-relaxed break-keep">{confirmAlert.message}</div>
             <div className="flex gap-3 w-full">
               <button onClick={() => setConfirmAlert(prev => ({ ...prev, show: false }))} className="flex-1 py-3 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
-              <button onClick={confirmAlert.onConfirm} className={`flex-1 py-3 rounded-lg font-bold transition shadow-lg text-white ${confirmAlert.isDanger ? 'bg-red-600 hover:bg-red-500 shadow-red-900/20' : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-900/20'}`}>실행</button>
+              <button onClick={confirmAlert.onConfirm} className={`flex-1 py-3 rounded-lg font-bold transition shadow-lg text-white ${confirmAlert.isDanger ? 'bg-red-600 hover:bg-red-500 shadow-red-900/20' : 'bg-indigo-500 hover:bg-indigo-400 shadow-indigo-900/20'}`}>실행</button>
             </div>
           </div>
         </div>

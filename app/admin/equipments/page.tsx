@@ -9,7 +9,7 @@ import { Package, Plus, Pencil, Trash2, X, Search, Image as ImageIcon, Save, Gra
 const STATUS_OPTIONS = [
   { label: '추가 기자재 대여 가능', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
   { label: '외부 반출 대여 가능',   color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-  { label: '제한적 대여 가능',      color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' },
+  { label: '제한적 대여 가능',      color: 'bg-indigo-400/10 text-indigo-300 border-indigo-400/20' },
   { label: '대여 불가능',           color: 'bg-red-500/10 text-red-400 border-red-500/20' },
 ];
 
@@ -152,25 +152,25 @@ export default function AdminEquipments() {
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">기자재명 <span className="text-red-400">*</span></label>
                 <input ref={nameRef} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                   placeholder="예: 소니 A7C II"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-400 transition placeholder:text-neutral-600" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">카테고리</label>
                 <input value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
                   placeholder="예: 카메라, 조명, 렌즈"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-400 transition placeholder:text-neutral-600" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">보유 수량</label>
                 <input type="text" value={form.total_count} onChange={e => setForm(f => ({ ...f, total_count: e.target.value }))}
                   placeholder="예: 3개, 2대"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-400 transition placeholder:text-neutral-600" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">이미지 URL</label>
                 <input value={form.image_url} onChange={e => setForm(f => ({ ...f, image_url: e.target.value }))}
                   placeholder="https://..."
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-indigo-400 transition placeholder:text-neutral-600" />
                 {form.image_url && (
                   <div className="mt-2 w-16 h-16 bg-white border border-neutral-200 rounded-md flex items-center justify-center overflow-hidden">
                     <img src={form.image_url} alt="" className="w-full h-full object-contain p-1" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
@@ -197,7 +197,7 @@ export default function AdminEquipments() {
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={closeModal} className="flex-1 py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleSave} disabled={saving}
-                className="flex-1 py-2.5 rounded-lg bg-indigo-500 text-neutral-950 text-sm font-bold hover:bg-indigo-400 transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97]">
+                className="flex-1 py-2.5 rounded-lg bg-indigo-400 text-neutral-950 text-sm font-bold hover:bg-indigo-300 transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Save size={15} />{saving ? '저장 중...' : '저장'}
               </button>
             </div>
@@ -225,7 +225,7 @@ export default function AdminEquipments() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <Package className="w-5 h-5 text-indigo-500" /> 기자재 관리
+            <Package className="w-5 h-5 text-indigo-400" /> 기자재 관리
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">기자재 목록과 대여 상태를 관리하세요.</p>
         </div>
@@ -248,11 +248,11 @@ export default function AdminEquipments() {
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input type="text" placeholder="기자재명 또는 카테고리 검색..." aria-label="기자재명 또는 카테고리 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-lg pl-9 pr-4 py-2.5 outline-none focus:border-indigo-500 transition placeholder:text-neutral-600" />
+            className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-lg pl-9 pr-4 py-2.5 outline-none focus:border-indigo-400 transition placeholder:text-neutral-600" />
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
 <button onClick={openAdd}
-            className="flex items-center gap-2 px-4 py-2.5 bg-indigo-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-indigo-400 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
+            className="flex items-center gap-2 px-4 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-lg hover:bg-indigo-300 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
             <Plus size={16} /> 기자재 추가
           </button>
         </div>
@@ -279,7 +279,7 @@ export default function AdminEquipments() {
                       <p className="text-xs text-neutral-500 mt-0.5">{item.category || '—'} · 보유 {item.total_count ?? '—'}</p>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <button onClick={() => openEdit(item)} className="w-7 h-7 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition"><Pencil size={13} /></button>
+                      <button onClick={() => openEdit(item)} className="w-7 h-7 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-indigo-300 hover:bg-indigo-400/10 transition"><Pencil size={13} /></button>
                       <button onClick={() => setDeleteTarget(item)} aria-label="기자재 삭제" className="w-7 h-7 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                     </div>
                   </div>
@@ -318,7 +318,7 @@ export default function AdminEquipments() {
                     <td className="p-4"><StatusBadges status={item.status} /></td>
                     <td className="p-4">
                       <div className="flex justify-center gap-1.5">
-                        <button onClick={() => openEdit(item)} className="w-8 h-8 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition" title="수정" aria-label="수정"><Pencil size={14} /></button>
+                        <button onClick={() => openEdit(item)} className="w-8 h-8 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-indigo-300 hover:bg-indigo-400/10 transition" title="수정" aria-label="수정"><Pencil size={14} /></button>
                         <button onClick={() => setDeleteTarget(item)} className="w-8 h-8 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
                       </div>
                     </td>

@@ -16,7 +16,7 @@ const STATUS_CONFIG = [
   { label: '정상', icon: CheckCircle, activeClass: 'text-green-400 bg-green-500/20 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' },
   { label: '수량부족', icon: MinusCircle, activeClass: 'text-blue-400 bg-blue-500/20 border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.2)]' },
   { label: '이관필요', icon: MapPin, activeClass: 'text-purple-400 bg-purple-500/20 border-purple-500/50 shadow-[0_0_10px_rgba(168,85,247,0.2)]' },
-  { label: '스티커 필요', icon: AlertTriangle, activeClass: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]' },
+  { label: '스티커 필요', icon: AlertTriangle, activeClass: 'text-indigo-300 bg-indigo-400/20 border-indigo-400/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]' },
   { label: '없음', icon: XCircle, activeClass: 'text-red-400 bg-red-500/20 border-red-500/50 shadow-[0_0_10px_rgba(239,68,68,0.2)]' },
   { label: '불용예정', icon: Trash2, activeClass: 'text-rose-400 bg-rose-500/20 border-rose-500/50 shadow-[0_0_10px_rgba(244,63,94,0.2)]' }
 ];
@@ -25,7 +25,7 @@ const STATUS_BAR_COLORS: Record<string, string> = {
   '정상': 'bg-green-500',
   '수량부족': 'bg-blue-500',
   '이관필요': 'bg-purple-500',
-  '스티커 필요': 'bg-indigo-500',
+  '스티커 필요': 'bg-indigo-400',
   '없음': 'bg-red-500',
   '불용예정': 'bg-rose-500',
 };
@@ -36,7 +36,7 @@ const STATUS_TEXT_COLORS: Record<string, string> = {
   '수량부족': 'text-blue-400',
   '이관필요': 'text-purple-400',
   '위치 다름': 'text-purple-400',
-  '스티커 필요': 'text-indigo-400',
+  '스티커 필요': 'text-indigo-300',
   '없음': 'text-red-400',
   '불용예정': 'text-rose-400',
 };
@@ -446,14 +446,14 @@ export default function AssetManager() {
     const key = sortKeys[idx];
     return (
       <span className="flex items-center gap-0.5">
-        {sortKeys.length > 1 && <span className="text-[9px] text-indigo-500 font-bold leading-none">{idx + 1}</span>}
-        {key.dir === 'asc' ? <ChevronUp size={13} className="text-indigo-500 shrink-0" /> : <ChevronDown size={13} className="text-indigo-500 shrink-0" />}
+        {sortKeys.length > 1 && <span className="text-[9px] text-indigo-400 font-bold leading-none">{idx + 1}</span>}
+        {key.dir === 'asc' ? <ChevronUp size={13} className="text-indigo-400 shrink-0" /> : <ChevronDown size={13} className="text-indigo-400 shrink-0" />}
       </span>
     );
   };
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-400/30">
 
       {locationModal.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setLocationModal({ show: false, assetId: null, location: '' })}>
@@ -486,13 +486,13 @@ export default function AssetManager() {
       {historyModal.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setHistoryModal({ show: false, data: null, managedId: '' })}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2"><History className="text-indigo-500 w-5 h-5" /> 이전 재물조사 이력</h3>
+            <h3 className="text-lg font-bold text-white flex items-center gap-2"><History className="text-indigo-400 w-5 h-5" /> 이전 재물조사 이력</h3>
             <p className="text-xs text-neutral-500">관리번호: {historyModal.managedId} · 2026-1차</p>
             {historyModal.data ? (
               <div className="bg-neutral-950 rounded-lg p-4 border border-neutral-800 flex flex-col gap-2.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-neutral-500">상태</span>
-                  <span className={`font-bold ${historyModal.data.status ? (STATUS_TEXT_COLORS[historyModal.data.status] || 'text-indigo-400') : 'text-neutral-500'}`}>
+                  <span className={`font-bold ${historyModal.data.status ? (STATUS_TEXT_COLORS[historyModal.data.status] || 'text-indigo-300') : 'text-neutral-500'}`}>
                     {historyModal.data.status || '미확인'}
                   </span>
                 </div>
@@ -534,12 +534,12 @@ export default function AssetManager() {
       {archiveModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setArchiveModal(false)}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-xs p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2"><History className="text-indigo-500 w-5 h-5" /> 이전 재물조사 이력</h3>
+            <h3 className="text-lg font-bold text-white flex items-center gap-2"><History className="text-indigo-400 w-5 h-5" /> 이전 재물조사 이력</h3>
             <p className="text-xs text-neutral-500">선택하면 해당 차수 재물조사 결과를 볼 수 있습니다.</p>
             <div className="flex flex-col gap-2">
               <Link href="/admin/assets-2026-1" onClick={() => setArchiveModal(false)} className="flex items-center justify-between px-4 py-3 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg transition group">
-                <span className="text-sm font-bold text-neutral-200 group-hover:text-indigo-400 transition">2026-1차</span>
-                <ChevronRight size={16} className="text-neutral-500 group-hover:text-indigo-400 transition" />
+                <span className="text-sm font-bold text-neutral-200 group-hover:text-indigo-300 transition">2026-1차</span>
+                <ChevronRight size={16} className="text-neutral-500 group-hover:text-indigo-300 transition" />
               </Link>
             </div>
             <div className="flex justify-end border-t border-neutral-800 pt-4">
@@ -553,15 +553,15 @@ export default function AssetManager() {
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setConfirmModal(null)}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
             <div className="flex flex-col items-center text-center gap-3">
-              <div className="w-12 h-12 bg-indigo-500/10 border border-indigo-500/20 rounded-full flex items-center justify-center">
-                <AlertTriangle className="w-6 h-6 text-indigo-400" />
+              <div className="w-12 h-12 bg-indigo-400/10 border border-indigo-400/20 rounded-full flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-indigo-300" />
               </div>
               <h3 className="text-base font-bold text-white">상태 변경 확인</h3>
               <p className="text-sm text-neutral-400 leading-relaxed whitespace-pre-wrap">{confirmModal.message}</p>
             </div>
             <div className="flex gap-2">
               <button onClick={() => setConfirmModal(null)} className="flex-1 py-2.5 text-sm font-bold text-neutral-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 rounded-lg transition">취소</button>
-              <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition shadow-lg shadow-indigo-500/20 active:scale-[0.97]">변경</button>
+              <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-indigo-500 hover:bg-indigo-400 rounded-lg transition shadow-lg shadow-indigo-400/20 active:scale-[0.97]">변경</button>
             </div>
           </div>
         </div>
@@ -570,12 +570,12 @@ export default function AssetManager() {
       {infoAlert.show && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
-            <div className="w-12 h-12 bg-indigo-500/20 border border-indigo-500/50 rounded-full flex items-center justify-center mb-4 text-indigo-500">
+            <div className="w-12 h-12 bg-indigo-400/20 border border-indigo-400/50 rounded-full flex items-center justify-center mb-4 text-indigo-400">
               <Lightbulb className="w-6 h-6" />
             </div>
             <p className="text-base text-neutral-200 font-medium mb-6 break-keep whitespace-pre-line">{infoAlert.message}</p>
             <button onClick={() => setInfoAlert({ show: false, message: '' })}
-              className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">확인</button>
+              className="w-full py-3 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold transition">확인</button>
           </div>
         </div>
       )}
@@ -583,7 +583,7 @@ export default function AssetManager() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <ScanBarcode className="w-6 h-6 text-indigo-500" /> 재물조사 관리
+            <ScanBarcode className="w-6 h-6 text-indigo-400" /> 재물조사 관리
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 자산 및 재물조사 대장을 관리하고 실사 현황을 파악합니다.</p>
         </div>
@@ -602,13 +602,13 @@ export default function AssetManager() {
       <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full mb-6">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             {locations.map(loc => <option key={loc} value={loc}>{loc === '전체' ? '장소 전체' : loc}</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <CheckSquare className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">상태 전체</option>
             <option value="미확인">미확인 (체크전)</option>
             <option value="정상">정상</option>
@@ -621,7 +621,7 @@ export default function AssetManager() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400" />
         </div>
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-md transition shrink-0 border border-emerald-500 shadow-sm active:scale-[0.97]">
           <Download size={16} /> 분류 엑셀 ({filteredAssets.length}건)
@@ -629,12 +629,12 @@ export default function AssetManager() {
         <button onClick={handleDownloadLocationExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-md transition shrink-0 border border-sky-500 shadow-sm active:scale-[0.97]" title="장소별 시트 인쇄용 엑셀">
           <Download size={16} /> 장소별 엑셀 (인쇄용)
         </button>
-        <button onClick={() => setArchiveModal(true)} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-400 font-bold rounded-md transition shrink-0 border border-indigo-500/40 shadow-sm shadow-indigo-500/10" title="이전 재물조사 이력 보기">
+        <button onClick={() => setArchiveModal(true)} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-indigo-400/20 hover:bg-indigo-400/30 text-indigo-300 font-bold rounded-md transition shrink-0 border border-indigo-400/40 shadow-sm shadow-indigo-400/10" title="이전 재물조사 이력 보기">
           <History size={16} /><span className="lg:hidden">이전 재물조사</span>
         </button>
         {userInfo?.role === '조교' && (
           <button onClick={handleResetData} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-neutral-800 text-neutral-300 font-bold rounded-md hover:bg-neutral-700 transition shrink-0 border border-neutral-700 shadow-sm">
-            <RefreshCw size={16} className="text-indigo-500" /> 전체 초기화
+            <RefreshCw size={16} className="text-indigo-400" /> 전체 초기화
           </button>
         )}
       </div>
@@ -642,7 +642,7 @@ export default function AssetManager() {
       <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 mb-6 shadow-sm">
         <div className="flex justify-between items-end mb-2.5">
           <span className="text-sm font-bold text-neutral-300">재물조사 진행 상태</span>
-          <span className="text-sm font-bold text-indigo-500">
+          <span className="text-sm font-bold text-indigo-400">
             {checkedCount} <span className="text-neutral-500 font-medium">/ {totalCount}건</span> <span className="text-neutral-400 font-normal ml-1">({progressPercent}%)</span>
           </span>
         </div>
@@ -680,14 +680,14 @@ export default function AssetManager() {
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
                 <th className="p-3 text-left w-[13%]">
-                  <button onClick={() => handleSort('location')} className="flex items-center gap-1 hover:text-indigo-400 transition group font-semibold">위치 <SortIcon field="location" /></button>
+                  <button onClick={() => handleSort('location')} className="flex items-center gap-1 hover:text-indigo-300 transition group font-semibold">위치 <SortIcon field="location" /></button>
                 </th>
                 <th className="p-3 text-left w-[15%]">
-                  <button onClick={() => handleSort('managed_id')} className="flex items-center gap-1 hover:text-indigo-400 transition group font-semibold">관리번호 <SortIcon field="managed_id" /></button>
+                  <button onClick={() => handleSort('managed_id')} className="flex items-center gap-1 hover:text-indigo-300 transition group font-semibold">관리번호 <SortIcon field="managed_id" /></button>
                 </th>
                 <th className="p-3 text-left w-[30%]">
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-indigo-400 transition group font-semibold">품명 <SortIcon field="name" /></button>
+                    <button onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-indigo-300 transition group font-semibold">품명 <SortIcon field="name" /></button>
                     <span className="text-xs text-neutral-500 font-normal">/ 모델명 / 규격 / 메모</span>
                   </div>
                 </th>
@@ -727,9 +727,9 @@ export default function AssetManager() {
                         </div>
                       </div>
                       <div className="mt-3">
-                        <input type="text" defaultValue={asset.memo || ''} onBlur={(e) => updateMemo(asset.id, e.target.value)} placeholder="특이사항 메모 입력 (수정 시 바깥 클릭하여 저장)" className="w-full bg-neutral-950 border border-neutral-700/50 rounded p-2 text-xs text-neutral-300 focus:outline-none focus:border-indigo-500/50 transition-colors placeholder:text-neutral-600" />
+                        <input type="text" defaultValue={asset.memo || ''} onBlur={(e) => updateMemo(asset.id, e.target.value)} placeholder="특이사항 메모 입력 (수정 시 바깥 클릭하여 저장)" className="w-full bg-neutral-950 border border-neutral-700/50 rounded p-2 text-xs text-neutral-300 focus:outline-none focus:border-indigo-400/50 transition-colors placeholder:text-neutral-600" />
                       </div>
-                      <button onClick={() => handleShowHistory(asset)} className="mt-2 flex items-center gap-1.5 text-[11px] text-neutral-500 hover:text-indigo-400 transition">
+                      <button onClick={() => handleShowHistory(asset)} className="mt-2 flex items-center gap-1.5 text-[11px] text-neutral-500 hover:text-indigo-300 transition">
                         <History size={12} /> 이전 재물조사 이력
                       </button>
                     </td>
@@ -775,7 +775,7 @@ export default function AssetManager() {
                         <MapPin size={11} className="shrink-0" />{asset.location}
                       </span>
                     ) : (
-                      <span className="text-xs font-bold text-indigo-500 bg-indigo-500/10 px-2.5 py-1 rounded w-fit border border-indigo-500/20">{asset.location}</span>
+                      <span className="text-xs font-bold text-indigo-400 bg-indigo-400/10 px-2.5 py-1 rounded w-fit border border-indigo-400/20">{asset.location}</span>
                     )}
                     <span className="text-sm font-bold text-neutral-200 tracking-tight">{asset.managed_id}</span>
                   </div>
@@ -788,7 +788,7 @@ export default function AssetManager() {
                           : asset.quantity}
                       </span>
                     </div>
-                    <button onClick={() => handleShowHistory(asset)} className="flex flex-col items-center justify-center gap-0.5 px-3 py-2 text-neutral-500 hover:text-indigo-400 transition bg-neutral-950 border border-neutral-800 rounded-lg">
+                    <button onClick={() => handleShowHistory(asset)} className="flex flex-col items-center justify-center gap-0.5 px-3 py-2 text-neutral-500 hover:text-indigo-300 transition bg-neutral-950 border border-neutral-800 rounded-lg">
                       <History size={16} />
                       <span className="text-[9px]">이전이력</span>
                     </button>
@@ -807,7 +807,7 @@ export default function AssetManager() {
                     </div>
                   </div>
                 </div>
-                <input type="text" defaultValue={asset.memo || ''} onBlur={(e) => updateMemo(asset.id, e.target.value)} placeholder="특이사항 메모 입력 (입력 후 바깥 클릭하여 저장)" className="w-full bg-neutral-950 border border-neutral-800 rounded-md p-2.5 text-xs text-neutral-300 focus:outline-none focus:border-indigo-500/50 transition-colors placeholder:text-neutral-600" />
+                <input type="text" defaultValue={asset.memo || ''} onBlur={(e) => updateMemo(asset.id, e.target.value)} placeholder="특이사항 메모 입력 (입력 후 바깥 클릭하여 저장)" className="w-full bg-neutral-950 border border-neutral-800 rounded-md p-2.5 text-xs text-neutral-300 focus:outline-none focus:border-indigo-400/50 transition-colors placeholder:text-neutral-600" />
                 <div className="grid grid-cols-3 gap-2">
                   {STATUS_CONFIG.map(({ label, icon: Icon, activeClass }) => {
                     const isActive = asset.status === label;
