@@ -235,7 +235,7 @@ export default function AdminDashboard() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
             <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-                      <LayoutDashboard className="w-6 h-6 text-amber-500" /> 관리자 대시보드
+                      <LayoutDashboard className="w-6 h-6 text-indigo-500" /> 관리자 대시보드
                     </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 시스템의 전반적인 현황을 관리하고 모니터링합니다.</p>
         </div>
@@ -247,7 +247,7 @@ export default function AdminDashboard() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition shrink-0 active:scale-[0.97]">
             로그아웃
           </button>
         </div>
@@ -260,7 +260,7 @@ export default function AdminDashboard() {
               <X className="w-4 h-4" />
             </button>
             <h3 className="text-lg md:text-xl font-bold text-neutral-100 flex items-center gap-3 border-b border-neutral-800 pb-4 mb-4 pr-8">
-              <span className="bg-amber-500 text-white px-2.5 py-1 rounded-md text-sm font-extrabold shadow-sm flex items-center gap-1.5">
+              <span className="bg-indigo-500 text-white px-2.5 py-1 rounded-md text-sm font-extrabold shadow-sm flex items-center gap-1.5">
                 <CheckCircle className="w-4 h-4" /> 예약 명단
               </span>
               <span className="text-neutral-200">{selectedSchedule.schedule_name}</span>
@@ -270,7 +270,7 @@ export default function AdminDashboard() {
                   <div key={res.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-lg flex flex-col gap-3">
                     <div className="flex justify-between items-center border-b border-neutral-800/50 pb-2 mb-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold px-2.5 py-1 bg-amber-500/10 text-amber-500 rounded-md border border-amber-500/20 shadow-sm">{res.roomName}</span>
+                        <span className="text-xs font-bold px-2.5 py-1 bg-indigo-500/10 text-indigo-500 rounded-md border border-indigo-500/20 shadow-sm">{res.roomName}</span>
                         {res.hasPenalty && <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-red-500/10 text-red-500 rounded border border-red-500/20"><AlertTriangle className="w-3 h-3" /></span>}
                       </div>
                       <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeWithSeconds(res.created_at)}</span>
@@ -295,7 +295,7 @@ export default function AdminDashboard() {
             <h3 className="text-lg font-bold text-neutral-100 mb-4">기자재 반출 예약 상세</h3>
             <div className="space-y-3 text-sm">
               <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-amber-500/10 flex items-center justify-center shrink-0 text-amber-500 font-bold text-sm">{(selectedRental.user_name || '?')[0]}</div>
+                <div className="w-9 h-9 rounded-full bg-indigo-500/10 flex items-center justify-center shrink-0 text-indigo-500 font-bold text-sm">{(selectedRental.user_name || '?')[0]}</div>
                 <div><div className="font-bold text-neutral-200">{selectedRental.user_name}</div>{!selectedRental.is_manual && <div className="text-xs text-neutral-500">{selectedRental.student_id}</div>}</div>
               </div>
               <div className="border border-neutral-800 rounded-lg p-3 space-y-2.5">
@@ -326,7 +326,7 @@ export default function AdminDashboard() {
             </div>
             <div className="mt-3 pt-3 border-t border-neutral-800 space-y-2 text-[11px] text-neutral-400 font-medium flex-1 flex flex-col justify-start">
               <div className="flex justify-between items-center"><span className="text-neutral-500 flex items-center gap-1.5"><Hourglass className="w-3.5 h-3.5" /> 예약 대기</span><span className="text-neutral-300 font-semibold bg-neutral-800/60 px-1.5 py-0.5 rounded border border-neutral-800/30">{scheduleBreakdown.waiting}건</span></div>
-              <div className="flex justify-between items-center"><span className="text-amber-500/90 flex items-center gap-1.5"><Flame className="w-3.5 h-3.5" /> 예약 진행 중</span><span className="text-amber-500 font-semibold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">{scheduleBreakdown.booking}건</span></div>
+              <div className="flex justify-between items-center"><span className="text-indigo-500/90 flex items-center gap-1.5"><Flame className="w-3.5 h-3.5" /> 예약 진행 중</span><span className="text-indigo-500 font-semibold bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20">{scheduleBreakdown.booking}건</span></div>
               <div className="flex justify-between items-center"><span className="text-neutral-400 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> 사용 예정</span><span className="text-neutral-200 font-semibold bg-neutral-800/60 px-1.5 py-0.5 rounded border border-neutral-800/30">{scheduleBreakdown.upcoming}건</span></div>
               <div className="flex justify-between items-center"><span className="text-emerald-400/90 flex items-center gap-1.5"><Camera className="w-3.5 h-3.5" /> 현재 사용 중</span><span className="text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">{scheduleBreakdown.using}건</span></div>
             </div>
@@ -334,10 +334,10 @@ export default function AdminDashboard() {
           <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-xl flex flex-col shadow-sm hover:border-neutral-700 transition h-full">
             <div className="mb-1">
               <span className="text-xs font-semibold text-neutral-400">스튜디오 예약 승인 대기</span>
-              <div className="flex items-end gap-2 mt-1.5"><span className="text-3xl font-extrabold text-amber-500">{stats.pendingStudio}</span><span className="text-sm font-medium text-neutral-500 mb-1">건</span></div>
+              <div className="flex items-end gap-2 mt-1.5"><span className="text-3xl font-extrabold text-indigo-500">{stats.pendingStudio}</span><span className="text-sm font-medium text-neutral-500 mb-1">건</span></div>
             </div>
             <div className="mt-3 pt-3 border-t border-neutral-800 space-y-1.5 text-[11px] flex-1 flex flex-col justify-start">
-              {pendingStudioList.length === 0 ? <div className="text-neutral-500 text-left font-medium">대기 중인 건이 없습니다.</div> : pendingStudioList.slice(0, 3).map((item, i) => <div key={item.schedule_id || i} className="flex justify-between items-center text-neutral-300"><span className="truncate pr-2 font-medium">{item.schedule_name}</span><span className="text-[10px] text-amber-500 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 shrink-0">{item.count}건</span></div>)}
+              {pendingStudioList.length === 0 ? <div className="text-neutral-500 text-left font-medium">대기 중인 건이 없습니다.</div> : pendingStudioList.slice(0, 3).map((item, i) => <div key={item.schedule_id || i} className="flex justify-between items-center text-neutral-300"><span className="truncate pr-2 font-medium">{item.schedule_name}</span><span className="text-[10px] text-indigo-500 font-bold bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20 shrink-0">{item.count}건</span></div>)}
             </div>
           </div>
           <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-xl flex flex-col shadow-sm hover:border-neutral-700 transition h-full">
@@ -376,10 +376,10 @@ export default function AdminDashboard() {
                 if (currentTime >= usageStart && currentTime <= usageEnd) { statusText = "사용 중"; badgeColorClass = "text-emerald-400"; }
                 else if (currentTime > usageEnd) { statusText = "사용 완료"; badgeColorClass = "text-neutral-500"; }
                 return (
-                  <button key={sched.id} onClick={() => openScheduleDetail(sched)} className="p-4 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/50 rounded-lg text-left transition flex flex-col group outline-none shadow-sm">
-                    <div className="flex justify-between items-start mb-2 w-full"><span className="font-extrabold text-neutral-200 group-hover:text-amber-500 transition truncate pr-2">{sched.schedule_name}</span><span className={`text-xs shrink-0 font-bold ${badgeColorClass}`}>{statusText}</span></div>
-                    <div className="flex flex-col gap-1 mt-1 w-full text-[11px] text-neutral-500 bg-neutral-900/60 p-2.5 rounded-md border border-neutral-800/50 font-sans"><span className="flex items-start gap-1.5"><span className="text-amber-500/80 font-bold shrink-0 flex items-center gap-1"><Calendar className="w-3 h-3" /> 사용일시 :</span> <span className="text-amber-300 font-semibold break-all">{formatDateTimeClean(sched.usage_start_time)} ~ {formatDateTimeClean(sched.usage_end_time)}</span></span></div>
-                    <div className="mt-3 pt-3 border-t border-neutral-800/50 flex justify-between items-center w-full"><span className="text-[10px] text-neutral-400 font-bold bg-neutral-800 px-2 py-1 rounded">클릭하여 승인 명단 보기</span><span className="text-xs font-bold text-amber-500 bg-amber-500/5 px-2.5 py-1 rounded-md border border-amber-500/10 shadow-sm">{sched.approved_count || 0}건</span></div>
+                  <button key={sched.id} onClick={() => openScheduleDetail(sched)} className="p-4 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-indigo-500/50 rounded-lg text-left transition flex flex-col group outline-none shadow-sm">
+                    <div className="flex justify-between items-start mb-2 w-full"><span className="font-extrabold text-neutral-200 group-hover:text-indigo-500 transition truncate pr-2">{sched.schedule_name}</span><span className={`text-xs shrink-0 font-bold ${badgeColorClass}`}>{statusText}</span></div>
+                    <div className="flex flex-col gap-1 mt-1 w-full text-[11px] text-neutral-500 bg-neutral-900/60 p-2.5 rounded-md border border-neutral-800/50 font-sans"><span className="flex items-start gap-1.5"><span className="text-indigo-500/80 font-bold shrink-0 flex items-center gap-1"><Calendar className="w-3 h-3" /> 사용일시 :</span> <span className="text-indigo-300 font-semibold break-all">{formatDateTimeClean(sched.usage_start_time)} ~ {formatDateTimeClean(sched.usage_end_time)}</span></span></div>
+                    <div className="mt-3 pt-3 border-t border-neutral-800/50 flex justify-between items-center w-full"><span className="text-[10px] text-neutral-400 font-bold bg-neutral-800 px-2 py-1 rounded">클릭하여 승인 명단 보기</span><span className="text-xs font-bold text-indigo-500 bg-indigo-500/5 px-2.5 py-1 rounded-md border border-indigo-500/10 shadow-sm">{sched.approved_count || 0}건</span></div>
                   </button>
                 );
               })}

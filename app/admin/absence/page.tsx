@@ -351,19 +351,19 @@ export default function AdminAbsenceGenerator() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-500/30">
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
-            <div className="w-12 h-12 bg-amber-500/20 border border-amber-500/50 rounded-full flex items-center justify-center mb-4 text-amber-500">
+            <div className="w-12 h-12 bg-indigo-500/20 border border-indigo-500/50 rounded-full flex items-center justify-center mb-4 text-indigo-500">
               <Info className="w-6 h-6" />
             </div>
             <div className="text-base text-neutral-200 mb-6 leading-relaxed break-keep font-medium whitespace-pre-line">
               {customAlert.message}
             </div>
             <button onClick={() => setCustomAlert({ show: false, message: '' })}
-              className="w-full py-3.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">
+              className="w-full py-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">
               확인
             </button>
           </div>
@@ -374,7 +374,7 @@ export default function AdminAbsenceGenerator() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <FileText className="w-6 h-6 text-amber-500" /> 출석인정허가원
+            <FileText className="w-6 h-6 text-indigo-500" /> 출석인정허가원
           </h2>
           <p className="text-sm text-neutral-400 mt-1.5">학생별 발급 이력 관리 및 HWPX 서류 생성</p>
         </div>
@@ -387,22 +387,22 @@ export default function AdminAbsenceGenerator() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition shrink-0 active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition shrink-0 active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
       {/* 탭 메뉴 */}
       <div className="flex gap-1 mb-6 bg-neutral-900 border border-neutral-800 p-1 rounded-lg w-fit">
         <button onClick={() => setActiveTab('issue')}
-          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'issue' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'issue' ? 'bg-indigo-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <Download size={15} /> 발급
         </button>
         <button onClick={() => setActiveTab('history')}
-          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'history' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'history' ? 'bg-indigo-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <History size={15} /> 이력
         </button>
         <button onClick={() => setActiveTab('subjects')}
-          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'subjects' ? 'bg-amber-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
+          className={`px-5 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 ${activeTab === 'subjects' ? 'bg-indigo-500 text-neutral-950 shadow' : 'text-neutral-400 hover:text-white'}`}>
           <BookOpen size={15} /> 수업 관리
         </button>
       </div>
@@ -430,7 +430,7 @@ export default function AdminAbsenceGenerator() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                   <input type="text" value={searchUserQuery} onChange={e => setSearchUserQuery(e.target.value)}
                     placeholder="검색하여 선택 시 아래 내용이 자동으로 채워집니다."
-                    className="w-full bg-neutral-900 border border-neutral-700 text-base text-neutral-200 rounded-md pl-9 pr-4 py-3 outline-none focus:border-amber-500 transition placeholder:text-neutral-600 font-medium" />
+                    className="w-full bg-neutral-900 border border-neutral-700 text-base text-neutral-200 rounded-md pl-9 pr-4 py-3 outline-none focus:border-indigo-500 transition placeholder:text-neutral-600 font-medium" />
                 </div>
                 {searchResults.length > 0 && (
                   <ul className="absolute z-30 w-full left-0 mt-2 bg-neutral-800 border border-neutral-700 rounded-lg max-h-48 overflow-y-auto custom-scrollbar shadow-2xl">
@@ -451,7 +451,7 @@ export default function AdminAbsenceGenerator() {
                 <div className="flex-1 min-w-[120px]">
                   <label className="text-xs text-neutral-400 font-bold block mb-1.5 text-center">소속</label>
                   <input type="text" value={studentInfo.department} onChange={e => setStudentInfo({ ...studentInfo, department: e.target.value })}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2.5 text-base text-white font-medium outline-none focus:border-amber-500 transition text-center" />
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2.5 text-base text-white font-medium outline-none focus:border-indigo-500 transition text-center" />
                 </div>
                 <div className="w-full md:w-20 shrink-0">
                   <label className="text-xs text-neutral-500 font-bold block mb-1.5 text-center">학년</label>
@@ -482,9 +482,9 @@ export default function AdminAbsenceGenerator() {
                 {REASONS.map(r => {
                   const isSelected = reason === r.id;
                   return (
-                    <label key={r.id} className={`relative flex items-center gap-3 py-3 px-4 rounded-lg border min-h-[54px] cursor-pointer transition-all duration-200 ${isSelected ? 'bg-amber-500/10 border-amber-500 shadow-sm' : 'bg-neutral-950 border-neutral-800 hover:border-neutral-600'}`}>
-                      <input type="radio" name="reason" value={r.id} checked={isSelected} onChange={e => setReason(e.target.value)} className="w-4 h-4 accent-amber-500 shrink-0" />
-                      <span className={`text-[13.5px] font-bold tracking-tight flex-1 ${isSelected ? 'text-amber-400' : 'text-neutral-200'}`}>
+                    <label key={r.id} className={`relative flex items-center gap-3 py-3 px-4 rounded-lg border min-h-[54px] cursor-pointer transition-all duration-200 ${isSelected ? 'bg-indigo-500/10 border-indigo-500 shadow-sm' : 'bg-neutral-950 border-neutral-800 hover:border-neutral-600'}`}>
+                      <input type="radio" name="reason" value={r.id} checked={isSelected} onChange={e => setReason(e.target.value)} className="w-4 h-4 accent-indigo-500 shrink-0" />
+                      <span className={`text-[13.5px] font-bold tracking-tight flex-1 ${isSelected ? 'text-indigo-400' : 'text-neutral-200'}`}>
                         {r.id}. {r.text}
                       </span>
                     </label>
@@ -509,10 +509,10 @@ export default function AdminAbsenceGenerator() {
                 </div>
                 <div className="flex items-center gap-3">
                   <input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); if (!endDate || endDate < e.target.value) setEndDate(e.target.value); }}
-                    style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-md p-3 text-base text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
+                    style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-md p-3 text-base text-white font-medium outline-none focus:border-indigo-500 transition cursor-pointer text-center"/>
                   <span className="text-neutral-500 font-bold">~</span>
                   <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
-                    style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-md p-3 text-base text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
+                    style={{ colorScheme: 'dark' }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded-md p-3 text-base text-white font-medium outline-none focus:border-indigo-500 transition cursor-pointer text-center"/>
                 </div>
               </div>
 
@@ -551,7 +551,7 @@ export default function AdminAbsenceGenerator() {
                                 }}
                                 onFocus={() => { if (getSubjectSuggestions(searchVal).length > 0) setActiveSubjectDropdown(sub.id); }}
                                 onBlur={() => setTimeout(() => setActiveSubjectDropdown(null), 150)}
-                                className={`w-full rounded-md py-2 px-2 text-sm font-medium outline-none transition text-center ${isOverLimit ? 'bg-red-900/20 border border-red-500/50 text-red-300 focus:border-red-400' : 'bg-neutral-900 border border-neutral-700 text-white focus:border-amber-500'}`}
+                                className={`w-full rounded-md py-2 px-2 text-sm font-medium outline-none transition text-center ${isOverLimit ? 'bg-red-900/20 border border-red-500/50 text-red-300 focus:border-red-400' : 'bg-neutral-900 border border-neutral-700 text-white focus:border-indigo-500'}`}
                               />
                               {isOverLimit && (
                                 <div className="absolute -top-6 left-0 bg-red-900/90 border border-red-500/50 text-red-300 text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap flex items-center gap-1 shadow-lg z-50">
@@ -563,7 +563,7 @@ export default function AdminAbsenceGenerator() {
                                   {suggestions.map(entry => (
                                     <li key={entry.id} onMouseDown={() => handleSelectSubject(sub.id, entry)}
                                       className="px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700/50 last:border-0 flex justify-between items-center gap-2">
-                                      <span className="font-medium truncate">{entry.name}{entry.class_section && <span className="ml-1.5 text-[10px] text-amber-400 font-bold">({entry.class_section})</span>}</span>
+                                      <span className="font-medium truncate">{entry.name}{entry.class_section && <span className="ml-1.5 text-[10px] text-indigo-400 font-bold">({entry.class_section})</span>}</span>
                                       <span className="text-xs text-neutral-500 shrink-0 flex items-center gap-1.5">{entry.professor}{entry.class_time && <span className="text-[10px] text-neutral-600">· {entry.class_time}</span>}</span>
                                     </li>
                                   ))}
@@ -574,18 +574,18 @@ export default function AdminAbsenceGenerator() {
 
                           <div className="col-span-4 md:col-span-2">
                             <input type="text" placeholder="교수명" value={sub.professor} onChange={e => handleSubjectChange(sub.id, 'professor', e.target.value)}
-                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-indigo-500 transition text-center"/>
                           </div>
 
                           <div className="col-span-5 md:col-span-4">
                             <input type="date" value={sub.date} onChange={e => handleSubjectChange(sub.id, 'date', e.target.value)}
                               style={{ colorScheme: 'dark' }} min={startDate || undefined} max={endDate || undefined}
-                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition cursor-pointer text-center"/>
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-indigo-500 transition cursor-pointer text-center"/>
                           </div>
 
                           <div className="col-span-3 md:col-span-2">
                             <input type="text" placeholder="교시" value={sub.time} onChange={e => handleSubjectChange(sub.id, 'time', e.target.value)}
-                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-amber-500 transition text-center"/>
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-md py-2 px-2 text-sm text-white font-medium outline-none focus:border-indigo-500 transition text-center"/>
                           </div>
                         </div>
 
@@ -606,7 +606,7 @@ export default function AdminAbsenceGenerator() {
             <div className="sticky top-8 bg-neutral-900 border border-neutral-800 p-5 rounded-xl shadow-sm flex flex-col gap-5">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-1.5 mb-1.5">
-                  <ListFilter size={18} className="text-amber-500" /> 발급 신청 정보 요약
+                  <ListFilter size={18} className="text-indigo-500" /> 발급 신청 정보 요약
                 </h3>
                 <p className="text-xs text-neutral-400">작성 중인 서류 명세가 실시간으로 반영됩니다.</p>
               </div>
@@ -655,7 +655,7 @@ export default function AdminAbsenceGenerator() {
               </div>
 
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
-                className="w-full py-4 bg-amber-600 hover:bg-amber-500 text-white font-extrabold rounded-lg transition shadow-[0_0_20px_rgba(217,119,6,0.2)] disabled:opacity-50 flex flex-col items-center justify-center gap-1.5 mt-2 active:scale-[0.97]">
+                className="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold rounded-lg transition shadow-[0_0_20px_rgba(217,119,6,0.2)] disabled:opacity-50 flex flex-col items-center justify-center gap-1.5 mt-2 active:scale-[0.97]">
                 {isSubmitting ? <span className="text-base">문서 생성 중...</span> : (
                   <><Download size={22} /><span className="text-base">HWPX 파일 생성 및 다운로드</span></>
                 )}
@@ -666,7 +666,7 @@ export default function AdminAbsenceGenerator() {
                 <div className="bg-neutral-950 border border-neutral-800 rounded-lg overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-2.5 border-b border-neutral-800 bg-neutral-900">
                     <p className="text-xs font-bold text-neutral-300 flex items-center gap-1.5">
-                      <BookOpen size={12} className="text-amber-500"/> 이 학생 발급 이력
+                      <BookOpen size={12} className="text-indigo-500"/> 이 학생 발급 이력
                     </p>
                     <span className="text-[10px] font-bold text-neutral-500">{studentHistory.length}건</span>
                   </div>
@@ -684,7 +684,7 @@ export default function AdminAbsenceGenerator() {
                               <button onClick={() => handleToggleSubmitted(rec)}
                                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${rec.submitted
                                   ? 'bg-green-500/10 text-green-400 border-green-500/30'
-                                  : 'bg-neutral-800 text-neutral-500 border-neutral-700 hover:text-amber-400 hover:border-amber-500/40'}`}>
+                                  : 'bg-neutral-800 text-neutral-500 border-neutral-700 hover:text-indigo-400 hover:border-indigo-500/40'}`}>
                                 {rec.submitted ? '제출' : '미제출'}
                               </button>
                             </div>
@@ -720,7 +720,7 @@ export default function AdminAbsenceGenerator() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                 <input type="text" value={historySearch} onChange={e => setHistorySearch(e.target.value)}
                   placeholder="이름 또는 학번으로 검색..."
-                  className="w-full h-full bg-neutral-900 border border-neutral-800 rounded-lg pl-9 pr-4 py-3 text-sm text-white outline-none focus:border-amber-500 transition" />
+                  className="w-full h-full bg-neutral-900 border border-neutral-800 rounded-lg pl-9 pr-4 py-3 text-sm text-white outline-none focus:border-indigo-500 transition" />
               </div>
               <div className="flex gap-2 shrink-0">
                 {[
@@ -737,17 +737,17 @@ export default function AdminAbsenceGenerator() {
             </div>
             <div className="flex gap-2 flex-wrap items-center">
               <select value={historyGrade} onChange={e => setHistoryGrade(e.target.value)}
-                className="bg-neutral-900 border border-neutral-800 rounded-md px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
+                className="bg-neutral-900 border border-neutral-800 rounded-md px-3 py-2 text-xs text-white outline-none focus:border-indigo-500 cursor-pointer">
                 <option value="">학년 전체</option>
                 {['1','2','3','4'].map(g => <option key={g} value={g}>{g}학년</option>)}
               </select>
               <select value={historyClass} onChange={e => setHistoryClass(e.target.value)}
-                className="bg-neutral-900 border border-neutral-800 rounded-md px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
+                className="bg-neutral-900 border border-neutral-800 rounded-md px-3 py-2 text-xs text-white outline-none focus:border-indigo-500 cursor-pointer">
                 <option value="">반 전체</option>
                 {['A','B','Y'].map(c => <option key={c} value={c}>{c}반</option>)}
               </select>
               <select value={historySubmitted} onChange={e => setHistorySubmitted(e.target.value)}
-                className="bg-neutral-900 border border-neutral-800 rounded-md px-3 py-2 text-xs text-white outline-none focus:border-amber-500 cursor-pointer">
+                className="bg-neutral-900 border border-neutral-800 rounded-md px-3 py-2 text-xs text-white outline-none focus:border-indigo-500 cursor-pointer">
                 <option value="">제출여부 전체</option>
                 <option value="submitted">제출</option>
                 <option value="not_submitted">미제출</option>
@@ -821,7 +821,7 @@ export default function AdminAbsenceGenerator() {
                             <button onClick={() => handleToggleSubmitted(rec)}
                               className={`px-2.5 py-1 rounded text-[11px] font-bold border transition whitespace-nowrap flex items-center gap-1 mx-auto ${rec.submitted
                                 ? 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20'
-                                : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:border-amber-500/40 hover:text-amber-400'}`}>
+                                : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:border-indigo-500/40 hover:text-indigo-400'}`}>
                               <CheckCheck size={11}/>{rec.submitted ? '제출' : '미제출'}
                             </button>
                           </td>
@@ -881,23 +881,23 @@ export default function AdminAbsenceGenerator() {
           {/* 새 과목 추가 */}
           <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
             <h3 className="text-sm font-bold text-neutral-300 mb-2.5 flex items-center gap-2">
-              <Plus size={15} className="text-amber-500"/> 새 과목 추가
+              <Plus size={15} className="text-indigo-500"/> 새 과목 추가
             </h3>
             <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-2">
               <input type="text" value={newSubjectForm.name} onChange={e => setNewSubjectForm(p => ({ ...p, name: e.target.value }))}
                 placeholder="과목명 *" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition" />
+                className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 transition" />
               <input type="text" value={newSubjectForm.class_section} onChange={e => setNewSubjectForm(p => ({ ...p, class_section: e.target.value }))}
                 placeholder="분반" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="w-20 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-20 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 transition text-center" />
               <input type="text" value={newSubjectForm.professor} onChange={e => setNewSubjectForm(p => ({ ...p, professor: e.target.value }))}
                 placeholder="교수명" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="w-24 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-24 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 transition text-center" />
               <input type="text" value={newSubjectForm.class_time} onChange={e => setNewSubjectForm(p => ({ ...p, class_time: e.target.value }))}
                 placeholder="교시" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
-                className="w-20 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
+                className="w-20 bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 transition text-center" />
               <button onClick={handleAddSubject} disabled={!newSubjectForm.name.trim()}
-                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-sm transition disabled:opacity-40 shrink-0 active:scale-[0.97]">
+                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-md text-sm transition disabled:opacity-40 shrink-0 active:scale-[0.97]">
                 등록
               </button>
             </div>
@@ -912,8 +912,8 @@ export default function AdminAbsenceGenerator() {
               <div className="flex items-center justify-between px-1">
                 <span className="text-xs font-bold text-neutral-500">등록된 과목 ({groupedSubjects.length}개)</span>
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setExpandedGroups(new Set(groupedSubjects.map(([n]) => n)))} className="text-[11px] font-bold text-neutral-500 hover:text-amber-400 transition">모두 펼치기</button>
-                  <button onClick={() => setExpandedGroups(new Set())} className="text-[11px] font-bold text-neutral-500 hover:text-amber-400 transition">모두 접기</button>
+                  <button onClick={() => setExpandedGroups(new Set(groupedSubjects.map(([n]) => n)))} className="text-[11px] font-bold text-neutral-500 hover:text-indigo-400 transition">모두 펼치기</button>
+                  <button onClick={() => setExpandedGroups(new Set())} className="text-[11px] font-bold text-neutral-500 hover:text-indigo-400 transition">모두 접기</button>
                 </div>
               </div>
               {groupedSubjects.map(([subjectName, sections]) => {
@@ -929,8 +929,8 @@ export default function AdminAbsenceGenerator() {
                         <input value={groupRenameValue} onChange={e => setGroupRenameValue(e.target.value)}
                           onKeyDown={e => { if (e.key === 'Enter') handleRenameSubjectGroup(subjectName); if (e.key === 'Escape') setEditingGroupName(null); }}
                           autoFocus
-                          className="flex-1 bg-neutral-950 border border-amber-500/40 rounded-md px-2.5 py-1.5 text-sm text-white outline-none focus:border-amber-500 transition" />
-                        <button onClick={() => handleRenameSubjectGroup(subjectName)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
+                          className="flex-1 bg-neutral-950 border border-indigo-500/40 rounded-md px-2.5 py-1.5 text-sm text-white outline-none focus:border-indigo-500 transition" />
+                        <button onClick={() => handleRenameSubjectGroup(subjectName)} className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-md text-xs transition">저장</button>
                         <button onClick={() => setEditingGroupName(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
                       </div>
                     ) : (
@@ -938,14 +938,14 @@ export default function AdminAbsenceGenerator() {
                         <div className="flex items-center gap-2 min-w-0">
                           {isExpanded ? <ChevronUp size={14} className="text-neutral-600 shrink-0"/> : <ChevronDown size={14} className="text-neutral-600 shrink-0"/>}
                           <span className="text-sm font-bold text-neutral-100 truncate">{subjectName}</span>
-                          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded shrink-0">{sections.length}개 분반</span>
+                          <span className="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded shrink-0">{sections.length}개 분반</span>
                           {!isExpanded && uniqueProfessors.length > 0 && (
                             <span className="text-xs text-neutral-500 truncate hidden sm:inline">{uniqueProfessors.join(' · ')}</span>
                           )}
                         </div>
                         <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                           <button onClick={() => { setEditingGroupName(subjectName); setGroupRenameValue(subjectName); }}
-                            className="p-1.5 rounded-md text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition" title="수업 이름 변경" aria-label="수업 이름 변경">
+                            className="p-1.5 rounded-md text-neutral-500 hover:text-indigo-400 hover:bg-indigo-500/10 border border-transparent hover:border-indigo-500/20 transition" title="수업 이름 변경" aria-label="수업 이름 변경">
                             <Pencil size={13}/>
                           </button>
                           <button onClick={() => handleDeleteSubjectGroup(subjectName)}
@@ -953,7 +953,7 @@ export default function AdminAbsenceGenerator() {
                             <Trash2 size={13}/>
                           </button>
                           <button onClick={() => { setExpandedGroups(prev => new Set(prev).add(subjectName)); setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: sections[sections.length - 1]?.professor || '', class_time: '' }); }}
-                            className="flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1.5 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition">
+                            className="flex items-center gap-1 text-xs font-bold text-indigo-400 hover:text-indigo-300 px-2.5 py-1.5 rounded-md bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition">
                             <Plus size={12}/> 분반 추가
                           </button>
                         </div>
@@ -971,26 +971,26 @@ export default function AdminAbsenceGenerator() {
 
                     {sections.map(sec => (
                       editingSubjectId === sec.id ? (
-                        <div key={sec.id} className="px-4 py-2.5 bg-amber-500/5 grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-center">
+                        <div key={sec.id} className="px-4 py-2.5 bg-indigo-500/5 grid grid-cols-[80px_1fr_1fr_auto] gap-2 items-center">
                           <input value={editSubjectForm.class_section} onChange={e => setEditSubjectForm(p => ({ ...p, class_section: e.target.value }))}
-                            placeholder="분반" className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 text-center w-full" />
+                            placeholder="분반" className="bg-neutral-950 border border-indigo-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-indigo-500 text-center w-full" />
                           <input value={editSubjectForm.professor} onChange={e => setEditSubjectForm(p => ({ ...p, professor: e.target.value }))}
-                            placeholder="교수명" className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
+                            placeholder="교수명" className="bg-neutral-950 border border-indigo-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-indigo-500 w-full" />
                           <input value={editSubjectForm.class_time} onChange={e => setEditSubjectForm(p => ({ ...p, class_time: e.target.value }))}
-                            placeholder="교시" className="bg-neutral-950 border border-amber-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-amber-500 w-full" />
+                            placeholder="교시" className="bg-neutral-950 border border-indigo-500/40 rounded-md px-2 py-1.5 text-sm text-white outline-none focus:border-indigo-500 w-full" />
                           <div className="flex gap-1.5">
-                            <button onClick={() => handleUpdateSubject(sec.id)} className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-md text-xs transition">저장</button>
+                            <button onClick={() => handleUpdateSubject(sec.id)} className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-md text-xs transition">저장</button>
                             <button onClick={() => setEditingSubjectId(null)} className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-bold rounded-md text-xs transition">취소</button>
                           </div>
                         </div>
                       ) : (
                         <div key={sec.id} className="px-4 py-2.5 grid grid-cols-[80px_1fr_1fr_64px] gap-3 items-center hover:bg-neutral-800/20 transition group">
-                          <span className="text-xs font-bold text-amber-400">{sec.class_section || '—'}</span>
+                          <span className="text-xs font-bold text-indigo-400">{sec.class_section || '—'}</span>
                           <span className="text-sm text-neutral-200">{sec.professor || <span className="text-neutral-600">미입력</span>}</span>
                           <span className="text-sm text-neutral-400">{sec.class_time || <span className="text-neutral-600">미입력</span>}</span>
                           <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
                             <button onClick={() => { setEditingSubjectId(sec.id); setEditSubjectForm({ name: sec.name, class_section: sec.class_section, professor: sec.professor, class_time: sec.class_time }); }}
-                              className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정" aria-label="수정">
+                              className="p-1.5 rounded text-neutral-500 hover:text-indigo-400 hover:bg-indigo-500/10 transition" title="수정" aria-label="수정">
                               <Pencil size={12}/>
                             </button>
                             <button onClick={() => handleDeleteSubjectDB(sec.id)}

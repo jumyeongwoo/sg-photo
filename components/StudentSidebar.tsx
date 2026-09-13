@@ -120,7 +120,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
                     onClick={() => setIsOpen(false)}
                     className={`flex items-center justify-center md:justify-start gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-md transition break-keep shrink-0 ${
                       isActive
-                        ? 'font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm'
+                        ? 'font-bold bg-amber-600 text-white shadow-sm'
                         : 'text-neutral-400 hover:bg-neutral-950 hover:text-neutral-200 border border-transparent hover:border-neutral-800'
                     }`}
                   >

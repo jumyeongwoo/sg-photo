@@ -20,7 +20,7 @@ export default function StudentPageHeader({ title, subtitle, userInfo, onLogout 
       </div>
       <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
         {(userInfo?.role === '조교' || userInfo?.role === '근로학생') && (
-          <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-yellow-400 bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/20 rounded-lg flex items-center gap-1.5 transition shrink-0 shadow-sm">
+          <Link href="/admin" className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 rounded-lg flex items-center gap-1.5 transition shrink-0 shadow-sm">
             <Settings className="w-4 h-4" /> 관리자
           </Link>
         )}
@@ -30,7 +30,7 @@ export default function StudentPageHeader({ title, subtitle, userInfo, onLogout 
             {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
           </span>
         </div>
-        <button onClick={onLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+        <button onClick={onLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition shrink-0 active:scale-[0.97]">로그아웃</button>
       </div>
     </header>
   );
