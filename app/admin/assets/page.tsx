@@ -621,7 +621,7 @@ export default function AssetManager() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="관리번호, 품명, 규격 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm">
           <Download size={16} /> 분류 엑셀 ({filteredAssets.length}건)

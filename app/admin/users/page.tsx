@@ -355,7 +355,7 @@ export default function UsersManager() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="이름, 학번, 이메일 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+          <input type="text" placeholder="이름, 학번, 이메일 검색..." aria-label="이름, 학번, 이메일 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
         </div>
         <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-lg hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
           <RotateCcw size={18} /> 학기 초기화
