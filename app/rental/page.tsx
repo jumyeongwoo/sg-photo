@@ -6,7 +6,7 @@ import { useStudentAuth, useLogout } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
 import StudentPageHeader from '@/components/StudentPageHeader';
-import { Truck, FolderOpen, PenSquare, Search, Calendar } from 'lucide-react';
+import { Truck, FolderOpen, PenSquare, Search, Calendar, AlertTriangle } from 'lucide-react';
 
 export default function RentalReservation() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -16,8 +16,12 @@ export default function RentalReservation() {
   const [showAllModal, setShowAllModal] = useState(false);
 
   const [equipmentCodes, setEquipmentCodes] = useState('');
-  const [startDatetime, setStartDatetime] = useState('');
-  const [endDatetime, setEndDatetime] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const startDatetime = startDate && startTime ? `${startDate}T${startTime}` : '';
+  const endDatetime = endDate && endTime ? `${endDate}T${endTime}` : '';
   const [memo, setMemo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -67,8 +71,13 @@ export default function RentalReservation() {
     setSearchResults([]);
   };
 
+  const isSuspended = !!(userInfo?.penaltyEndDate && new Date(userInfo.penaltyEndDate) > new Date());
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSuspended) {
+      setCustomAlert({ show: true, message: `대여/예약 정지 상태입니다. ${new Date(userInfo.penaltyEndDate).toLocaleDateString()}까지 외부 반출 예약이 제한됩니다.`, type: 'alert' }); return;
+    }
     if (!equipmentCodes.trim()) {
       setCustomAlert({ show: true, message: '반출할 기자재를 입력해주세요.', type: 'alert' }); return;
     }
@@ -101,7 +110,7 @@ export default function RentalReservation() {
       setCustomAlert({ show: true, message: '예약 신청 중 오류가 발생했습니다.', type: 'alert' });
     } else {
       setCustomAlert({ show: true, message: '외부 반출 예약이 신청되었습니다.', type: 'alert' });
-      setEquipmentCodes(''); setStartDatetime(''); setEndDatetime(''); setMemo(''); setSelectedAttendees([]);
+      setEquipmentCodes(''); setStartDate(''); setStartTime(''); setEndDate(''); setEndTime(''); setMemo(''); setSelectedAttendees([]);
 
       try {
         const targetIds = [userInfo?.rawStudentId, ...selectedAttendees.map(a => a.student_id)];
@@ -195,32 +204,57 @@ export default function RentalReservation() {
             <h3 className="text-sm md:text-base font-semibold text-neutral-100 mb-6 flex items-center gap-2">
               <PenSquare className="w-5 h-5 text-emerald-400" /> 외부 반출 예약 신청
             </h3>
+            {isSuspended && (
+              <div className="flex items-start gap-2.5 bg-red-500/10 border border-red-500/20 rounded-lg p-3.5 mb-4">
+                <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <p className="text-xs text-red-400 font-medium leading-relaxed break-keep">대여/예약 정지 상태입니다. <span className="font-bold">{new Date(userInfo.penaltyEndDate).toLocaleDateString()}</span>까지 외부 반출 예약을 신청할 수 없습니다.</p>
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-4">
+            <fieldset disabled={isSuspended} className="contents">
 
               {/* 반출일시 / 반납일시 - 맨 위 */}
               <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                 </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={startDatetime}
-                  onChange={e => setStartDatetime(e.target.value)}
-                  className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 sm:px-4 outline-none focus:border-emerald-500 transition"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={e => setStartDate(e.target.value)}
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                  />
+                  <input
+                    type="time"
+                    required
+                    value={startTime}
+                    onChange={e => setStartTime(e.target.value)}
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                  />
+                </div>
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반납일시 <span className="text-red-400">*</span>
                 </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={endDatetime}
-                  onChange={e => setEndDatetime(e.target.value)}
-                  className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 sm:px-4 outline-none focus:border-emerald-500 transition"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    required
+                    value={endDate}
+                    onChange={e => setEndDate(e.target.value)}
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                  />
+                  <input
+                    type="time"
+                    required
+                    value={endTime}
+                    onChange={e => setEndTime(e.target.value)}
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                  />
+                </div>
               </div>
 
               {/* 신청자 */}
@@ -291,11 +325,12 @@ export default function RentalReservation() {
 
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className={`w-full py-3.5 rounded-lg font-bold transition active:scale-[0.97] ${!isSubmitting ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'bg-neutral-800 text-neutral-500 cursor-not-allowed border border-neutral-800'}`}
+                disabled={isSubmitting || isSuspended}
+                className={`w-full py-3.5 rounded-lg font-bold transition active:scale-[0.97] ${!isSubmitting && !isSuspended ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'bg-neutral-800 text-neutral-500 cursor-not-allowed border border-neutral-800'}`}
               >
-                {isSubmitting ? '신청 중...' : '외부 반출 예약 신청하기'}
+                {isSuspended ? '예약 불가 (정지 중)' : isSubmitting ? '신청 중...' : '외부 반출 예약 신청하기'}
               </button>
+            </fieldset>
             </form>
           </section>
 
