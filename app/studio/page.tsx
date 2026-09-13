@@ -258,7 +258,7 @@ const executeReservationSubmit = async () => {
 
     let error;
     if (existingReservation) {
-      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true }).eq('id', existingReservation.id);
+      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true, created_at: new Date().toISOString() }).eq('id', existingReservation.id);
       error = updateError;
     } else {
       const { error: insertError } = await supabase.from('studio_reservations').insert([{ schedule_id: selectedSchedule.id, student_id: userInfo?.rawStudentId, team_members: finalTeamMembersString, studio_room: selectedRoom, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), status: '대기중', modified: false }]);
