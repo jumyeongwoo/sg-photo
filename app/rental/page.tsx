@@ -16,20 +16,10 @@ export default function RentalReservation() {
   const [showAllModal, setShowAllModal] = useState(false);
 
   const [equipmentCodes, setEquipmentCodes] = useState('');
-  const [startYear, setStartYear] = useState('');
-  const [startMonth, setStartMonth] = useState('');
-  const [startDay, setStartDay] = useState('');
-  const [startHour, setStartHour] = useState('');
-  const [startMinute, setStartMinute] = useState('');
-  const [endYear, setEndYear] = useState('');
-  const [endMonth, setEndMonth] = useState('');
-  const [endDay, setEndDay] = useState('');
-  const [endHour, setEndHour] = useState('');
-  const [endMinute, setEndMinute] = useState('');
-  const startDate = startYear && startMonth && startDay ? `${startYear}-${startMonth}-${startDay}` : '';
-  const startTime = startHour && startMinute ? `${startHour}:${startMinute}` : '';
-  const endDate = endYear && endMonth && endDay ? `${endYear}-${endMonth}-${endDay}` : '';
-  const endTime = endHour && endMinute ? `${endHour}:${endMinute}` : '';
+  const [startDate, setStartDate] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [endTime, setEndTime] = useState('');
   const startDatetime = startDate && startTime ? `${startDate}T${startTime}` : '';
   const endDatetime = endDate && endTime ? `${endDate}T${endTime}` : '';
   const [memo, setMemo] = useState('');
@@ -120,7 +110,7 @@ export default function RentalReservation() {
       setCustomAlert({ show: true, message: '예약 신청 중 오류가 발생했습니다.', type: 'alert' });
     } else {
       setCustomAlert({ show: true, message: '외부 반출 예약이 신청되었습니다.', type: 'alert' });
-      setEquipmentCodes(''); setStartYear(''); setStartMonth(''); setStartDay(''); setStartHour(''); setStartMinute(''); setEndYear(''); setEndMonth(''); setEndDay(''); setEndHour(''); setEndMinute(''); setMemo(''); setSelectedAttendees([]);
+      setEquipmentCodes(''); setStartDate(''); setStartTime(''); setEndDate(''); setEndTime(''); setMemo(''); setSelectedAttendees([]);
 
       try {
         const targetIds = [userInfo?.rawStudentId, ...selectedAttendees.map(a => a.student_id)];
@@ -162,13 +152,12 @@ export default function RentalReservation() {
 
   const handleLogout = useLogout();
 
-  const nowYear = new Date().getFullYear();
-  const yearOptions = [nowYear, nowYear + 1].map(String);
-  const monthOptions = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
-  const dayOptions = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));
-  const hourOptions = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-  const minuteOptions = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
-  const selectClass = "w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-1 py-3 outline-none focus:border-emerald-500 transition";
+  const formatDateDisplay = (v: string) => {
+    if (!v) return '';
+    const [y, m, d] = v.split('-');
+    return `${y}.${Number(m)}.${Number(d)}`;
+  };
+  const formatTimeDisplay = (v: string) => v || '';
 
   if (isAuthLoading || !session) return <div className="min-h-dvh bg-neutral-950"></div>;
 
@@ -230,63 +219,48 @@ export default function RentalReservation() {
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
 
-              {/* 반출일시 / 반납일시 - 맨 위 (모바일 네이티브 date/time 입력란의 렌더링 폭 문제를 피하기 위해 select로 구성) */}
+              {/* 반출일시 / 반납일시 - 맨 위
+                  네이티브 date/time 입력란은 일부 모바일 브라우저에서 폭을 무시하고 렌더링되므로,
+                  실제 입력란은 투명하게 겹쳐서 탭/네이티브 피커 동작만 담당하게 하고
+                  보이는 박스는 우리가 직접 그린 값 표시용 박스로 분리합니다. */}
               <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                 </label>
-                <div className="grid grid-cols-3 gap-2 mb-2">
-                  <select required value={startYear} onChange={e => setStartYear(e.target.value)} className={selectClass}>
-                    <option value="" disabled>년</option>
-                    {yearOptions.map(y => <option key={y} value={y}>{y}년</option>)}
-                  </select>
-                  <select required value={startMonth} onChange={e => setStartMonth(e.target.value)} className={selectClass}>
-                    <option value="" disabled>월</option>
-                    {monthOptions.map(m => <option key={m} value={m}>{Number(m)}월</option>)}
-                  </select>
-                  <select required value={startDay} onChange={e => setStartDay(e.target.value)} className={selectClass}>
-                    <option value="" disabled>일</option>
-                    {dayOptions.map(d => <option key={d} value={d}>{Number(d)}일</option>)}
-                  </select>
-                </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <select required value={startHour} onChange={e => setStartHour(e.target.value)} className={selectClass}>
-                    <option value="" disabled>시</option>
-                    {hourOptions.map(h => <option key={h} value={h}>{Number(h)}시</option>)}
-                  </select>
-                  <select required value={startMinute} onChange={e => setStartMinute(e.target.value)} className={selectClass}>
-                    <option value="" disabled>분</option>
-                    {minuteOptions.map(m => <option key={m} value={m}>{Number(m)}분</option>)}
-                  </select>
+                  <div className="relative">
+                    <input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} aria-label="반출 날짜" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
+                      <Calendar className="w-4 h-4 text-neutral-500 shrink-0" />
+                      <span className={startDate ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{startDate ? formatDateDisplay(startDate) : '날짜 선택'}</span>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <input type="time" required value={startTime} onChange={e => setStartTime(e.target.value)} aria-label="반출 시간" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
+                      <span className={startTime ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{startTime ? formatTimeDisplay(startTime) : '시간 선택'}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반납일시 <span className="text-red-400">*</span>
                 </label>
-                <div className="grid grid-cols-3 gap-2 mb-2">
-                  <select required value={endYear} onChange={e => setEndYear(e.target.value)} className={selectClass}>
-                    <option value="" disabled>년</option>
-                    {yearOptions.map(y => <option key={y} value={y}>{y}년</option>)}
-                  </select>
-                  <select required value={endMonth} onChange={e => setEndMonth(e.target.value)} className={selectClass}>
-                    <option value="" disabled>월</option>
-                    {monthOptions.map(m => <option key={m} value={m}>{Number(m)}월</option>)}
-                  </select>
-                  <select required value={endDay} onChange={e => setEndDay(e.target.value)} className={selectClass}>
-                    <option value="" disabled>일</option>
-                    {dayOptions.map(d => <option key={d} value={d}>{Number(d)}일</option>)}
-                  </select>
-                </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <select required value={endHour} onChange={e => setEndHour(e.target.value)} className={selectClass}>
-                    <option value="" disabled>시</option>
-                    {hourOptions.map(h => <option key={h} value={h}>{Number(h)}시</option>)}
-                  </select>
-                  <select required value={endMinute} onChange={e => setEndMinute(e.target.value)} className={selectClass}>
-                    <option value="" disabled>분</option>
-                    {minuteOptions.map(m => <option key={m} value={m}>{Number(m)}분</option>)}
-                  </select>
+                  <div className="relative">
+                    <input type="date" required value={endDate} onChange={e => setEndDate(e.target.value)} aria-label="반납 날짜" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
+                      <Calendar className="w-4 h-4 text-neutral-500 shrink-0" />
+                      <span className={endDate ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{endDate ? formatDateDisplay(endDate) : '날짜 선택'}</span>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} aria-label="반납 시간" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
+                      <span className={endTime ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{endTime ? formatTimeDisplay(endTime) : '시간 선택'}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
