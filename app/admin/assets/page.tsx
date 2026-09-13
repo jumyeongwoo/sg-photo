@@ -701,8 +701,8 @@ export default function AssetManager() {
               ) : paginatedAssets.length === 0 ? (
                 <tr><td colSpan={5} className="p-8 text-center text-neutral-500">검색 결과가 없습니다.</td></tr>
               ) : (
-                paginatedAssets.map((asset) => (
-                  <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
+                paginatedAssets.map((asset, idx) => (
+                  <tr key={asset.id} className={`hover:bg-neutral-800/50 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''}`}>
                     <td className="p-3 truncate align-top pt-4" title={asset.location}>
                       {asset.location_changed ? (
                         <span className="inline-flex items-center gap-1 text-yellow-400 font-semibold">

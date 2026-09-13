@@ -303,8 +303,8 @@ export default function AdminEquipments() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800">
-                {paginated.map(item => (
-                  <tr key={item.id} className="hover:bg-neutral-800/30 transition">
+                {paginated.map((item, idx) => (
+                  <tr key={item.id} className={`hover:bg-neutral-800/30 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''}`}>
                     <td className="p-4 text-center">
                       <div className="w-16 h-16 bg-white border border-neutral-200 rounded-lg flex items-center justify-center mx-auto p-1">
                         {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-6 h-6 text-neutral-400" />}

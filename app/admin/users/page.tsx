@@ -386,12 +386,12 @@ export default function UsersManager() {
               ) : paginatedUsers.length === 0 ? (
                 <tr><td colSpan={8} className="p-12 text-center text-neutral-500 border border-dashed border-neutral-800 m-4 rounded-lg">검색된 사용자가 없습니다.</td></tr>
               ) : (
-                paginatedUsers.map(user => {
+                paginatedUsers.map((user, idx) => {
                   const isSuspended = user.penalty_end_date && new Date(user.penalty_end_date).getTime() > Date.now();
                   const pPoints = user.calculated_penalty || 0;
 
                   return (
-                    <tr key={user.student_id} className="hover:bg-neutral-800/40 transition">
+                    <tr key={user.student_id} className={`hover:bg-neutral-800/40 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''}`}>
                       <td className="p-4 pl-6 font-bold text-sm text-neutral-100">{user.name}</td>
                       <td className="p-4 text-sm font-medium text-neutral-300">{user.student_id || '학번없음'}</td>
                       <td className="p-4 text-sm text-neutral-400 truncate">{user.email || '-'}</td>

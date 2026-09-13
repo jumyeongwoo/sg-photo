@@ -459,8 +459,8 @@ export default function AdminNotices() {
                   ) : paginatedNotices.length === 0 ? (
                     <tr><td colSpan={5} className="p-12 text-center text-neutral-500">공지사항이 없습니다.</td></tr>
                   ) : (
-                    paginatedNotices.map(notice => (
-                      <tr key={notice.id} className={`hover:bg-neutral-800/40 transition ${notice.is_hidden ? 'opacity-50' : ''}`}>
+                    paginatedNotices.map((notice, idx) => (
+                      <tr key={notice.id} className={`hover:bg-neutral-800/40 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''} ${notice.is_hidden ? 'opacity-50' : ''}`}>
                         <td className="p-4 pl-5">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-mono font-bold text-neutral-400 bg-neutral-800 border border-neutral-700 px-1.5 py-0.5 rounded shrink-0">#{notice.id}</span>

@@ -299,11 +299,11 @@ export default function AssetManager2026_1() {
               ) : paginatedAssets.length === 0 ? (
                 <tr><td colSpan={6} className="p-8 text-center text-neutral-500">검색 결과가 없습니다.</td></tr>
               ) : (
-                paginatedAssets.map((asset) => {
+                paginatedAssets.map((asset, idx) => {
                   const currentActual = asset.actual_quantity ?? asset.quantity;
                   const isMismatch = currentActual !== asset.quantity;
                   return (
-                    <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
+                    <tr key={asset.id} className={`hover:bg-neutral-800/50 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''}`}>
                       <td className="p-3 text-neutral-400 truncate align-top pt-4" title={asset.location}>{asset.location}</td>
                       <td className="p-3 text-neutral-300 truncate align-top pt-4">{asset.managed_id}</td>
                       <td className="p-3 whitespace-normal align-top pt-4 pb-4">
