@@ -349,7 +349,7 @@ export default function AdminRental() {
             <option value="승인완료">승인완료</option>
             <option value="거절됨">거절됨</option>
           </select>
-          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
+          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
             <Plus size={16} /> 예약 추가
           </button>
         </div>
@@ -617,7 +617,7 @@ export default function AdminRental() {
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 shrink-0 rounded-b-xl">
               <button type="button" onClick={() => setIsFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 disabled:opacity-50 active:scale-[0.97]">
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${formData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20'}`}>
                 {isSubmitting ? '처리 중...' : formData.id ? '수정' : '추가'}
               </button>
             </div>

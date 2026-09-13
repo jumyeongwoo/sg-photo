@@ -334,34 +334,34 @@ export default function UsersManager() {
       <div className="flex flex-wrap lg:flex-nowrap w-full mb-6 gap-3 shrink-0">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
+          <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">학년 전체</option>
             {['1', '2', '3', '4'].map(g => <option key={g} value={g}>{g}학년</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-32 shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
+          <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">반 전체</option>
             {['A', 'B', 'Y'].map(c => <option key={c} value={c}>{c}반</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-36 shrink-0">
           <Shield className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
+          <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">역할 전체</option>
             {['학생', '근로학생', '조교'].map(r => <option key={r} value={r}>{r}</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="이름, 학번, 이메일 검색..." aria-label="이름, 학번, 이메일 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
+          <input type="text" placeholder="이름, 학번, 이메일 검색..." aria-label="이름, 학번, 이메일 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
         </div>
-        <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-md hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
-          <RotateCcw size={18} /> 학기 초기화
+        <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-bold rounded-md hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
+          <RotateCcw size={16} /> 학기 초기화
         </button>
-        <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0 shadow-lg shadow-indigo-400/10">
-          <UserPlus size={18} /> 사용자 등록
+        <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0 shadow-lg shadow-indigo-400/10">
+          <UserPlus size={16} /> 사용자 등록
         </button>
       </div>
 

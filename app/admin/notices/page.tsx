@@ -313,7 +313,7 @@ export default function AdminNotices() {
             </div>
 
             <div className="p-5 md:p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
-              <div className="flex gap-3">
+              <div className="flex flex-col sm:flex-row gap-3">
                 <button type="button" onClick={() => updateModal('is_urgent', !noticeModal.data.is_urgent)}
                   className={`flex-1 py-2.5 rounded-lg border text-sm font-bold transition ${noticeModal.data.is_urgent ? 'bg-red-500/20 border-red-500/50 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-700'}`}>
                   <AlertTriangle className="w-4 h-4 inline mr-1.5" />
@@ -325,8 +325,8 @@ export default function AdminNotices() {
                 </button>
               </div>
 
-              <div className="flex gap-3">
-                <div className="w-32 shrink-0">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="sm:w-32 shrink-0 min-w-0">
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5">게시글 번호</label>
                   <input
                     type="number"
@@ -338,20 +338,20 @@ export default function AdminNotices() {
                   />
                   {idError && <p className="text-[10px] text-red-400 mt-1 break-keep">{idError}</p>}
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5">제목 <span className="text-indigo-400">*</span></label>
                   <input required value={noticeModal.data.title} onChange={e => updateModal('title', e.target.value)} placeholder="공지 제목을 입력하세요" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
                 </div>
               </div>
 
-              <div className="flex gap-3">
-                <div className="flex-1">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1 min-w-0">
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5">작성자</label>
                   <input value={noticeModal.data.author} onChange={e => updateModal('author', e.target.value)} placeholder="관리자" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <label className="block text-xs font-bold text-neutral-400 mb-1.5">작성일</label>
-                  <input type="datetime-local" value={noticeModal.data.created_at} onChange={e => updateModal('created_at', e.target.value)} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-indigo-400 transition [color-scheme:dark]" />
+                  <input type="datetime-local" value={noticeModal.data.created_at} onChange={e => updateModal('created_at', e.target.value)} className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white focus:outline-none focus:border-indigo-400 transition [color-scheme:dark]" />
                 </div>
               </div>
 
@@ -383,7 +383,7 @@ export default function AdminNotices() {
 
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl shrink-0">
               <button type="button" onClick={() => setNoticeModal(prev => ({ ...prev, show: false }))} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 disabled:opacity-50 flex items-center gap-2 active:scale-[0.97]">
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition shadow-lg disabled:opacity-50 flex items-center gap-2 active:scale-[0.97] ${noticeModal.mode === 'create' ? 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20' : 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20'}`}>
                 <Save size={16} /> {isSubmitting ? '저장 중...' : (noticeModal.mode === 'create' ? '게시하기' : '수정 저장')}
               </button>
             </div>
@@ -420,7 +420,7 @@ export default function AdminNotices() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                 <input type="text" placeholder="제목, 내용, 작성자 검색..." aria-label="제목, 내용, 작성자 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
               </div>
-              <button onClick={openCreateModal} className="flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0 shadow-lg shadow-indigo-400/10 active:scale-[0.97]">
+              <button onClick={openCreateModal} className="flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0 shadow-lg shadow-emerald-600/10 active:scale-[0.97]">
                 <Plus size={16} /> 공지 작성
               </button>
             </div>
