@@ -463,7 +463,7 @@ export default function AssetManager() {
             <input type="text" autoFocus value={locationModal.location} onChange={e => setLocationModal({...locationModal, location: e.target.value})} placeholder="예: 남관 103" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-purple-500 transition" onKeyDown={(e) => { if (e.key === 'Enter') handleLocationSubmit(); }} />
             <div className="flex justify-end gap-2 mt-2 border-t border-neutral-800 pt-4">
               <button onClick={() => setLocationModal({ show: false, assetId: null, location: '' })} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button onClick={handleLocationSubmit} className="px-5 py-2.5 bg-purple-600 text-white text-sm font-bold rounded-lg hover:bg-purple-500 transition shadow-lg shadow-purple-500/20">확인</button>
+              <button onClick={handleLocationSubmit} className="px-5 py-2.5 bg-purple-600 text-white text-sm font-bold rounded-lg hover:bg-purple-500 transition shadow-lg shadow-purple-500/20 active:scale-[0.97]">확인</button>
             </div>
           </div>
         </div>
@@ -477,7 +477,7 @@ export default function AssetManager() {
             <input type="number" autoFocus min={0} value={quantityModal.actualQty} onChange={e => setQuantityModal({...quantityModal, actualQty: e.target.value})} placeholder={`예: ${Math.max(0, quantityModal.bookQty - 1)}`} className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-3 text-sm text-white font-medium outline-none focus:border-blue-500 transition" onKeyDown={(e) => { if (e.key === 'Enter') handleQuantitySubmit(); }} />
             <div className="flex justify-end gap-2 mt-2 border-t border-neutral-800 pt-4">
               <button onClick={() => setQuantityModal({ show: false, assetId: null, assetName: '', bookQty: 1, actualQty: '' })} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button onClick={handleQuantitySubmit} className="px-5 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-lg hover:bg-blue-500 transition shadow-lg shadow-blue-500/20">확인</button>
+              <button onClick={handleQuantitySubmit} className="px-5 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-lg hover:bg-blue-500 transition shadow-lg shadow-blue-500/20 active:scale-[0.97]">확인</button>
             </div>
           </div>
         </div>
@@ -561,7 +561,7 @@ export default function AssetManager() {
             </div>
             <div className="flex gap-2">
               <button onClick={() => setConfirmModal(null)} className="flex-1 py-2.5 text-sm font-bold text-neutral-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 rounded-xl transition">취소</button>
-              <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition shadow-lg shadow-amber-500/20">변경</button>
+              <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-[0.97]">변경</button>
             </div>
           </div>
         </div>
@@ -595,7 +595,7 @@ export default function AssetManager() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -623,10 +623,10 @@ export default function AssetManager() {
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
           <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
-        <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm">
+        <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shrink-0 border border-emerald-500 shadow-sm active:scale-[0.97]">
           <Download size={16} /> 분류 엑셀 ({filteredAssets.length}건)
         </button>
-        <button onClick={handleDownloadLocationExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg transition shrink-0 border border-sky-500 shadow-sm" title="장소별 시트 인쇄용 엑셀">
+        <button onClick={handleDownloadLocationExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg transition shrink-0 border border-sky-500 shadow-sm active:scale-[0.97]" title="장소별 시트 인쇄용 엑셀">
           <Download size={16} /> 장소별 엑셀 (인쇄용)
         </button>
         <button onClick={() => setArchiveModal(true)} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 font-bold rounded-lg transition shrink-0 border border-amber-500/40 shadow-sm shadow-amber-500/10" title="이전 재물조사 이력 보기">

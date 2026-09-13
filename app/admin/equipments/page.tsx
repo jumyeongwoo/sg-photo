@@ -197,7 +197,7 @@ export default function AdminEquipments() {
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={closeModal} className="flex-1 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleSave} disabled={saving}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-neutral-950 text-sm font-bold hover:bg-amber-400 transition disabled:opacity-60 flex items-center justify-center gap-2">
+                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-neutral-950 text-sm font-bold hover:bg-amber-400 transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Save size={15} />{saving ? '저장 중...' : '저장'}
               </button>
             </div>
@@ -213,7 +213,7 @@ export default function AdminEquipments() {
             <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{deleteTarget.name}</span>을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</p>
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
-              <button onClick={handleDelete} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2">
+              <button onClick={handleDelete} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Trash2 size={15} /> 삭제
               </button>
             </div>
@@ -239,7 +239,7 @@ export default function AdminEquipments() {
               {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
             </span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -252,7 +252,7 @@ export default function AdminEquipments() {
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
 <button onClick={openAdd}
-            className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 flex-1 sm:flex-none justify-center">
+            className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
             <Plus size={16} /> 기자재 추가
           </button>
         </div>

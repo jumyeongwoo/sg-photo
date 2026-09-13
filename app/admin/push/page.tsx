@@ -119,7 +119,7 @@ export default function PushNotificationPage() {
             
             <div className="flex gap-3">
               <button onClick={() => setIsModalOpen(false)} disabled={isSending} className="flex-1 py-3 text-neutral-400 font-medium hover:text-white hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 rounded-xl transition-colors">취소</button>
-              <button onClick={handleConfirmSend} disabled={isSending} className="flex-1 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-amber-800 text-white font-bold rounded-xl transition-colors flex justify-center items-center gap-2 shadow-lg shadow-amber-900/20">
+              <button onClick={handleConfirmSend} disabled={isSending} className="flex-1 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-amber-800 text-white font-bold rounded-xl transition-colors flex justify-center items-center gap-2 shadow-lg shadow-amber-900/20 active:scale-[0.97]">
                 {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Rocket className="w-4 h-4" /> 실제 전송</>}
               </button>
             </div>
@@ -142,7 +142,7 @@ export default function PushNotificationPage() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -192,7 +192,7 @@ export default function PushNotificationPage() {
           </div>
 
           <div className="pt-2 border-t border-neutral-800">
-            <button onClick={handleSendClick} className="w-full bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-xl font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2">
+            <button onClick={handleSendClick} className="w-full bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-xl font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2 active:scale-[0.97]">
               <Rocket className="w-5 h-5" /> 선택한 대상에게 전송하기
             </button>
           </div>

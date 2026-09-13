@@ -595,7 +595,7 @@ const executeReservationSubmit = async () => {
                   <input disabled={isFormLocked} value={memo} onChange={e=>setMemo(e.target.value)} placeholder="특이사항이나 전달할 메모를 입력하세요" className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
                 </div>
 
-                <button type="submit" disabled={isSubmitDisabled || isSubmitting || availableRooms.length === 0} className={`w-full py-3.5 mt-2 rounded-xl font-bold transition tabular-nums ${!isSubmitDisabled && availableRooms.length > 0 ? (existingReservation ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20') : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}>
+                <button type="submit" disabled={isSubmitDisabled || isSubmitting || availableRooms.length === 0} className={`w-full py-3.5 mt-2 rounded-xl font-bold transition active:scale-[0.97] tabular-nums ${!isSubmitDisabled && availableRooms.length > 0 ? (existingReservation ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20') : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}>
                   {isSubmitting ? '처리 중...' : buttonText}
                 </button>
               </form>

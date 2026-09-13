@@ -387,7 +387,7 @@ export default function AdminAbsenceGenerator() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition shrink-0">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition shrink-0 active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -655,7 +655,7 @@ export default function AdminAbsenceGenerator() {
               </div>
 
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
-                className="w-full py-4 bg-amber-600 hover:bg-amber-500 text-white font-extrabold rounded-xl transition shadow-[0_0_20px_rgba(217,119,6,0.2)] disabled:opacity-50 flex flex-col items-center justify-center gap-1.5 mt-2">
+                className="w-full py-4 bg-amber-600 hover:bg-amber-500 text-white font-extrabold rounded-xl transition shadow-[0_0_20px_rgba(217,119,6,0.2)] disabled:opacity-50 flex flex-col items-center justify-center gap-1.5 mt-2 active:scale-[0.97]">
                 {isSubmitting ? <span className="text-base">문서 생성 중...</span> : (
                   <><Download size={22} /><span className="text-base">HWPX 파일 생성 및 다운로드</span></>
                 )}
@@ -760,7 +760,7 @@ export default function AdminAbsenceGenerator() {
               )}
               <div className="flex-1"/>
               <button onClick={handleExportCSV}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-green-400 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 rounded-lg transition">
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-green-400 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 rounded-lg transition active:scale-[0.97]">
                 <Download size={13}/> CSV 다운로드
               </button>
               <button onClick={fetchAllRecords} title="새로고침" aria-label="새로고침"
@@ -897,7 +897,7 @@ export default function AdminAbsenceGenerator() {
                 placeholder="교시" onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
                 className="w-20 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
               <button onClick={handleAddSubject} disabled={!newSubjectForm.name.trim()}
-                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-sm transition disabled:opacity-40 shrink-0">
+                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-sm transition disabled:opacity-40 shrink-0 active:scale-[0.97]">
                 등록
               </button>
             </div>

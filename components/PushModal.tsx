@@ -33,7 +33,7 @@ export default function PushModal({
           
           <button 
             onClick={onConfirm} 
-            className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+            className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors active:scale-[0.97]"
           >
             알림 켜기
           </button>
