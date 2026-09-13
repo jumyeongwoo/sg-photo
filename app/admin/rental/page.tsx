@@ -243,7 +243,7 @@ export default function AdminRental() {
     <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans">
 
       {customAlert.show && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5">
               <AlertTriangle className="w-6 h-6 text-indigo-400" />
@@ -349,7 +349,7 @@ export default function AdminRental() {
             <option value="승인완료">승인완료</option>
             <option value="거절됨">거절됨</option>
           </select>
-          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
+          <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
             <Plus size={16} /> 예약 추가
           </button>
         </div>
@@ -617,7 +617,7 @@ export default function AdminRental() {
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 shrink-0 rounded-b-xl">
               <button type="button" onClick={() => setIsFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 disabled:opacity-50 active:scale-[0.97]">
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${formData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20'}`}>
                 {isSubmitting ? '처리 중...' : formData.id ? '수정' : '추가'}
               </button>
             </div>

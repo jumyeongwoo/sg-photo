@@ -435,10 +435,10 @@ export default function StudioAdmin() {
           <input type="text" placeholder="스케줄, 이름, 학번 검색..." aria-label="스케줄, 이름, 학번 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400" />
         </div>
         <div className="flex gap-2">
-          <button onClick={() => handleOpenSchForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
+          <button onClick={() => handleOpenSchForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
             <CalendarPlus size={16} /> 스케줄 생성
           </button>
-          <button onClick={() => handleOpenResForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
+          <button onClick={() => handleOpenResForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
             <Plus size={16} /> 예약 추가
           </button>
         </div>
@@ -512,7 +512,7 @@ export default function StudioAdmin() {
                     </div>
                   </div>
                   <div className="flex gap-2 w-full xl:w-auto shrink-0 mt-2 xl:mt-0">
-                    <button onClick={(e) => { e.stopPropagation(); handleOpenResForm(null, sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-indigo-400/10 hover:bg-indigo-400/20 text-indigo-300 rounded-md transition border border-indigo-400/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
+                    <button onClick={(e) => { e.stopPropagation(); handleOpenResForm(null, sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-md transition border border-emerald-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
                     <button onClick={(e) => { e.stopPropagation(); handleOpenSchForm(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-md transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
                     <button onClick={(e) => { e.stopPropagation(); handleDuplicateSch(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded-md transition border border-blue-500/20 flex items-center justify-center gap-1.5" title="이 스케줄 정보를 복사하여 새 스케줄 만들기"><Copy size={14}/> 복사</button>
                     <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} aria-label="스케줄 삭제" className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-md transition border border-red-500/20"><Trash2 size={14}/></button>
@@ -571,7 +571,7 @@ export default function StudioAdmin() {
                 <span className="text-neutral-200 truncate">{schApplicantsModal.schedule_name}</span>
               </h3>
               <div className="flex items-center gap-2">
-                <button onClick={() => handleOpenResForm(null, schApplicantsModal.id)} className="px-3 py-1.5 text-xs font-bold bg-indigo-400 text-neutral-950 rounded hover:bg-indigo-300 transition flex items-center gap-1"><Plus size={14}/> 예약 추가</button>
+                <button onClick={() => handleOpenResForm(null, schApplicantsModal.id)} className="px-3 py-1.5 text-xs font-bold bg-emerald-600 text-white rounded hover:bg-emerald-500 transition flex items-center gap-1"><Plus size={14}/> 예약 추가</button>
                 <button onClick={() => handleOpenSchForm(schApplicantsModal)} className="px-3 py-1.5 text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-white rounded transition border border-neutral-700 flex items-center gap-1"><Edit size={14}/> 스케줄 수정</button>
                 <button onClick={() => { setSchApplicantsModal(null); handleDuplicateSch(schApplicantsModal); }} className="px-3 py-1.5 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded transition border border-blue-500/20 flex items-center gap-1"><Copy size={14}/> 복사</button>
               </div>
@@ -750,7 +750,7 @@ export default function StudioAdmin() {
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl shrink-0">
               <button type="button" onClick={() => setIsResFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 disabled:opacity-50 active:scale-[0.97]">{isSubmitting ? '처리 중...' : resFormData.id ? '예약 수정' : '예약 추가'}</button>
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${resFormData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20'}`}>{isSubmitting ? '처리 중...' : resFormData.id ? '예약 수정' : '예약 추가'}</button>
             </div>
           </form>
         </div>
@@ -791,14 +791,14 @@ export default function StudioAdmin() {
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl shrink-0">
               <button type="button" onClick={() => setIsSchFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 disabled:opacity-50 active:scale-[0.97]">{isSubmitting ? '처리 중...' : schFormData.id ? '스케줄 수정' : '스케줄 생성'}</button>
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${schFormData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20'}`}>{isSubmitting ? '처리 중...' : schFormData.id ? '스케줄 수정' : '스케줄 생성'}</button>
             </div>
           </form>
         </div>
       )}
 
       {infoAlert.show && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-indigo-400/20 border border-indigo-400/50 rounded-full flex items-center justify-center mb-4 text-indigo-400">
               <Lightbulb className="w-6 h-6" />

@@ -197,7 +197,7 @@ export default function AdminEquipments() {
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={closeModal} className="flex-1 py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleSave} disabled={saving}
-                className="flex-1 py-2.5 rounded-lg bg-indigo-400 text-neutral-950 text-sm font-bold hover:bg-indigo-300 transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97]">
+                className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97] ${modal.mode === 'add' ? 'bg-emerald-600 text-white hover:bg-emerald-500' : 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300'}`}>
                 <Save size={15} />{saving ? '저장 중...' : '저장'}
               </button>
             </div>
@@ -252,7 +252,7 @@ export default function AdminEquipments() {
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
 <button onClick={openAdd}
-            className="flex items-center gap-2 px-4 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-lg hover:bg-indigo-300 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
+            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-lg hover:bg-emerald-500 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
             <Plus size={16} /> 기자재 추가
           </button>
         </div>

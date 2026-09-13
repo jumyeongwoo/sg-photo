@@ -8,7 +8,7 @@ import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/
 import {
   GraduationCap, Package, Sparkles, Crown, Camera,
   AlertTriangle, CheckCircle, HelpCircle, Lightbulb, X, Hourglass, ClipboardCheck,
-  ChevronUp, ChevronDown
+  ChevronUp, ChevronDown, CalendarX
 } from 'lucide-react';
 
 export default function AdminApprovals() {
@@ -30,6 +30,18 @@ export default function AdminApprovals() {
   const [penaltyResultModal, setPenaltyResultModal] = useState({
     show: false, results: [] as { name: string, studentId: string, added: number, total: number }[]
   });
+  const [suspendDates, setSuspendDates] = useState<Record<string, string>>({});
+  const [suspending, setSuspending] = useState<Record<string, boolean>>({});
+  const [suspendedUntil, setSuspendedUntil] = useState<Record<string, string>>({});
+
+  const applySuspend = async (studentId: string) => {
+    const date = suspendDates[studentId];
+    if (!date) return;
+    setSuspending(prev => ({ ...prev, [studentId]: true }));
+    await supabase.from('users').update({ penalty_end_date: `${date}T23:59:59` }).eq('student_id', studentId);
+    setSuspending(prev => ({ ...prev, [studentId]: false }));
+    setSuspendedUntil(prev => ({ ...prev, [studentId]: date }));
+  };
 
   const [now, setNow] = useState(new Date());
 
@@ -208,7 +220,7 @@ export default function AdminApprovals() {
     <div className="w-full p-4 md:p-8 font-sans selection:bg-indigo-400/30">
 
       {customAlert.show && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5">
               {customAlert.type === 'confirm' ? <HelpCircle className="w-6 h-6 text-indigo-400" /> : <Lightbulb className="w-6 h-6 text-indigo-400" />}
@@ -269,19 +281,33 @@ export default function AdminApprovals() {
 
       {penaltyResultModal.show && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col text-center">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-center">
             <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
             <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
-            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다.</p>
-            <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-8 text-left">
+            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다. 필요 시 아래에서 바로 대여/예약 정지를 설정할 수 있습니다.</p>
+            <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-72 overflow-y-auto custom-scrollbar mb-8 text-left">
               {penaltyResultModal.results.map((res, i) => (
-                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50">
-                  <div className="flex flex-col gap-0.5"><span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500 font-mono font-medium">({res.studentId})</span></span></div>
-                  <div className="flex flex-col items-end gap-1"><span className="text-[10px] text-red-400 font-bold">+{res.added}점</span><span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span></div>
+                <div key={i} className="bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50 flex flex-col gap-2">
+                  <div className="flex justify-between items-center">
+                    <div className="flex flex-col gap-0.5"><span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500 font-mono font-medium">({res.studentId})</span></span></div>
+                    <div className="flex flex-col items-end gap-1"><span className="text-[10px] text-red-400 font-bold">+{res.added}점</span><span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span></div>
+                  </div>
+                  {suspendedUntil[res.studentId] ? (
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-md px-2.5 py-1.5">
+                      <CalendarX size={13} /> {suspendedUntil[res.studentId]}까지 대여/예약 정지됨
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <input type="date" value={suspendDates[res.studentId] || ''} min={new Date().toISOString().split('T')[0]} onChange={e => setSuspendDates(prev => ({ ...prev, [res.studentId]: e.target.value }))} className="flex-1 min-w-0 bg-neutral-950 border border-neutral-700 rounded-md px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500 transition" />
+                      <button onClick={() => applySuspend(res.studentId)} disabled={!suspendDates[res.studentId] || suspending[res.studentId]} className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-md hover:bg-rose-500/20 transition disabled:opacity-40">
+                        <CalendarX size={13} /> {suspending[res.studentId] ? '적용 중...' : '정지'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
-            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
+            <button onClick={() => { setPenaltyResultModal({ show: false, results: [] }); setSuspendDates({}); setSuspending({}); setSuspendedUntil({}); }} className="w-full py-3.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
           </div>
         </div>
       )}
