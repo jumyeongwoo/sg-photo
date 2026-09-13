@@ -31,7 +31,7 @@ const StatusBadges = ({ status }: { status: string | null }) => {
     <div className="flex flex-wrap gap-1">
       {list.map(s => {
         const opt = STATUS_OPTIONS.find(o => o.label === s);
-        return <span key={s} className={`px-2 py-0.5 text-[11px] font-bold rounded-full border ${opt?.color ?? 'bg-zinc-800 text-gray-400 border-zinc-700'}`}>{s}</span>;
+        return <span key={s} className={`px-2 py-0.5 text-[11px] font-bold rounded-full border ${opt?.color ?? 'bg-neutral-800 text-neutral-400 border-neutral-700'}`}>{s}</span>;
       })}
     </div>
   );
@@ -142,7 +142,7 @@ export default function AdminEquipments() {
       {/* 추가/수정 모달 */}
       {modal.open && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={closeModal}>
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-neutral-100">{modal.mode === 'add' ? '기자재 추가' : '기자재 수정'}</h3>
               <button onClick={closeModal} aria-label="닫기" className="w-8 h-8 flex items-center justify-center rounded-full bg-neutral-800 text-neutral-400 hover:text-white transition"><X size={16} /></button>
@@ -152,27 +152,27 @@ export default function AdminEquipments() {
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">기자재명 <span className="text-red-400">*</span></label>
                 <input ref={nameRef} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                   placeholder="예: 소니 A7C II"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">카테고리</label>
                 <input value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
                   placeholder="예: 카메라, 조명, 렌즈"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">보유 수량</label>
                 <input type="text" value={form.total_count} onChange={e => setForm(f => ({ ...f, total_count: e.target.value }))}
                   placeholder="예: 3개, 2대"
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-neutral-400 mb-1.5">이미지 URL</label>
                 <input value={form.image_url} onChange={e => setForm(f => ({ ...f, image_url: e.target.value }))}
                   placeholder="https://..."
-                  className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+                  className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-neutral-100 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
                 {form.image_url && (
-                  <div className="mt-2 w-16 h-16 bg-white border border-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
+                  <div className="mt-2 w-16 h-16 bg-white border border-neutral-200 rounded-md flex items-center justify-center overflow-hidden">
                     <img src={form.image_url} alt="" className="w-full h-full object-contain p-1" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
                   </div>
                 )}
@@ -182,7 +182,7 @@ export default function AdminEquipments() {
                 <div className="flex flex-col gap-2">
                   {STATUS_OPTIONS.map(opt => (
                     <button key={opt.label} type="button" onClick={() => toggleStatus(opt.label)}
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition text-sm font-medium
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg border text-left transition text-sm font-medium
                         ${form.statuses.includes(opt.label) ? `${opt.color} border-current` : 'bg-neutral-800/50 border-neutral-700 text-neutral-400 hover:border-neutral-600'}`}>
                       <span className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${form.statuses.includes(opt.label) ? 'border-current bg-current/20' : 'border-neutral-600'}`}>
                         {form.statuses.includes(opt.label) && <span className="w-2 h-2 rounded-sm bg-current" />}
@@ -193,11 +193,11 @@ export default function AdminEquipments() {
                 </div>
               </div>
             </div>
-            {error && <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>}
+            {error && <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">{error}</p>}
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
-              <button onClick={closeModal} className="flex-1 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
+              <button onClick={closeModal} className="flex-1 py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleSave} disabled={saving}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-neutral-950 text-sm font-bold hover:bg-amber-400 transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97]">
+                className="flex-1 py-2.5 rounded-lg bg-amber-500 text-neutral-950 text-sm font-bold hover:bg-amber-400 transition disabled:opacity-60 flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Save size={15} />{saving ? '저장 중...' : '저장'}
               </button>
             </div>
@@ -208,12 +208,12 @@ export default function AdminEquipments() {
       {/* 삭제 확인 모달 */}
       {deleteTarget && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDeleteTarget(null)}>
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">기자재 삭제</h3>
             <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{deleteTarget.name}</span>을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</p>
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
-              <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
-              <button onClick={handleDelete} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2 active:scale-[0.97]">
+              <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
+              <button onClick={handleDelete} className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Trash2 size={15} /> 삭제
               </button>
             </div>
@@ -230,16 +230,16 @@ export default function AdminEquipments() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">기자재 목록과 대여 상태를 관리하세요.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
-          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-xl flex items-center space-x-3 truncate shadow-sm">
+          <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-lg flex items-center space-x-3 truncate shadow-sm">
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">
               {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
             </span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -248,11 +248,11 @@ export default function AdminEquipments() {
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input type="text" placeholder="기자재명 또는 카테고리 검색..." aria-label="기자재명 또는 카테고리 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
+            className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-lg pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
 <button onClick={openAdd}
-            className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-xl hover:bg-amber-400 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
+            className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-amber-400 transition shrink-0 flex-1 sm:flex-none justify-center active:scale-[0.97]">
             <Plus size={16} /> 기자재 추가
           </button>
         </div>
@@ -262,15 +262,15 @@ export default function AdminEquipments() {
       {loading ? (
         <div className="py-20 text-center text-neutral-500 text-sm">불러오는 중입니다...</div>
       ) : filtered.length === 0 ? (
-        <div className="py-20 text-center text-neutral-500 text-sm bg-neutral-900 border border-neutral-800 rounded-2xl">기자재가 없습니다.</div>
+        <div className="py-20 text-center text-neutral-500 text-sm bg-neutral-900 border border-neutral-800 rounded-xl">기자재가 없습니다.</div>
       ) : (
         <>
           {/* 모바일 카드 */}
           <div className="md:hidden flex flex-col gap-3">
             {paginated.map(item => (
-              <div key={item.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 flex gap-3">
-                <div className="w-16 h-16 bg-white border border-gray-200 rounded-xl flex items-center justify-center shrink-0">
-                  {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" /> : <ImageIcon className="w-6 h-6 text-gray-400" />}
+              <div key={item.id} className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex gap-3">
+                <div className="w-16 h-16 bg-white border border-neutral-200 rounded-lg flex items-center justify-center shrink-0">
+                  {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" /> : <ImageIcon className="w-6 h-6 text-neutral-400" />}
                 </div>
                 <div className="flex flex-col flex-1 min-w-0 gap-1.5">
                   <div className="flex justify-between items-start gap-2">
@@ -279,8 +279,8 @@ export default function AdminEquipments() {
                       <p className="text-xs text-neutral-500 mt-0.5">{item.category || '—'} · 보유 {item.total_count ?? '—'}</p>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <button onClick={() => openEdit(item)} className="w-7 h-7 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                      <button onClick={() => setDeleteTarget(item)} aria-label="기자재 삭제" className="w-7 h-7 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
+                      <button onClick={() => openEdit(item)} className="w-7 h-7 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
+                      <button onClick={() => setDeleteTarget(item)} aria-label="기자재 삭제" className="w-7 h-7 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                     </div>
                   </div>
                   <StatusBadges status={item.status} />
@@ -290,7 +290,7 @@ export default function AdminEquipments() {
           </div>
 
           {/* 데스크탑 테이블 */}
-          <div className="hidden md:block bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
+          <div className="hidden md:block bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-800 bg-neutral-800/50 text-xs text-neutral-400">
@@ -306,8 +306,8 @@ export default function AdminEquipments() {
                 {paginated.map(item => (
                   <tr key={item.id} className="hover:bg-neutral-800/30 transition">
                     <td className="p-4 text-center">
-                      <div className="w-16 h-16 bg-white border border-gray-200 rounded-xl flex items-center justify-center mx-auto p-1">
-                        {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-6 h-6 text-gray-400" />}
+                      <div className="w-16 h-16 bg-white border border-neutral-200 rounded-lg flex items-center justify-center mx-auto p-1">
+                        {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" /> : <ImageIcon className="w-6 h-6 text-neutral-400" />}
                       </div>
                     </td>
                     <td className="p-4">
@@ -318,8 +318,8 @@ export default function AdminEquipments() {
                     <td className="p-4"><StatusBadges status={item.status} /></td>
                     <td className="p-4">
                       <div className="flex justify-center gap-1.5">
-                        <button onClick={() => openEdit(item)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정" aria-label="수정"><Pencil size={14} /></button>
-                        <button onClick={() => setDeleteTarget(item)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
+                        <button onClick={() => openEdit(item)} className="w-8 h-8 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정" aria-label="수정"><Pencil size={14} /></button>
+                        <button onClick={() => setDeleteTarget(item)} className="w-8 h-8 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
                       </div>
                     </td>
                   </tr>
@@ -331,10 +331,10 @@ export default function AdminEquipments() {
               {totalPages > 1 && (
                 <div className="flex items-center gap-3">
                   <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-                    className="px-3 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs disabled:opacity-40 hover:bg-neutral-700 transition">이전</button>
+                    className="px-3 py-1.5 rounded-md bg-neutral-800 border border-neutral-700 text-xs disabled:opacity-40 hover:bg-neutral-700 transition">이전</button>
                   <span className="font-bold text-neutral-300">{currentPage} / {totalPages}</span>
                   <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
-                    className="px-3 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs disabled:opacity-40 hover:bg-neutral-700 transition">다음</button>
+                    className="px-3 py-1.5 rounded-md bg-neutral-800 border border-neutral-700 text-xs disabled:opacity-40 hover:bg-neutral-700 transition">다음</button>
                 </div>
               )}
             </div>
@@ -344,10 +344,10 @@ export default function AdminEquipments() {
           {totalPages > 1 && (
             <div className="md:hidden flex justify-center items-center gap-3 mt-4">
               <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-                className="px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-sm disabled:opacity-40 hover:bg-neutral-800 transition">이전</button>
+                className="px-3 py-1.5 rounded-md bg-neutral-900 border border-neutral-800 text-sm disabled:opacity-40 hover:bg-neutral-800 transition">이전</button>
               <span className="text-sm font-bold text-neutral-300">{currentPage} / {totalPages}</span>
               <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
-                className="px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-sm disabled:opacity-40 hover:bg-neutral-800 transition">다음</button>
+                className="px-3 py-1.5 rounded-md bg-neutral-900 border border-neutral-800 text-sm disabled:opacity-40 hover:bg-neutral-800 transition">다음</button>
             </div>
           )}
         </>

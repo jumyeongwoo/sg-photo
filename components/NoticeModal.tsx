@@ -17,7 +17,7 @@ const parseInlineFormatting = (text: string): React.ReactNode => {
     const token = match[0];
     const key = k++;
     if (token.startsWith('**')) {
-      parts.push(<strong key={key} className="font-bold text-gray-100">{token.slice(2, -2)}</strong>);
+      parts.push(<strong key={key} className="font-bold text-neutral-100">{token.slice(2, -2)}</strong>);
     } else if (token.startsWith('*')) {
       parts.push(<em key={key} className="italic">{token.slice(1, -1)}</em>);
     } else if (token.startsWith('__')) {
@@ -65,7 +65,7 @@ const LinkedNoticeCard = ({
 
   if (loading)
     return (
-      <div className="mr-4 my-0.5 px-3 py-3 bg-[#131314] border border-[#333538] rounded-xl text-center text-xs text-gray-500 animate-pulse">
+      <div className="mr-4 my-0.5 px-3 py-3 bg-neutral-950 border border-neutral-800 rounded-lg text-center text-xs text-neutral-500 animate-pulse">
         불러오는 중...
       </div>
     );
@@ -75,22 +75,22 @@ const LinkedNoticeCard = ({
     <div className="block my-0.5 mr-4">
       <button
         onClick={() => onLinkClick(id)}
-        className={`w-full text-left px-3 py-3 border rounded-xl flex items-center gap-3 transition group ${
+        className={`w-full text-left px-3 py-3 border rounded-lg flex items-center gap-3 transition group ${
           notice.is_urgent
             ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20 hover:border-red-500/30'
-            : 'bg-[#131314] hover:bg-[#282A2C] border-[#333538] hover:border-[#44474A]'
+            : 'bg-neutral-950 hover:bg-neutral-800 border-neutral-800 hover:border-neutral-700'
         }`}
       >
         {notice.is_urgent ? (
           <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-red-500/20 text-red-400 shrink-0">중요</span>
         ) : (
-          <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-zinc-800 text-gray-400 shrink-0">일반</span>
+          <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-neutral-800 text-neutral-400 shrink-0">일반</span>
         )}
-        <span className="text-xs font-medium text-gray-200 truncate flex-1">{notice.title}</span>
+        <span className="text-xs font-medium text-neutral-200 truncate flex-1">{notice.title}</span>
         {isRecent(notice.created_at) && (
           <span className="w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold rounded-full bg-red-500 text-white shrink-0 leading-none">N</span>
         )}
-        <span className="flex items-center gap-1 text-[10px] text-gray-500 group-hover:text-gray-300 shrink-0 transition">
+        <span className="flex items-center gap-1 text-[10px] text-neutral-500 group-hover:text-neutral-300 shrink-0 transition">
           <ExternalLink size={11} />
           <span className="hidden sm:inline">보기</span>
         </span>
@@ -112,7 +112,7 @@ export const renderParsedContent = (
           key={index}
           src={part.slice(1, -1)}
           alt="이미지"
-          className="my-3 rounded-xl border border-[#333538] max-w-full block mx-auto"
+          className="my-3 rounded-lg border border-neutral-800 max-w-full block mx-auto"
         />
       );
     if (part.startsWith('[게시글:') && part.endsWith(']'))
@@ -145,13 +145,13 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
       onClick={onClose}
     >
       <div
-        className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col"
+        className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[80vh] flex flex-col"
         onClick={e => e.stopPropagation()}
       >
         <button
           onClick={onClose}
           aria-label="닫기"
-          className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"
+          className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"
         >
           ✕
         </button>
@@ -159,21 +159,21 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
           {notice.is_urgent ? (
             <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-red-500/20 text-red-400 border border-red-500/30 shrink-0">중요</span>
           ) : (
-            <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-zinc-800 text-gray-400 border border-zinc-700 shrink-0">일반</span>
+            <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-neutral-800 text-neutral-400 border border-neutral-700 shrink-0">일반</span>
           )}
           {notice.title}
         </h2>
         {showAuthor && (
-          <div className="text-xs text-gray-500 pb-4 mb-4 border-b border-[#333538]">
+          <div className="text-xs text-neutral-500 pb-4 mb-4 border-b border-neutral-800">
             {new Date(notice.created_at).toLocaleString('ko-KR')} • {notice.author || '관리자'}
           </div>
         )}
-        <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar mt-4">
+        <div className="text-neutral-300 text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto flex-1 pr-2 custom-scrollbar mt-4">
           {renderParsedContent(notice.content, onLinkClick, isRecent)}
         </div>
         <button
           onClick={onBack}
-          className="mt-6 w-full py-3 bg-[#282A2C] border border-[#333538] rounded-xl text-sm font-medium text-gray-200 transition hover:bg-[#333538]"
+          className="mt-6 w-full py-3 bg-neutral-800 border border-neutral-800 rounded-lg text-sm font-medium text-neutral-200 transition hover:bg-neutral-700"
         >
           닫기
         </button>

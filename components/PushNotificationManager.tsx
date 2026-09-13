@@ -120,7 +120,7 @@ export default function PushNotificationManager() {
           <div 
             className={`px-6 py-3 rounded-full shadow-2xl text-sm font-medium border flex items-center gap-2 
               ${toast.type === 'success' 
-                ? 'bg-gray-800 text-white border-gray-700' 
+                ? 'bg-neutral-800 text-white border-neutral-700' 
                 : 'bg-red-900/90 text-red-100 border-red-700' // 에러 발생 시 붉은 톤
               }`}
           >

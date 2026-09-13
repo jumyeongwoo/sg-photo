@@ -131,30 +131,30 @@ export default function Dashboard() {
     if (statusText === '예약 승인 대기') return { text: statusText, colorClass: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
     if (statusText === '예약 승인') return { text: statusText, colorClass: 'bg-green-500/10 text-green-400 border-green-500/20' };
     if (statusText === '예약 거절') return { text: statusText, colorClass: 'bg-red-500/10 text-red-400 border-red-500/20' };
-    return { text: statusText, colorClass: 'bg-zinc-800 text-gray-400 border-gray-700' };
+    return { text: statusText, colorClass: 'bg-neutral-800 text-neutral-400 border-neutral-700' };
   };
 
   if (isAuthLoading) return (
-    <div className="min-h-dvh bg-[#131314] relative">
+    <div className="min-h-dvh bg-neutral-950 relative">
       <Image src="/background_login.png" alt="" fill priority quality={55} sizes="100vw" style={{ objectFit: 'cover', objectPosition: 'center' }} />
-      <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-neutral-950/80 backdrop-blur-sm" />
     </div>
   );
   if (!session) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-4 relative bg-[#131314]">
+      <div className="min-h-dvh flex items-center justify-center p-4 relative bg-neutral-950">
         <Image src="/background_login.png" alt="" fill priority quality={55} sizes="100vw" style={{ objectFit: 'cover', objectPosition: 'center' }} />
-        <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm z-[1]"></div>
+        <div className="absolute inset-0 bg-neutral-950/80 backdrop-blur-sm z-[1]"></div>
         <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
-        <div className="relative z-10 bg-[#1E1F22] border border-[#333538] p-6 md:p-8 rounded-2xl text-center w-full max-w-lg shadow-2xl">
+        <div className="relative z-10 bg-neutral-900 border border-neutral-800 p-6 md:p-8 rounded-xl text-center w-full max-w-lg shadow-2xl">
           <img src="/logo_photo.png" alt="로고" className="h-10 md:h-12 w-auto mx-auto mb-8 opacity-90" />
-          <h1 className="text-xl md:text-2xl font-bold text-gray-100 mb-8 text-balance">신구대학교 사진영상콘텐츠과</h1>
-          <button onClick={handleLogin} className="w-full bg-[#282A2C] hover:bg-[#333538] text-gray-200 hover:text-white border border-[#333538] font-medium text-sm md:text-base py-3.5 px-4 rounded-xl transition duration-200 mb-6">
+          <h1 className="text-xl md:text-2xl font-bold text-neutral-100 mb-8 text-balance">신구대학교 사진영상콘텐츠과</h1>
+          <button onClick={handleLogin} className="w-full bg-neutral-800 hover:bg-neutral-700 text-neutral-200 hover:text-white border border-neutral-800 font-medium text-sm md:text-base py-3.5 px-4 rounded-lg transition duration-200 mb-6">
             신구대학교 G-Workspace 계정으로 로그인
           </button>
-          <div className="mt-6 flex justify-center gap-4 text-[11px] md:text-xs text-gray-500">
-            <Link href="/privacy" className="hover:text-gray-300 underline underline-offset-2">개인정보 처리방침</Link>
-            <Link href="/terms" className="hover:text-gray-300 underline underline-offset-2">서비스 이용약관</Link>
+          <div className="mt-6 flex justify-center gap-4 text-[11px] md:text-xs text-neutral-500">
+            <Link href="/privacy" className="hover:text-neutral-300 underline underline-offset-2">개인정보 처리방침</Link>
+            <Link href="/terms" className="hover:text-neutral-300 underline underline-offset-2">서비스 이용약관</Link>
           </div>
         </div>
       </div>
@@ -162,9 +162,9 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-dvh bg-neutral-950 text-neutral-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-600 focus:text-white focus:font-bold">본문으로 바로가기</a>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-md focus:bg-amber-600 focus:text-white focus:font-bold">본문으로 바로가기</a>
       <StudentSidebar userInfo={userInfo} />
 
       {selectedNotice && (
@@ -186,26 +186,26 @@ export default function Dashboard() {
         />
       )}
 
-      <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
+      <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-neutral-800">
         <StudentPageHeader
-          title={<><LayoutDashboard className="w-6 h-6 text-gray-400" />대시보드</>}
+          title={<><LayoutDashboard className="w-6 h-6 text-neutral-400" />대시보드</>}
           subtitle="예약된 일정 및 현황을 한눈에 확인하세요."
           userInfo={userInfo}
           onLogout={handleLogout}
         />
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
-          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
-            <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-              <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Megaphone className="w-4 h-4 text-blue-400" /> 공지사항</h3>
+          <section className="bg-neutral-900 border-t-2 border-t-amber-500/60 rounded-xl p-5 md:p-6 flex flex-col shadow-lg shadow-black/20">
+            <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-4">
+              <h3 className="text-base font-semibold text-neutral-100 flex items-center gap-2"><Megaphone className="w-4 h-4 text-amber-400" /> 공지사항</h3>
               <Link href="/notices" className="text-xs text-blue-400 underline">전체 보기</Link>
             </div>
             <div className="space-y-2">
-               {notices.length === 0 ? <div className="py-6 text-center text-gray-500 text-sm border border-dashed border-[#333538] rounded-xl">등록된 공지사항이 없습니다.</div> : notices.map(notice => (
-                 <button key={notice.id} onClick={() => handleOpenNotice(notice)} className="w-full text-left p-3.5 bg-[#131314] hover:bg-[#282A2C] border border-[#333538] rounded-xl flex justify-between items-center transition group">
+               {notices.length === 0 ? <div className="py-6 text-center text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-lg">등록된 공지사항이 없습니다.</div> : notices.map(notice => (
+                 <button key={notice.id} onClick={() => handleOpenNotice(notice)} className="w-full text-left p-3.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 rounded-lg flex justify-between items-center transition group">
                    <div className="flex items-center gap-3 min-w-0">
-                      <span className={`px-2 py-0.5 text-[10px] font-bold rounded shrink-0 ${notice.is_urgent ? 'bg-red-500/20 text-red-400' : 'bg-zinc-800 text-gray-400'}`}>{notice.is_urgent ? '중요' : '일반'}</span>
-                      <span className="text-sm font-medium text-gray-200 truncate">{notice.title}</span>
+                      <span className={`px-2 py-0.5 text-[10px] font-bold rounded shrink-0 ${notice.is_urgent ? 'bg-red-500/20 text-red-400' : 'bg-neutral-800 text-neutral-400'}`}>{notice.is_urgent ? '중요' : '일반'}</span>
+                      <span className="text-sm font-medium text-neutral-200 truncate">{notice.title}</span>
                    </div>
                  </button>
                ))}
@@ -213,14 +213,14 @@ export default function Dashboard() {
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
-            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
-              <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Camera className="w-4 h-4 text-indigo-400" /> 예약한 스튜디오 대여</h3>
+            <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6 flex flex-col">
+              <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-4">
+                <h3 className="text-base font-semibold text-neutral-100 flex items-center gap-2"><Camera className="w-4 h-4 text-indigo-400" /> 예약한 스튜디오 대여</h3>
                 <Link href="/studio" className="text-xs text-indigo-400 hover:text-indigo-300 underline underline-offset-2 transition">예약하기</Link>
               </div>
               <div className="space-y-4 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[500px]">
                 {upcomingReservations.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl h-full gap-3">
+                  <div className="flex flex-col items-center justify-center text-neutral-500 text-sm py-12 border border-dashed border-neutral-800 rounded-lg h-full gap-3">
                     <p>진행 예정인 스튜디오 대여 일정이 없습니다.</p>
                     <Link href="/studio" className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 underline underline-offset-2 transition">지금 예약하기</Link>
                   </div>
@@ -228,48 +228,48 @@ export default function Dashboard() {
                   const scheduleObj = rental.studio_schedules || {};
                   const statusInfo = getReservationStatus(rental, scheduleObj);
                   return (
-                    <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3">
-                      <div className="flex justify-between items-start border-b border-[#333538]/50 pb-3">
-                        <h4 className="font-extrabold text-gray-100 text-balance">{scheduleObj.schedule_name}</h4>
-                        <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
+                    <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-neutral-950 border border-neutral-800 rounded-lg flex flex-col gap-3">
+                      <div className="flex justify-between items-start border-b border-neutral-800/50 pb-3">
+                        <h4 className="font-extrabold text-neutral-100 text-balance">{scheduleObj.schedule_name}</h4>
+                        <span className={`px-3 py-1.5 text-xs font-bold rounded-md border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                       </div>
-                      <p className="text-xs text-gray-400 bg-[#1E1F22] w-fit px-2 py-1 rounded">{formatDateTimeClean(scheduleObj.usage_start_time)} ~ {formatDateTimeClean(scheduleObj.usage_end_time)}</p>
+                      <p className="text-xs text-neutral-400 bg-neutral-900 w-fit px-2 py-1 rounded">{formatDateTimeClean(scheduleObj.usage_start_time)} ~ {formatDateTimeClean(scheduleObj.usage_end_time)}</p>
                     </button>
                   )
                 })}
               </div>
-              <p className="text-[11px] text-gray-600 mt-3 pt-3 border-t border-[#333538]/50">진행 완료된 예약은 표시되지 않습니다.</p>
+              <p className="text-[11px] text-neutral-600 mt-3 pt-3 border-t border-neutral-800/50">진행 완료된 예약은 표시되지 않습니다.</p>
             </section>
 
-            <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
-              <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-                <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Truck className="w-4 h-4 text-emerald-400" /> 예약한 기자재 대여</h3>
+            <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6 flex flex-col">
+              <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-4">
+                <h3 className="text-base font-semibold text-neutral-100 flex items-center gap-2"><Truck className="w-4 h-4 text-emerald-400" /> 예약한 기자재 대여</h3>
                 <Link href="/rental" className="text-xs text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition">예약하기</Link>
               </div>
               <div className="space-y-4 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[500px]">
                 {equipmentRentals.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center text-gray-500 text-sm py-12 border border-dashed border-[#333538] rounded-xl h-full gap-3">
+                  <div className="flex flex-col items-center justify-center text-neutral-500 text-sm py-12 border border-dashed border-neutral-800 rounded-lg h-full gap-3">
                     <p>진행 예정인 기자재 대여 일정이 없습니다.</p>
                     <Link href="/rental" className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition">지금 예약하기</Link>
                   </div>
                 ) : equipmentRentals.map(rental => {
                   const isApproved = rental.status === '승인완료';
                   return (
-                    <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2 hover:border-[#44474A] transition">
-                      <div className="flex justify-between items-start border-b border-[#333538]/50 pb-2.5 gap-2">
-                        <h4 className="font-bold text-gray-100 text-sm break-keep line-clamp-2">{rental.equipment_codes || '기자재 미지정'}</h4>
+                    <div key={rental.id} className="p-4 bg-neutral-950 border border-neutral-800 rounded-lg flex flex-col gap-2 hover:border-neutral-700 transition">
+                      <div className="flex justify-between items-start border-b border-neutral-800/50 pb-2.5 gap-2">
+                        <h4 className="font-bold text-neutral-100 text-sm break-keep line-clamp-2">{rental.equipment_codes || '기자재 미지정'}</h4>
                         <span className={`text-xs font-bold shrink-0 ${isApproved ? 'text-green-400' : 'text-blue-400'}`}>
                           {isApproved ? '예약 승인' : '승인 대기'}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-400 bg-[#1E1F22] w-fit px-2 py-1 rounded">
+                      <p className="text-xs text-neutral-400 bg-neutral-900 w-fit px-2 py-1 rounded">
                         {rental.start_date ? formatDateTimeClean(rental.start_date) : '-'} ~ {rental.end_date ? formatDateTimeClean(rental.end_date) : '-'}
                       </p>
                     </div>
                   );
                 })}
               </div>
-              <p className="text-[11px] text-gray-600 mt-3 pt-3 border-t border-[#333538]/50">진행 완료된 대여는 표시되지 않습니다.</p>
+              <p className="text-[11px] text-neutral-600 mt-3 pt-3 border-t border-neutral-800/50">진행 완료된 대여는 표시되지 않습니다.</p>
             </section>
           </div>
         </div>

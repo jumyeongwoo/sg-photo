@@ -64,7 +64,7 @@ export default function AdminSidebar() {
                   href={menu.href}
                   {...(menu.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   onClick={() => setIsOpen(false)} // 클릭 시 모바일 메뉴 자동 닫힘
-                  className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-lg transition break-keep shrink-0 ${
+                  className={`flex justify-center md:justify-start items-center gap-2.5 px-2 md:px-4 py-3 text-[13px] md:text-sm font-medium rounded-md transition break-keep shrink-0 ${
                     isActive
                       ? "font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm"
                       : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200 border border-transparent hover:border-neutral-800"
