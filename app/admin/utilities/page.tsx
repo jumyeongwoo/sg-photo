@@ -400,11 +400,11 @@ export default function UtilitiesPage() {
   // TABS moved to module scope above
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-500/30">
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <Wrench className="w-6 h-6 text-amber-500" /> 유틸리티
+            <Wrench className="w-6 h-6 text-indigo-500" /> 유틸리티
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학과 업무에 필요한 다양한 기능을 제공합니다.</p>
         </div>
@@ -418,7 +418,7 @@ export default function UtilitiesPage() {
               {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
             </span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition shrink-0 active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -433,7 +433,7 @@ export default function UtilitiesPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors -mb-px ${
                 isActive
-                  ? 'border-amber-500 text-amber-400 bg-amber-500/5'
+                  ? 'border-indigo-500 text-indigo-400 bg-indigo-500/5'
                   : 'border-transparent text-neutral-500 hover:text-neutral-300 hover:bg-neutral-900/50'
               }`}
             >
@@ -457,7 +457,7 @@ export default function UtilitiesPage() {
                 <label className="text-xs font-bold text-neutral-500 uppercase tracking-wider">학과명</label>
                 <input
                   type="text" value={deptName} onChange={e => setDeptName(e.target.value)}
-                  className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition"
+                  className="bg-neutral-950 border border-neutral-700 rounded-md px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
               <div className="flex flex-col gap-2">
@@ -486,9 +486,9 @@ export default function UtilitiesPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
                     <input type="number" value={startYear} onChange={e => setStartYear(Number(e.target.value))}
-                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500 text-center" />
+                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 text-center" />
                     <select value={startSem} onChange={e => setStartSem(e.target.value as SemType)}
-                      className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                      className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                       <option value="1">1학기</option>
                       <option value="2">2학기</option>
                     </select>
@@ -496,9 +496,9 @@ export default function UtilitiesPage() {
                   <span className="text-neutral-500 font-bold">~</span>
                   <div className="flex items-center gap-2">
                     <input type="number" value={endYear} onChange={e => setEndYear(Number(e.target.value))}
-                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500 text-center" />
+                      className="w-[72px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 text-center" />
                     <select value={endSem} onChange={e => setEndSem(e.target.value as SemType)}
-                      className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                      className="bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                       <option value="1">1학기</option>
                       <option value="2">2학기</option>
                     </select>
@@ -535,7 +535,7 @@ export default function UtilitiesPage() {
                           isActive
                             ? isSpecial
                               ? 'bg-sky-500/10 text-sky-400 border-sky-500/20 hover:opacity-70'
-                              : 'bg-amber-500/10 text-amber-400 border-amber-500/20 hover:opacity-70'
+                              : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:opacity-70'
                             : 'bg-neutral-800/50 text-neutral-600 border-neutral-700 line-through hover:bg-neutral-700/50'
                         }`}
                       >
@@ -569,7 +569,7 @@ export default function UtilitiesPage() {
                         className="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/40 transition text-left"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="px-2.5 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-md text-xs font-bold shrink-0">
+                          <span className="px-2.5 py-0.5 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-md text-xs font-bold shrink-0">
                             박스 {boxId}
                           </span>
                           <span className="text-sm font-semibold text-neutral-200">{enabledCount}건 포함</span>
@@ -604,17 +604,17 @@ export default function UtilitiesPage() {
                                   <input
                                     value={item.period}
                                     onChange={e => handleUpdateItem(item.id, { period: e.target.value })}
-                                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-xs text-neutral-200 focus:outline-none focus:border-amber-500 transition"
+                                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-xs text-neutral-200 focus:outline-none focus:border-indigo-500 transition"
                                   />
                                   <input
                                     value={item.name}
                                     onChange={e => handleUpdateItem(item.id, { name: e.target.value })}
-                                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-xs text-neutral-200 focus:outline-none focus:border-amber-500 transition"
+                                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-xs text-neutral-200 focus:outline-none focus:border-indigo-500 transition"
                                   />
                                   <select
                                     value={item.boxId}
                                     onChange={e => handleUpdateItem(item.id, { boxId: Number(e.target.value) })}
-                                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-1 py-1 text-xs text-neutral-300 focus:outline-none focus:border-amber-500 transition"
+                                    className="w-full bg-neutral-800 border border-neutral-700 rounded px-1 py-1 text-xs text-neutral-300 focus:outline-none focus:border-indigo-500 transition"
                                   >
                                     {Array.from({ length: maxBox }, (_, i) => i + 1).map(b => (
                                       <option key={b} value={b}>박스 {b}</option>
@@ -661,7 +661,7 @@ export default function UtilitiesPage() {
                 <button
                   onClick={handleDownload}
                   disabled={enabledItems.length === 0 || generating}
-                  className="flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-800 disabled:text-neutral-600 disabled:cursor-not-allowed text-white font-bold rounded-lg transition shadow-lg shadow-amber-500/10 active:scale-[0.97]"
+                  className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-neutral-800 disabled:text-neutral-600 disabled:cursor-not-allowed text-white font-bold rounded-lg transition shadow-lg shadow-indigo-500/10 active:scale-[0.97]"
                 >
                   {generating
                     ? <><RefreshCw size={15} className="animate-spin" /> 생성 중...</>

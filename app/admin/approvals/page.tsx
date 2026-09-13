@@ -115,7 +115,7 @@ export default function AdminApprovals() {
     const detailBox = (
       <div className="mt-4 p-3 bg-neutral-950 border border-neutral-800 rounded-lg text-[13px] text-neutral-300 flex items-center justify-center gap-2 shadow-inner">
         <span className="font-extrabold text-neutral-200">[{type === 'studio' ? item.studio_room : (item.equipment_codes || '기자재')}]</span>
-        <Crown className="w-3.5 h-3.5 text-amber-500" />
+        <Crown className="w-3.5 h-3.5 text-indigo-500" />
         <span className="font-medium">{item.user_name}{item.is_manual ? ' (기타)' : `(${item.student_id})`}</span>
       </div>
     );
@@ -203,18 +203,18 @@ export default function AdminApprovals() {
   const totalStudioPendingCount = pendingStudioGroups.reduce((acc, group) => acc + group.reservations.length, 0);
 
   return (
-    <div className="w-full p-4 md:p-8 font-sans selection:bg-amber-500/30">
+    <div className="w-full p-4 md:p-8 font-sans selection:bg-indigo-500/30">
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
             <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-5">
-              {customAlert.type === 'confirm' ? <HelpCircle className="w-6 h-6 text-amber-500" /> : <Lightbulb className="w-6 h-6 text-amber-500" />}
+              {customAlert.type === 'confirm' ? <HelpCircle className="w-6 h-6 text-indigo-500" /> : <Lightbulb className="w-6 h-6 text-indigo-500" />}
             </div>
             <div className="w-full mb-8">{customAlert.message}</div>
             <div className="flex gap-3 w-full">
               {customAlert.type === 'confirm' && <button onClick={() => setCustomAlert({ ...customAlert, show: false })} className="flex-1 py-3 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-400 font-bold transition">취소</button>}
-              <button onClick={() => { if (customAlert.onConfirm) customAlert.onConfirm(); if (customAlert.type === 'alert') setCustomAlert({ ...customAlert, show: false }); }} className="flex-1 py-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-lg shadow-amber-900/20">확인</button>
+              <button onClick={() => { if (customAlert.onConfirm) customAlert.onConfirm(); if (customAlert.type === 'alert') setCustomAlert({ ...customAlert, show: false }); }} className="flex-1 py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition shadow-lg shadow-indigo-900/20">확인</button>
             </div>
           </div>
         </div>
@@ -234,7 +234,7 @@ export default function AdminApprovals() {
                   {penaltyModal.targets.map((t, i) => (
                     <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-amber-500' : 'text-neutral-400'}`}>{t.role}</span>
+                        <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-indigo-500' : 'text-neutral-400'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -287,7 +287,7 @@ export default function AdminApprovals() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <ClipboardCheck className="w-6 h-6 text-amber-500" /> 승인 대기 목록
+            <ClipboardCheck className="w-6 h-6 text-indigo-500" /> 승인 대기 목록
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들이 신청한 스튜디오 및 기자재 반출 예약을 검토하고 승인합니다.</p>
         </div>
@@ -299,7 +299,7 @@ export default function AdminApprovals() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition shrink-0 active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -340,7 +340,7 @@ export default function AdminApprovals() {
                         <span className="text-[11px] text-neutral-400">사용 {formatDateTimeClean(group.usage_start_time)} ~ {formatDateTimeClean(group.usage_end_time)}</span>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-[11px] font-bold text-amber-500 whitespace-nowrap">{group.reservations.length}건 대기</span>
+                        <span className="text-[11px] font-bold text-indigo-500 whitespace-nowrap">{group.reservations.length}건 대기</span>
                         <div className="text-neutral-500 bg-neutral-900 p-1.5 rounded-md border border-neutral-800 flex items-center justify-center">
                           {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </div>
@@ -371,7 +371,7 @@ export default function AdminApprovals() {
                             {/* Detail grid */}
                             <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px] bg-neutral-950/80 p-3 rounded-md border border-neutral-800/50">
                               <span className="text-neutral-500 font-semibold whitespace-nowrap">신청인</span>
-                              <span className="text-amber-400 font-bold break-all">{item.user_name}{item.is_manual ? '' : `(${item.student_id})`}</span>
+                              <span className="text-indigo-400 font-bold break-all">{item.user_name}{item.is_manual ? '' : `(${item.student_id})`}</span>
                               {item.team_members && <>
                                 <span className="text-neutral-500 font-semibold whitespace-nowrap">추가인원</span>
                                 <span className="text-neutral-300 break-keep leading-relaxed">{item.team_members}</span>
@@ -437,7 +437,7 @@ export default function AdminApprovals() {
                   {/* Detail grid */}
                   <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px] bg-neutral-900/50 p-3 rounded-md border border-neutral-800/50">
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">신청자</span>
-                    <span className="text-amber-400 font-bold break-all">{item.user_name}{item.is_manual ? ' (기타)' : `(${item.student_id})`}</span>
+                    <span className="text-indigo-400 font-bold break-all">{item.user_name}{item.is_manual ? ' (기타)' : `(${item.student_id})`}</span>
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">대여기간</span>
                     <span className="text-neutral-400 break-keep">{item.start_date ? formatDateTimeClean(item.start_date) : '-'} ~ {item.end_date ? formatDateTimeClean(item.end_date) : '-'}</span>
                     <span className="text-neutral-500 font-semibold whitespace-nowrap">사유</span>

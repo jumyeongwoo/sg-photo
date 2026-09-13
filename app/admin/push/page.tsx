@@ -71,7 +71,7 @@ export default function PushNotificationPage() {
       const isActive = isThisAll ? isAllSelected : (!isAllSelected && selectedItems.includes(item));
       const isDisabled = !isThisAll && isAllSelected;
       let cls = "px-3.5 py-2 rounded-md border text-sm font-semibold transition-all duration-150 ";
-      if (isActive) cls += "bg-amber-500/15 border-amber-500/50 text-amber-400 shadow-sm";
+      if (isActive) cls += "bg-indigo-500/15 border-indigo-500/50 text-indigo-400 shadow-sm";
       else if (isDisabled) cls += "bg-neutral-900/50 border-neutral-800/40 text-neutral-600 cursor-not-allowed opacity-50";
       else cls += "bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-300";
       return (
@@ -90,9 +90,9 @@ export default function PushNotificationPage() {
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
-            <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-4"><Lightbulb className="w-6 h-6 text-amber-500" /></div>
+            <div className="w-12 h-12 bg-neutral-800 border border-neutral-700 rounded-full flex items-center justify-center mb-4"><Lightbulb className="w-6 h-6 text-indigo-500" /></div>
             <p className="text-base text-neutral-200 font-medium mb-8 break-keep whitespace-pre-wrap">{customAlert.message}</p>
-            <button onClick={() => setCustomAlert({ show: false, message: '' })} className="w-full py-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-lg shadow-amber-900/20">확인</button>
+            <button onClick={() => setCustomAlert({ show: false, message: '' })} className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition shadow-lg shadow-indigo-900/20">확인</button>
           </div>
         </div>
       )}
@@ -102,7 +102,7 @@ export default function PushNotificationPage() {
           <div className="bg-neutral-900 p-6 md:p-8 rounded-xl border border-neutral-800 w-full max-w-lg shadow-2xl relative">
             <button onClick={() => setIsModalOpen(false)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
             <div className="flex items-center gap-3 mb-2">
-              <span className="w-10 h-10 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center border border-amber-500/20"><Bell className="w-5 h-5" /></span>
+              <span className="w-10 h-10 bg-indigo-500/10 text-indigo-500 rounded-full flex items-center justify-center border border-indigo-500/20"><Bell className="w-5 h-5" /></span>
               <h3 className="text-xl font-bold text-neutral-100 text-balance">알림을 전송하시겠습니까?</h3>
             </div>
             
@@ -119,7 +119,7 @@ export default function PushNotificationPage() {
             
             <div className="flex gap-3">
               <button onClick={() => setIsModalOpen(false)} disabled={isSending} className="flex-1 py-3 text-neutral-400 font-medium hover:text-white hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-colors">취소</button>
-              <button onClick={handleConfirmSend} disabled={isSending} className="flex-1 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-amber-800 text-white font-bold rounded-lg transition-colors flex justify-center items-center gap-2 shadow-lg shadow-amber-900/20 active:scale-[0.97]">
+              <button onClick={handleConfirmSend} disabled={isSending} className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-800 text-white font-bold rounded-lg transition-colors flex justify-center items-center gap-2 shadow-lg shadow-indigo-900/20 active:scale-[0.97]">
                 {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Rocket className="w-4 h-4" /> 실제 전송</>}
               </button>
             </div>
@@ -130,7 +130,7 @@ export default function PushNotificationPage() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
            <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-                      <BellRing className="w-6 h-6 text-amber-500" /> 푸시 알림 전송
+                      <BellRing className="w-6 h-6 text-indigo-500" /> 푸시 알림 전송
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들에게 스튜디오 청소, 기자재 안내 등 실시간 웹 푸시 알림을 발송합니다.</p>
         </div>
@@ -142,7 +142,7 @@ export default function PushNotificationPage() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition shrink-0 active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -150,7 +150,7 @@ export default function PushNotificationPage() {
         <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 space-y-8 shadow-sm">
           <div className="space-y-5">
             <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
-              <span className="bg-amber-500/20 text-amber-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-amber-500/30">1</span>
+              <span className="bg-indigo-500/20 text-indigo-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-indigo-500/30">1</span>
               대상 선택
             </h2>
             <div>
@@ -166,13 +166,13 @@ export default function PushNotificationPage() {
               </div>
             </div>
             <div className="bg-neutral-950 rounded-lg px-4 py-2.5 border border-neutral-800 text-xs text-neutral-400">
-              전송 대상: <span className="text-amber-400 font-bold">{selectedGrades.join(', ')}</span> / <span className="text-amber-400 font-bold">{selectedClasses.join(', ')}</span>
+              전송 대상: <span className="text-indigo-400 font-bold">{selectedGrades.join(', ')}</span> / <span className="text-indigo-400 font-bold">{selectedClasses.join(', ')}</span>
             </div>
           </div>
 
           <div className="space-y-5">
             <h2 className="text-base font-bold text-neutral-200 border-b border-neutral-800 pb-3 flex items-center gap-2.5">
-              <span className="bg-amber-500/20 text-amber-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-amber-500/30">2</span>
+              <span className="bg-indigo-500/20 text-indigo-400 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-indigo-500/30">2</span>
               메시지 작성
             </h2>
             <div>
@@ -180,19 +180,19 @@ export default function PushNotificationPage() {
                 <label className="text-sm font-medium text-neutral-400">알림 제목</label>
                 <span className={`text-xs font-mono ${title.length > 60 ? 'text-red-400' : 'text-neutral-600'}`}>{title.length}/65</span>
               </div>
-              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={65} placeholder="예) 내일(금요일) 스튜디오 청소 안내" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition text-sm placeholder:text-neutral-600" />
+              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={65} placeholder="예) 내일(금요일) 스튜디오 청소 안내" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition text-sm placeholder:text-neutral-600" />
             </div>
             <div>
               <div className="flex justify-between items-center mb-2">
                 <label className="text-sm font-medium text-neutral-400">알림 내용</label>
                 <span className={`text-xs font-mono ${body.length > 220 ? 'text-red-400' : 'text-neutral-600'}`}>{body.length}/240</span>
               </div>
-              <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={240} placeholder="알림에 들어갈 상세 내용을 입력하세요." rows={5} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 resize-none custom-scrollbar transition text-sm placeholder:text-neutral-600" />
+              <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={240} placeholder="알림에 들어갈 상세 내용을 입력하세요." rows={5} className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 resize-none custom-scrollbar transition text-sm placeholder:text-neutral-600" />
             </div>
           </div>
 
           <div className="pt-2 border-t border-neutral-800">
-            <button onClick={handleSendClick} className="w-full bg-amber-600 hover:bg-amber-500 text-white px-8 py-3.5 rounded-lg font-bold transition shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2 active:scale-[0.97]">
+            <button onClick={handleSendClick} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-3.5 rounded-lg font-bold transition shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 active:scale-[0.97]">
               <Rocket className="w-5 h-5" /> 선택한 대상에게 전송하기
             </button>
           </div>
