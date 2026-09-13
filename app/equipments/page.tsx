@@ -85,9 +85,10 @@ export default function EquipmentList() {
   return (
     <div className="min-h-dvh bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-600 focus:text-white focus:font-bold">본문으로 바로가기</a>
       <StudentSidebar userInfo={userInfo} />
 
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
+      <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-[#333538]">
         <StudentPageHeader
           title={<><Package className="w-6 h-6 text-gray-400" />기자재 목록</>}
           subtitle="학과에서 보유 중인 모든 기자재의 현황을 확인하세요."
