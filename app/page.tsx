@@ -195,9 +195,9 @@ export default function Dashboard() {
         />
 
         <div className="w-full max-w-7xl flex flex-col gap-6 md:gap-8 min-w-0">
-          <section className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 flex flex-col">
+          <section className="bg-[#1E1F22] border-t-2 border-t-amber-500/60 rounded-2xl p-5 md:p-6 flex flex-col shadow-lg shadow-black/20">
             <div className="flex items-center justify-between mb-4 border-b border-[#333538] pb-4">
-              <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Megaphone className="w-4 h-4 text-blue-400" /> 공지사항</h3>
+              <h3 className="text-base font-semibold text-gray-100 flex items-center gap-2"><Megaphone className="w-4 h-4 text-amber-400" /> 공지사항</h3>
               <Link href="/notices" className="text-xs text-blue-400 underline">전체 보기</Link>
             </div>
             <div className="space-y-2">
