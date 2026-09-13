@@ -56,19 +56,21 @@ export default function AdminApprovals() {
         });
         const srData = rankedAll.filter(r => r.status === '대기중');
         const studentIds = [...new Set(srData.map(r => r.student_id))];
-        const { data: usersData } = await supabase.from('users').select('name, student_id').in('student_id', studentIds);
+        const { data: usersData } = await supabase.from('users').select('name, student_id, penalty_end_date').in('student_id', studentIds);
         const groupMap = srData.reduce((acc: any, cur: any) => {
           if (!acc[cur.schedule_id]) {
             const matchSched = allSchedules.find(s => s.id === cur.schedule_id);
             if (!matchSched) return acc;
             acc[cur.schedule_id] = { schedule_id: cur.schedule_id, schedule_name: matchSched.schedule_name, usage_start_time: matchSched.usage_start_time, usage_end_time: matchSched.usage_end_time, apply_start_time: matchSched.apply_start_time, apply_end_time: matchSched.apply_end_time, reservations: [] };
           }
+          const matchedUser = usersData?.find(u => u.student_id === cur.student_id);
           acc[cur.schedule_id].reservations.push({
             ...cur,
-            user_name: usersData?.find(u => u.student_id === cur.student_id)?.name || cur.student_id,
-            is_manual: !usersData?.find(u => u.student_id === cur.student_id),
+            user_name: matchedUser?.name || cur.student_id,
+            is_manual: !matchedUser,
             studio_room: cur.studio_room || '스튜디오',
-            schedule_name: allSchedules.find(s => s.id === cur.schedule_id)?.schedule_name || '스케줄'
+            schedule_name: allSchedules.find(s => s.id === cur.schedule_id)?.schedule_name || '스케줄',
+            isPenaltyDeprioritized: !!(matchedUser?.penalty_end_date && cur.created_at && new Date(matchedUser.penalty_end_date) > new Date(cur.created_at))
           });
           return acc;
         }, {});
@@ -292,7 +294,7 @@ export default function AdminApprovals() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들이 신청한 스튜디오 및 기자재 반출 예약을 검토하고 승인합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
+          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-lg flex items-center space-x-3 truncate shadow-sm">
@@ -354,8 +356,8 @@ export default function AdminApprovals() {
                             {/* Card header */}
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[10px] font-bold text-indigo-300 shrink-0">선착순 {item.rank}위</span>
                                 <span className="font-bold text-neutral-100 text-sm truncate">{item.studio_room}</span>
+                                {item.isPenaltyDeprioritized && <span className="text-[10px] font-bold text-red-400 shrink-0">패널티 후순위</span>}
                               </div>
                               <button
                                 onClick={(e) => { e.stopPropagation(); openPenaltyModal(item); }}
@@ -415,12 +417,11 @@ export default function AdminApprovals() {
                 <p>현재 기자재 반출 승인 대기 건이 없습니다.</p>
               </div>
             ) : (
-              pendingRentalList.map((item, idx) => (
+              pendingRentalList.map((item) => (
                 <div key={item.id} className="bg-neutral-950 border border-neutral-800 rounded-lg p-4 flex flex-col gap-3 hover:border-neutral-700 transition">
                   {/* Card header */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[10px] font-bold text-indigo-300 shrink-0">선착순 {idx + 1}위</span>
                       <span className="text-[10px] font-bold text-blue-400 shrink-0">반출</span>
                       <span className="font-extrabold text-neutral-100 text-sm truncate">{item.user_name || '이름 없음'}</span>
                     </div>

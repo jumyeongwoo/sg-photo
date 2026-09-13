@@ -182,7 +182,7 @@ export default function RentalReservation() {
         </div>
       )}
 
-      <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto custom-scrollbar selection:bg-neutral-800">
+      <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden custom-scrollbar selection:bg-neutral-800">
         <StudentPageHeader
           title={<><Truck className="w-6 h-6 text-neutral-400" />외부 반출 예약</>}
           subtitle="학과 기자재를 외부로 반출하여 사용할 수 있습니다."
@@ -191,14 +191,14 @@ export default function RentalReservation() {
         />
 
         <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
-          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6">
+          <section className="min-w-0 bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6">
             <h3 className="text-sm md:text-base font-semibold text-neutral-100 mb-6 flex items-center gap-2">
               <PenSquare className="w-5 h-5 text-emerald-400" /> 외부 반출 예약 신청
             </h3>
             <form onSubmit={handleSubmit} className="space-y-4">
 
               {/* 반출일시 / 반납일시 - 맨 위 */}
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                 </label>
@@ -207,10 +207,10 @@ export default function RentalReservation() {
                   required
                   value={startDatetime}
                   onChange={e => setStartDatetime(e.target.value)}
-                  className="w-full bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-4 py-3 outline-none focus:border-emerald-500 transition"
+                  className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 sm:px-4 outline-none focus:border-emerald-500 transition"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반납일시 <span className="text-red-400">*</span>
                 </label>
@@ -219,7 +219,7 @@ export default function RentalReservation() {
                   required
                   value={endDatetime}
                   onChange={e => setEndDatetime(e.target.value)}
-                  className="w-full bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-4 py-3 outline-none focus:border-emerald-500 transition"
+                  className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 sm:px-4 outline-none focus:border-emerald-500 transition"
                 />
               </div>
 

@@ -326,7 +326,7 @@ export default function AdminRental() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">학생들의 기자재 외부 반출 예약을 관리합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5">
+          <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
           <div className="bg-neutral-900 border border-neutral-800 px-3 md:px-4 py-2 rounded-lg flex items-center space-x-3 truncate shadow-sm">
@@ -350,7 +350,7 @@ export default function AdminRental() {
             <option value="거절됨">거절됨</option>
           </select>
           <button onClick={() => openForm()} className="flex items-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
-            <Plus size={16} /> 수동 예약
+            <Plus size={16} /> 예약 추가
           </button>
         </div>
       </div>
@@ -482,7 +482,7 @@ export default function AdminRental() {
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 {formData.id ? <Edit className="text-indigo-400 w-5 h-5"/> : <Plus className="text-indigo-400 w-5 h-5"/>}
-                예약 {formData.id ? '수정' : '수동 추가'}
+                예약 {formData.id ? '수정' : '추가'}
               </h3>
               <button type="button" onClick={() => setIsFormOpen(false)} aria-label="닫기" className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
             </div>
