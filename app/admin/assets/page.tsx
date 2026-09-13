@@ -9,7 +9,7 @@ import {
   CheckCircle, AlertTriangle, XCircle, MinusCircle,
   Search, Filter, ChevronLeft, ChevronRight, CheckSquare,
   GraduationCap, ScanBarcode, MapPin, Trash2, RefreshCw, Download,
-  ChevronUp, ChevronDown, ChevronsUpDown, History
+  ChevronUp, ChevronDown, ChevronsUpDown, History, Lightbulb
 } from 'lucide-react';
 
 const STATUS_CONFIG = [
@@ -59,6 +59,7 @@ export default function AssetManager() {
   const [confirmModal, setConfirmModal] = useState<{ message: string; onConfirm: () => void } | null>(null);
   const [historyModal, setHistoryModal] = useState<{ show: boolean; data: any | null; managedId: string }>({ show: false, data: null, managedId: '' });
   const [archiveModal, setArchiveModal] = useState(false);
+  const [infoAlert, setInfoAlert] = useState<{ show: boolean, message: string }>({ show: false, message: '' });
 
   useEffect(() => {
     fetchAssets();
@@ -166,8 +167,8 @@ export default function AssetManager() {
     if (!window.confirm('정말 모든 재물조사 데이터(상태, 수량, 위치 등)를 모두 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
     setLoading(true);
     const { error } = await supabase.from('assets').update({ status: null, is_checked: null, checked_at: null, actual_quantity: null, real_location: null }).gt('id', 0);
-    if (error) { alert('초기화 중 오류가 발생했습니다.'); }
-    else { alert('모든 데이터가 성공적으로 초기화되었습니다.'); fetchAssets(); }
+    if (error) { setInfoAlert({ show: true, message: '초기화 중 오류가 발생했습니다.' }); }
+    else { setInfoAlert({ show: true, message: '모든 데이터가 성공적으로 초기화되었습니다.' }); fetchAssets(); }
     setLoading(false);
   };
 
@@ -198,7 +199,7 @@ export default function AssetManager() {
   };
 
   const handleLocationSubmit = async () => {
-    if (!locationModal.location.trim()) { alert('이관할 위치를 입력해주세요.'); return; }
+    if (!locationModal.location.trim()) { setInfoAlert({ show: true, message: '이관할 위치를 입력해주세요.' }); return; }
     const payload = { status: '이관필요', is_checked: true, checked_at: new Date(), real_location: locationModal.location.trim() };
     setAssets(prev => prev.map(a => a.id === locationModal.assetId ? { ...a, ...payload } : a));
     await supabase.from('assets').update(payload).eq('id', locationModal.assetId);
@@ -207,7 +208,7 @@ export default function AssetManager() {
 
   const handleQuantitySubmit = async () => {
     const numValue = parseInt(quantityModal.actualQty);
-    if (isNaN(numValue) || numValue < 0) { alert('올바른 수량을 입력해주세요.'); return; }
+    if (isNaN(numValue) || numValue < 0) { setInfoAlert({ show: true, message: '올바른 수량을 입력해주세요.' }); return; }
     const payload = { status: '수량부족', is_checked: true, checked_at: new Date(), actual_quantity: numValue };
     setAssets(prev => prev.map(a => a.id === quantityModal.assetId ? { ...a, ...payload } : a));
     await supabase.from('assets').update(payload).eq('id', quantityModal.assetId);
@@ -562,6 +563,19 @@ export default function AssetManager() {
               <button onClick={() => setConfirmModal(null)} className="flex-1 py-2.5 text-sm font-bold text-neutral-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 rounded-xl transition">취소</button>
               <button onClick={confirmModal.onConfirm} className="flex-1 py-2.5 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition shadow-lg shadow-amber-500/20">변경</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {infoAlert.show && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
+            <div className="w-12 h-12 bg-amber-500/20 border border-amber-500/50 rounded-full flex items-center justify-center mb-4 text-amber-500">
+              <Lightbulb className="w-6 h-6" />
+            </div>
+            <p className="text-base text-neutral-200 font-medium mb-6 break-keep whitespace-pre-line">{infoAlert.message}</p>
+            <button onClick={() => setInfoAlert({ show: false, message: '' })}
+              className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition">확인</button>
           </div>
         </div>
       )}

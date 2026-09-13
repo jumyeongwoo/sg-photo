@@ -145,7 +145,7 @@ export default function AdminRental() {
     e.preventDefault();
     const repMissing = isManualRep ? !manualRepInput.trim() : !formData.student_id;
     if (repMissing || !formData.equipment_codes.trim() || !formData.start_date || !formData.end_date) {
-      alert('신청자, 기자재, 대여일시는 필수입니다.'); return;
+      setCustomAlert({ show: true, message: '신청자, 기자재, 대여일시는 필수입니다.', type: 'alert' }); return;
     }
     setIsSubmitting(true);
     const membersArray = formAttendees.map((a: any) => `${a.name}(${a.student_id})`);
@@ -218,7 +218,7 @@ export default function AdminRental() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) return alert('패널티 사유를 입력해주세요.');
+    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: '패널티 사유를 입력해주세요.', type: 'alert' }); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
     const results: any[] = [];
     for (const target of penaltyModal.targets) {

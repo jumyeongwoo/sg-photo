@@ -5,9 +5,9 @@ import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { 
-  CalendarDays, Search, ChevronLeft, ChevronRight, 
+  CalendarDays, Search, ChevronLeft, ChevronRight,
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
-  GraduationCap, AlertTriangle, CheckCircle, Copy // 🔥 아이콘 추가
+  GraduationCap, AlertTriangle, CheckCircle, Copy, Lightbulb // 🔥 아이콘 추가
 } from 'lucide-react';
 
 const toDatetimeLocal = (isoStr: string) => {
@@ -57,6 +57,7 @@ export default function StudioAdmin() {
   const [extHair, setExtHair] = useState(0);
   const [extAssistant, setExtAssistant] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [infoAlert, setInfoAlert] = useState<{ show: boolean, message: string }>({ show: false, message: '' });
 
   const [now, setNow] = useState(new Date());
 
@@ -158,7 +159,7 @@ export default function StudioAdmin() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) return alert("패널티 사유를 입력해주세요.");
+    if (!penaltyModal.reason.trim()) { setInfoAlert({ show: true, message: "패널티 사유를 입력해주세요." }); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
     
     const results = [];
@@ -317,7 +318,7 @@ export default function StudioAdmin() {
   const handleSaveRes = async (e: React.FormEvent) => {
     e.preventDefault();
     const repMissing = isManualRep ? !manualRepInput.trim() : !resFormData.student_id;
-    if (!resFormData.schedule_id || !resFormData.studio_room || repMissing) return alert('스케줄, 호실, 대표자는 필수입니다.');
+    if (!resFormData.schedule_id || !resFormData.studio_room || repMissing) { setInfoAlert({ show: true, message: '스케줄, 호실, 대표자는 필수입니다.' }); return; }
     setIsSubmitting(true);
     const membersArray = selectedAttendees.map(a => `${a.name}(${a.student_id})`);
     if (extModel > 0) membersArray.push(`외부 모델 ${extModel}명`);
@@ -773,6 +774,19 @@ export default function StudioAdmin() {
               <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-lg hover:bg-blue-500 transition shadow-lg shadow-blue-500/20 disabled:opacity-50">{isSubmitting ? '처리 중...' : schFormData.id ? '스케줄 수정' : '스케줄 생성'}</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {infoAlert.show && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
+            <div className="w-12 h-12 bg-amber-500/20 border border-amber-500/50 rounded-full flex items-center justify-center mb-4 text-amber-500">
+              <Lightbulb className="w-6 h-6" />
+            </div>
+            <p className="text-base text-neutral-200 font-medium mb-6 break-keep whitespace-pre-line">{infoAlert.message}</p>
+            <button onClick={() => setInfoAlert({ show: false, message: '' })}
+              className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition">확인</button>
+          </div>
         </div>
       )}
 
