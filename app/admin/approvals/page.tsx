@@ -415,11 +415,12 @@ export default function AdminApprovals() {
                 <p>현재 기자재 반출 승인 대기 건이 없습니다.</p>
               </div>
             ) : (
-              pendingRentalList.map((item) => (
+              pendingRentalList.map((item, idx) => (
                 <div key={item.id} className="bg-neutral-950 border border-neutral-800 rounded-lg p-4 flex flex-col gap-3 hover:border-neutral-700 transition">
                   {/* Card header */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[10px] font-bold text-indigo-300 shrink-0">선착순 {idx + 1}위</span>
                       <span className="text-[10px] font-bold text-blue-400 shrink-0">반출</span>
                       <span className="font-extrabold text-neutral-100 text-sm truncate">{item.user_name || '이름 없음'}</span>
                     </div>

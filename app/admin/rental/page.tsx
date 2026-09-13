@@ -369,8 +369,8 @@ export default function AdminRental() {
         <div className="py-16 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">예약 내역이 없습니다.</div>
       ) : (
         <div className="space-y-3">
-          {paginated.map(rental => (
-            <div key={rental.id} onClick={() => setSelectedRental(rental)} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 flex flex-col md:flex-row md:items-center gap-3 cursor-pointer hover:border-neutral-600 transition">
+          {paginated.map((rental, idx) => (
+            <div key={rental.id} onClick={() => setSelectedRental(rental)} className={`border border-neutral-800 rounded-lg p-4 flex flex-col md:flex-row md:items-center gap-3 cursor-pointer hover:border-neutral-600 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : 'bg-neutral-900'}`}>
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-neutral-800 flex items-center justify-center shrink-0">
                   <User size={18} className="text-indigo-400" />
