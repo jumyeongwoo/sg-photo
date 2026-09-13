@@ -1035,7 +1035,7 @@ export default function PublicAbsenceForm() {
                         </div>
                       )}
                       </div>
-                      <button onClick={() => handleClearSubjectRow(sub.id)} title="이 과목 초기화"
+                      <button onClick={() => handleClearSubjectRow(sub.id)} title="이 과목 초기화" aria-label="이 과목 초기화"
                         className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition"><RotateCcw size={15} /></button>
                     </div>
                   );
@@ -1185,9 +1185,9 @@ export default function PublicAbsenceForm() {
                           className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 transition ${r.submitted ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-neutral-500 bg-neutral-800/50 border-neutral-700'}`}>
                           <CheckCircle2 size={12} /> {r.submitted ? '제출' : '미제출'}
                         </button>
-                        <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드"
+                        <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드" aria-label="파일 다시 다운로드"
                           className="p-1.5 rounded text-neutral-600 hover:text-amber-400 hover:bg-amber-500/10 transition shrink-0 disabled:opacity-40"><Download size={13} /></button>
-                        <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }}
+                        <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }} title="발급 이력 삭제" aria-label="발급 이력 삭제"
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"><Trash2 size={13} /></button>
                       </div>
                       {isExpanded && (
@@ -1297,9 +1297,9 @@ export default function PublicAbsenceForm() {
                           <span className="text-xs text-neutral-500">{s.student_id}</span>
                           <span className="text-sm text-neutral-200">{s.name}</span>
                           <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
-                            <button onClick={() => handleStartEditStudent(s)}
+                            <button onClick={() => handleStartEditStudent(s)} title="학생 정보 수정" aria-label="학생 정보 수정"
                               className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                            <button onClick={() => handleDeleteStudent(s.id)}
+                            <button onClick={() => handleDeleteStudent(s.id)} title="학생 삭제" aria-label="학생 삭제"
                               className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                           </div>
                         </div>
@@ -1401,9 +1401,9 @@ export default function PublicAbsenceForm() {
                       <span className="text-xs text-neutral-400">{s.professor || '—'}</span>
                       <span className="text-xs text-neutral-400">{s.class_time || '—'}</span>
                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
-                        <button onClick={() => handleStartEditSubjectRow(s)}
+                        <button onClick={() => handleStartEditSubjectRow(s)} title="수업 정보 수정" aria-label="수업 정보 수정"
                           className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                        <button onClick={() => handleDeleteSubjectRow(s.id)}
+                        <button onClick={() => handleDeleteSubjectRow(s.id)} title="수업 삭제" aria-label="수업 삭제"
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                       </div>
                     </div>
