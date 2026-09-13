@@ -217,20 +217,20 @@ export default function RentalReservation() {
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col gap-2">
                   <input
                     type="date"
                     required
                     value={startDate}
                     onChange={e => setStartDate(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
                   />
                   <input
                     type="time"
                     required
                     value={startTime}
                     onChange={e => setStartTime(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
                   />
                 </div>
               </div>
@@ -238,20 +238,20 @@ export default function RentalReservation() {
                 <label className="block text-xs font-medium text-neutral-400 mb-1.5 flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> 반납일시 <span className="text-red-400">*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col gap-2">
                   <input
                     type="date"
                     required
                     value={endDate}
                     onChange={e => setEndDate(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
                   />
                   <input
                     type="time"
                     required
                     value={endTime}
                     onChange={e => setEndTime(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-2.5 py-3 outline-none focus:border-emerald-500 transition"
+                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
                   />
                 </div>
               </div>
