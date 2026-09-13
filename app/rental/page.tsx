@@ -211,7 +211,6 @@ export default function RentalReservation() {
               </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
-            <fieldset disabled={isSuspended} className="contents">
 
               {/* 반출일시 / 반납일시 - 맨 위 */}
               <div className="min-w-0">
@@ -330,7 +329,6 @@ export default function RentalReservation() {
               >
                 {isSuspended ? '예약 불가 (정지 중)' : isSubmitting ? '신청 중...' : '외부 반출 예약 신청하기'}
               </button>
-            </fieldset>
             </form>
           </section>
 
