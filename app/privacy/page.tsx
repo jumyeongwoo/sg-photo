@@ -4,7 +4,7 @@ import { Phone } from 'lucide-react';
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200 font-sans p-4 md:p-8 flex justify-center">
+    <div className="min-h-dvh bg-[#131314] text-gray-200 font-sans p-4 md:p-8 flex justify-center">
       {/* 🔥 max-w-3xl -> max-w-4xl 로 가로 너비 확장 */}
       <div className="w-full max-w-4xl bg-[#1E1F22] border border-[#333538] rounded-2xl overflow-hidden shadow-2xl flex flex-col my-8">
         

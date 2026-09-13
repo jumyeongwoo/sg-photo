@@ -48,7 +48,7 @@ export default function GuidePage() {
   ];
 
   return (
-    <div className="guide-page min-h-screen bg-[#131314] text-gray-200">
+    <div className="guide-page min-h-dvh bg-[#131314] text-gray-200">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&display=swap');
         .guide-page, .guide-page * {

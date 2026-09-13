@@ -758,7 +758,7 @@ export default function PublicAbsenceForm() {
 
   if (deptLoadError) {
     return (
-      <div className="min-h-screen bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
+      <div className="min-h-dvh bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
         <div className="w-full max-w-sm bg-neutral-900 border border-neutral-800 rounded-2xl p-6 text-center">
           <Info className="w-8 h-8 text-red-400 mx-auto mb-3" />
           <p className="text-sm text-neutral-300 mb-4">데이터를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 새로고침해주세요.</p>
@@ -791,7 +791,7 @@ export default function PublicAbsenceForm() {
   if (!department) {
     const filteredDepts = allDepartments.filter(d => d.name.toLowerCase().includes(deptSearch.trim().toLowerCase()));
     return (
-      <div className="min-h-screen bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
+      <div className="min-h-dvh bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8">
           <div className="flex items-center gap-2 mb-1">
             <Building2 className="w-6 h-6 text-amber-500" />
@@ -842,7 +842,7 @@ export default function PublicAbsenceForm() {
   }
 
   return (
-    <div className="bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
       {AlertModal}
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-4 md:py-8">
@@ -898,7 +898,7 @@ export default function PublicAbsenceForm() {
                       <span className="font-bold text-neutral-100">{studentInfo.name}</span>
                       <span className="text-neutral-500 ml-1.5">({studentInfo.studentId})</span>
                     </div>
-                    <button onClick={handleClearStudentInfo} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
+                    <button onClick={handleClearStudentInfo} aria-label="선택 초기화" className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
                   </div>
                   <div className="flex items-center gap-2 px-1">
                     <label className="text-xs font-bold text-neutral-500 shrink-0">소속</label>

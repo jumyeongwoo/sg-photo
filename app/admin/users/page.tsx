@@ -309,7 +309,7 @@ export default function UsersManager() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30 flex flex-col">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30 flex flex-col">
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4 shrink-0">
         <div>
@@ -446,9 +446,9 @@ export default function UsersManager() {
         <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700 shrink-0">
           <span className="text-xs text-neutral-500 font-medium">총 {filteredUsers.length}명</span>
           <div className="flex items-center gap-4">
-            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="이전 페이지" className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
             <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-600 font-normal">/ {totalPages}</span></span>
-            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="다음 페이지" className="p-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
           </div>
         </div>
       </div>
@@ -465,7 +465,7 @@ export default function UsersManager() {
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <FileText className="text-amber-500 w-5 h-5"/> 패널티 상세 내역
               </h3>
-              <button type="button" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button type="button" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
             <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
               <div className="flex items-center justify-center gap-2 p-3 bg-neutral-950 border border-neutral-800 rounded-xl mb-4">
@@ -516,7 +516,7 @@ export default function UsersManager() {
                 {actionModal.type === 'penalty' && <><AlertTriangle className="text-red-500 w-5 h-5"/> 패널티 점수 관리</>}
                 {actionModal.type === 'suspend' && <><CalendarX className="text-rose-500 w-5 h-5"/> 정지 기간 설정</>}
               </h3>
-              <button type="button" onClick={closeModals} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button type="button" onClick={closeModals} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
 
             <div className="p-6 space-y-5">
@@ -627,7 +627,7 @@ export default function UsersManager() {
               <h3 className="text-lg font-bold text-red-400 flex items-center gap-2">
                 <RotateCcw className="w-5 h-5" /> 학기 초기화
               </h3>
-              <button type="button" onClick={closeResetModal} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button type="button" onClick={closeResetModal} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
 
             {resetModal.step === 1 ? (

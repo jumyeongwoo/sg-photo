@@ -59,7 +59,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
       {showPenaltyModal && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowPenaltyModal(false)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setShowPenaltyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"><X className="w-5 h-5" /></button>
+            <button onClick={() => setShowPenaltyModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"><X className="w-5 h-5" /></button>
             <h3 className="text-xl font-bold text-gray-100 mb-2 flex items-center gap-2">
               <AlertTriangle className="w-6 h-6 text-red-400" /> 패널티 상세 내역
             </h3>

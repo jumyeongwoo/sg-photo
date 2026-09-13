@@ -273,10 +273,10 @@ export default function AdminCalendar() {
   // MONTH_KO and DOW moved to module scope below
   const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
 
-  if (isAuthLoading) return <div className="min-h-screen bg-neutral-950" />;
+  if (isAuthLoading) return <div className="min-h-dvh bg-neutral-950" />;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-200 font-sans">
+    <div className="min-h-dvh bg-neutral-950 text-neutral-200 font-sans">
       {/* Header */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center px-4 md:px-8 pt-6 pb-4 border-b border-neutral-800 gap-3">
         <div>
@@ -302,9 +302,9 @@ export default function AdminCalendar() {
         <div className="flex flex-col gap-3 mb-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 md:gap-2 flex-nowrap shrink-0">
-              <button onClick={prevMonth} className="p-2 md:p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition shrink-0"><ChevronLeft className="w-4 h-4 md:w-5 md:h-5" /></button>
+              <button onClick={prevMonth} aria-label="이전 달" className="p-2 md:p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition shrink-0"><ChevronLeft className="w-4 h-4 md:w-5 md:h-5" /></button>
               <span className="text-sm md:text-xl font-bold text-neutral-100 whitespace-nowrap text-center">{viewYear}년 {MONTH_KO[viewMonth]}</span>
-              <button onClick={nextMonth} className="p-2 md:p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition shrink-0"><ChevronRight className="w-4 h-4 md:w-5 md:h-5" /></button>
+              <button onClick={nextMonth} aria-label="다음 달" className="p-2 md:p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition shrink-0"><ChevronRight className="w-4 h-4 md:w-5 md:h-5" /></button>
               <button onClick={goToday} className="px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition shrink-0 ml-1">오늘</button>
             </div>
             <button onClick={()=>openCreate()} className="flex items-center gap-1.5 px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 transition shrink-0">
@@ -510,7 +510,7 @@ export default function AdminCalendar() {
                 <button onClick={()=>{const d=daySheet.date;setDaySheet(null);openCreate(d);}} className="px-3 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition flex items-center gap-1">
                   <Plus className="w-3.5 h-3.5"/>추가
                 </button>
-                <button onClick={()=>setDaySheet(null)} className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400"><X className="w-4 h-4"/></button>
+                <button onClick={()=>setDaySheet(null)} aria-label="닫기" className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400"><X className="w-4 h-4"/></button>
               </div>
             </div>
             <div className="flex flex-col divide-y divide-neutral-800/50 max-h-[60vh] overflow-y-auto custom-scrollbar">
@@ -541,9 +541,9 @@ export default function AdminCalendar() {
               <div className="flex gap-2 items-center">
                 {modal.mode==='view'&&modal.event?.type==='custom'&&(
                   <><button onClick={()=>openEdit(modal.event!)} className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-blue-400 transition"><Edit2 className="w-4 h-4"/></button>
-                  <button onClick={()=>handleDelete(modal.event!)} className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-red-400 transition"><Trash2 className="w-4 h-4"/></button></>
+                  <button onClick={()=>handleDelete(modal.event!)} aria-label="일정 삭제" className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-red-400 transition"><Trash2 className="w-4 h-4"/></button></>
                 )}
-                <button onClick={()=>setModal(null)} className="p-1.5 rounded-lg hover:bg-neutral-800"><X className="w-4 h-4"/></button>
+                <button onClick={()=>setModal(null)} aria-label="닫기" className="p-1.5 rounded-lg hover:bg-neutral-800"><X className="w-4 h-4"/></button>
               </div>
             </div>
             <div className="px-6 py-5 flex flex-col gap-4">

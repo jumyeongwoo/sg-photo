@@ -34,7 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (isLoading || customAlert.show) {
     return (
-      <div className="min-h-screen bg-neutral-950 flex items-center justify-center text-white font-sans">
+      <div className="min-h-dvh bg-neutral-950 flex items-center justify-center text-white font-sans">
         {isLoading && !customAlert.show && <span>확인 중...</span>}
         {customAlert.show && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">

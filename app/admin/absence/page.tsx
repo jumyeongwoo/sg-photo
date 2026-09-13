@@ -351,7 +351,7 @@ export default function AdminAbsenceGenerator() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">

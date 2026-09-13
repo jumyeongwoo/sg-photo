@@ -139,7 +139,7 @@ export default function ReturnSurveyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#131314] text-neutral-200 flex flex-col items-center justify-center p-4 md:p-8 font-sans selection:bg-amber-500/30">
+    <div className="min-h-dvh bg-[#131314] text-neutral-200 flex flex-col items-center justify-center p-4 md:p-8 font-sans selection:bg-amber-500/30">
 
       {/* 커스텀 팝업 모달 */}
       {customAlert.show && (

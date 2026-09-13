@@ -366,10 +366,10 @@ const executeReservationSubmit = async () => {
   const totalPages = Math.max(1, Math.ceil(myReservations.length / 5));
   const paginatedRes = myReservations.slice((resPage - 1) * 5, resPage * 5);
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-dvh bg-[#131314]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-dvh bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
