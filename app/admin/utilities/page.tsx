@@ -418,7 +418,7 @@ export default function UtilitiesPage() {
               {userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}
             </span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
 
@@ -661,7 +661,7 @@ export default function UtilitiesPage() {
                 <button
                   onClick={handleDownload}
                   disabled={enabledItems.length === 0 || generating}
-                  className="flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-800 disabled:text-neutral-600 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-lg shadow-amber-500/10"
+                  className="flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-800 disabled:text-neutral-600 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-lg shadow-amber-500/10 active:scale-[0.97]"
                 >
                   {generating
                     ? <><RefreshCw size={15} className="animate-spin" /> 생성 중...</>

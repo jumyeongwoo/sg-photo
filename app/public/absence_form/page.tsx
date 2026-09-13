@@ -832,7 +832,7 @@ export default function PublicAbsenceForm() {
                 onKeyDown={e => { if (e.key === 'Enter') handleAddDepartment(); }}
                 className="flex-1 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-amber-500 transition" />
               <button onClick={handleAddDepartment} disabled={!newDeptName.trim()}
-                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold rounded-lg text-sm transition shrink-0">추가</button>
+                className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold rounded-lg text-sm transition shrink-0 active:scale-[0.97]">추가</button>
             </div>
           </div>
         </div>
@@ -898,7 +898,7 @@ export default function PublicAbsenceForm() {
                       <span className="font-bold text-neutral-100">{studentInfo.name}</span>
                       <span className="text-neutral-500 ml-1.5">({studentInfo.studentId})</span>
                     </div>
-                    <button onClick={handleClearStudentInfo} aria-label="선택 초기화" className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
+                    <button onClick={handleClearStudentInfo} aria-label="선택 초기화" className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition active:scale-[0.97]"><X size={16} /></button>
                   </div>
                   <div className="flex items-center gap-2 px-1">
                     <label className="text-xs font-bold text-neutral-500 shrink-0">소속</label>
@@ -1065,7 +1065,7 @@ export default function PublicAbsenceForm() {
                 </div>
               )}
               <button onClick={handleDownloadHWP} disabled={isSubmitting}
-                className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2">
+                className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold transition flex items-center justify-center gap-2 active:scale-[0.97]">
                 <Download size={18} /> {isSubmitting ? '생성 중...' : 'HWPX 생성 및 다운로드'}
               </button>
               <label className="flex items-center gap-2 text-xs text-neutral-400 cursor-pointer select-none">
@@ -1104,15 +1104,15 @@ export default function PublicAbsenceForm() {
               <h3 className="text-sm font-bold text-neutral-300 flex items-center gap-2"><History size={15} className="text-amber-500" /> 발급이력</h3>
               <div className="flex items-center gap-2">
                 <button onClick={handleExportHistoryCSV}
-                  className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition">
+                  className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition active:scale-[0.97]">
                   <Download size={13} /> 엑셀 다운로드
                 </button>
                 <button onClick={handleBulkDownloadHistory} disabled={isBulkDownloading}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-40">
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-blue-300 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-40 active:scale-[0.97]">
                   <Archive size={13} /> {isBulkDownloading ? '압축 중...' : '전체 다운로드'}
                 </button>
                 <button onClick={handleResetHistory}
-                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
                   <RotateCcw size={13} /> 전체 초기화
                 </button>
               </div>
@@ -1224,7 +1224,7 @@ export default function PublicAbsenceForm() {
                   <Upload size={13} /> 엑셀 업로드
                 </button>
                 <button onClick={handleResetStudents}
-                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
                   <RotateCcw size={13} /> 전체 초기화
                 </button>
               </div>
@@ -1242,7 +1242,7 @@ export default function PublicAbsenceForm() {
                 className="w-16 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
             </div>
             <button onClick={handleAddStudent} disabled={!newStudentForm.name.trim() || !newStudentForm.student_id.trim()}
-              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition">
+              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition active:scale-[0.97]">
               <Plus size={13} /> 학생 추가
             </button>
           </section>
@@ -1325,7 +1325,7 @@ export default function PublicAbsenceForm() {
                   <Upload size={13} /> 엑셀 업로드
                 </button>
                 <button onClick={handleResetSubjects}
-                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition">
+                  className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition active:scale-[0.97]">
                   <RotateCcw size={13} /> 전체 초기화
                 </button>
               </div>
@@ -1345,7 +1345,7 @@ export default function PublicAbsenceForm() {
                 className="bg-neutral-950 border border-neutral-700 rounded-lg px-2 py-2.5 text-sm text-white outline-none focus:border-amber-500 transition text-center" />
             </div>
             <button onClick={handleAddSubjectRow} disabled={!newSubjectForm.name.trim()}
-              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition">
+              className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 disabled:opacity-40 transition active:scale-[0.97]">
               <Plus size={13} /> 수업 추가
             </button>
           </section>

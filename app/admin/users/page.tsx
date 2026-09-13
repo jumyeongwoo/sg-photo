@@ -327,7 +327,7 @@ export default function UsersManager() {
             <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${getRoleBadge(userInfo?.role || '조교')}`}>{userInfo?.role || '조교'}</span>
             <span className="text-xs md:text-sm font-medium text-neutral-300 truncate">{userInfo ? <>{userInfo.prefix}<span className="font-bold text-neutral-100">{userInfo.name}</span>{userInfo.studentId}</> : '사용자'}</span>
           </div>
-          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm">로그아웃</button>
+          <button onClick={handleLogout} className="px-3 md:px-4 py-2 text-xs md:text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 hover:text-red-300 transition shrink-0 shadow-sm active:scale-[0.97]">로그아웃</button>
         </div>
       </header>
         
@@ -614,7 +614,7 @@ export default function UsersManager() {
 
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-2xl">
               <button type="button" onClick={closeModals} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" className="px-6 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-amber-400 transition shadow-lg shadow-amber-500/20">저장하기</button>
+              <button type="submit" className="px-6 py-2.5 bg-amber-500 text-neutral-950 text-sm font-bold rounded-lg hover:bg-amber-400 transition shadow-lg shadow-amber-500/20 active:scale-[0.97]">저장하기</button>
             </div>
           </form>
         </div>
@@ -698,7 +698,7 @@ export default function UsersManager() {
                 </div>
                 <div className="flex gap-3">
                   <button onClick={() => setResetModal(prev => ({ ...prev, step: 1 }))} className="flex-1 py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition text-sm">이전</button>
-                  <button onClick={handleResetSemester} disabled={resetModal.isLoading} className="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition text-sm shadow-lg shadow-red-900/20 disabled:opacity-50">{resetModal.isLoading ? '초기화 중...' : '초기화 실행'}</button>
+                  <button onClick={handleResetSemester} disabled={resetModal.isLoading} className="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold transition text-sm shadow-lg shadow-red-900/20 disabled:opacity-50 active:scale-[0.97]">{resetModal.isLoading ? '초기화 중...' : '초기화 실행'}</button>
                 </div>
               </div>
             )}

@@ -292,7 +292,7 @@ export default function RentalReservation() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full py-3.5 rounded-xl font-bold transition ${!isSubmitting ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}
+                className={`w-full py-3.5 rounded-xl font-bold transition active:scale-[0.97] ${!isSubmitting ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20' : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}
               >
                 {isSubmitting ? '신청 중...' : '외부 반출 예약 신청하기'}
               </button>
