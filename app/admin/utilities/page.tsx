@@ -400,7 +400,7 @@ export default function UtilitiesPage() {
   // TABS moved to module scope above
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
@@ -471,7 +471,7 @@ export default function UtilitiesPage() {
                   {logoPreview ? (
                     <div className="flex items-center gap-2 bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1">
                       <img src={logoPreview} alt="logo" className="h-7 w-auto rounded" />
-                      <button onClick={() => { setLogoPreview(null); setLogoBase64(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="text-neutral-500 hover:text-red-400 transition">
+                      <button onClick={() => { setLogoPreview(null); setLogoBase64(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} aria-label="로고 제거" className="text-neutral-500 hover:text-red-400 transition">
                         <X size={13} />
                       </button>
                     </div>
@@ -624,6 +624,7 @@ export default function UtilitiesPage() {
                                   <button
                                     onClick={() => handleUpdateItem(item.id, { enabled: !item.enabled })}
                                     title={item.enabled ? '제외' : '포함'}
+                                    aria-label={item.enabled ? '제외' : '포함'}
                                     className={`p-0.5 rounded transition ${item.enabled ? 'text-green-400 hover:text-neutral-500' : 'text-neutral-600 hover:text-green-400'}`}
                                   >
                                     {item.enabled ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
@@ -631,6 +632,7 @@ export default function UtilitiesPage() {
                                   <button
                                     onClick={() => handleSplit(item.id)}
                                     title="분철 (파일 두 개로 나누기)"
+                                    aria-label="분철 (파일 두 개로 나누기)"
                                     className="p-1 rounded text-neutral-500 hover:text-sky-400 transition"
                                   >
                                     <Scissors size={14} />
@@ -638,6 +640,7 @@ export default function UtilitiesPage() {
                                   <button
                                     onClick={() => handleDelete(item.id)}
                                     title="삭제"
+                                    aria-label="삭제"
                                     className="p-1 rounded text-neutral-500 hover:text-red-400 transition"
                                   >
                                     <Trash2 size={14} />

@@ -67,10 +67,10 @@ export default function NoticeList() {
   const totalPages = Math.max(1, Math.ceil(normalNotices.length / itemsPerPage));
   const paginatedNormalNotices = normalNotices.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-dvh bg-[#131314]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-dvh bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 

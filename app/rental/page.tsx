@@ -143,17 +143,17 @@ export default function RentalReservation() {
 
   const handleLogout = useLogout();
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-dvh bg-[#131314]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-dvh bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
       {showAllModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowAllModal(false)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setShowAllModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
+            <button onClick={() => setShowAllModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-gray-400 hover:text-white w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
             <h3 className="text-lg font-bold text-gray-100 mb-4 flex items-center gap-2">
               <FolderOpen className="w-5 h-5" /> 전체 외부 반출 예약 내역
             </h3>
@@ -165,7 +165,7 @@ export default function RentalReservation() {
                 return (
                   <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2">
                     <div className="flex justify-between items-start gap-3">
-                      <span className="font-bold text-gray-100 text-sm break-keep">{rental.equipment_codes || '기자재 없음'}</span>
+                      <span className="font-bold text-gray-100 text-sm break-keep line-clamp-2 min-w-0">{rental.equipment_codes || '기자재 없음'}</span>
                       <span className={`text-xs font-bold px-3 py-1 rounded-lg border shrink-0 ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                     </div>
                     <p className="text-xs text-gray-400">

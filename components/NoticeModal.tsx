@@ -150,11 +150,12 @@ export default function NoticeModal({ notice, onClose, onBack, onLinkClick, isRe
       >
         <button
           onClick={onClose}
+          aria-label="닫기"
           className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]"
         >
           ✕
         </button>
-        <h2 className="text-xl font-bold mb-2 break-keep flex items-center gap-3 pr-10">
+        <h2 className="text-xl font-bold mb-2 break-keep text-balance flex items-center gap-3 pr-10">
           {notice.is_urgent ? (
             <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-red-500/20 text-red-400 border border-red-500/30 shrink-0">중요</span>
           ) : (

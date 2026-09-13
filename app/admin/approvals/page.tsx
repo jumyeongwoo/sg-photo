@@ -223,7 +223,7 @@ export default function AdminApprovals() {
       {penaltyModal.show && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
-            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
+            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
             <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4">
               <AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여
             </h3>

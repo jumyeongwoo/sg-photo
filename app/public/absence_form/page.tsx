@@ -758,7 +758,7 @@ export default function PublicAbsenceForm() {
 
   if (deptLoadError) {
     return (
-      <div className="min-h-screen bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
+      <div className="min-h-dvh bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
         <div className="w-full max-w-sm bg-neutral-900 border border-neutral-800 rounded-2xl p-6 text-center">
           <Info className="w-8 h-8 text-red-400 mx-auto mb-3" />
           <p className="text-sm text-neutral-300 mb-4">데이터를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 새로고침해주세요.</p>
@@ -791,7 +791,7 @@ export default function PublicAbsenceForm() {
   if (!department) {
     const filteredDepts = allDepartments.filter(d => d.name.toLowerCase().includes(deptSearch.trim().toLowerCase()));
     return (
-      <div className="min-h-screen bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
+      <div className="min-h-dvh bg-neutral-950 text-white font-sans flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8">
           <div className="flex items-center gap-2 mb-1">
             <Building2 className="w-6 h-6 text-amber-500" />
@@ -812,7 +812,7 @@ export default function PublicAbsenceForm() {
                   className="flex-1 text-left px-3.5 py-2.5 bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/40 rounded-lg text-sm font-medium transition">
                   {d.name}
                 </button>
-                <button onClick={() => handleDeleteDepartment(d)} title="학과 삭제"
+                <button onClick={() => handleDeleteDepartment(d)} title="학과 삭제" aria-label="학과 삭제"
                   className="p-2.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-neutral-800 hover:border-red-500/30 transition shrink-0">
                   <Trash2 size={14} />
                 </button>
@@ -842,7 +842,7 @@ export default function PublicAbsenceForm() {
   }
 
   return (
-    <div className="bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
       {AlertModal}
 
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-4 md:py-8">
@@ -898,7 +898,7 @@ export default function PublicAbsenceForm() {
                       <span className="font-bold text-neutral-100">{studentInfo.name}</span>
                       <span className="text-neutral-500 ml-1.5">({studentInfo.studentId})</span>
                     </div>
-                    <button onClick={handleClearStudentInfo} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
+                    <button onClick={handleClearStudentInfo} aria-label="선택 초기화" className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition"><X size={16} /></button>
                   </div>
                   <div className="flex items-center gap-2 px-1">
                     <label className="text-xs font-bold text-neutral-500 shrink-0">소속</label>
@@ -1035,7 +1035,7 @@ export default function PublicAbsenceForm() {
                         </div>
                       )}
                       </div>
-                      <button onClick={() => handleClearSubjectRow(sub.id)} title="이 과목 초기화"
+                      <button onClick={() => handleClearSubjectRow(sub.id)} title="이 과목 초기화" aria-label="이 과목 초기화"
                         className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition"><RotateCcw size={15} /></button>
                     </div>
                   );
@@ -1185,9 +1185,9 @@ export default function PublicAbsenceForm() {
                           className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 transition ${r.submitted ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-neutral-500 bg-neutral-800/50 border-neutral-700'}`}>
                           <CheckCircle2 size={12} /> {r.submitted ? '제출' : '미제출'}
                         </button>
-                        <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드"
+                        <button onClick={e => { e.stopPropagation(); handleRedownloadHistoryRecord(r); }} disabled={redownloadingId === r.id} title="파일 다시 다운로드" aria-label="파일 다시 다운로드"
                           className="p-1.5 rounded text-neutral-600 hover:text-amber-400 hover:bg-amber-500/10 transition shrink-0 disabled:opacity-40"><Download size={13} /></button>
-                        <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }}
+                        <button onClick={e => { e.stopPropagation(); handleDeleteHistoryRecord(r.id); }} title="발급 이력 삭제" aria-label="발급 이력 삭제"
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"><Trash2 size={13} /></button>
                       </div>
                       {isExpanded && (
@@ -1297,9 +1297,9 @@ export default function PublicAbsenceForm() {
                           <span className="text-xs text-neutral-500">{s.student_id}</span>
                           <span className="text-sm text-neutral-200">{s.name}</span>
                           <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
-                            <button onClick={() => handleStartEditStudent(s)}
+                            <button onClick={() => handleStartEditStudent(s)} title="학생 정보 수정" aria-label="학생 정보 수정"
                               className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                            <button onClick={() => handleDeleteStudent(s.id)}
+                            <button onClick={() => handleDeleteStudent(s.id)} title="학생 삭제" aria-label="학생 삭제"
                               className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                           </div>
                         </div>
@@ -1401,9 +1401,9 @@ export default function PublicAbsenceForm() {
                       <span className="text-xs text-neutral-400">{s.professor || '—'}</span>
                       <span className="text-xs text-neutral-400">{s.class_time || '—'}</span>
                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
-                        <button onClick={() => handleStartEditSubjectRow(s)}
+                        <button onClick={() => handleStartEditSubjectRow(s)} title="수업 정보 수정" aria-label="수업 정보 수정"
                           className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                        <button onClick={() => handleDeleteSubjectRow(s.id)}
+                        <button onClick={() => handleDeleteSubjectRow(s.id)} title="수업 삭제" aria-label="수업 삭제"
                           className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                       </div>
                     </div>

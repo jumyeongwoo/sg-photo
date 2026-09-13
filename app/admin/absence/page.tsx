@@ -351,7 +351,7 @@ export default function AdminAbsenceGenerator() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans selection:bg-amber-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-amber-500/30">
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -589,7 +589,7 @@ export default function AdminAbsenceGenerator() {
                         </div>
 
                         <button onClick={() => handleClearSubject(sub.id)}
-                          className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition" title="이 줄 초기화">
+                          className="w-8 h-8 flex items-center justify-center shrink-0 bg-neutral-900 hover:bg-red-500/10 text-neutral-500 hover:text-red-400 border border-neutral-700 hover:border-red-500/30 rounded-md transition" title="이 줄 초기화" aria-label="이 줄 초기화">
                           <X size={16} />
                         </button>
                       </div>
@@ -762,7 +762,7 @@ export default function AdminAbsenceGenerator() {
                 className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-green-400 bg-green-500/10 hover:bg-green-500/20 border border-green-500/20 rounded-lg transition">
                 <Download size={13}/> CSV 다운로드
               </button>
-              <button onClick={fetchAllRecords}
+              <button onClick={fetchAllRecords} title="새로고침" aria-label="새로고침"
                 className="flex items-center gap-1 p-2 text-neutral-500 hover:text-neutral-300 bg-neutral-900 border border-neutral-800 rounded-lg transition">
                 <RotateCcw size={13}/>
               </button>
@@ -826,6 +826,7 @@ export default function AdminAbsenceGenerator() {
                           </td>
                           <td className="px-3 py-3 text-center" onClick={e => e.stopPropagation()}>
                             <button onClick={() => { if (confirm('이 이력을 삭제하시겠습니까?')) handleDeleteRecord(rec.id); }}
+                              aria-label="이력 삭제"
                               className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition mx-auto block">
                               <Trash2 size={13}/>
                             </button>
@@ -943,11 +944,11 @@ export default function AdminAbsenceGenerator() {
                         </div>
                         <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                           <button onClick={() => { setEditingGroupName(subjectName); setGroupRenameValue(subjectName); }}
-                            className="p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition" title="수업 이름 변경">
+                            className="p-1.5 rounded-lg text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition" title="수업 이름 변경" aria-label="수업 이름 변경">
                             <Pencil size={13}/>
                           </button>
                           <button onClick={() => handleDeleteSubjectGroup(subjectName)}
-                            className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="수업 전체 삭제">
+                            className="p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition" title="수업 전체 삭제" aria-label="수업 전체 삭제">
                             <Trash2 size={13}/>
                           </button>
                           <button onClick={() => { setExpandedGroups(prev => new Set(prev).add(subjectName)); setAddingSectionTo(subjectName); setNewSectionForm({ class_section: '', professor: sections[sections.length - 1]?.professor || '', class_time: '' }); }}
@@ -988,11 +989,11 @@ export default function AdminAbsenceGenerator() {
                           <span className="text-sm text-neutral-400">{sec.class_time || <span className="text-neutral-600">미입력</span>}</span>
                           <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition">
                             <button onClick={() => { setEditingSubjectId(sec.id); setEditSubjectForm({ name: sec.name, class_section: sec.class_section, professor: sec.professor, class_time: sec.class_time }); }}
-                              className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정">
+                              className="p-1.5 rounded text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정" aria-label="수정">
                               <Pencil size={12}/>
                             </button>
                             <button onClick={() => handleDeleteSubjectDB(sec.id)}
-                              className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제">
+                              className="p-1.5 rounded text-neutral-600 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제" aria-label="삭제">
                               <Trash2 size={12}/>
                             </button>
                           </div>

@@ -240,7 +240,7 @@ export default function AdminRental() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans">
 
       {customAlert.show && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -260,7 +260,7 @@ export default function AdminRental() {
       {penaltyModal.show && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
-            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="absolute top-4 right-4 text-neutral-400 hover:text-white"><X className="w-5 h-5"/></button>
+            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white"><X className="w-5 h-5"/></button>
             <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4"><AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여</h3>
             <div className="space-y-4">
               <div>
@@ -399,9 +399,9 @@ export default function AdminRental() {
         <div className="flex justify-between items-center p-4 bg-neutral-900 border border-neutral-800 rounded-xl mt-4">
           <span className="text-xs text-neutral-400">총 {filtered.length}건</span>
           <div className="flex items-center gap-4">
-            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16}/></button>
+            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="이전 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16}/></button>
             <span className="text-sm font-bold">{currentPage} / {totalPages}</span>
-            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16}/></button>
+            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="다음 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16}/></button>
           </div>
         </div>
       )}
@@ -411,7 +411,7 @@ export default function AdminRental() {
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700">
               <h3 className="text-lg font-bold text-white flex items-center gap-2"><FileText className="text-amber-500 w-5 h-5" /> 예약 상세</h3>
-              <button onClick={() => setSelectedRental(null)} className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
+              <button onClick={() => setSelectedRental(null)} aria-label="닫기" className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
             </div>
             <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
               <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
@@ -468,7 +468,7 @@ export default function AdminRental() {
               <button onClick={() => openForm(selectedRental)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-lg hover:bg-neutral-700 transition border border-neutral-700 text-sm flex items-center justify-center gap-1.5">
                 <Edit size={14}/> 수정
               </button>
-              <button onClick={() => handleDelete(selectedRental.id)} className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20">
+              <button onClick={() => handleDelete(selectedRental.id)} aria-label="삭제" className="py-2.5 px-3 bg-red-500/10 text-red-500 font-bold rounded-lg hover:bg-red-500/20 transition border border-red-500/20">
                 <Trash2 size={14}/>
               </button>
             </div>
@@ -484,7 +484,7 @@ export default function AdminRental() {
                 {formData.id ? <Edit className="text-amber-500 w-5 h-5"/> : <Plus className="text-amber-500 w-5 h-5"/>}
                 예약 {formData.id ? '수정' : '수동 추가'}
               </h3>
-              <button type="button" onClick={() => setIsFormOpen(false)} className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
+              <button type="button" onClick={() => setIsFormOpen(false)} aria-label="닫기" className="text-neutral-400 hover:text-white bg-neutral-950 p-1.5 rounded-full"><X size={16}/></button>
             </div>
             <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-3">

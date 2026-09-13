@@ -309,7 +309,7 @@ export default function AdminNotices() {
                 {noticeModal.mode === 'create' ? <Plus className="text-amber-500 w-5 h-5" /> : <Edit className="text-blue-400 w-5 h-5" />}
                 공지사항 {noticeModal.mode === 'create' ? '작성' : '수정'}
               </h3>
-              <button type="button" onClick={() => setNoticeModal(prev => ({ ...prev, show: false }))} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button type="button" onClick={() => setNoticeModal(prev => ({ ...prev, show: false }))} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
 
             <div className="p-5 md:p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
@@ -489,8 +489,8 @@ export default function AdminNotices() {
                         </td>
                         <td className="p-4 text-center">
                           <div className="flex items-center justify-center gap-2">
-                            <button onClick={() => openEditModal(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="수정"><Edit size={14} /></button>
-                            <button onClick={() => handleDeleteNotice(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="삭제"><Trash2 size={14} /></button>
+                            <button onClick={() => openEditModal(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-lg transition" title="수정" aria-label="수정"><Edit size={14} /></button>
+                            <button onClick={() => handleDeleteNotice(notice)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-neutral-700 hover:border-red-500/30 rounded-lg transition" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
                           </div>
                         </td>
                       </tr>
@@ -503,9 +503,9 @@ export default function AdminNotices() {
             <div className="flex justify-between items-center p-4 bg-neutral-800/50 border-t border-neutral-700">
               <span className="text-xs text-neutral-500">총 {filteredNotices.length}개</span>
               <div className="flex items-center gap-4">
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="이전 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
                 <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-600 font-normal">/ {totalPages}</span></span>
-                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="다음 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
               </div>
             </div>
           </div>
@@ -573,8 +573,8 @@ export default function AdminNotices() {
                         {contact.phone_number && <span className="text-[11px] text-blue-400 font-mono">{contact.phone_number}</span>}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => { setEditingContact({ ...contact }); setIsAddingContact(false); }} className="p-1.5 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-lg transition"><Edit size={13} /></button>
-                        <button onClick={() => handleDeleteContact(contact.id)} className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition"><Trash2 size={13} /></button>
+                        <button onClick={() => { setEditingContact({ ...contact }); setIsAddingContact(false); }} aria-label="연락처 수정" className="p-1.5 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-lg transition"><Edit size={13} /></button>
+                        <button onClick={() => handleDeleteContact(contact.id)} aria-label="연락처 삭제" className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition"><Trash2 size={13} /></button>
                       </div>
                     </div>
                   )}

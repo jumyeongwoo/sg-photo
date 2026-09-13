@@ -137,7 +137,7 @@ export default function AdminEquipments() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 min-h-screen font-sans">
+    <div className="p-4 md:p-8 min-h-dvh font-sans">
 
       {/* 추가/수정 모달 */}
       {modal.open && (
@@ -145,7 +145,7 @@ export default function AdminEquipments() {
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-neutral-100">{modal.mode === 'add' ? '기자재 추가' : '기자재 수정'}</h3>
-              <button onClick={closeModal} className="w-8 h-8 flex items-center justify-center rounded-full bg-neutral-800 text-neutral-400 hover:text-white transition"><X size={16} /></button>
+              <button onClick={closeModal} aria-label="닫기" className="w-8 h-8 flex items-center justify-center rounded-full bg-neutral-800 text-neutral-400 hover:text-white transition"><X size={16} /></button>
             </div>
             <div className="flex flex-col gap-4">
               <div>
@@ -210,7 +210,7 @@ export default function AdminEquipments() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDeleteTarget(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">기자재 삭제</h3>
-            <p className="text-sm text-neutral-300"><span className="font-bold text-white">{deleteTarget.name}</span>을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</p>
+            <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{deleteTarget.name}</span>을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</p>
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleDelete} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2">
@@ -280,7 +280,7 @@ export default function AdminEquipments() {
                     </div>
                     <div className="flex gap-1 shrink-0">
                       <button onClick={() => openEdit(item)} className="w-7 h-7 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition"><Pencil size={13} /></button>
-                      <button onClick={() => setDeleteTarget(item)} className="w-7 h-7 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
+                      <button onClick={() => setDeleteTarget(item)} aria-label="기자재 삭제" className="w-7 h-7 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition"><Trash2 size={13} /></button>
                     </div>
                   </div>
                   <StatusBadges status={item.status} />
@@ -318,8 +318,8 @@ export default function AdminEquipments() {
                     <td className="p-4"><StatusBadges status={item.status} /></td>
                     <td className="p-4">
                       <div className="flex justify-center gap-1.5">
-                        <button onClick={() => openEdit(item)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정"><Pencil size={14} /></button>
-                        <button onClick={() => setDeleteTarget(item)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제"><Trash2 size={14} /></button>
+                        <button onClick={() => openEdit(item)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-amber-400 hover:bg-amber-500/10 transition" title="수정" aria-label="수정"><Pencil size={14} /></button>
+                        <button onClick={() => setDeleteTarget(item)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition" title="삭제" aria-label="삭제"><Trash2 size={14} /></button>
                       </div>
                     </td>
                   </tr>

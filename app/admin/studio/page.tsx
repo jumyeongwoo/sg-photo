@@ -338,13 +338,13 @@ export default function StudioAdmin() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-screen text-white font-sans">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans">
 
       {/* 🔥 패널티 모달 (AdminApprovals와 동일) */}
       {penaltyModal.show && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-red-500/30 rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
-            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
+            <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
             <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4">
               <AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여
             </h3>
@@ -500,7 +500,7 @@ export default function StudioAdmin() {
                     <button onClick={(e) => { e.stopPropagation(); handleOpenResForm(null, sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 rounded-lg transition border border-amber-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
                     <button onClick={(e) => { e.stopPropagation(); handleOpenSchForm(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
                     <button onClick={(e) => { e.stopPropagation(); handleDuplicateSch(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded-lg transition border border-blue-500/20 flex items-center justify-center gap-1.5" title="이 스케줄 정보를 복사하여 새 스케줄 만들기"><Copy size={14}/> 복사</button>
-                    <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
+                    <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} aria-label="스케줄 삭제" className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
                 <div className="overflow-x-auto custom-scrollbar">
@@ -531,9 +531,9 @@ export default function StudioAdmin() {
           <div className="flex justify-between items-center p-4 bg-neutral-900 border border-neutral-800 rounded-xl">
             <span className="text-xs text-neutral-400 font-medium">총 {filteredSchedules.length}개의 스케줄</span>
             <div className="flex items-center gap-4">
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
+              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="이전 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
               <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span></span>
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
+              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="다음 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
             </div>
           </div>
         )}
@@ -542,7 +542,7 @@ export default function StudioAdmin() {
       {schApplicantsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSchApplicantsModal(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-2xl shadow-2xl relative max-h-[85vh] flex flex-col text-left" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setSchApplicantsModal(null)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"><X className="w-4 h-4" /></button>
+            <button onClick={() => setSchApplicantsModal(null)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"><X className="w-4 h-4" /></button>
             <div className="border-b border-neutral-800 pb-4 mb-4 pr-8 flex flex-col gap-3">
               <h3 className="text-lg md:text-xl font-bold text-neutral-100 flex items-center gap-3">
                 <span className="bg-amber-500 text-white px-2.5 py-1 rounded-md text-sm font-extrabold shadow-sm flex items-center gap-1.5 shrink-0">
@@ -575,8 +575,8 @@ export default function StudioAdmin() {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeClean(res.created_at)}</span>
-                          <button onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} className="p-1 text-red-500 hover:bg-red-500/10 rounded transition" title="패널티 부여"><AlertTriangle size={13}/></button>
-                          <button onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} className="p-1 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded transition" title="예약 삭제"><Trash2 size={13}/></button>
+                          <button onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} className="p-1 text-red-500 hover:bg-red-500/10 rounded transition" title="패널티 부여" aria-label="패널티 부여"><AlertTriangle size={13}/></button>
+                          <button onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} className="p-1 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded transition" title="예약 삭제" aria-label="예약 삭제"><Trash2 size={13}/></button>
                         </div>
                       </div>
                       <div className="flex flex-col gap-1.5 text-xs text-neutral-300">
@@ -599,7 +599,7 @@ export default function StudioAdmin() {
           <div className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700">
               <h3 className="text-lg font-bold text-white flex items-center gap-2"><FileText className="text-amber-500 w-5 h-5" /> 예약 상세 정보</h3>
-              <button onClick={() => setSelectedRes(null)} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button onClick={() => setSelectedRes(null)} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
             <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto custom-scrollbar">
               <div className="flex items-center gap-4 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
@@ -630,7 +630,7 @@ export default function StudioAdmin() {
           <form onSubmit={handleSaveRes} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-2xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">{resFormData.id ? <Edit className="text-amber-500 w-5 h-5"/> : <Plus className="text-amber-500 w-5 h-5"/>} 예약 {resFormData.id ? '수정' : '수동 추가'}</h3>
-              <button type="button" onClick={() => setIsResFormOpen(false)} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button type="button" onClick={() => setIsResFormOpen(false)} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
             <div className="p-5 md:p-6 space-y-5 overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -740,7 +740,7 @@ export default function StudioAdmin() {
           <form onSubmit={handleSaveSch} className="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-2xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2"><CalendarPlus className="text-blue-500 w-5 h-5"/> 스케줄 {schFormData.id ? '수정' : '생성'}</h3>
-              <button type="button" onClick={() => setIsSchFormOpen(false)} className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+              <button type="button" onClick={() => setIsSchFormOpen(false)} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
             <div className="p-5 md:p-6 space-y-5 overflow-y-auto custom-scrollbar">
               <div><label className="block text-xs font-bold text-neutral-400 mb-1.5">스케줄 이름 <span className="text-amber-500">*</span></label><input required value={schFormData.schedule_name} onChange={e=>setSchFormData({...schFormData, schedule_name: e.target.value})} placeholder="예: [1학년] 조명실습 기말과제" className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2.5 text-sm text-white outline-none focus:border-blue-500" /></div>

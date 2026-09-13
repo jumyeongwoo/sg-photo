@@ -258,7 +258,7 @@ const executeReservationSubmit = async () => {
 
     let error;
     if (existingReservation) {
-      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true }).eq('id', existingReservation.id);
+      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true, created_at: new Date().toISOString() }).eq('id', existingReservation.id);
       error = updateError;
     } else {
       const { error: insertError } = await supabase.from('studio_reservations').insert([{ schedule_id: selectedSchedule.id, student_id: userInfo?.rawStudentId, team_members: finalTeamMembersString, studio_room: selectedRoom, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), status: '대기중', modified: false }]);
@@ -366,10 +366,10 @@ const executeReservationSubmit = async () => {
   const totalPages = Math.max(1, Math.ceil(myReservations.length / 5));
   const paginatedRes = myReservations.slice((resPage - 1) * 5, resPage * 5);
 
-  if (isAuthLoading || !session) return <div className="min-h-screen bg-[#131314]"></div>;
+  if (isAuthLoading || !session) return <div className="min-h-dvh bg-[#131314]"></div>;
 
   return (
-    <div className="min-h-screen bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
+    <div className="min-h-dvh bg-[#131314] text-gray-200 flex flex-col md:flex-row font-sans">
       <CustomAlert alertData={customAlert} setAlertData={setCustomAlert} />
       <StudentSidebar userInfo={userInfo} />
 
@@ -385,7 +385,7 @@ const executeReservationSubmit = async () => {
       {showAllResModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowAllResModal(false)}>
           <div className="bg-[#1E1F22] border border-[#333538] rounded-2xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col" onClick={e=>e.stopPropagation()}>
-            <button onClick={() => setShowAllResModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
+            <button onClick={() => setShowAllResModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-[#131314] rounded-full border border-[#333538]">✕</button>
             <h3 className="text-lg md:text-xl font-bold text-gray-100 mb-2 flex items-center gap-2">
               <FolderOpen className="w-5 h-5 text-gray-100" /> 전체 스튜디오 예약 내역
             </h3>
@@ -396,8 +396,8 @@ const executeReservationSubmit = async () => {
                 return (
                   <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl">
                     <div className="flex justify-between items-start mb-2">
-                      <div className="flex gap-2"><span className="px-2 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-bold">{rental.studio_room}</span><h4 className="font-extrabold">{sObj.schedule_name}</h4></div>
-                      <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
+                      <div className="flex gap-2 min-w-0"><span className="px-2 py-1 text-xs bg-[#282A2C] border border-[#333538] rounded-md text-blue-400 font-bold shrink-0">{rental.studio_room}</span><h4 className="font-extrabold truncate">{sObj.schedule_name}</h4></div>
+                      <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border shrink-0 ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                     </div>
                   </button>
                 )
@@ -444,7 +444,7 @@ const executeReservationSubmit = async () => {
                       <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${badgeClass}`}>{progressStatus}</span>
                       {schedule.ignore_penalty && <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-400 border border-purple-500/30">패널티 무시</span>}
                     </div>
-                    <h4 className="text-lg font-extrabold text-gray-100 mb-3">{schedule.schedule_name}</h4>
+                    <h4 className="text-lg font-extrabold text-gray-100 mb-3 text-balance">{schedule.schedule_name}</h4>
                     
                     <div className="space-y-2 p-3.5 rounded-xl border bg-[#131314]/60 border-[#333538]/30">
                       <div className="flex items-start gap-2 text-sm text-gray-300">
@@ -594,7 +594,7 @@ const executeReservationSubmit = async () => {
                   <input disabled={isFormLocked} value={memo} onChange={e=>setMemo(e.target.value)} placeholder="특이사항이나 전달할 메모를 입력하세요" className="w-full bg-[#131314] border border-[#333538] text-sm text-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#55585B] transition placeholder:text-gray-600" />
                 </div>
 
-                <button type="submit" disabled={isSubmitDisabled || isSubmitting || availableRooms.length === 0} className={`w-full py-3.5 mt-2 rounded-xl font-bold transition ${!isSubmitDisabled && availableRooms.length > 0 ? (existingReservation ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20') : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}>
+                <button type="submit" disabled={isSubmitDisabled || isSubmitting || availableRooms.length === 0} className={`w-full py-3.5 mt-2 rounded-xl font-bold transition tabular-nums ${!isSubmitDisabled && availableRooms.length > 0 ? (existingReservation ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-900/20') : 'bg-[#282A2C] text-gray-500 cursor-not-allowed border border-[#333538]'}`}>
                   {isSubmitting ? '처리 중...' : buttonText}
                 </button>
               </form>
@@ -611,9 +611,9 @@ const executeReservationSubmit = async () => {
                   const statusInfo = getReservationStatus(rental, scheduleObj);
                   return (
                     <button key={rental.id} onClick={() => setSelectedReservationDetail(rental)} className="w-full text-left p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-3 transition hover:border-[#44474A]">
-                      <div className="flex justify-between items-start border-b border-[#333538]/50 pb-3">
-                        <h4 className="font-extrabold text-gray-100">{scheduleObj.schedule_name}</h4>
-                        <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border ${statusInfo.colorClass}`}>{statusInfo.text}</span>
+                      <div className="flex justify-between items-start gap-2 border-b border-[#333538]/50 pb-3">
+                        <h4 className="font-extrabold text-gray-100 truncate min-w-0">{scheduleObj.schedule_name}</h4>
+                        <span className={`px-3 py-1.5 text-xs font-bold rounded-lg border shrink-0 ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                       </div>
                       <p className="text-xs text-gray-400 bg-[#1E1F22] w-fit px-2 py-1 rounded border border-[#333538]">{formatDateTimeClean(scheduleObj.usage_start_time)} ~ {formatDateTimeClean(scheduleObj.usage_end_time)}</p>
                     </button>

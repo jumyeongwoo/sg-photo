@@ -100,10 +100,10 @@ export default function PushNotificationPage() {
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] backdrop-blur-sm p-4">
           <div className="bg-neutral-900 p-6 md:p-8 rounded-2xl border border-neutral-800 w-full max-w-lg shadow-2xl relative">
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
+            <button onClick={() => setIsModalOpen(false)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
             <div className="flex items-center gap-3 mb-2">
               <span className="w-10 h-10 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center border border-amber-500/20"><Bell className="w-5 h-5" /></span>
-              <h3 className="text-xl font-bold text-neutral-100">알림을 전송하시겠습니까?</h3>
+              <h3 className="text-xl font-bold text-neutral-100 text-balance">알림을 전송하시겠습니까?</h3>
             </div>
             
             <div className="bg-neutral-950 rounded-xl p-5 md:p-6 mb-8 mt-6 border border-neutral-800">

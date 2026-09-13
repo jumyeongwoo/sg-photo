@@ -7,7 +7,7 @@ function Section({ id, label, children }: { id: string; label: string; children:
   return (
     <section id={id} className="scroll-mt-44 mb-16 md:mb-20">
       <div className="flex items-baseline gap-3 mb-6 md:mb-8 pb-3 md:pb-4 border-b border-[#333538]">
-        <h2 className="text-xl md:text-2xl font-bold text-white">{label}</h2>
+        <h2 className="text-xl md:text-2xl font-bold text-white text-balance">{label}</h2>
       </div>
       {children}
     </section>
@@ -21,8 +21,8 @@ function Step({ num, title, children }: { num: string; title: string; children?:
         <span className="text-xs md:text-sm font-bold text-amber-500 font-mono tracking-wider">{num}</span>
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm md:text-base font-semibold text-gray-100 mb-1.5 md:mb-2 leading-snug">{title}</div>
-        {children && <div className="text-sm text-gray-400 leading-relaxed">{children}</div>}
+        <div className="text-sm md:text-base font-semibold text-gray-100 mb-1.5 md:mb-2 leading-snug text-pretty">{title}</div>
+        {children && <div className="text-sm text-gray-400 leading-relaxed text-pretty">{children}</div>}
       </div>
     </div>
   );
@@ -48,7 +48,7 @@ export default function GuidePage() {
   ];
 
   return (
-    <div className="guide-page min-h-screen bg-[#131314] text-gray-200">
+    <div className="guide-page min-h-dvh bg-[#131314] text-gray-200">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&display=swap');
         .guide-page, .guide-page * {
@@ -67,7 +67,7 @@ export default function GuidePage() {
             alt="신구대학교 사진영상콘텐츠과"
             className="h-6 md:h-8 w-auto mb-2.5 md:mb-4 opacity-90"
           />
-          <h1 className="text-base md:text-xl font-bold text-white leading-snug">
+          <h1 className="text-base md:text-xl font-bold text-white leading-snug text-balance">
             스튜디오 예약 및 기자재 대여 시스템 이용 안내
           </h1>
         </header>

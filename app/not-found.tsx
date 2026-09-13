@@ -8,7 +8,7 @@ export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative font-sans bg-[#131314]">
+    <div className="min-h-dvh flex items-center justify-center p-4 relative font-sans bg-[#131314]">
       <Image src="/background_404.png" alt="" fill priority style={{ objectFit: 'cover', objectPosition: 'center' }} />
       <div className="absolute inset-0 bg-[#131314]/80 backdrop-blur-sm z-0"></div>
 
