@@ -67,7 +67,7 @@ export default function GuidePage() {
             alt="신구대학교 사진영상콘텐츠과"
             className="h-6 md:h-8 w-auto mb-2.5 md:mb-4 opacity-90"
           />
-          <h1 className="text-base md:text-xl font-bold text-white leading-snug text-balance">
+          <h1 className="text-lg md:text-2xl font-bold text-white leading-snug text-balance">
             스튜디오 예약 및 기자재 대여 시스템 이용 안내
           </h1>
         </header>

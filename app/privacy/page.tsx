@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
             </Link>
             <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-100 tracking-tight text-balance">개인정보 처리방침</h1>
           </div>
-          <Link href="/" className="px-5 py-2.5 bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 hover:text-red-300 rounded-lg text-sm font-bold transition shrink-0">
+          <Link href="/" className="px-5 py-2.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg text-sm font-bold transition shrink-0">
             돌아가기
           </Link>
         </div>

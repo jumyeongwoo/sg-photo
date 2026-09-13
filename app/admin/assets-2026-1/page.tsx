@@ -16,7 +16,7 @@ const STATUS_BAR_COLORS: Record<string, string> = {
   '정상': 'bg-green-500',
   '수량부족': 'bg-blue-500',
   '위치 다름': 'bg-purple-500',
-  '스티커 필요': 'bg-indigo-500',
+  '스티커 필요': 'bg-indigo-400',
   '없음': 'bg-red-500',
   '불용예정': 'bg-rose-500',
 };
@@ -159,8 +159,8 @@ export default function AssetManager2026_1() {
     const key = sortKeys[idx];
     return (
       <span className="flex items-center gap-0.5">
-        {sortKeys.length > 1 && <span className="text-[9px] text-indigo-500 font-bold leading-none">{idx + 1}</span>}
-        {key.dir === 'asc' ? <ChevronUp size={13} className="text-indigo-500 shrink-0" /> : <ChevronDown size={13} className="text-indigo-500 shrink-0" />}
+        {sortKeys.length > 1 && <span className="text-[9px] text-indigo-400 font-bold leading-none">{idx + 1}</span>}
+        {key.dir === 'asc' ? <ChevronUp size={13} className="text-indigo-400 shrink-0" /> : <ChevronDown size={13} className="text-indigo-400 shrink-0" />}
       </span>
     );
   };
@@ -169,18 +169,18 @@ export default function AssetManager2026_1() {
     { label: '정상', icon: CheckCircle, activeClass: 'text-green-400 bg-green-500/20 border-green-500/50 shadow-[0_0_10px_rgba(34,197,94,0.2)]' },
     { label: '수량부족', icon: MinusCircle, activeClass: 'text-blue-400 bg-blue-500/20 border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.2)]' },
     { label: '위치 다름', icon: MapPin, activeClass: 'text-purple-400 bg-purple-500/20 border-purple-500/50 shadow-[0_0_10px_rgba(168,85,247,0.2)]' },
-    { label: '스티커 필요', icon: AlertTriangle, activeClass: 'text-indigo-400 bg-indigo-500/20 border-indigo-500/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]' },
+    { label: '스티커 필요', icon: AlertTriangle, activeClass: 'text-indigo-300 bg-indigo-400/20 border-indigo-400/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]' },
     { label: '없음', icon: XCircle, activeClass: 'text-red-400 bg-red-500/20 border-red-500/50 shadow-[0_0_10px_rgba(239,68,68,0.2)]' },
     { label: '불용예정', icon: Trash2, activeClass: 'text-rose-400 bg-rose-500/20 border-rose-500/50 shadow-[0_0_10px_rgba(244,63,94,0.2)]' }
   ];
 
   return (
-    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-500/30">
+    <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-400/30">
 
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <ScanBarcode className="w-6 h-6 text-indigo-500" /> 재물조사 관리 — 2026-1차
+            <ScanBarcode className="w-6 h-6 text-indigo-400" /> 재물조사 관리 — 2026-1차
           </h2>
           <p className="text-xs md:text-sm text-neutral-400 mt-1">2026년 1차 재물조사 결과를 확인합니다. (읽기 전용)</p>
         </div>
@@ -199,13 +199,13 @@ export default function AssetManager2026_1() {
       <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full mb-6">
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <Filter className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedLocation} onChange={(e) => setSelectedLocation(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             {locations.map(loc => <option key={loc} value={loc}>{loc === '전체' ? '장소 전체' : loc}</option>)}
           </select>
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <CheckSquare className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">상태 전체</option>
             <option value="미확인">미확인 (체크전)</option>
             <option value="정상">정상</option>
@@ -218,7 +218,7 @@ export default function AssetManager2026_1() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto shrink-0">
           <Hash className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <select value={selectedMatch} onChange={(e) => setSelectedMatch(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer">
+          <select value={selectedMatch} onChange={(e) => setSelectedMatch(e.target.value)} className="w-full lg:w-36 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400 appearance-none cursor-pointer">
             <option value="전체">수량 전체</option>
             <option value="불일치">수량 불일치</option>
             <option value="일치">수량 일치</option>
@@ -226,12 +226,12 @@ export default function AssetManager2026_1() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          <input type="text" placeholder="관리번호, 품명, 규격 검색..." aria-label="관리번호, 품명, 규격 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full lg:w-56 bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400" />
         </div>
         <button onClick={handleDownloadExcel} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-md transition shrink-0 border border-emerald-500 shadow-sm active:scale-[0.97]">
           <Download size={16} /> 엑셀 다운로드 ({filteredAssets.length}건)
         </button>
-        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-400 font-bold rounded-md transition shrink-0 border border-indigo-500/40 shadow-sm shadow-indigo-500/10">
+        <Link href="/admin/assets" className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-indigo-400/20 hover:bg-indigo-400/30 text-indigo-300 font-bold rounded-md transition shrink-0 border border-indigo-400/40 shadow-sm shadow-indigo-400/10">
           <ScanBarcode size={16} /> 현재 재물조사
         </Link>
       </div>
@@ -239,7 +239,7 @@ export default function AssetManager2026_1() {
       <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 mb-6 shadow-sm">
         <div className="flex justify-between items-end mb-2.5">
           <span className="text-sm font-bold text-neutral-300">재물조사 진행 상태</span>
-          <span className="text-sm font-bold text-indigo-500">
+          <span className="text-sm font-bold text-indigo-400">
             {checkedCount} <span className="text-neutral-500 font-medium">/ {totalCount}건</span> <span className="text-neutral-400 font-normal ml-1">({progressPercent}%)</span>
           </span>
         </div>
@@ -277,14 +277,14 @@ export default function AssetManager2026_1() {
             <thead className="bg-neutral-800 text-neutral-300 border-b border-neutral-700">
               <tr>
                 <th className="p-3 text-left w-[12%]">
-                  <button onClick={() => handleSort('location')} className="flex items-center gap-1 hover:text-indigo-400 transition group font-semibold">위치 <SortIcon field="location" /></button>
+                  <button onClick={() => handleSort('location')} className="flex items-center gap-1 hover:text-indigo-300 transition group font-semibold">위치 <SortIcon field="location" /></button>
                 </th>
                 <th className="p-3 text-left w-[15%]">
-                  <button onClick={() => handleSort('managed_id')} className="flex items-center gap-1 hover:text-indigo-400 transition group font-semibold">관리번호 <SortIcon field="managed_id" /></button>
+                  <button onClick={() => handleSort('managed_id')} className="flex items-center gap-1 hover:text-indigo-300 transition group font-semibold">관리번호 <SortIcon field="managed_id" /></button>
                 </th>
                 <th className="p-3 text-left w-[20%]">
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-indigo-400 transition group font-semibold">품명 <SortIcon field="name" /></button>
+                    <button onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-indigo-300 transition group font-semibold">품명 <SortIcon field="name" /></button>
                     <span className="text-xs text-neutral-500 font-normal">/ 모델명 / 규격 / 메모</span>
                   </div>
                 </th>
@@ -299,11 +299,11 @@ export default function AssetManager2026_1() {
               ) : paginatedAssets.length === 0 ? (
                 <tr><td colSpan={6} className="p-8 text-center text-neutral-500">검색 결과가 없습니다.</td></tr>
               ) : (
-                paginatedAssets.map((asset) => {
+                paginatedAssets.map((asset, idx) => {
                   const currentActual = asset.actual_quantity ?? asset.quantity;
                   const isMismatch = currentActual !== asset.quantity;
                   return (
-                    <tr key={asset.id} className="hover:bg-neutral-800/50 transition">
+                    <tr key={asset.id} className={`hover:bg-neutral-800/50 transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''}`}>
                       <td className="p-3 text-neutral-400 truncate align-top pt-4" title={asset.location}>{asset.location}</td>
                       <td className="p-3 text-neutral-300 truncate align-top pt-4">{asset.managed_id}</td>
                       <td className="p-3 whitespace-normal align-top pt-4 pb-4">
@@ -367,7 +367,7 @@ export default function AssetManager2026_1() {
                 <div key={asset.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 shadow-sm flex flex-col gap-4">
                   <div className="flex justify-between items-start gap-2">
                     <div className="flex flex-col gap-2">
-                      <span className="text-xs font-bold text-indigo-500 bg-indigo-500/10 px-2.5 py-1 rounded w-fit border border-indigo-500/20">{asset.location}</span>
+                      <span className="text-xs font-bold text-indigo-400 bg-indigo-400/10 px-2.5 py-1 rounded w-fit border border-indigo-400/20">{asset.location}</span>
                       <span className="text-sm font-bold text-neutral-200 tracking-tight">{asset.managed_id}</span>
                     </div>
                     <div className="flex items-stretch gap-2 bg-neutral-950 px-3 py-2 rounded-lg border border-neutral-800 shrink-0">
@@ -378,7 +378,7 @@ export default function AssetManager2026_1() {
                       <span className="text-neutral-700 font-light mx-1 self-center">/</span>
                       <div className="flex flex-col items-center justify-center">
                         <span className="text-[10px] text-neutral-500 mb-0.5">실사</span>
-                        <span className={`text-sm font-bold ${isMismatch ? 'text-red-400' : 'text-indigo-500'}`}>
+                        <span className={`text-sm font-bold ${isMismatch ? 'text-red-400' : 'text-indigo-400'}`}>
                           {currentActual}
                         </span>
                       </div>

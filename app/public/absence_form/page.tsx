@@ -795,7 +795,7 @@ export default function PublicAbsenceForm() {
         <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8">
           <div className="flex items-center gap-2 mb-1">
             <Building2 className="w-6 h-6 text-amber-500" />
-            <h1 className="text-lg font-bold">출석인정허가원</h1>
+            <h1 className="text-xl md:text-2xl font-bold">출석인정허가원</h1>
           </div>
           <p className="text-sm text-neutral-400 mb-6">소속 학과를 선택해주세요.</p>
 
