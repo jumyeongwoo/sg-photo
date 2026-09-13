@@ -575,7 +575,7 @@ export default function StudioAdmin() {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeClean(res.created_at)}</span>
-                          <button onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} className="p-1 text-red-500 hover:bg-red-500/10 rounded transition" title="패널티 부여"><AlertTriangle size={13}/></button>
+                          <button onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} className="p-1 text-red-500 hover:bg-red-500/10 rounded transition" title="패널티 부여" aria-label="패널티 부여"><AlertTriangle size={13}/></button>
                           <button onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} className="p-1 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded transition" title="예약 삭제" aria-label="예약 삭제"><Trash2 size={13}/></button>
                         </div>
                       </div>
