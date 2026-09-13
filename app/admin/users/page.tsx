@@ -8,7 +8,7 @@ import {
   Users, Search, ChevronLeft, ChevronRight, UserPlus, RotateCcw,
   ShieldAlert, Shield, ShieldCheck, Trash2, Edit, X,
   GraduationCap, AlertTriangle, CalendarX, CheckCircle, HelpCircle,
-  Filter, FileText
+  Filter, FileText, Lightbulb
 } from 'lucide-react';
 
 export default function UsersManager() {
@@ -27,6 +27,7 @@ export default function UsersManager() {
   const [itemsPerPage, setItemsPerPage] = useState(10); 
 
   const [confirmAlert, setConfirmAlert] = useState<{ show: boolean, title: string, message: React.ReactNode | string, onConfirm: () => void, isDanger?: boolean }>({ show: false, title: '', message: '', onConfirm: () => {} });
+  const [infoAlert, setInfoAlert] = useState<{ show: boolean, message: string }>({ show: false, message: '' });
   const [actionModal, setActionModal] = useState<{ show: boolean, type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user?: any }>({ show: false, type: 'add' });
 
   const [historyModal, setHistoryModal] = useState<{ show: boolean, user: any, penalties: any[], isLoading: boolean }>({ show: false, user: null, penalties: [], isLoading: false });
@@ -128,7 +129,7 @@ export default function UsersManager() {
 
   const openModal = (type: 'add' | 'edit' | 'role' | 'penalty' | 'suspend', user: any = null) => {
     if (type === 'role' && userInfo?.role !== '조교') {
-      alert('권한 변경은 조교만 가능합니다.');
+      setInfoAlert({ show: true, message: '권한 변경은 조교만 가능합니다.' });
       return;
     }
 
@@ -250,7 +251,7 @@ export default function UsersManager() {
             }
           } catch (error) {
             console.error(error);
-            alert("패널티 처리에 실패했습니다.");
+            setInfoAlert({ show: true, message: "패널티 처리에 실패했습니다." });
           }
 
           closeModals(); fetchUsers();
@@ -354,7 +355,7 @@ export default function UsersManager() {
         </div>
         <div className="relative flex items-center w-full sm:w-[calc(50%-6px)] lg:w-auto flex-1">
           <Search className="absolute left-3 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="이름, 학번, 이메일 검색..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+          <input type="text" placeholder="이름, 학번, 이메일 검색..." aria-label="이름, 학번, 이메일 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
         </div>
         <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-red-500/10 text-red-400 font-bold rounded-lg hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
           <RotateCcw size={18} /> 학기 초기화
@@ -701,6 +702,20 @@ export default function UsersManager() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 커스텀 안내 창 */}
+      {infoAlert.show && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col items-center text-center">
+            <div className="w-12 h-12 bg-amber-500/20 border border-amber-500/50 rounded-full flex items-center justify-center mb-4 text-amber-500">
+              <Lightbulb className="w-6 h-6" />
+            </div>
+            <p className="text-base text-neutral-200 font-medium mb-6 break-keep whitespace-pre-line">{infoAlert.message}</p>
+            <button onClick={() => setInfoAlert({ show: false, message: '' })}
+              className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition">확인</button>
           </div>
         </div>
       )}

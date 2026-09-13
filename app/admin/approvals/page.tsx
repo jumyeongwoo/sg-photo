@@ -174,7 +174,7 @@ export default function AdminApprovals() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) return alert("패널티 사유를 입력해주세요.");
+    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: "패널티 사유를 입력해주세요.", type: 'alert' }); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
 
     const results = [];

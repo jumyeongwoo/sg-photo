@@ -247,7 +247,7 @@ export default function AdminEquipments() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="text" placeholder="기자재명 또는 카테고리 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+          <input type="text" placeholder="기자재명 또는 카테고리 검색..." aria-label="기자재명 또는 카테고리 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             className="w-full bg-neutral-900 border border-neutral-800 text-sm text-neutral-100 rounded-xl pl-9 pr-4 py-2.5 outline-none focus:border-amber-500 transition placeholder:text-neutral-600" />
         </div>
         <div className="flex gap-2 w-full sm:w-auto">

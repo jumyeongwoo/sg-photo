@@ -989,7 +989,7 @@ export default function PublicAbsenceForm() {
                         <div className="col-span-12 md:col-span-5 flex items-center gap-2 relative">
                           <span className="w-3 text-xs font-bold text-neutral-600 text-right shrink-0">{index + 1}.</span>
                           <div className="relative w-full">
-                            <input type="text" placeholder="과목명 입력 또는 검색" value={searchVal}
+                            <input type="text" placeholder="과목명 입력 또는 검색" aria-label={`과목 ${index + 1} 이름 입력 또는 검색`} value={searchVal}
                               onChange={e => { const v = e.target.value; setSubjectSearch(prev => ({ ...prev, [sub.id]: v })); setActiveSubjectDropdown(sub.id); handleSubjectRowChange(sub.id, 'name', v); }}
                               onFocus={() => { if (getSubjectRowSuggestions(searchVal).length > 0) setActiveSubjectDropdown(sub.id); }}
                               onBlur={() => setTimeout(() => setActiveSubjectDropdown(null), 150)}

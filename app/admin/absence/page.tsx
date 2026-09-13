@@ -541,6 +541,7 @@ export default function AdminAbsenceGenerator() {
                               <input
                                 type="text"
                                 placeholder="과목명 입력 또는 검색"
+                                aria-label={`과목 ${index + 1} 이름 입력 또는 검색`}
                                 value={searchVal}
                                 onChange={e => {
                                   const v = e.target.value;

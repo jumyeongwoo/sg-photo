@@ -145,7 +145,7 @@ export default function AdminRental() {
     e.preventDefault();
     const repMissing = isManualRep ? !manualRepInput.trim() : !formData.student_id;
     if (repMissing || !formData.equipment_codes.trim() || !formData.start_date || !formData.end_date) {
-      alert('신청자, 기자재, 대여일시는 필수입니다.'); return;
+      setCustomAlert({ show: true, message: '신청자, 기자재, 대여일시는 필수입니다.', type: 'alert' }); return;
     }
     setIsSubmitting(true);
     const membersArray = formAttendees.map((a: any) => `${a.name}(${a.student_id})`);
@@ -218,7 +218,7 @@ export default function AdminRental() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) return alert('패널티 사유를 입력해주세요.');
+    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: '패널티 사유를 입력해주세요.', type: 'alert' }); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
     const results: any[] = [];
     for (const target of penaltyModal.targets) {
@@ -340,7 +340,7 @@ export default function AdminRental() {
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
-          <input type="text" placeholder="이름, 학번, 기자재명 검색..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <input type="text" placeholder="이름, 학번, 기자재명 검색..." aria-label="이름, 학번, 기자재명 검색" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
         <div className="flex gap-2">
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
