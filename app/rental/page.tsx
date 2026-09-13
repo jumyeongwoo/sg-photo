@@ -6,7 +6,7 @@ import { useStudentAuth, useLogout } from '@/lib/hooks';
 import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
 import StudentPageHeader from '@/components/StudentPageHeader';
-import { Truck, FolderOpen, PenSquare, Search, Calendar, AlertTriangle } from 'lucide-react';
+import { Truck, FolderOpen, PenSquare, Search, Calendar, AlertTriangle, Clock } from 'lucide-react';
 
 export default function RentalReservation() {
   const [customAlert, setCustomAlert] = useState<any>({ show: false, message: '' });
@@ -218,20 +218,28 @@ export default function RentalReservation() {
                   <Calendar className="w-3 h-3" /> 반출일시 <span className="text-red-400">*</span>
                 </label>
                 <div className="flex flex-col gap-2">
-                  <input
-                    type="date"
-                    required
-                    value={startDate}
-                    onChange={e => setStartDate(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
-                  />
-                  <input
-                    type="time"
-                    required
-                    value={startTime}
-                    onChange={e => setStartTime(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
-                  />
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 pointer-events-none" />
+                    <input
+                      type="date"
+                      required
+                      placeholder="날짜 선택"
+                      value={startDate}
+                      onChange={e => setStartDate(e.target.value)}
+                      className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg pl-9 pr-3 py-3 outline-none focus:border-emerald-500 transition"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 pointer-events-none" />
+                    <input
+                      type="time"
+                      required
+                      placeholder="시간 선택"
+                      value={startTime}
+                      onChange={e => setStartTime(e.target.value)}
+                      className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg pl-9 pr-3 py-3 outline-none focus:border-emerald-500 transition"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="min-w-0">
@@ -239,20 +247,28 @@ export default function RentalReservation() {
                   <Calendar className="w-3 h-3" /> 반납일시 <span className="text-red-400">*</span>
                 </label>
                 <div className="flex flex-col gap-2">
-                  <input
-                    type="date"
-                    required
-                    value={endDate}
-                    onChange={e => setEndDate(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
-                  />
-                  <input
-                    type="time"
-                    required
-                    value={endTime}
-                    onChange={e => setEndTime(e.target.value)}
-                    className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg px-3 py-3 outline-none focus:border-emerald-500 transition"
-                  />
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 pointer-events-none" />
+                    <input
+                      type="date"
+                      required
+                      placeholder="날짜 선택"
+                      value={endDate}
+                      onChange={e => setEndDate(e.target.value)}
+                      className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg pl-9 pr-3 py-3 outline-none focus:border-emerald-500 transition"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 pointer-events-none" />
+                    <input
+                      type="time"
+                      required
+                      placeholder="시간 선택"
+                      value={endTime}
+                      onChange={e => setEndTime(e.target.value)}
+                      className="w-full max-w-full min-w-0 bg-neutral-950 border border-neutral-800 text-xs text-neutral-200 rounded-lg pl-9 pr-3 py-3 outline-none focus:border-emerald-500 transition"
+                    />
+                  </div>
                 </div>
               </div>
 
