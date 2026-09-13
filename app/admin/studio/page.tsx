@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
-import { 
+import {
   CalendarDays, Search, ChevronLeft, ChevronRight,
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
-  GraduationCap, AlertTriangle, CheckCircle, Copy, Lightbulb // 🔥 아이콘 추가
+  GraduationCap, AlertTriangle, CheckCircle, Copy, Lightbulb, CalendarX // 🔥 아이콘 추가
 } from 'lucide-react';
 
 const toDatetimeLocal = (isoStr: string) => {
@@ -42,6 +42,18 @@ export default function StudioAdmin() {
   const [penaltyResultModal, setPenaltyResultModal] = useState({
     show: false, results: [] as { name: string, studentId: string, added: number, total: number }[]
   });
+  const [suspendDates, setSuspendDates] = useState<Record<string, string>>({});
+  const [suspending, setSuspending] = useState<Record<string, boolean>>({});
+  const [suspendedUntil, setSuspendedUntil] = useState<Record<string, string>>({});
+
+  const applySuspend = async (studentId: string) => {
+    const date = suspendDates[studentId];
+    if (!date) return;
+    setSuspending(prev => ({ ...prev, [studentId]: true }));
+    await supabase.from('users').update({ penalty_end_date: `${date}T23:59:59` }).eq('student_id', studentId);
+    setSuspending(prev => ({ ...prev, [studentId]: false }));
+    setSuspendedUntil(prev => ({ ...prev, [studentId]: date }));
+  };
 
   const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
   const [schFormData, setSchFormData] = useState<any>({ id: null, schedule_name: '', apply_start_time: '', apply_end_time: '', usage_start_time: '', usage_end_time: '', studio_room: '', allowed_grade: ['전체'], allowed_class: ['전체'], ignore_penalty: false });
@@ -393,19 +405,33 @@ export default function StudioAdmin() {
       {/* 🔥 패널티 결과 모달 */}
       {penaltyResultModal.show && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-sm shadow-2xl relative flex flex-col text-center">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-center">
             <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
             <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
-            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다.</p>
-            <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar mb-8 text-left">
+            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다. 필요 시 아래에서 바로 대여/예약 정지를 설정할 수 있습니다.</p>
+            <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-72 overflow-y-auto custom-scrollbar mb-8 text-left">
               {penaltyResultModal.results.map((res, i) => (
-                <div key={i} className="flex justify-between items-center bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50">
-                  <div className="flex flex-col gap-0.5"><span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500 font-medium">({res.studentId})</span></span></div>
-                  <div className="flex flex-col items-end gap-1"><span className="text-[10px] text-red-400 font-bold">+{res.added}점</span><span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span></div>
+                <div key={i} className="bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50 flex flex-col gap-2">
+                  <div className="flex justify-between items-center">
+                    <div className="flex flex-col gap-0.5"><span className="text-sm text-neutral-200 font-bold">{res.name} <span className="text-xs text-neutral-500 font-medium">({res.studentId})</span></span></div>
+                    <div className="flex flex-col items-end gap-1"><span className="text-[10px] text-red-400 font-bold">+{res.added}점</span><span className="text-xs font-extrabold bg-neutral-800 px-2 py-0.5 rounded text-neutral-300 border border-neutral-700">총 {res.total}점</span></div>
+                  </div>
+                  {suspendedUntil[res.studentId] ? (
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-md px-2.5 py-1.5">
+                      <CalendarX size={13} /> {suspendedUntil[res.studentId]}까지 대여/예약 정지됨
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <input type="date" value={suspendDates[res.studentId] || ''} min={new Date().toISOString().split('T')[0]} onChange={e => setSuspendDates(prev => ({ ...prev, [res.studentId]: e.target.value }))} className="flex-1 min-w-0 bg-neutral-950 border border-neutral-700 rounded-md px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500 transition" />
+                      <button onClick={() => applySuspend(res.studentId)} disabled={!suspendDates[res.studentId] || suspending[res.studentId]} className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-md hover:bg-rose-500/20 transition disabled:opacity-40">
+                        <CalendarX size={13} /> {suspending[res.studentId] ? '적용 중...' : '정지'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
-            <button onClick={() => setPenaltyResultModal({ show: false, results: [] })} className="w-full py-3.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
+            <button onClick={() => { setPenaltyResultModal({ show: false, results: [] }); setSuspendDates({}); setSuspending({}); setSuspendedUntil({}); }} className="w-full py-3.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition border border-neutral-700">닫기</button>
           </div>
         </div>
       )}
@@ -435,7 +461,7 @@ export default function StudioAdmin() {
           <input type="text" placeholder="스케줄, 이름, 학번 검색..." aria-label="스케줄, 이름, 학번 검색" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-neutral-900 border border-neutral-700 rounded-md pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-400" />
         </div>
         <div className="flex gap-2">
-          <button onClick={() => handleOpenSchForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
+          <button onClick={() => handleOpenSchForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white font-bold rounded-md hover:bg-blue-500 transition shrink-0">
             <CalendarPlus size={16} /> 스케줄 생성
           </button>
           <button onClick={() => handleOpenResForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
@@ -760,7 +786,7 @@ export default function StudioAdmin() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <form onSubmit={handleSaveSch} className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-xl">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2"><CalendarPlus className="text-indigo-400 w-5 h-5"/> 스케줄 {schFormData.id ? '수정' : '생성'}</h3>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2"><CalendarPlus className={`w-5 h-5 ${schFormData.id ? 'text-indigo-400' : 'text-blue-500'}`}/> 스케줄 {schFormData.id ? '수정' : '생성'}</h3>
               <button type="button" onClick={() => setIsSchFormOpen(false)} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
             <div className="p-5 md:p-6 space-y-5 overflow-y-auto custom-scrollbar">
@@ -791,7 +817,7 @@ export default function StudioAdmin() {
             </div>
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl shrink-0">
               <button type="button" onClick={() => setIsSchFormOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${schFormData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20'}`}>{isSubmitting ? '처리 중...' : schFormData.id ? '스케줄 수정' : '스케줄 생성'}</button>
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${schFormData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-blue-600 text-white hover:bg-blue-500 shadow-blue-600/20'}`}>{isSubmitting ? '처리 중...' : schFormData.id ? '스케줄 수정' : '스케줄 생성'}</button>
             </div>
           </form>
         </div>

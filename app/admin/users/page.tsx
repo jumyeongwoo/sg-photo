@@ -167,6 +167,19 @@ export default function UsersManager() {
     setHistoryModal({ show: true, user, penalties: data || [], isLoading: false });
   };
 
+  const handleDeletePenaltyEntry = (penalty: any) => {
+    const pts = Number(penalty.points) || 0;
+    setConfirmAlert({
+      show: true, title: '패널티 삭제', isDanger: true,
+      message: <>이 패널티 기록(<span className="text-red-400 font-bold">{pts > 0 ? `+${pts}` : pts}점</span>)을 삭제하시겠습니까?<br />기록이 완전히 삭제되며 점수에서도 차감됩니다.</>,
+      onConfirm: async () => {
+        await supabase.from('penalties').delete().eq('id', penalty.id);
+        setHistoryModal(prev => ({ ...prev, penalties: prev.penalties.filter(p => p.id !== penalty.id) }));
+        setConfirmAlert(prev => ({ ...prev, show: false }));
+      }
+    });
+  };
+
   const handleDeleteUser = (user: any) => {
     setConfirmAlert({
       show: true, title: '사용자 삭제', isDanger: true,
@@ -360,7 +373,7 @@ export default function UsersManager() {
         <button onClick={() => setResetModal(prev => ({ ...prev, show: true }))} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-bold rounded-md hover:bg-red-500/20 border border-red-500/20 transition shrink-0">
           <RotateCcw size={16} /> 학기 초기화
         </button>
-        <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 font-bold rounded-md hover:bg-indigo-300 transition shrink-0 shadow-lg shadow-indigo-400/10">
+        <button onClick={() => openModal('add')} className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0 shadow-lg shadow-emerald-600/10">
           <UserPlus size={16} /> 사용자 등록
         </button>
       </div>
@@ -491,7 +504,10 @@ export default function UsersManager() {
                             {isAdd ? `+${pts}점` : `${pts}점`}
                           </span>
                         </div>
-                        <span className="text-[11px] text-neutral-500 font-medium">처리일: {new Date(p.created_at).toLocaleDateString('ko-KR')}</span>
+                        <div className="flex justify-between items-center">
+                          <span className="text-[11px] text-neutral-500 font-medium">처리일: {new Date(p.created_at).toLocaleDateString('ko-KR')}</span>
+                          <button type="button" onClick={() => handleDeletePenaltyEntry(p)} className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded-md transition"><Trash2 size={12} /> 삭제</button>
+                        </div>
                       </div>
                     )
                   })}
@@ -511,7 +527,7 @@ export default function UsersManager() {
             
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                {actionModal.type === 'add' && <><UserPlus className="text-indigo-400 w-5 h-5"/> 사용자 등록</>}
+                {actionModal.type === 'add' && <><UserPlus className="text-emerald-500 w-5 h-5"/> 사용자 등록</>}
                 {actionModal.type === 'edit' && <><Edit className="text-blue-500 w-5 h-5"/> 사용자 수정</>}
                 {actionModal.type === 'role' && <><Shield className="text-blue-500 w-5 h-5"/> 권한 변경</>}
                 {actionModal.type === 'penalty' && <><AlertTriangle className="text-red-500 w-5 h-5"/> 패널티 점수 관리</>}
@@ -614,7 +630,7 @@ export default function UsersManager() {
 
             <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl">
               <button type="button" onClick={closeModals} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-              <button type="submit" className="px-6 py-2.5 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shadow-lg shadow-indigo-400/20 active:scale-[0.97]">저장하기</button>
+              <button type="submit" className={`px-6 py-2.5 text-sm font-bold rounded-md transition shadow-lg active:scale-[0.97] ${actionModal.type === 'add' ? 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20' : 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20'}`}>저장하기</button>
             </div>
           </form>
         </div>
