@@ -165,7 +165,7 @@ export default function RentalReservation() {
                 return (
                   <div key={rental.id} className="p-4 bg-[#131314] border border-[#333538] rounded-xl flex flex-col gap-2">
                     <div className="flex justify-between items-start gap-3">
-                      <span className="font-bold text-gray-100 text-sm break-keep">{rental.equipment_codes || '기자재 없음'}</span>
+                      <span className="font-bold text-gray-100 text-sm break-keep line-clamp-2 min-w-0">{rental.equipment_codes || '기자재 없음'}</span>
                       <span className={`text-xs font-bold px-3 py-1 rounded-lg border shrink-0 ${statusInfo.colorClass}`}>{statusInfo.text}</span>
                     </div>
                     <p className="text-xs text-gray-400">
