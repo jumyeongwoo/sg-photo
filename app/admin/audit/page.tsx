@@ -117,12 +117,14 @@ export default function AdminAudit() {
     await supabase.from('audit_periods').insert([{ label: newPeriodLabel.trim(), type: newPeriodType, sort_order: maxOrder + 10 }]);
     setNewPeriodLabel(''); setNewPeriodType(TYPE_OPTIONS[0]);
     setAddPeriodModal(false);
+    fetchAll();
   };
 
   const handleDeletePeriod = async () => {
     if (!deletePeriodTarget) return;
     await supabase.from('audit_periods').delete().eq('id', deletePeriodTarget.id);
     setDeletePeriodTarget(null);
+    fetchAll();
   };
 
   const handleAddDocument = async () => {
@@ -131,6 +133,7 @@ export default function AdminAudit() {
     await supabase.from('audit_documents').insert([{ category: newDocCategory.trim(), name: newDocName.trim(), period_type: newDocPeriodType, sort_order: maxOrder + 10 }]);
     setNewDocCategory(''); setNewDocName(''); setNewDocPeriodType(TYPE_OPTIONS[0]);
     setAddDocModal(false);
+    fetchAll();
   };
 
   const openManageDoc = (doc: any) => {
@@ -144,12 +147,14 @@ export default function AdminAudit() {
     await supabase.from('audit_documents').update({ period_type: manageDocPeriodType }).eq('id', manageDocTarget.id);
     setSavingDocType(false);
     setManageDocTarget(null);
+    fetchAll();
   };
 
   const handleDeleteDocument = async () => {
     if (!deleteDocTarget) return;
     await supabase.from('audit_documents').delete().eq('id', deleteDocTarget.id);
     setDeleteDocTarget(null);
+    fetchAll();
   };
 
   if (isAuthLoading) return null;
@@ -300,7 +305,6 @@ export default function AdminAudit() {
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
             {stats.perPeriod.map(p => (
               <div key={p.id} className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-                <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(p.type)}`}>{p.type}</span>
                 <span className="font-bold text-neutral-300">{p.label}</span>
                 <span className="text-neutral-500">{p.checked}/{p.total}건 ({p.percent}%)</span>
               </div>
@@ -358,7 +362,6 @@ export default function AdminAudit() {
                       <div className="flex items-start justify-between gap-2">
                         <button onClick={() => openManageDoc(doc)} className="flex-1 min-w-0 flex items-center gap-2 text-left group">
                           <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition break-keep">{doc.name}</span>
-                          <span className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(doc.period_type)}`}>{doc.period_type}</span>
                           <Settings2 size={13} className="shrink-0 text-neutral-600 group-hover:text-indigo-300 transition" />
                         </button>
                       </div>
