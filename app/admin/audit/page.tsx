@@ -131,6 +131,7 @@ export default function AdminAudit() {
       if (!g) { g = { category: d.category, items: [] }; groups.push(g); }
       g.items.push(d);
     }
+    for (const g of groups) g.items.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
     return groups;
   }, [documents]);
 
