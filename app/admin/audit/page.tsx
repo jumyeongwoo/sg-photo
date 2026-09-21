@@ -4,7 +4,19 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
-import { ShieldCheck, Plus, Trash2, X, GraduationCap, Settings2, CalendarClock } from 'lucide-react';
+import { ShieldCheck, Plus, Trash2, X, GraduationCap, Settings2, CalendarClock, Copy } from 'lucide-react';
+
+const MAJOR_ADVANCED_MARKER = '(전공심화)';
+const renderDocName = (name: string) => {
+  if (!name.includes(MAJOR_ADVANCED_MARKER)) return name;
+  const parts = name.split(MAJOR_ADVANCED_MARKER);
+  const out: React.ReactNode[] = [];
+  parts.forEach((part, i) => {
+    if (part) out.push(part);
+    if (i < parts.length - 1) out.push(<span key={i} className="text-red-500">{MAJOR_ADVANCED_MARKER}</span>);
+  });
+  return out;
+};
 
 const TYPE_COLORS: Record<string, string> = {
   '학기': 'bg-indigo-400/10 text-indigo-300 border-indigo-400/30',
@@ -54,11 +66,17 @@ export default function AdminAudit() {
   const [newDocPeriodIds, setNewDocPeriodIds] = useState<Set<number>>(new Set());
 
   const [manageDocTarget, setManageDocTarget] = useState<any>(null);
+  const [manageDocName, setManageDocName] = useState('');
   const [manageDocPeriodIds, setManageDocPeriodIds] = useState<Set<number>>(new Set());
   const [savingDocPeriods, setSavingDocPeriods] = useState(false);
 
+  const [duplicateDocSource, setDuplicateDocSource] = useState<any>(null);
+  const [duplicateDocName, setDuplicateDocName] = useState('');
+  const [duplicateDocPeriodIds, setDuplicateDocPeriodIds] = useState<Set<number>>(new Set());
+
   const [deletePeriodTarget, setDeletePeriodTarget] = useState<any>(null);
   const [deleteDocTarget, setDeleteDocTarget] = useState<any>(null);
+  const [uncheckTarget, setUncheckTarget] = useState<{ periodId: number; docId: number; periodLabel: string; docName: string } | null>(null);
 
   const fetchAll = async () => {
     const [perRes, docRes, checkRes, dpRes] = await Promise.all([
@@ -104,6 +122,20 @@ export default function AdminAudit() {
       { period_id: periodId, document_id: docId, checked: next, checked_at: next ? new Date().toISOString() : null, updated_by: userInfo?.name || null },
       { onConflict: 'period_id,document_id' }
     );
+  };
+
+  const handlePillClick = (period: any, doc: any) => {
+    if (isChecked(period.id, doc.id)) {
+      setUncheckTarget({ periodId: period.id, docId: doc.id, periodLabel: period.label, docName: doc.name });
+    } else {
+      toggleCheck(period.id, doc.id);
+    }
+  };
+
+  const handleConfirmUncheck = async () => {
+    if (!uncheckTarget) return;
+    await toggleCheck(uncheckTarget.periodId, uncheckTarget.docId);
+    setUncheckTarget(null);
   };
 
   const docPeriodSet = useMemo(() => new Set(docPeriods.map(dp => `${dp.document_id}_${dp.period_id}`)), [docPeriods]);
@@ -178,6 +210,7 @@ export default function AdminAudit() {
 
   const openManageDoc = (doc: any) => {
     setManageDocTarget(doc);
+    setManageDocName(doc.name);
     setManageDocPeriodIds(new Set(docPeriods.filter(dp => dp.document_id === doc.id).map(dp => dp.period_id)));
   };
 
@@ -187,19 +220,39 @@ export default function AdminAudit() {
     return next;
   });
 
-  const handleSaveDocPeriods = async () => {
-    if (!manageDocTarget) return;
+  const handleSaveDoc = async () => {
+    if (!manageDocTarget || !manageDocName.trim()) return;
     setSavingDocPeriods(true);
     const docId = manageDocTarget.id;
     const current = new Set(docPeriods.filter(dp => dp.document_id === docId).map(dp => dp.period_id));
     const toAdd = [...manageDocPeriodIds].filter(id => !current.has(id));
     const toRemove = [...current].filter(id => !manageDocPeriodIds.has(id));
     await Promise.all([
+      manageDocName.trim() !== manageDocTarget.name ? supabase.from('audit_documents').update({ name: manageDocName.trim() }).eq('id', docId) : Promise.resolve(null),
       toAdd.length ? supabase.from('audit_document_periods').insert(toAdd.map(pid => ({ document_id: docId, period_id: pid }))) : Promise.resolve(null),
       ...toRemove.map(pid => supabase.from('audit_document_periods').delete().eq('document_id', docId).eq('period_id', pid)),
     ]);
     setSavingDocPeriods(false);
     setManageDocTarget(null);
+    fetchAll();
+  };
+
+  const openDuplicateDoc = () => {
+    if (!manageDocTarget) return;
+    setDuplicateDocSource(manageDocTarget);
+    setDuplicateDocName(`${manageDocTarget.name} 사본`);
+    setDuplicateDocPeriodIds(new Set(manageDocPeriodIds));
+    setManageDocTarget(null);
+  };
+
+  const handleDuplicateDocument = async () => {
+    if (!duplicateDocSource || !duplicateDocName.trim()) return;
+    const maxOrder = documents.length ? Math.max(...documents.map(d => d.sort_order)) : 0;
+    const { data } = await supabase.from('audit_documents').insert([{ category: duplicateDocSource.category, name: duplicateDocName.trim(), sort_order: maxOrder + 10 }]).select().single();
+    if (data && duplicateDocPeriodIds.size > 0) {
+      await supabase.from('audit_document_periods').insert([...duplicateDocPeriodIds].map(pid => ({ document_id: data.id, period_id: pid })));
+    }
+    setDuplicateDocSource(null); setDuplicateDocName(''); setDuplicateDocPeriodIds(new Set());
     fetchAll();
   };
 
@@ -319,22 +372,60 @@ export default function AdminAudit() {
         </div>
       )}
 
-      {/* 서류 관리 모달 (적용 기간 변경 / 삭제) */}
+      {/* 서류 관리 모달 (이름/적용 기간 변경 / 복사 / 삭제) */}
       {manageDocTarget && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setManageDocTarget(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Settings2 className="text-indigo-400 w-4 h-4" /> 서류 관리</h3>
-            <p className="text-sm text-neutral-300 break-keep font-medium">{manageDocTarget.name}</p>
+            <div>
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">서류명</label>
+              <input type="text" value={manageDocName} onChange={e => setManageDocName(e.target.value)} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-indigo-400 transition" />
+            </div>
             <div>
               <label className="block text-xs font-bold text-neutral-400 mb-1.5">적용 기간</label>
               <PeriodMultiSelect selected={manageDocPeriodIds} onToggle={toggleManageDocPeriod} />
             </div>
             <div className="flex justify-between items-center gap-2 pt-3 border-t border-neutral-800">
-              <button onClick={() => { setManageDocTarget(null); setDeleteDocTarget(manageDocTarget); }} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-400 hover:bg-red-500/10 rounded-md transition"><Trash2 size={13} /> 삭제</button>
+              <div className="flex gap-1">
+                <button onClick={() => { setManageDocTarget(null); setDeleteDocTarget(manageDocTarget); }} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-400 hover:bg-red-500/10 rounded-md transition"><Trash2 size={13} /> 삭제</button>
+                <button onClick={openDuplicateDoc} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-neutral-400 hover:bg-neutral-800 rounded-md transition"><Copy size={13} /> 복사</button>
+              </div>
               <div className="flex gap-2">
                 <button onClick={() => setManageDocTarget(null)} className="px-4 py-2 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-                <button onClick={handleSaveDocPeriods} disabled={savingDocPeriods} className="px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition disabled:opacity-50 active:scale-[0.97]">저장</button>
+                <button onClick={handleSaveDoc} disabled={savingDocPeriods || !manageDocName.trim()} className="px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition disabled:opacity-50 active:scale-[0.97]">저장</button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 서류 복사 모달 */}
+      {duplicateDocSource && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDuplicateDocSource(null)}>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Copy className="text-indigo-400 w-4 h-4" /> 서류 복사</h3>
+            <p className="text-xs text-neutral-500 break-keep">같은 분류·적용 기간으로 새 서류를 만듭니다. 서류명은 바꿔서 저장할 수 있습니다.</p>
+            <div>
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">서류명</label>
+              <input autoFocus type="text" value={duplicateDocName} onChange={e => setDuplicateDocName(e.target.value)} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-emerald-500 transition" onKeyDown={e => { if (e.key === 'Enter') handleDuplicateDocument(); }} />
+            </div>
+            <div className="flex justify-end gap-2 pt-1 border-t border-neutral-800">
+              <button onClick={() => setDuplicateDocSource(null)} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
+              <button onClick={handleDuplicateDocument} disabled={!duplicateDocName.trim()} className="px-5 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-md hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20 active:scale-[0.97] disabled:opacity-50">복사</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 체크 해제 확인 모달 */}
+      {uncheckTarget && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setUncheckTarget(null)}>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-neutral-100">체크 해제</h3>
+            <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{uncheckTarget.docName}</span>의 <span className="font-bold text-white">{uncheckTarget.periodLabel}</span> 체크를 해제하시겠습니까?</p>
+            <div className="flex gap-3 pt-1 border-t border-neutral-800">
+              <button onClick={() => setUncheckTarget(null)} className="flex-1 py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
+              <button onClick={handleConfirmUncheck} className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition active:scale-[0.97]">해제</button>
             </div>
           </div>
         </div>
@@ -359,7 +450,7 @@ export default function AdminAudit() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDeleteDocTarget(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">서류 삭제</h3>
-            <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{deleteDocTarget.name}</span>을(를) 삭제하시겠습니까? 모든 기간의 체크 기록이 함께 삭제되며 되돌릴 수 없습니다.</p>
+            <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{renderDocName(deleteDocTarget.name)}</span>을(를) 삭제하시겠습니까? 모든 기간의 체크 기록이 함께 삭제되며 되돌릴 수 없습니다.</p>
             <div className="flex gap-3 pt-1 border-t border-neutral-800">
               <button onClick={() => setDeleteDocTarget(null)} className="flex-1 py-2.5 rounded-lg bg-neutral-800 text-neutral-300 text-sm font-bold hover:bg-neutral-700 transition">취소</button>
               <button onClick={handleDeleteDocument} className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2 active:scale-[0.97]"><Trash2 size={15} /> 삭제</button>
@@ -442,7 +533,7 @@ export default function AdminAudit() {
                     <div key={doc.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5 flex flex-col gap-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <button onClick={() => openManageDoc(doc)} className="flex-1 min-w-0 flex items-center gap-2 text-left group">
-                          <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition break-keep">{doc.name}</span>
+                          <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition break-keep">{renderDocName(doc.name)}</span>
                           <Settings2 size={13} className="shrink-0 text-neutral-600 group-hover:text-indigo-300 transition" />
                         </button>
                       </div>
@@ -453,7 +544,7 @@ export default function AdminAudit() {
                           {relevantPeriods.map(p => {
                             const checked = isChecked(p.id, doc.id);
                             return (
-                              <button key={p.id} onClick={() => toggleCheck(p.id, doc.id)} className={`px-2.5 py-1.5 rounded-md border text-xs font-bold transition active:scale-[0.96] ${checked ? 'bg-emerald-500 border-emerald-400 text-white' : 'bg-neutral-950 border-neutral-700 text-neutral-400 hover:border-neutral-500'}`}>
+                              <button key={p.id} onClick={() => handlePillClick(p, doc)} className={`px-2.5 py-1.5 rounded-md border text-xs font-bold transition active:scale-[0.96] ${checked ? 'bg-emerald-500 border-emerald-400 text-white' : 'bg-neutral-950 border-neutral-700 text-neutral-400 hover:border-neutral-500'}`}>
                                 {p.label}
                               </button>
                             );
