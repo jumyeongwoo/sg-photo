@@ -4,15 +4,34 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
-import { ShieldCheck, Plus, Trash2, X, GraduationCap, Settings2 } from 'lucide-react';
+import { ShieldCheck, Plus, Trash2, X, GraduationCap, Settings2, CalendarClock } from 'lucide-react';
 
-const TYPE_OPTIONS = ['학기', '학년도', '계절학기'];
 const TYPE_COLORS: Record<string, string> = {
   '학기': 'bg-indigo-400/10 text-indigo-300 border-indigo-400/30',
   '학년도': 'bg-purple-500/10 text-purple-300 border-purple-500/30',
   '계절학기': 'bg-amber-500/10 text-amber-300 border-amber-500/30',
 };
 const typeColor = (t: string) => TYPE_COLORS[t] || 'bg-neutral-800 text-neutral-400 border-neutral-700';
+
+const TERM_OPTIONS = [
+  { code: 'year', label: '학년도' },
+  { code: '1', label: '1학기' },
+  { code: 'summer', label: 'S학기(여름)' },
+  { code: '2', label: '2학기' },
+  { code: 'winter', label: 'W학기(겨울)' },
+];
+const TERM_RANK: Record<string, number> = { year: 0, '1': 1, summer: 2, '2': 3, winter: 4 };
+const TERM_TYPE: Record<string, string> = { year: '학년도', '1': '학기', summer: '계절학기', '2': '학기', winter: '계절학기' };
+const termLabel = (year: string | number, term: string) => {
+  switch (term) {
+    case 'year': return `${year}학년도`;
+    case '1': return `${year}-1학기`;
+    case '2': return `${year}-2학기`;
+    case 'summer': return `${year}-S학기`;
+    case 'winter': return `${year}-W학기`;
+    default: return `${year}`;
+  }
+};
 
 export default function AdminAudit() {
   const { userInfo, isAuthLoading } = useAdminAuth();
@@ -21,33 +40,37 @@ export default function AdminAudit() {
   const [periods, setPeriods] = useState<any[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
   const [checklist, setChecklist] = useState<any[]>([]);
+  const [docPeriods, setDocPeriods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [periodsManageModal, setPeriodsManageModal] = useState(false);
   const [addPeriodModal, setAddPeriodModal] = useState(false);
-  const [newPeriodType, setNewPeriodType] = useState(TYPE_OPTIONS[0]);
-  const [newPeriodLabel, setNewPeriodLabel] = useState('');
+  const [newPeriodYear, setNewPeriodYear] = useState('');
+  const [newPeriodTerm, setNewPeriodTerm] = useState('1');
 
   const [addDocModal, setAddDocModal] = useState(false);
   const [newDocCategory, setNewDocCategory] = useState('');
   const [newDocName, setNewDocName] = useState('');
-  const [newDocPeriodType, setNewDocPeriodType] = useState(TYPE_OPTIONS[0]);
+  const [newDocPeriodIds, setNewDocPeriodIds] = useState<Set<number>>(new Set());
 
   const [manageDocTarget, setManageDocTarget] = useState<any>(null);
-  const [manageDocPeriodType, setManageDocPeriodType] = useState('');
-  const [savingDocType, setSavingDocType] = useState(false);
+  const [manageDocPeriodIds, setManageDocPeriodIds] = useState<Set<number>>(new Set());
+  const [savingDocPeriods, setSavingDocPeriods] = useState(false);
 
   const [deletePeriodTarget, setDeletePeriodTarget] = useState<any>(null);
   const [deleteDocTarget, setDeleteDocTarget] = useState<any>(null);
 
   const fetchAll = async () => {
-    const [perRes, docRes, checkRes] = await Promise.all([
+    const [perRes, docRes, checkRes, dpRes] = await Promise.all([
       supabase.from('audit_periods').select('*').order('sort_order', { ascending: true }),
       supabase.from('audit_documents').select('*').order('sort_order', { ascending: true }),
       supabase.from('audit_checklist').select('*'),
+      supabase.from('audit_document_periods').select('*'),
     ]);
     setPeriods(perRes.data || []);
     setDocuments(docRes.data || []);
     setChecklist(checkRes.data || []);
+    setDocPeriods(dpRes.data || []);
     setLoading(false);
   };
 
@@ -57,6 +80,7 @@ export default function AdminAudit() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_checklist' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_periods' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_documents' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_document_periods' }, fetchAll)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
@@ -82,13 +106,14 @@ export default function AdminAudit() {
     );
   };
 
-  const applicableDocs = (periodType: string) => documents.filter(d => d.period_type === periodType);
-  const applicablePeriods = (periodType: string) => periods.filter(p => p.type === periodType);
+  const docPeriodSet = useMemo(() => new Set(docPeriods.map(dp => `${dp.document_id}_${dp.period_id}`)), [docPeriods]);
+  const periodsForDoc = (docId: number) => periods.filter(p => docPeriodSet.has(`${docId}_${p.id}`));
+  const docsForPeriod = (periodId: number) => documents.filter(d => docPeriodSet.has(`${d.id}_${periodId}`));
 
   const stats = useMemo(() => {
     let totalCount = 0, checkedCount = 0;
     const perPeriod = periods.map(p => {
-      const applicable = applicableDocs(p.type);
+      const applicable = docsForPeriod(p.id);
       const total = applicable.length;
       const checked = applicable.filter(d => isChecked(p.id, d.id)).length;
       totalCount += total; checkedCount += checked;
@@ -97,7 +122,7 @@ export default function AdminAudit() {
     const progressPercent = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
     return { totalCount, checkedCount, progressPercent, perPeriod };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periods, documents, checklist]);
+  }, [periods, documents, checklist, docPeriods]);
 
   const groupedDocuments = useMemo(() => {
     const groups: { category: string; items: any[] }[] = [];
@@ -111,59 +136,135 @@ export default function AdminAudit() {
 
   const existingCategories = useMemo(() => [...new Set(documents.map(d => d.category))], [documents]);
 
+  const previewPeriodLabel = newPeriodYear.trim() ? termLabel(newPeriodYear.trim(), newPeriodTerm) : '';
+
   const handleAddPeriod = async () => {
-    if (!newPeriodLabel.trim()) return;
-    const maxOrder = periods.length ? Math.max(...periods.map(p => p.sort_order)) : 0;
-    await supabase.from('audit_periods').insert([{ label: newPeriodLabel.trim(), type: newPeriodType, sort_order: maxOrder + 10 }]);
-    setNewPeriodLabel(''); setNewPeriodType(TYPE_OPTIONS[0]);
+    const year = parseInt(newPeriodYear.trim(), 10);
+    if (!year || newPeriodYear.trim().length !== 4) return;
+    const label = termLabel(year, newPeriodTerm);
+    const type = TERM_TYPE[newPeriodTerm];
+    const sortOrder = year * 10 + TERM_RANK[newPeriodTerm];
+    await supabase.from('audit_periods').insert([{ label, type, year, term: newPeriodTerm, sort_order: sortOrder }]);
+    setNewPeriodYear(''); setNewPeriodTerm('1');
     setAddPeriodModal(false);
+    fetchAll();
   };
 
   const handleDeletePeriod = async () => {
     if (!deletePeriodTarget) return;
     await supabase.from('audit_periods').delete().eq('id', deletePeriodTarget.id);
     setDeletePeriodTarget(null);
+    fetchAll();
   };
+
+  const toggleNewDocPeriod = (id: number) => setNewDocPeriodIds(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
 
   const handleAddDocument = async () => {
     if (!newDocCategory.trim() || !newDocName.trim()) return;
     const maxOrder = documents.length ? Math.max(...documents.map(d => d.sort_order)) : 0;
-    await supabase.from('audit_documents').insert([{ category: newDocCategory.trim(), name: newDocName.trim(), period_type: newDocPeriodType, sort_order: maxOrder + 10 }]);
-    setNewDocCategory(''); setNewDocName(''); setNewDocPeriodType(TYPE_OPTIONS[0]);
+    const { data } = await supabase.from('audit_documents').insert([{ category: newDocCategory.trim(), name: newDocName.trim(), sort_order: maxOrder + 10 }]).select().single();
+    if (data && newDocPeriodIds.size > 0) {
+      await supabase.from('audit_document_periods').insert([...newDocPeriodIds].map(pid => ({ document_id: data.id, period_id: pid })));
+    }
+    setNewDocCategory(''); setNewDocName(''); setNewDocPeriodIds(new Set());
     setAddDocModal(false);
+    fetchAll();
   };
 
   const openManageDoc = (doc: any) => {
     setManageDocTarget(doc);
-    setManageDocPeriodType(doc.period_type);
+    setManageDocPeriodIds(new Set(docPeriods.filter(dp => dp.document_id === doc.id).map(dp => dp.period_id)));
   };
 
-  const handleSaveDocType = async () => {
-    if (!manageDocTarget || manageDocPeriodType === manageDocTarget.period_type) { setManageDocTarget(null); return; }
-    setSavingDocType(true);
-    await supabase.from('audit_documents').update({ period_type: manageDocPeriodType }).eq('id', manageDocTarget.id);
-    setSavingDocType(false);
+  const toggleManageDocPeriod = (id: number) => setManageDocPeriodIds(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const handleSaveDocPeriods = async () => {
+    if (!manageDocTarget) return;
+    setSavingDocPeriods(true);
+    const docId = manageDocTarget.id;
+    const current = new Set(docPeriods.filter(dp => dp.document_id === docId).map(dp => dp.period_id));
+    const toAdd = [...manageDocPeriodIds].filter(id => !current.has(id));
+    const toRemove = [...current].filter(id => !manageDocPeriodIds.has(id));
+    await Promise.all([
+      toAdd.length ? supabase.from('audit_document_periods').insert(toAdd.map(pid => ({ document_id: docId, period_id: pid }))) : Promise.resolve(null),
+      ...toRemove.map(pid => supabase.from('audit_document_periods').delete().eq('document_id', docId).eq('period_id', pid)),
+    ]);
+    setSavingDocPeriods(false);
     setManageDocTarget(null);
+    fetchAll();
   };
 
   const handleDeleteDocument = async () => {
     if (!deleteDocTarget) return;
     await supabase.from('audit_documents').delete().eq('id', deleteDocTarget.id);
     setDeleteDocTarget(null);
+    fetchAll();
   };
 
   if (isAuthLoading) return null;
 
-  const TypeChips = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+  const TermChips = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <div className="flex flex-wrap gap-2">
-      {TYPE_OPTIONS.map(t => (
-        <button key={t} type="button" onClick={() => onChange(t)} className={`px-3 py-1.5 text-xs font-bold rounded-md border transition ${value === t ? typeColor(t) : 'bg-neutral-950 text-neutral-500 border-neutral-700 hover:border-neutral-500'}`}>{t}</button>
+      {TERM_OPTIONS.map(t => (
+        <button key={t.code} type="button" onClick={() => onChange(t.code)} className={`px-3 py-1.5 text-xs font-bold rounded-md border transition ${value === t.code ? typeColor(TERM_TYPE[t.code]) : 'bg-neutral-950 text-neutral-500 border-neutral-700 hover:border-neutral-500'}`}>{t.label}</button>
       ))}
     </div>
   );
 
+  const PeriodMultiSelect = ({ selected, onToggle }: { selected: Set<number>; onToggle: (id: number) => void }) => (
+    periods.length === 0 ? (
+      <p className="text-xs text-neutral-600">등록된 기간이 없습니다. 먼저 기간을 추가해주세요.</p>
+    ) : (
+      <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-0.5">
+        {periods.map(p => {
+          const isSel = selected.has(p.id);
+          return (
+            <button key={p.id} type="button" onClick={() => onToggle(p.id)} className={`px-2.5 py-1.5 rounded-md border text-xs font-bold transition ${isSel ? typeColor(p.type) : 'bg-neutral-950 text-neutral-500 border-neutral-700 hover:border-neutral-500'}`}>
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+    )
+  );
+
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-400/30">
+
+      {/* 기간 관리 모달 */}
+      {periodsManageModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setPeriodsManageModal(false)}>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-lg p-6 shadow-2xl flex flex-col gap-4 max-h-[80vh]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between shrink-0">
+              <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><CalendarClock className="text-indigo-400 w-4 h-4" /> 기간 관리</h3>
+              <button onClick={() => setAddPeriodModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
+                <Plus size={13} /> 기간 추가
+              </button>
+            </div>
+            <div className="overflow-y-auto flex flex-col gap-2">
+              {periods.length === 0 ? (
+                <p className="text-xs text-neutral-600">등록된 기간이 없습니다.</p>
+              ) : periods.map(p => (
+                <div key={p.id} className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md border text-xs font-bold ${typeColor(p.type)}`}>
+                  <span>{p.label}</span>
+                  <button onClick={() => setDeletePeriodTarget(p)} aria-label={`${p.label} 삭제`} title="기간 삭제" className="opacity-70 hover:opacity-100 transition"><X size={13} /></button>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end pt-2 border-t border-neutral-800 shrink-0">
+              <button onClick={() => setPeriodsManageModal(false)} className="px-4 py-2 text-sm font-bold text-neutral-400 hover:text-white transition">닫기</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 기간 추가 모달 */}
       {addPeriodModal && (
@@ -171,13 +272,16 @@ export default function AdminAudit() {
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 기간 추가</h3>
             <div>
-              <label className="block text-xs font-bold text-neutral-400 mb-1.5">단위</label>
-              <TypeChips value={newPeriodType} onChange={setNewPeriodType} />
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">연도</label>
+              <input autoFocus type="text" inputMode="numeric" maxLength={4} value={newPeriodYear} onChange={e => setNewPeriodYear(e.target.value.replace(/[^0-9]/g, ''))} placeholder="예: 2027" className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-emerald-500 transition" onKeyDown={e => { if (e.key === 'Enter') handleAddPeriod(); }} />
             </div>
             <div>
-              <label className="block text-xs font-bold text-neutral-400 mb-1.5">기간명</label>
-              <input autoFocus type="text" value={newPeriodLabel} onChange={e => setNewPeriodLabel(e.target.value)} placeholder={newPeriodType === '학년도' ? '예: 2027학년도' : newPeriodType === '계절학기' ? '예: 2027 하계 계절학기' : '예: 2027-1학기'} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-emerald-500 transition" onKeyDown={e => { if (e.key === 'Enter') handleAddPeriod(); }} />
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">구분</label>
+              <TermChips value={newPeriodTerm} onChange={setNewPeriodTerm} />
             </div>
+            {previewPeriodLabel && (
+              <p className="text-xs text-neutral-500">미리보기: <span className="font-bold text-neutral-300">{previewPeriodLabel}</span></p>
+            )}
             <div className="flex justify-end gap-2 pt-1 border-t border-neutral-800">
               <button onClick={() => setAddPeriodModal(false)} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
               <button onClick={handleAddPeriod} className="px-5 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-md hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20 active:scale-[0.97]">추가</button>
@@ -203,8 +307,8 @@ export default function AdminAudit() {
               <input type="text" value={newDocName} onChange={e => setNewDocName(e.target.value)} placeholder="예: 6-16. 재수강신청서" className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-3 text-sm text-white font-medium outline-none focus:border-emerald-500 transition" onKeyDown={e => { if (e.key === 'Enter') handleAddDocument(); }} />
             </div>
             <div>
-              <label className="block text-xs font-bold text-neutral-400 mb-1.5">필요 단위 <span className="text-neutral-500 font-normal">(이 서류를 어떤 주기로 준비해야 하는지)</span></label>
-              <TypeChips value={newDocPeriodType} onChange={setNewDocPeriodType} />
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">적용 기간 <span className="text-neutral-500 font-normal">(나중에 서류명을 눌러 수정 가능)</span></label>
+              <PeriodMultiSelect selected={newDocPeriodIds} onToggle={toggleNewDocPeriod} />
             </div>
             <div className="flex justify-end gap-2 pt-1 border-t border-neutral-800">
               <button onClick={() => setAddDocModal(false)} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
@@ -214,21 +318,21 @@ export default function AdminAudit() {
         </div>
       )}
 
-      {/* 서류 관리 모달 (단위 변경 / 삭제) */}
+      {/* 서류 관리 모달 (적용 기간 변경 / 삭제) */}
       {manageDocTarget && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setManageDocTarget(null)}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Settings2 className="text-indigo-400 w-4 h-4" /> 서류 관리</h3>
             <p className="text-sm text-neutral-300 break-keep font-medium">{manageDocTarget.name}</p>
             <div>
-              <label className="block text-xs font-bold text-neutral-400 mb-1.5">필요 단위</label>
-              <TypeChips value={manageDocPeriodType} onChange={setManageDocPeriodType} />
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">적용 기간</label>
+              <PeriodMultiSelect selected={manageDocPeriodIds} onToggle={toggleManageDocPeriod} />
             </div>
             <div className="flex justify-between items-center gap-2 pt-3 border-t border-neutral-800">
               <button onClick={() => { setManageDocTarget(null); setDeleteDocTarget(manageDocTarget); }} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-400 hover:bg-red-500/10 rounded-md transition"><Trash2 size={13} /> 삭제</button>
               <div className="flex gap-2">
                 <button onClick={() => setManageDocTarget(null)} className="px-4 py-2 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
-                <button onClick={handleSaveDocType} disabled={savingDocType} className="px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition disabled:opacity-50 active:scale-[0.97]">저장</button>
+                <button onClick={handleSaveDocPeriods} disabled={savingDocPeriods} className="px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition disabled:opacity-50 active:scale-[0.97]">저장</button>
               </div>
             </div>
           </div>
@@ -269,7 +373,7 @@ export default function AdminAudit() {
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-indigo-400" /> 감사 준비 현황
           </h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">기간별(학기/학년도/계절학기) 감사 필요 서류 준비 현황을 체크리스트로 관리합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">기간별 감사 필요 서류 준비 현황을 체크리스트로 관리합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
@@ -300,7 +404,6 @@ export default function AdminAudit() {
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
             {stats.perPeriod.map(p => (
               <div key={p.id} className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-                <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(p.type)}`}>{p.type}</span>
                 <span className="font-bold text-neutral-300">{p.label}</span>
                 <span className="text-neutral-500">{p.checked}/{p.total}건 ({p.percent}%)</span>
               </div>
@@ -309,30 +412,11 @@ export default function AdminAudit() {
         )}
       </div>
 
-      {/* 기간 관리 */}
-      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 mb-5">
-        <div className="flex items-center justify-between mb-2.5">
-          <span className="text-xs font-bold text-neutral-400">등록된 기간</span>
-          <button onClick={() => setAddPeriodModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
-            <Plus size={13} /> 기간 추가
-          </button>
-        </div>
-        {periods.length === 0 ? (
-          <p className="text-xs text-neutral-600">등록된 기간이 없습니다.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {periods.map(p => (
-              <span key={p.id} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-bold ${typeColor(p.type)}`}>
-                {p.label}
-                <button onClick={() => setDeletePeriodTarget(p)} aria-label={`${p.label} 삭제`} title="기간 삭제" className="opacity-70 hover:opacity-100 transition"><X size={12} /></button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* 서류 추가 버튼 */}
-      <div className="flex justify-end mb-3">
+      {/* 기간 관리 / 서류 추가 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <button onClick={() => setPeriodsManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-neutral-900 border border-neutral-800 text-neutral-300 text-xs font-bold rounded-md hover:border-neutral-600 transition">
+          <CalendarClock size={14} className="text-indigo-400" /> 기간 관리 <span className="text-neutral-500 font-normal">({periods.length}개 등록됨)</span>
+        </button>
         <button onClick={() => setAddDocModal(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
           <Plus size={16} /> 서류 추가
         </button>
@@ -341,9 +425,9 @@ export default function AdminAudit() {
       {/* 서류 목록 */}
       {loading ? (
         <div className="py-20 text-center text-neutral-500 text-sm">불러오는 중입니다...</div>
-      ) : documents.length === 0 || periods.length === 0 ? (
+      ) : documents.length === 0 ? (
         <div className="py-20 text-center text-neutral-500 text-sm bg-neutral-900 border border-neutral-800 rounded-xl">
-          {documents.length === 0 ? '등록된 서류가 없습니다.' : '등록된 기간이 없습니다.'} 위 버튼으로 추가해주세요.
+          등록된 서류가 없습니다. 위 버튼으로 추가해주세요.
         </div>
       ) : (
         <div className="flex flex-col gap-5">
@@ -352,18 +436,17 @@ export default function AdminAudit() {
               <p className="text-[11px] font-bold text-indigo-300 mb-2 pl-1">{group.category}</p>
               <div className="flex flex-col gap-2">
                 {group.items.map(doc => {
-                  const relevantPeriods = applicablePeriods(doc.period_type);
+                  const relevantPeriods = periodsForDoc(doc.id);
                   return (
                     <div key={doc.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5 flex flex-col gap-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <button onClick={() => openManageDoc(doc)} className="flex-1 min-w-0 flex items-center gap-2 text-left group">
                           <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition break-keep">{doc.name}</span>
-                          <span className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(doc.period_type)}`}>{doc.period_type}</span>
                           <Settings2 size={13} className="shrink-0 text-neutral-600 group-hover:text-indigo-300 transition" />
                         </button>
                       </div>
                       {relevantPeriods.length === 0 ? (
-                        <p className="text-xs text-neutral-600">이 단위({doc.period_type})에 해당하는 기간이 없습니다. 위에서 기간을 추가해주세요.</p>
+                        <p className="text-xs text-neutral-600">적용된 기간이 없습니다. 서류명을 눌러 기간을 선택해주세요.</p>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {relevantPeriods.map(p => {
