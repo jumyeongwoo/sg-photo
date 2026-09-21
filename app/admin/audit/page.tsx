@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
-import { ShieldCheck, Plus, Trash2, X, GraduationCap, Check } from 'lucide-react';
+import { ShieldCheck, Plus, Trash2, X, GraduationCap, Settings2 } from 'lucide-react';
 
 const TYPE_OPTIONS = ['학기', '학년도', '계절학기'];
 const TYPE_COLORS: Record<string, string> = {
@@ -32,10 +32,12 @@ export default function AdminAudit() {
   const [newDocName, setNewDocName] = useState('');
   const [newDocPeriodType, setNewDocPeriodType] = useState(TYPE_OPTIONS[0]);
 
+  const [manageDocTarget, setManageDocTarget] = useState<any>(null);
+  const [manageDocPeriodType, setManageDocPeriodType] = useState('');
+  const [savingDocType, setSavingDocType] = useState(false);
+
   const [deletePeriodTarget, setDeletePeriodTarget] = useState<any>(null);
   const [deleteDocTarget, setDeleteDocTarget] = useState<any>(null);
-
-  const [activePeriodId, setActivePeriodId] = useState<number | null>(null);
 
   const fetchAll = async () => {
     const [perRes, docRes, checkRes] = await Promise.all([
@@ -59,11 +61,6 @@ export default function AdminAudit() {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  useEffect(() => {
-    if (activePeriodId === null && periods.length > 0) setActivePeriodId(periods[periods.length - 1].id);
-    else if (activePeriodId !== null && !periods.some(p => p.id === activePeriodId)) setActivePeriodId(periods.length ? periods[periods.length - 1].id : null);
-  }, [periods, activePeriodId]);
-
   const checkedMap = useMemo(() => {
     const m = new Map<string, boolean>();
     for (const c of checklist) m.set(`${c.period_id}_${c.document_id}`, c.checked);
@@ -86,6 +83,7 @@ export default function AdminAudit() {
   };
 
   const applicableDocs = (periodType: string) => documents.filter(d => d.period_type === periodType);
+  const applicablePeriods = (periodType: string) => periods.filter(p => p.type === periodType);
 
   const stats = useMemo(() => {
     let totalCount = 0, checkedCount = 0;
@@ -113,15 +111,6 @@ export default function AdminAudit() {
 
   const existingCategories = useMemo(() => [...new Set(documents.map(d => d.category))], [documents]);
 
-  const activePeriod = periods.find(p => p.id === activePeriodId) || null;
-  const activePeriodStat = stats.perPeriod.find(p => p.id === activePeriodId) || null;
-  const mobileGroupedDocs = useMemo(() => {
-    if (!activePeriod) return [];
-    return groupedDocuments
-      .map(g => ({ category: g.category, items: g.items.filter(d => d.period_type === activePeriod.type) }))
-      .filter(g => g.items.length > 0);
-  }, [groupedDocuments, activePeriod]);
-
   const handleAddPeriod = async () => {
     if (!newPeriodLabel.trim()) return;
     const maxOrder = periods.length ? Math.max(...periods.map(p => p.sort_order)) : 0;
@@ -142,6 +131,19 @@ export default function AdminAudit() {
     await supabase.from('audit_documents').insert([{ category: newDocCategory.trim(), name: newDocName.trim(), period_type: newDocPeriodType, sort_order: maxOrder + 10 }]);
     setNewDocCategory(''); setNewDocName(''); setNewDocPeriodType(TYPE_OPTIONS[0]);
     setAddDocModal(false);
+  };
+
+  const openManageDoc = (doc: any) => {
+    setManageDocTarget(doc);
+    setManageDocPeriodType(doc.period_type);
+  };
+
+  const handleSaveDocType = async () => {
+    if (!manageDocTarget || manageDocPeriodType === manageDocTarget.period_type) { setManageDocTarget(null); return; }
+    setSavingDocType(true);
+    await supabase.from('audit_documents').update({ period_type: manageDocPeriodType }).eq('id', manageDocTarget.id);
+    setSavingDocType(false);
+    setManageDocTarget(null);
   };
 
   const handleDeleteDocument = async () => {
@@ -207,6 +209,27 @@ export default function AdminAudit() {
             <div className="flex justify-end gap-2 pt-1 border-t border-neutral-800">
               <button onClick={() => setAddDocModal(false)} className="px-4 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
               <button onClick={handleAddDocument} className="px-5 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-md hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20 active:scale-[0.97]">추가</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 서류 관리 모달 (단위 변경 / 삭제) */}
+      {manageDocTarget && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setManageDocTarget(null)}>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Settings2 className="text-indigo-400 w-4 h-4" /> 서류 관리</h3>
+            <p className="text-sm text-neutral-300 break-keep font-medium">{manageDocTarget.name}</p>
+            <div>
+              <label className="block text-xs font-bold text-neutral-400 mb-1.5">필요 단위</label>
+              <TypeChips value={manageDocPeriodType} onChange={setManageDocPeriodType} />
+            </div>
+            <div className="flex justify-between items-center gap-2 pt-3 border-t border-neutral-800">
+              <button onClick={() => { setManageDocTarget(null); setDeleteDocTarget(manageDocTarget); }} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-400 hover:bg-red-500/10 rounded-md transition"><Trash2 size={13} /> 삭제</button>
+              <div className="flex gap-2">
+                <button onClick={() => setManageDocTarget(null)} className="px-4 py-2 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
+                <button onClick={handleSaveDocType} disabled={savingDocType} className="px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition disabled:opacity-50 active:scale-[0.97]">저장</button>
+              </div>
             </div>
           </div>
         </div>
@@ -286,16 +309,36 @@ export default function AdminAudit() {
         )}
       </div>
 
-      {/* 기간/서류 추가 버튼 */}
-      <div className="flex flex-wrap gap-2 mb-5">
-        <button onClick={() => setAddPeriodModal(true)} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
-          <Plus size={16} /> 기간 추가
-        </button>
+      {/* 기간 관리 */}
+      <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 mb-5">
+        <div className="flex items-center justify-between mb-2.5">
+          <span className="text-xs font-bold text-neutral-400">등록된 기간</span>
+          <button onClick={() => setAddPeriodModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
+            <Plus size={13} /> 기간 추가
+          </button>
+        </div>
+        {periods.length === 0 ? (
+          <p className="text-xs text-neutral-600">등록된 기간이 없습니다.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {periods.map(p => (
+              <span key={p.id} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-bold ${typeColor(p.type)}`}>
+                {p.label}
+                <button onClick={() => setDeletePeriodTarget(p)} aria-label={`${p.label} 삭제`} title="기간 삭제" className="opacity-70 hover:opacity-100 transition"><X size={12} /></button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 서류 추가 버튼 */}
+      <div className="flex justify-end mb-3">
         <button onClick={() => setAddDocModal(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-400 text-neutral-950 text-sm font-bold rounded-md hover:bg-indigo-300 transition shrink-0">
           <Plus size={16} /> 서류 추가
         </button>
       </div>
 
+      {/* 서류 목록 */}
       {loading ? (
         <div className="py-20 text-center text-neutral-500 text-sm">불러오는 중입니다...</div>
       ) : documents.length === 0 || periods.length === 0 ? (
@@ -303,121 +346,43 @@ export default function AdminAudit() {
           {documents.length === 0 ? '등록된 서류가 없습니다.' : '등록된 기간이 없습니다.'} 위 버튼으로 추가해주세요.
         </div>
       ) : (
-        <>
-          {/* 모바일: 기간 선택 + 카드 체크리스트 */}
-          <div className="md:hidden">
-            <div className="flex gap-2 overflow-x-auto custom-scrollbar pb-1 mb-4 -mx-4 px-4">
-              {periods.map(p => (
-                <button key={p.id} onClick={() => setActivePeriodId(p.id)} className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold transition ${activePeriodId === p.id ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400'}`}>
-                  {p.label}
-                  <span onClick={e => { e.stopPropagation(); setDeletePeriodTarget(p); }} className="text-neutral-500 hover:text-red-400 transition"><X size={12} /></span>
-                </button>
-              ))}
-            </div>
-
-            {activePeriod && activePeriodStat && (
-              <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5 mb-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(activePeriod.type)}`}>{activePeriod.type}</span>
-                  <span className="text-xs font-bold text-indigo-400">{activePeriodStat.checked}/{activePeriodStat.total}건 ({activePeriodStat.percent}%)</span>
-                </div>
-                <div className="w-full bg-neutral-950 border border-neutral-800 rounded-full h-2 overflow-hidden">
-                  <div className="bg-indigo-500 h-2 transition-all duration-500 ease-out" style={{ width: `${activePeriodStat.percent}%` }} />
-                </div>
-              </div>
-            )}
-
-            {mobileGroupedDocs.length === 0 ? (
-              <div className="py-14 text-center text-neutral-500 text-sm bg-neutral-900 border border-neutral-800 rounded-xl">이 기간 단위({activePeriod?.type})에 해당하는 서류가 없습니다.</div>
-            ) : (
-              <div className="flex flex-col gap-4">
-                {mobileGroupedDocs.map(group => (
-                  <div key={group.category}>
-                    <p className="text-[11px] font-bold text-indigo-300 mb-2 pl-1">{group.category}</p>
-                    <div className="flex flex-col gap-2">
-                      {group.items.map(doc => {
-                        const checked = activePeriod ? isChecked(activePeriod.id, doc.id) : false;
-                        return (
-                          <div key={doc.id} className={`flex items-center gap-3 p-3 rounded-lg border transition ${checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-neutral-900 border-neutral-800'}`}>
-                            <button onClick={() => activePeriod && toggleCheck(activePeriod.id, doc.id)} aria-label={`${doc.name} 체크`} className={`shrink-0 w-7 h-7 rounded-md border flex items-center justify-center transition active:scale-[0.9] ${checked ? 'bg-emerald-500 border-emerald-400 text-white' : 'bg-neutral-950 border-neutral-700 text-transparent'}`}>
-                              <Check size={16} strokeWidth={3} />
-                            </button>
-                            <span className={`flex-1 text-sm break-keep ${checked ? 'text-neutral-300' : 'text-neutral-200 font-medium'}`}>{doc.name}</span>
-                            <button onClick={() => setDeleteDocTarget(doc)} aria-label={`${doc.name} 삭제`} className="shrink-0 text-neutral-600 hover:text-red-400 transition"><Trash2 size={15} /></button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 데스크탑: 기간 x 서류 표 */}
-          <div className="hidden md:block bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-xl">
-            <div className="overflow-x-auto custom-scrollbar">
-              <table className="w-full text-left border-collapse text-sm min-w-max">
-                <thead>
-                  <tr className="border-b border-neutral-800 bg-neutral-800/50 text-xs text-neutral-400">
-                    <th className="p-3 pl-4 sticky left-0 bg-neutral-800/95 backdrop-blur-sm z-10 min-w-[260px]">서류명</th>
-                    {periods.map(p => (
-                      <th key={p.id} className="p-3 text-center min-w-[110px]">
-                        <div className="flex flex-col items-center gap-1">
-                          <div className="flex items-center gap-1.5">
-                            <span>{p.label}</span>
-                            <button onClick={() => setDeletePeriodTarget(p)} aria-label={`${p.label} 삭제`} title="기간 삭제" className="text-neutral-600 hover:text-red-400 transition"><X size={13} /></button>
-                          </div>
-                          <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(p.type)}`}>{p.type}</span>
-                        </div>
-                      </th>
-                    ))}
-                    <th className="p-3 w-16 text-center">관리</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-800">
-                  {groupedDocuments.map(group => (
-                    <React.Fragment key={group.category}>
-                      <tr className="bg-neutral-950/60">
-                        <td colSpan={periods.length + 2} className="p-2.5 pl-4 sticky left-0 bg-neutral-950/95 backdrop-blur-sm text-[11px] font-bold text-indigo-300 z-10">
-                          {group.category}
-                        </td>
-                      </tr>
-                      {group.items.map((doc, idx) => (
-                        <tr key={doc.id} className={`hover:bg-neutral-800/30 transition ${idx % 2 === 1 ? 'bg-neutral-950/20' : ''}`}>
-                          <td className="p-3 pl-4 sticky left-0 bg-neutral-900/95 backdrop-blur-sm text-neutral-200 font-medium">
-                            <div className="flex items-center gap-2">
-                              <span>{doc.name}</span>
-                              <span className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(doc.period_type)}`}>{doc.period_type}</span>
-                            </div>
-                          </td>
-                          {periods.map(p => {
-                            const applicable = p.type === doc.period_type;
-                            const checked = applicable && isChecked(p.id, doc.id);
+        <div className="flex flex-col gap-5">
+          {groupedDocuments.map(group => (
+            <div key={group.category}>
+              <p className="text-[11px] font-bold text-indigo-300 mb-2 pl-1">{group.category}</p>
+              <div className="flex flex-col gap-2">
+                {group.items.map(doc => {
+                  const relevantPeriods = applicablePeriods(doc.period_type);
+                  return (
+                    <div key={doc.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5 flex flex-col gap-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <button onClick={() => openManageDoc(doc)} className="flex-1 min-w-0 flex items-center gap-2 text-left group">
+                          <span className="text-sm font-medium text-neutral-200 group-hover:text-white transition break-keep">{doc.name}</span>
+                          <span className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${typeColor(doc.period_type)}`}>{doc.period_type}</span>
+                          <Settings2 size={13} className="shrink-0 text-neutral-600 group-hover:text-indigo-300 transition" />
+                        </button>
+                      </div>
+                      {relevantPeriods.length === 0 ? (
+                        <p className="text-xs text-neutral-600">이 단위({doc.period_type})에 해당하는 기간이 없습니다. 위에서 기간을 추가해주세요.</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {relevantPeriods.map(p => {
+                            const checked = isChecked(p.id, doc.id);
                             return (
-                              <td key={p.id} className="p-3 text-center">
-                                {applicable ? (
-                                  <button onClick={() => toggleCheck(p.id, doc.id)} aria-label={`${doc.name} - ${p.label} 체크`} className={`w-6 h-6 rounded-md border flex items-center justify-center mx-auto transition active:scale-[0.9] ${checked ? 'bg-emerald-500 border-emerald-400 text-white' : 'bg-neutral-950 border-neutral-700 text-transparent hover:border-neutral-500'}`}>
-                                    <Check size={14} strokeWidth={3} />
-                                  </button>
-                                ) : (
-                                  <span className="text-neutral-700 select-none">—</span>
-                                )}
-                              </td>
+                              <button key={p.id} onClick={() => toggleCheck(p.id, doc.id)} className={`px-2.5 py-1.5 rounded-md border text-xs font-bold transition active:scale-[0.96] ${checked ? 'bg-emerald-500 border-emerald-400 text-white' : 'bg-neutral-950 border-neutral-700 text-neutral-400 hover:border-neutral-500'}`}>
+                                {p.label}
+                              </button>
                             );
                           })}
-                          <td className="p-3 text-center">
-                            <button onClick={() => setDeleteDocTarget(doc)} aria-label={`${doc.name} 삭제`} title="서류 삭제" className="w-7 h-7 flex items-center justify-center rounded-md bg-neutral-800 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition mx-auto"><Trash2 size={13} /></button>
-                          </td>
-                        </tr>
-                      ))}
-                    </React.Fragment>
-                  ))}
-                </tbody>
-              </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </>
+          ))}
+        </div>
       )}
     </div>
   );
