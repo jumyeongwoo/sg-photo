@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import PushModal from './PushModal';
 
+const PUSH_PROMPT_SHOWN_KEY = 'push_notification_prompted';
+
 export default function PushNotificationManager() {
   const [showModal, setShowModal] = useState(false);
   
@@ -40,7 +42,11 @@ export default function PushNotificationManager() {
       const sub = await registration.pushManager.getSubscription();
 
       if (!sub) {
-        setShowModal(true);
+        const alreadyPrompted = localStorage.getItem(PUSH_PROMPT_SHOWN_KEY) === '1';
+        if (!alreadyPrompted) {
+          localStorage.setItem(PUSH_PROMPT_SHOWN_KEY, '1');
+          setShowModal(true);
+        }
       } else {
         await syncSubscriptionToDB(sub, session);
       }
