@@ -37,7 +37,7 @@ export default function StudioAdmin() {
 
   // 🔥 패널티 모달 상태 추가
   const [penaltyModal, setPenaltyModal] = useState({
-    show: false, targets: [] as { name: string, studentId: string, role: string, deptInfo: string }[], reason: '', points: 1, isLoading: false
+    show: false, targets: [] as { name: string, studentId: string, role: string, deptInfo: string, currentPoints: number }[], reason: '', points: 1, isLoading: false
   });
   const [penaltyResultModal, setPenaltyResultModal] = useState({
     show: false, results: [] as { name: string, studentId: string, added: number, total: number }[]
@@ -55,7 +55,7 @@ export default function StudioAdmin() {
     setSuspendedUntil(prev => ({ ...prev, [studentId]: date }));
   };
 
-  const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
+  const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료', created_at: '' });
   const [schFormData, setSchFormData] = useState<any>({ id: null, schedule_name: '', apply_start_time: '', apply_end_time: '', usage_start_time: '', usage_end_time: '', studio_room: '', allowed_grade: ['전체'], allowed_class: ['전체'], ignore_penalty: false });
 
   const [availableRooms, setAvailableRooms] = useState<string[]>([]);
@@ -161,16 +161,23 @@ export default function StudioAdmin() {
         }
       });
     }
-    const { data: usersData } = await supabase.from('users').select('student_id, grade, class_name').in('student_id', rawTargets.map(t => t.studentId));
-    setPenaltyModal({ 
-      show: true, reason: '', points: 1, isLoading: false, 
-      targets: rawTargets.map(t => { 
-        const matchUser = usersData?.find(u => u.student_id === t.studentId); 
-        return { 
-          ...t, 
-          deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음' 
-        }; 
-      }) 
+    const studentIds = rawTargets.map(t => t.studentId);
+    const [{ data: usersData }, { data: penaltiesData }] = await Promise.all([
+      supabase.from('users').select('student_id, grade, class_name').in('student_id', studentIds),
+      supabase.from('penalties').select('student_id, points').in('student_id', studentIds),
+    ]);
+    const pointsMap = new Map<string, number>();
+    (penaltiesData || []).forEach(p => pointsMap.set(p.student_id, (pointsMap.get(p.student_id) || 0) + (Number(p.points) || 0)));
+    setPenaltyModal({
+      show: true, reason: '', points: 1, isLoading: false,
+      targets: rawTargets.map(t => {
+        const matchUser = usersData?.find(u => u.student_id === t.studentId);
+        return {
+          ...t,
+          deptInfo: matchUser ? (matchUser.grade && matchUser.class_name ? `${matchUser.grade}학년 ${matchUser.class_name}반` : (matchUser.grade ? `${matchUser.grade}학년` : (matchUser.class_name ? `${matchUser.class_name}반` : '정보 없음'))) : '미가입/정보없음',
+          currentPoints: Math.max(0, pointsMap.get(t.studentId) || 0),
+        };
+      })
     });
   };
 
@@ -294,14 +301,14 @@ export default function StudioAdmin() {
     setSearchUserQuery(''); setSearchResults([]);
     setIsManualRep(false); setManualRepInput('');
     if (res) {
-      setResFormData({ id: res.id, schedule_id: res.schedule_id, studio_room: res.studio_room, student_id: res.student_id, extra_equipment_codes: res.extra_equipment_codes || '', memo: res.memo || '', status: res.status });
+      setResFormData({ id: res.id, schedule_id: res.schedule_id, studio_room: res.studio_room, student_id: res.student_id, extra_equipment_codes: res.extra_equipment_codes || '', memo: res.memo || '', status: res.status, created_at: toDatetimeLocal(res.created_at) });
       setRepUser(res.user);
       const attendees: any[] = [];
       let m = 0, h = 0, a = 0;
       if (res.team_members) { res.team_members.split(',').map((p:string) => p.trim()).forEach((p:string) => { if (p.includes('외부 모델')) m = parseInt(p.replace(/[^0-9]/g, '')) || 0; else if (p.includes('외부 헤어메이크업')) h = parseInt(p.replace(/[^0-9]/g, '')) || 0; else if (p.includes('외부 어시스턴트')) a = parseInt(p.replace(/[^0-9]/g, '')) || 0; else { const match = p.match(/(.+)\((.+)\)/); if (match) attendees.push({ name: match[1].trim(), student_id: match[2].trim() }); } }); }
       setSelectedAttendees(attendees); setExtModel(m); setExtHair(h); setExtAssistant(a);
     } else {
-      setResFormData({ id: null, schedule_id: defaultSchId ? String(defaultSchId) : '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료' });
+      setResFormData({ id: null, schedule_id: defaultSchId ? String(defaultSchId) : '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료', created_at: '' });
       setRepUser(null); setSelectedAttendees([]); setExtModel(0); setExtHair(0); setExtAssistant(0);
     }
     setIsResFormOpen(true); setSelectedRes(null);
@@ -341,7 +348,8 @@ export default function StudioAdmin() {
     if (extHair > 0) membersArray.push(`외부 헤어메이크업 ${extHair}명`);
     if (extAssistant > 0) membersArray.push(`외부 어시스턴트 ${extAssistant}명`);
     const finalStudentId = isManualRep ? manualRepInput.trim() : resFormData.student_id;
-    const payload = { schedule_id: resFormData.schedule_id, studio_room: resFormData.studio_room, student_id: finalStudentId, team_members: membersArray.join(', '), extra_equipment_codes: resFormData.extra_equipment_codes, memo: resFormData.memo, status: resFormData.status };
+    const payload: any = { schedule_id: resFormData.schedule_id, studio_room: resFormData.studio_room, student_id: finalStudentId, team_members: membersArray.join(', '), extra_equipment_codes: resFormData.extra_equipment_codes, memo: resFormData.memo, status: resFormData.status };
+    if (resFormData.created_at) payload.created_at = new Date(resFormData.created_at).toISOString();
     if (resFormData.id) await supabase.from('studio_reservations').update(payload).eq('id', resFormData.id);
     else await supabase.from('studio_reservations').insert([payload]);
     setIsSubmitting(false); setIsResFormOpen(false); fetchData();
@@ -375,7 +383,10 @@ export default function StudioAdmin() {
                         <span className={`text-[10px] font-bold ${t.role === '신청자' ? 'text-indigo-400' : 'text-neutral-400'}`}>{t.role}</span>
                         <span className="text-sm text-neutral-200 font-bold">{t.name} <span className="text-xs text-neutral-500 font-medium ml-1">[{t.deptInfo}]</span></span>
                       </div>
-                      <span className="text-xs text-neutral-500">{t.studentId}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] font-bold bg-neutral-800 px-2 py-0.5 rounded text-amber-400 border border-neutral-700">현재 {t.currentPoints}점</span>
+                        <span className="text-xs text-neutral-500">{t.studentId}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -766,6 +777,10 @@ export default function StudioAdmin() {
               <div className="grid grid-cols-1 gap-4 border-t border-neutral-800 pt-4">
                 <div><label className="block text-xs font-bold text-indigo-400 mb-1.5">추가 대여 기자재</label><input value={resFormData.extra_equipment_codes} onChange={e=>setResFormData({...resFormData, extra_equipment_codes: e.target.value})} placeholder="예: 삼각대 1개" className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-indigo-400" /></div>
                 <div><label className="block text-xs font-bold text-blue-400 mb-1.5">전달 메모</label><input value={resFormData.memo} onChange={e=>setResFormData({...resFormData, memo: e.target.value})} placeholder="특이사항 메모" className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-indigo-400" /></div>
+              </div>
+              <div className="pt-2 border-t border-neutral-800">
+                <label className="block text-xs font-bold text-neutral-400 mb-1.5">예약 일시 <span className="text-neutral-500 font-normal">(학생이 예약한 시간 — 목록 정렬 순서에 사용됩니다)</span></label>
+                <input type="datetime-local" value={resFormData.created_at} onChange={e=>setResFormData({...resFormData, created_at: e.target.value})} className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2.5 text-sm text-white outline-none focus:border-indigo-400" />
               </div>
               <div className="pt-2 border-t border-neutral-800">
                 <label className="block text-xs font-bold text-neutral-400 mb-2">예약 상태 설정</label>
