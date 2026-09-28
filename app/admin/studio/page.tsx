@@ -50,9 +50,14 @@ export default function StudioAdmin() {
     const date = suspendDates[studentId];
     if (!date) return;
     setSuspending(prev => ({ ...prev, [studentId]: true }));
-    await supabase.from('users').update({ penalty_end_date: `${date}T23:59:59` }).eq('student_id', studentId);
+    const { data, error } = await supabase.from('users').update({ penalty_end_date: new Date(`${date}T23:59:59`).toISOString() }).eq('student_id', studentId).select('student_id');
     setSuspending(prev => ({ ...prev, [studentId]: false }));
+    if (error || !data || data.length === 0) {
+      setInfoAlert({ show: true, message: error ? `정지 적용에 실패했습니다.\n${error.message}` : `정지 적용에 실패했습니다.\n학번 ${studentId}에 해당하는 가입된 사용자를 찾을 수 없습니다.` });
+      return;
+    }
     setSuspendedUntil(prev => ({ ...prev, [studentId]: date }));
+    fetchData();
   };
 
   const [resFormData, setResFormData] = useState<any>({ id: null, schedule_id: '', studio_room: '', student_id: '', extra_equipment_codes: '', memo: '', status: '승인완료', created_at: '' });
