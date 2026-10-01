@@ -230,7 +230,7 @@ export default function PortfolioPage() {
                 <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] object-contain rounded-lg shrink-0" />
               )}
               {activeItem.description && (
-                <p className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-left shrink-0">{activeItem.description}</p>
+                <p className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
               )}
             </div>
             {mediaItems.length > 1 && (
