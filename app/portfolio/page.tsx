@@ -18,9 +18,11 @@ const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center t
 export default function PortfolioPage() {
   const router = useRouter();
   const [years, setYears] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeYear, setActiveYear] = useState<number | 'all'>('all');
+  const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
@@ -42,11 +44,13 @@ export default function PortfolioPage() {
   };
 
   const fetchAll = async () => {
-    const [{ data: yearsData }, { data: itemsData }] = await Promise.all([
+    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }] = await Promise.all([
       supabase.from('portfolio_years').select('*').order('sort_order', { ascending: false }),
+      supabase.from('portfolio_categories').select('*').order('sort_order', { ascending: true }),
       supabase.from('portfolio_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
     ]);
     setYears(yearsData || []);
+    setCategories(categoriesData || []);
     setItems(itemsData || []);
     setLoading(false);
   };
@@ -55,12 +59,24 @@ export default function PortfolioPage() {
     fetchAll();
     const channel = supabase.channel('public_portfolio_realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_years' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_categories' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_items' }, fetchAll)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  const filteredItems = useMemo(() => activeYear === 'all' ? items : items.filter(i => i.year_id === activeYear), [items, activeYear]);
+  // 선택한 카테고리가 사라지거나(삭제 등) 더 이상 현재 연도에 속하지 않으면 "전체"로 되돌립니다.
+  useEffect(() => {
+    if (activeCategory !== 'all' && !categories.some(c => c.id === activeCategory && c.year_id === activeYear)) setActiveCategory('all');
+  }, [categories, activeYear, activeCategory]);
+
+  const activeYearCategories = useMemo(() => activeYear === 'all' ? [] : categories.filter(c => c.year_id === activeYear), [categories, activeYear]);
+
+  const filteredItems = useMemo(() => {
+    let result = activeYear === 'all' ? items : items.filter(i => i.year_id === activeYear);
+    if (activeCategory !== 'all') result = result.filter(i => i.category_id === activeCategory);
+    return result;
+  }, [items, activeYear, activeCategory]);
   // 라이트박스로 확대해 볼 수 있는 항목(이미지/영상/유튜브)만 별도로 추림 — 링크형 작품은 외부 사이트로 바로 이동하므로 제외
   const mediaItems = useMemo(() => filteredItems.filter(i => i.media_type !== 'link'), [filteredItems]);
   const yearLabel = (id: number) => years.find(y => y.id === id)?.label || '';
@@ -107,12 +123,24 @@ export default function PortfolioPage() {
         {/* 연도(게시판) 메뉴바 */}
         <nav className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
-            <button onClick={() => setActiveYear('all')} className={navItemClass(activeYear === 'all')}>전체</button>
+            <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
             {years.map(y => (
-              <button key={y.id} onClick={() => setActiveYear(y.id)} className={navItemClass(activeYear === y.id)}>{y.label}</button>
+              <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={navItemClass(activeYear === y.id)}>{y.label}</button>
             ))}
           </div>
         </nav>
+
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) */}
+        {activeYear !== 'all' && activeYearCategories.length > 0 && (
+          <nav className="border-b border-slate-200 dark:border-neutral-800">
+            <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
+              <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
+              {activeYearCategories.map(c => (
+                <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
 
       {/* 히어로 */}
@@ -137,24 +165,22 @@ export default function PortfolioPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
             {filteredItems.map(item => {
-              const cardClass = "group flex flex-col w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
-              const caption = (
-                <div className="px-3.5 py-3 min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-neutral-100 truncate">{item.title}</p>
-                  {item.author_name && <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5 truncate">{item.author_name}</p>}
+              const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
+              const overlay = (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35 backdrop-blur-[1px]">
+                  <p className="text-sm md:text-base font-bold text-white truncate max-w-full">{item.title}</p>
+                  {item.author_name && <p className="text-xs text-neutral-200 mt-1 truncate max-w-full">{item.author_name}</p>}
                 </div>
               );
 
               if (item.media_type === 'link') {
                 return (
                   <a key={item.id} href={item.link_url || '#'} target="_blank" rel="noopener noreferrer" className={cardClass}>
-                    <div className="relative aspect-video w-full overflow-hidden shrink-0">
-                      <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                      <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
-                        <ExternalLink size={13} className="text-white" />
-                      </div>
+                    <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                    {overlay}
+                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+                      <ExternalLink size={13} className="text-white" />
                     </div>
-                    {caption}
                   </a>
                 );
               }
@@ -162,19 +188,17 @@ export default function PortfolioPage() {
               const idx = mediaItems.indexOf(item);
               return (
                 <button key={item.id} onClick={() => setLightboxIndex(idx)} className={cardClass}>
-                  <div className="relative aspect-video w-full overflow-hidden shrink-0">
-                    {item.media_type === 'video' && !item.thumbnail_url ? (
-                      <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
-                    ) : (
-                      <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                    )}
-                    {(item.media_type === 'video' || item.media_type === 'youtube') && (
-                      <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
-                        <Play size={14} className="text-white fill-white ml-0.5" />
-                      </div>
-                    )}
-                  </div>
-                  {caption}
+                  {item.media_type === 'video' && !item.thumbnail_url ? (
+                    <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                  ) : (
+                    <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                  )}
+                  {overlay}
+                  {(item.media_type === 'video' || item.media_type === 'youtube') && (
+                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+                      <Play size={14} className="text-white fill-white ml-0.5" />
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -211,7 +235,7 @@ export default function PortfolioPage() {
                 {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
               </div>
               {activeItem.media_type === 'video' ? (
-                <video src={activeItem.media_url} controls autoPlay className="max-w-full max-h-[55vh] rounded-lg shrink-0" />
+                <video src={activeItem.media_url} controls autoPlay playsInline preload="metadata" className="max-w-full max-h-[55vh] aspect-video object-contain rounded-lg shrink-0" />
               ) : activeItem.media_type === 'youtube' ? (
                 (() => {
                   const ytId = extractYoutubeId(activeItem.link_url || '');
