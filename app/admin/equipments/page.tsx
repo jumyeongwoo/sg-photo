@@ -141,7 +141,7 @@ export default function AdminEquipments() {
 
       {/* 추가/수정 모달 */}
       {modal.open && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={closeModal}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-neutral-100">{modal.mode === 'add' ? '기자재 추가' : '기자재 수정'}</h3>
@@ -207,7 +207,7 @@ export default function AdminEquipments() {
 
       {/* 삭제 확인 모달 */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDeleteTarget(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">기자재 삭제</h3>
             <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{deleteTarget.name}</span>을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</p>

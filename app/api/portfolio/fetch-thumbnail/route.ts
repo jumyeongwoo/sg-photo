@@ -14,7 +14,8 @@ const supabase = createClient(
 );
 
 const NAV_TIMEOUT_MS = 9000;
-const SETTLE_DELAY_MS = 800;
+// 접속 후 화면이 완전히 렌더링될 시간을 주기 위해 캡처 전 대기하는 시간
+const SETTLE_DELAY_MS = 10000;
 // 썸네일 카드가 16:9 비율로 표시되므로 같은 비율의 뷰포트로 캡처합니다.
 const VIEWPORT = { width: 1280, height: 720 };
 

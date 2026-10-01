@@ -295,7 +295,7 @@ export default function AdminAudit() {
 
       {/* 기간 관리 모달 */}
       {periodsManageModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setPeriodsManageModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-lg p-6 shadow-2xl flex flex-col gap-4 max-h-[80vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><CalendarClock className="text-indigo-400 w-4 h-4" /> 기간 관리</h3>
@@ -322,7 +322,7 @@ export default function AdminAudit() {
 
       {/* 기간 추가 모달 */}
       {addPeriodModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setAddPeriodModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 기간 추가</h3>
             <div>
@@ -346,7 +346,7 @@ export default function AdminAudit() {
 
       {/* 서류 추가 모달 */}
       {addDocModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setAddDocModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 서류 추가</h3>
             <div>
@@ -374,7 +374,7 @@ export default function AdminAudit() {
 
       {/* 서류 관리 모달 (이름/적용 기간 변경 / 복사 / 삭제) */}
       {manageDocTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setManageDocTarget(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Settings2 className="text-indigo-400 w-4 h-4" /> 서류 관리</h3>
             <div>
@@ -401,7 +401,7 @@ export default function AdminAudit() {
 
       {/* 서류 복사 모달 */}
       {duplicateDocSource && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDuplicateDocSource(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100 flex items-center gap-2"><Copy className="text-indigo-400 w-4 h-4" /> 서류 복사</h3>
             <p className="text-xs text-neutral-500 break-keep">같은 분류·적용 기간으로 새 서류를 만듭니다. 서류명은 바꿔서 저장할 수 있습니다.</p>
@@ -419,7 +419,7 @@ export default function AdminAudit() {
 
       {/* 체크 해제 확인 모달 */}
       {uncheckTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setUncheckTarget(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">체크 해제</h3>
             <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{uncheckTarget.docName}</span>의 <span className="font-bold text-white">{uncheckTarget.periodLabel}</span> 체크를 해제하시겠습니까?</p>
@@ -433,7 +433,7 @@ export default function AdminAudit() {
 
       {/* 기간 삭제 확인 모달 */}
       {deletePeriodTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDeletePeriodTarget(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">기간 삭제</h3>
             <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{deletePeriodTarget.label}</span>을(를) 삭제하시겠습니까? 해당 기간의 모든 체크 기록이 함께 삭제되며 되돌릴 수 없습니다.</p>
@@ -447,7 +447,7 @@ export default function AdminAudit() {
 
       {/* 서류 삭제 확인 모달 */}
       {deleteDocTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setDeleteDocTarget(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-neutral-100">서류 삭제</h3>
             <p className="text-sm text-neutral-300 break-keep"><span className="font-bold text-white">{renderDocName(deleteDocTarget.name)}</span>을(를) 삭제하시겠습니까? 모든 기간의 체크 기록이 함께 삭제되며 되돌릴 수 없습니다.</p>

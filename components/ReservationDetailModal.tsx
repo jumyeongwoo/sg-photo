@@ -17,7 +17,6 @@ export default function ReservationDetailModal({ rental, userInfo, onClose, getR
   return (
     <div
       className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
     >
       <div
         className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-3xl shadow-2xl relative flex flex-col text-left max-h-[90vh]"

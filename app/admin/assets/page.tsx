@@ -456,7 +456,7 @@ export default function AssetManager() {
     <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans selection:bg-indigo-400/30">
 
       {locationModal.show && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setLocationModal({ show: false, assetId: null, location: '' })}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-white flex items-center gap-2"><MapPin className="text-purple-500 w-5 h-5" /> 이관 위치 입력</h3>
             <p className="text-xs text-neutral-400 leading-relaxed">이관이 필요한 경우, 이관할 위치를 입력해주세요.</p>
@@ -470,7 +470,7 @@ export default function AssetManager() {
       )}
 
       {quantityModal.show && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setQuantityModal({ show: false, assetId: null, assetName: '', bookQty: 1, actualQty: '' })}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-white flex items-center gap-2"><MinusCircle className="text-blue-500 w-5 h-5" /> 실제 수량 입력</h3>
             <p className="text-xs text-neutral-400 leading-relaxed">실제 확인된 수량을 입력해주세요.<br /><span className="text-neutral-500">수량: {quantityModal.bookQty}개</span></p>
@@ -484,7 +484,7 @@ export default function AssetManager() {
       )}
 
       {historyModal.show && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setHistoryModal({ show: false, data: null, managedId: '' })}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-white flex items-center gap-2"><History className="text-indigo-400 w-5 h-5" /> 이전 재물조사 이력</h3>
             <p className="text-xs text-neutral-500">관리번호: {historyModal.managedId} · 2026-1차</p>
@@ -532,7 +532,7 @@ export default function AssetManager() {
       )}
 
       {archiveModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setArchiveModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-xs p-6 shadow-2xl flex flex-col gap-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-white flex items-center gap-2"><History className="text-indigo-400 w-5 h-5" /> 이전 재물조사 이력</h3>
             <p className="text-xs text-neutral-500">선택하면 해당 차수 재물조사 결과를 볼 수 있습니다.</p>
@@ -550,7 +550,7 @@ export default function AssetManager() {
       )}
 
       {confirmModal && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setConfirmModal(null)}>
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-sm p-6 shadow-2xl flex flex-col gap-5" onClick={e => e.stopPropagation()}>
             <div className="flex flex-col items-center text-center gap-3">
               <div className="w-12 h-12 bg-indigo-400/10 border border-indigo-400/20 rounded-full flex items-center justify-center">
