@@ -249,7 +249,7 @@ export default function PortfolioPage() {
                         title={activeItem.title}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
-                        style={{ width: 'min(85vw, 1152px)', aspectRatio: '16 / 9' }}
+                        style={{ width: 'auto', height: 'auto', maxWidth: 'min(85vw, 1152px)', maxHeight: '55vh', aspectRatio: '16 / 9' }}
                         className="max-w-full rounded-lg shrink-0"
                       />
                     ) : null;
