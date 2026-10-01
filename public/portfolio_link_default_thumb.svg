@@ -1,0 +1,9 @@
+<svg width="1280" height="720" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1280" height="720" fill="#eef2ff"/>
+  <g transform="translate(568,228) scale(6)" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M15 3h6v6"/>
+    <path d="M10 14 21 3"/>
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+  </g>
+  <text x="640" y="470" text-anchor="middle" font-family="'Pretendard', 'Noto Sans KR', sans-serif" font-size="34" font-weight="700" fill="#6366f1">포트폴리오 링크</text>
+</svg>

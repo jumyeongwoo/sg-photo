@@ -9,6 +9,7 @@ const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
 const ADMIN_PASSWORD = 'sg2685';
 const MAX_FILE_SIZE_MB = 100;
+const LINK_DEFAULT_THUMB = '/portfolio_link_default_thumb.svg';
 
 type ItemMode = 'upload' | 'youtube' | 'link';
 
@@ -272,10 +273,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       youtubeId = extractYoutubeId(newItem.link_url.trim());
       if (!youtubeId) { setAddItemError('올바른 유튜브 영상 주소가 아닙니다.'); return; }
     }
-    if (newItemMode === 'link') {
-      if (!newItem.link_url.trim()) { setAddItemError('링크 주소를 입력해주세요.'); return; }
-      if (!newItemAutoThumb && !newItemThumbFile) { setAddItemError('썸네일 이미지를 가져오거나 직접 업로드해주세요.'); return; }
-    }
+    if (newItemMode === 'link' && !newItem.link_url.trim()) { setAddItemError('링크 주소를 입력해주세요.'); return; }
     if (newItemMode === 'upload' && !newItemFile) { setAddItemError('파일을 선택해주세요.'); return; }
     if (newItemFile && newItemFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setAddItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
     if (newItemThumbFile && newItemThumbFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setAddItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
@@ -296,7 +294,9 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         mediaFields = { media_type: 'link', media_url: null, storage_path: null, link_url: newItem.link_url.trim() };
         thumbFields = newItemAutoThumb
           ? { thumbnail_url: newItemAutoThumb.url, thumbnail_path: newItemAutoThumb.path }
-          : await uploadThumbFile(newItemThumbFile as File);
+          : newItemThumbFile
+            ? await uploadThumbFile(newItemThumbFile)
+            : { thumbnail_url: LINK_DEFAULT_THUMB, thumbnail_path: null };
       }
 
       const maxOrder = items.length ? Math.max(...items.map(i => i.sort_order)) : 0;
@@ -375,7 +375,6 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
     const currentMode = modeOf(manageItemTarget.media_type);
     if (manageItemMode === 'upload' && currentMode !== 'upload' && !manageItemFile) { setManageItemError('업로드 방식으로 변경하려면 새 파일을 선택해주세요.'); return; }
-    if (manageItemMode === 'link' && currentMode !== 'link' && !manageItemAutoThumb && !manageItemThumbFile) { setManageItemError('썸네일 이미지를 가져오거나 직접 업로드해주세요.'); return; }
     if (manageItemFile && manageItemFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setManageItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
     if (manageItemThumbFile && manageItemThumbFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setManageItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
 
@@ -410,6 +409,9 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       } else if (manageItemMode === 'youtube' && !manageItemTarget.thumbnail_path) {
         // 커스텀 썸네일이 없던 항목(또는 방금 유튜브로 전환) → 현재 영상 ID 기준 기본 썸네일 사용
         thumbFields = { thumbnail_url: youtubeThumbnailUrl(youtubeId as string), thumbnail_path: null };
+      } else if (manageItemMode === 'link' && !manageItemTarget.thumbnail_url) {
+        // 링크 모드로 전환했는데 이어받을 기존 썸네일도 없는 경우 기본 이미지 사용
+        thumbFields = { thumbnail_url: LINK_DEFAULT_THUMB, thumbnail_path: null };
       } else {
         thumbFields = { thumbnail_url: manageItemTarget.thumbnail_url, thumbnail_path: manageItemTarget.thumbnail_path };
       }
@@ -586,7 +588,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
             {newItemMode === 'link' && (
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지</label>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 기본 이미지 사용)</span></label>
                 <div className="flex gap-2">
                   <button type="button" onClick={handleAutoFetchNew} disabled={autoFetching} className="flex items-center gap-1.5 px-3 py-2.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition disabled:opacity-50 shrink-0">
                     {autoFetching ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} 자동 가져오기
@@ -594,9 +596,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <FileInput file={newItemThumbFile} onChange={f => { setNewItemThumbFile(f); if (f) { discardAutoThumb(newItemAutoThumb); setNewItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
                 </div>
                 {autoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{autoFetchError}</p>}
-                {(newItemAutoThumb || newItemThumbPreview) && (
-                  <img src={newItemAutoThumb ? newItemAutoThumb.url : (newItemThumbPreview as string)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
-                )}
+                <img src={newItemAutoThumb ? newItemAutoThumb.url : (newItemThumbPreview || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
               </div>
             )}
 
@@ -674,7 +674,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
             {manageItemMode === 'link' && (
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체</label>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 기본 이미지 사용)</span></label>
                 <div className="flex gap-2">
                   <button type="button" onClick={handleAutoFetchManage} disabled={manageAutoFetching} className="flex items-center gap-1.5 px-3 py-2.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition disabled:opacity-50 shrink-0">
                     {manageAutoFetching ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} 자동 가져오기
@@ -682,9 +682,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <FileInput file={manageItemThumbFile} onChange={f => { setManageItemThumbFile(f); if (f) { discardAutoThumb(manageItemAutoThumb); setManageItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
                 </div>
                 {manageAutoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{manageAutoFetchError}</p>}
-                {(manageItemAutoThumb || manageItemThumbPreview) && (
-                  <img src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview as string)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
-                )}
+                <img src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview || manageItemTarget.thumbnail_url || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
               </div>
             )}
 
@@ -719,7 +717,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         <header className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
             <Link href="/portfolio">
-              <img src="/logo_photo.png" alt="로고" className="h-8 w-auto invert dark:invert-0 transition-[filter]" />
+              <img src="/logo_photo.png" alt="로고" className="h-8 md:h-9 w-auto invert dark:invert-0 transition-[filter]" />
             </Link>
             <div className="flex items-center gap-2">
               <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
