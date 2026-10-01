@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag } from 'lucide-react';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
@@ -268,6 +268,19 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     await supabase.from('portfolio_categories').delete().eq('id', deleteCategoryTarget.id);
     setDeletingCategory(false);
     setDeleteCategoryTarget(null);
+    fetchAll();
+  };
+
+  // 현재 화면에 보이는 순서(list) 기준으로 인접한 두 행의 sort_order를 맞바꿔 노출 순서를 바꿉니다.
+  const moveSortOrder = async (table: 'portfolio_years' | 'portfolio_categories' | 'portfolio_items', list: any[], index: number, direction: -1 | 1) => {
+    const otherIndex = index + direction;
+    if (otherIndex < 0 || otherIndex >= list.length) return;
+    const a = list[index];
+    const b = list[otherIndex];
+    await Promise.all([
+      supabase.from(table).update({ sort_order: b.sort_order }).eq('id', a.id),
+      supabase.from(table).update({ sort_order: a.sort_order }).eq('id', b.id),
+    ]);
     fetchAll();
   };
 
@@ -547,10 +560,14 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             <div className="overflow-y-auto flex flex-col gap-2">
               {years.length === 0 ? (
                 <p className="text-xs text-slate-400 dark:text-neutral-600">등록된 연도가 없습니다.</p>
-              ) : years.map(y => (
+              ) : years.map((y, idx) => (
                 <div key={y.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-900 text-sm font-bold">
                   <span>{y.label}</span>
-                  <button onClick={() => setDeleteYearTarget(y)} aria-label={`${y.label} 삭제`} title="연도 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition"><X size={14} /></button>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => moveSortOrder('portfolio_years', years, idx, -1)} disabled={idx === 0} aria-label={`${y.label} 위로`} title="위로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronUp size={14} /></button>
+                    <button onClick={() => moveSortOrder('portfolio_years', years, idx, 1)} disabled={idx === years.length - 1} aria-label={`${y.label} 아래로`} title="아래로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronDown size={14} /></button>
+                    <button onClick={() => setDeleteYearTarget(y)} aria-label={`${y.label} 삭제`} title="연도 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition ml-1"><X size={14} /></button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -603,10 +620,14 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             <div className="overflow-y-auto flex flex-col gap-2">
               {activeYearCategories.length === 0 ? (
                 <p className="text-xs text-slate-400 dark:text-neutral-600">등록된 카테고리가 없습니다.</p>
-              ) : activeYearCategories.map(c => (
+              ) : activeYearCategories.map((c, idx) => (
                 <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-900 text-sm font-bold">
                   <span>{c.label}</span>
-                  <button onClick={() => setDeleteCategoryTarget(c)} aria-label={`${c.label} 삭제`} title="카테고리 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition"><X size={14} /></button>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => moveSortOrder('portfolio_categories', activeYearCategories, idx, -1)} disabled={idx === 0} aria-label={`${c.label} 위로`} title="위로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronUp size={14} /></button>
+                    <button onClick={() => moveSortOrder('portfolio_categories', activeYearCategories, idx, 1)} disabled={idx === activeYearCategories.length - 1} aria-label={`${c.label} 아래로`} title="아래로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronDown size={14} /></button>
+                    <button onClick={() => setDeleteCategoryTarget(c)} aria-label={`${c.label} 삭제`} title="카테고리 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition ml-1"><X size={14} /></button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -917,26 +938,32 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <div className="py-10 text-center text-slate-400 dark:text-neutral-600 text-xs bg-slate-50 dark:bg-neutral-800/50 border border-dashed border-slate-200 dark:border-neutral-800 rounded-lg">등록된 작품이 없습니다.</div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                    {yearItems.map(item => (
-                      <button key={item.id} onClick={() => openManageItem(item)} className="group relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50 transition text-left">
-                        {item.media_type === 'video' && !item.thumbnail_url ? (
-                          <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
-                        ) : (
-                          <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover" />
-                        )}
-                        {(item.media_type === 'video' || item.media_type === 'youtube') && (
-                          <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><Play size={11} className="text-white fill-white ml-0.5" /></div>
-                        )}
-                        {item.media_type === 'link' && (
-                          <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><ExternalLink size={11} className="text-white" /></div>
-                        )}
-                        <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
-                          <p className="text-[11px] font-bold text-white truncate">{item.title}</p>
+                    {yearItems.map((item, idx) => (
+                      <div key={item.id} className="group relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50 transition">
+                        <button onClick={() => openManageItem(item)} className="absolute inset-0 w-full h-full text-left">
+                          {item.media_type === 'video' && !item.thumbnail_url ? (
+                            <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover" />
+                          )}
+                          {(item.media_type === 'video' || item.media_type === 'youtube') && (
+                            <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><Play size={11} className="text-white fill-white ml-0.5" /></div>
+                          )}
+                          {item.media_type === 'link' && (
+                            <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><ExternalLink size={11} className="text-white" /></div>
+                          )}
+                          <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
+                            <p className="text-[11px] font-bold text-white truncate">{item.title}</p>
+                          </div>
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
+                            <Settings2 size={18} className="text-white opacity-0 group-hover:opacity-100 transition" />
+                          </div>
+                        </button>
+                        <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition">
+                          <button onClick={() => moveSortOrder('portfolio_items', yearItems, idx, -1)} disabled={idx === 0} aria-label="노출 순서 앞으로" title="노출 순서 앞으로" className="w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronUp size={12} /></button>
+                          <button onClick={() => moveSortOrder('portfolio_items', yearItems, idx, 1)} disabled={idx === yearItems.length - 1} aria-label="노출 순서 뒤로" title="노출 순서 뒤로" className="w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronDown size={12} /></button>
                         </div>
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
-                          <Settings2 size={18} className="text-white opacity-0 group-hover:opacity-100 transition" />
-                        </div>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
