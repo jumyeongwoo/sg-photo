@@ -28,6 +28,15 @@ const normalizeUrl = (v: string) => {
   return t && !/^https?:\/\//i.test(t) ? `https://${t}` : t;
 };
 
+// 캡처가 서버 제한 시간을 넘기면 JSON이 아닌 플랫폼 오류 페이지가 올 수 있어 안전하게 파싱한다.
+const parseThumbResponse = async (res: Response) => {
+  try {
+    return await res.json();
+  } catch {
+    return { error: '썸네일을 가져오는 데 시간이 너무 오래 걸려 실패했습니다. 다시 시도하거나 직접 업로드해주세요.' };
+  }
+};
+
 export default function AdminPortfolio() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [checkedAuth, setCheckedAuth] = useState(false);
@@ -252,8 +261,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     setAutoFetchError('');
     try {
       const res = await fetch(`/api/portfolio/fetch-thumbnail?url=${encodeURIComponent(newItem.link_url.trim())}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || '썸네일을 가져오지 못했습니다.');
+      const data = await parseThumbResponse(res);
+      if (!res.ok || !data.thumbnail_url) throw new Error(data?.error || '썸네일을 가져오지 못했습니다.');
       await discardAutoThumb(newItemAutoThumb);
       setNewItemThumbFile(null);
       setNewItemAutoThumb({ url: data.thumbnail_url, path: data.thumbnail_path });
@@ -349,8 +358,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     setManageAutoFetchError('');
     try {
       const res = await fetch(`/api/portfolio/fetch-thumbnail?url=${encodeURIComponent(manageItemForm.link_url.trim())}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || '썸네일을 가져오지 못했습니다.');
+      const data = await parseThumbResponse(res);
+      if (!res.ok || !data.thumbnail_url) throw new Error(data?.error || '썸네일을 가져오지 못했습니다.');
       await discardAutoThumb(manageItemAutoThumb);
       setManageItemThumbFile(null);
       setManageItemAutoThumb({ url: data.thumbnail_url, path: data.thumbnail_path });
