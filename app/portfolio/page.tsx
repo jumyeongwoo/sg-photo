@@ -105,6 +105,10 @@ export default function PortfolioPage() {
     const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
     const overlay = (
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35">
+        <p className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider mb-1 truncate max-w-full">
+          {yearLabel(item.year_id)}
+          {item.category_id && categoryLabel(item.category_id) && ` · ${categoryLabel(item.category_id)}`}
+        </p>
         <p className="text-sm md:text-base font-bold text-white truncate max-w-full">{item.title}</p>
         {item.author_name && <p className="text-xs text-neutral-200 mt-1 truncate max-w-full">{item.author_name}</p>}
       </div>

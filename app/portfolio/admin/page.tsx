@@ -1024,6 +1024,10 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                             <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 h-6 rounded-full bg-black/60 text-white text-[10px] font-bold"><Images size={11} /> {itemImages.filter(img => img.item_id === item.id).length + 1}</div>
                           )}
                           <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
+                            <p className="text-[9px] font-bold text-indigo-300 uppercase tracking-wider truncate">
+                              {year.label}
+                              {item.category_id && categories.find(c => c.id === item.category_id)?.label && ` · ${categories.find(c => c.id === item.category_id)?.label}`}
+                            </p>
                             <p className="text-[11px] font-bold text-white truncate">{item.title}</p>
                           </div>
                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
