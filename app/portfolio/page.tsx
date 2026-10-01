@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeEmbedUrl } from '@/lib/youtube';
-import { Play, X, ChevronLeft, ChevronRight, Sun, Moon, Wrench, ExternalLink } from 'lucide-react';
+import { Play, X, ChevronLeft, ChevronRight, Sun, Moon, Wrench, ExternalLink, Images } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 
@@ -20,6 +20,7 @@ export default function PortfolioPage() {
   const [years, setYears] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
+  const [itemImages, setItemImages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeYear, setActiveYear] = useState<number | 'all'>('all');
   const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
@@ -44,14 +45,16 @@ export default function PortfolioPage() {
   };
 
   const fetchAll = async () => {
-    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }] = await Promise.all([
+    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }, { data: itemImagesData }] = await Promise.all([
       supabase.from('portfolio_years').select('*').order('sort_order', { ascending: false }),
       supabase.from('portfolio_categories').select('*').order('sort_order', { ascending: true }),
       supabase.from('portfolio_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+      supabase.from('portfolio_item_images').select('*').order('sort_order', { ascending: true }),
     ]);
     setYears(yearsData || []);
     setCategories(categoriesData || []);
     setItems(itemsData || []);
+    setItemImages(itemImagesData || []);
     setLoading(false);
   };
 
@@ -61,6 +64,7 @@ export default function PortfolioPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_years' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_categories' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_items' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_item_images' }, fetchAll)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
@@ -100,7 +104,7 @@ export default function PortfolioPage() {
   const renderItemCard = (item: any) => {
     const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
     const overlay = (
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35 backdrop-blur-[1px]">
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35">
         <p className="text-sm md:text-base font-bold text-white truncate max-w-full">{item.title}</p>
         {item.author_name && <p className="text-xs text-neutral-200 mt-1 truncate max-w-full">{item.author_name}</p>}
       </div>
@@ -132,6 +136,11 @@ export default function PortfolioPage() {
             <Play size={14} className="text-white fill-white ml-0.5" />
           </div>
         )}
+        {item.media_type === 'image' && itemImages.some(img => img.item_id === item.id) && (
+          <div className="absolute top-3 right-3 flex items-center gap-1 px-2 h-8 rounded-full bg-black/60 backdrop-blur text-white text-xs font-bold">
+            <Images size={13} /> {itemImages.filter(img => img.item_id === item.id).length + 1}
+          </div>
+        )}
       </button>
     );
   };
@@ -153,6 +162,18 @@ export default function PortfolioPage() {
   }, [lightboxIndex, showPrev, showNext]);
 
   const activeItem = lightboxIndex !== null ? mediaItems[lightboxIndex] : null;
+
+  // 이미지형 작품의 추가 이미지(슬라이드쇼). 보고 있는 작품이 바뀌면 첫 장으로 되돌립니다.
+  const activeItemImages = useMemo(
+    () => activeItem ? itemImages.filter(img => img.item_id === activeItem.id) : [],
+    [itemImages, activeItem]
+  );
+  const slides = useMemo(
+    () => activeItem && activeItem.media_type === 'image' ? [activeItem.media_url, ...activeItemImages.map(img => img.media_url)] : [],
+    [activeItem, activeItemImages]
+  );
+  const [slideIndex, setSlideIndex] = useState(0);
+  useEffect(() => { setSlideIndex(0); }, [activeItem?.id]);
 
   // 유튜브 임베드는 video/img와 달리 실제 크기 정보가 없는 요소라 CSS만으로
   // width:fit-content 부모 안에서 비율/가용 공간에 맞춰 커지지 못하고(항상
@@ -315,7 +336,16 @@ export default function PortfolioPage() {
                     ) : null;
                   })()
                 ) : (
-                  <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] aspect-[auto_16/9] object-contain rounded-lg shrink-0" />
+                  <div className="relative shrink-0">
+                    <img src={slides[slideIndex] ?? activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] aspect-[auto_16/9] object-contain rounded-lg" />
+                    {slides.length > 1 && (
+                      <>
+                        <button onClick={() => setSlideIndex(i => (i - 1 + slides.length) % slides.length)} aria-label="이전 이미지" className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white hover:bg-black/80 transition"><ChevronLeft size={16} /></button>
+                        <button onClick={() => setSlideIndex(i => (i + 1) % slides.length)} aria-label="다음 이미지" className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white hover:bg-black/80 transition"><ChevronRight size={16} /></button>
+                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[11px] font-bold">{slideIndex + 1} / {slides.length}</div>
+                      </>
+                    )}
+                  </div>
                 )}
                 {activeItem.description && (
                   <p ref={ytDescRef} className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
