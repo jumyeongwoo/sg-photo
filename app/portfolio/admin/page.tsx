@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown, Images } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
@@ -152,16 +152,21 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [manageItemError, setManageItemError] = useState('');
   const [deleteItemTarget, setDeleteItemTarget] = useState<any>(null);
   const [deletingItem, setDeletingItem] = useState(false);
+  const [itemImages, setItemImages] = useState<any[]>([]);
+  const [uploadingExtraImages, setUploadingExtraImages] = useState(false);
+  const [extraImagesError, setExtraImagesError] = useState('');
 
   const fetchAll = async () => {
-    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }] = await Promise.all([
+    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }, { data: itemImagesData }] = await Promise.all([
       supabase.from('portfolio_years').select('*').order('sort_order', { ascending: false }),
       supabase.from('portfolio_categories').select('*').order('sort_order', { ascending: true }),
       supabase.from('portfolio_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+      supabase.from('portfolio_item_images').select('*').order('sort_order', { ascending: true }),
     ]);
     setYears(yearsData || []);
     setCategories(categoriesData || []);
     setItems(itemsData || []);
+    setItemImages(itemImagesData || []);
     setLoading(false);
   };
 
@@ -171,6 +176,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_years' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_categories' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_items' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_item_images' }, fetchAll)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
@@ -201,6 +207,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   }, [categories, activeYear, activeCategory]);
 
   const activeYearCategories = useMemo(() => activeYear === 'all' ? [] : categories.filter(c => c.year_id === activeYear), [categories, activeYear]);
+  const manageItemImages = useMemo(() => manageItemTarget ? itemImages.filter(i => i.item_id === manageItemTarget.id) : [], [itemImages, manageItemTarget]);
 
   const groupedItems = useMemo(() => years.map(y => ({ year: y, items: items.filter(i => i.year_id === y.id) })), [years, items]);
   const visibleGroups = useMemo(() => {
@@ -244,8 +251,10 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const handleDeleteYear = async () => {
     if (!deleteYearTarget) return;
     setDeletingYear(true);
+    const yearItemIds = items.filter(i => i.year_id === deleteYearTarget.id).map(i => i.id);
     const paths = items.filter(i => i.year_id === deleteYearTarget.id).flatMap(i => [i.storage_path, i.thumbnail_path].filter(Boolean));
-    if (paths.length) await supabase.storage.from('portfolio').remove(paths);
+    const extraPaths = itemImages.filter(i => yearItemIds.includes(i.item_id)).map(i => i.storage_path).filter(Boolean);
+    if (paths.length || extraPaths.length) await supabase.storage.from('portfolio').remove([...paths, ...extraPaths]);
     await supabase.from('portfolio_years').delete().eq('id', deleteYearTarget.id);
     setDeletingYear(false);
     setDeleteYearTarget(null);
@@ -272,7 +281,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   };
 
   // 현재 화면에 보이는 순서(list) 기준으로 인접한 두 행의 sort_order를 맞바꿔 노출 순서를 바꿉니다.
-  const moveSortOrder = async (table: 'portfolio_years' | 'portfolio_categories' | 'portfolio_items', list: any[], index: number, direction: -1 | 1) => {
+  const moveSortOrder = async (table: 'portfolio_years' | 'portfolio_categories' | 'portfolio_items' | 'portfolio_item_images', list: any[], index: number, direction: -1 | 1) => {
     const otherIndex = index + direction;
     if (otherIndex < 0 || otherIndex >= list.length) return;
     const a = list[index];
@@ -281,6 +290,35 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       supabase.from(table).update({ sort_order: b.sort_order }).eq('id', a.id),
       supabase.from(table).update({ sort_order: a.sort_order }).eq('id', b.id),
     ]);
+    fetchAll();
+  };
+
+  // 이미지형 작품에 추가 이미지를 여러 장 업로드해 슬라이드쇼 구성에 사용합니다.
+  const handleAddExtraImages = async (files: FileList) => {
+    if (!manageItemTarget) return;
+    setExtraImagesError('');
+    const arr = Array.from(files);
+    const tooBig = arr.find(f => f.size > MAX_FILE_SIZE_MB * 1024 * 1024);
+    if (tooBig) { setExtraImagesError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
+    setUploadingExtraImages(true);
+    try {
+      let maxOrder = manageItemImages.length ? Math.max(...manageItemImages.map(i => i.sort_order)) : 0;
+      for (const file of arr) {
+        const uploaded = await uploadMainFile(file);
+        maxOrder += 10;
+        await supabase.from('portfolio_item_images').insert([{ item_id: manageItemTarget.id, media_url: uploaded.media_url, storage_path: uploaded.storage_path, sort_order: maxOrder }]);
+      }
+      fetchAll();
+    } catch (err: any) {
+      setExtraImagesError(err?.message || '이미지 업로드에 실패했습니다.');
+    } finally {
+      setUploadingExtraImages(false);
+    }
+  };
+
+  const handleDeleteExtraImage = async (img: any) => {
+    if (img.storage_path) await supabase.storage.from('portfolio').remove([img.storage_path]);
+    await supabase.from('portfolio_item_images').delete().eq('id', img.id);
     fetchAll();
   };
 
@@ -505,7 +543,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const handleDeleteItem = async () => {
     if (!deleteItemTarget) return;
     setDeletingItem(true);
-    const paths = [deleteItemTarget.storage_path, deleteItemTarget.thumbnail_path].filter(Boolean);
+    const extraPaths = itemImages.filter(i => i.item_id === deleteItemTarget.id).map(i => i.storage_path).filter(Boolean);
+    const paths = [deleteItemTarget.storage_path, deleteItemTarget.thumbnail_path, ...extraPaths].filter(Boolean);
     if (paths.length) await supabase.storage.from('portfolio').remove(paths);
     await supabase.from('portfolio_items').delete().eq('id', deleteItemTarget.id);
     setDeletingItem(false);
@@ -811,6 +850,35 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               </div>
             )}
 
+            {manageItemTarget.media_type === 'image' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">
+                  추가 이미지 <span className="text-slate-400 dark:text-neutral-500 font-normal">(여러 장 선택 가능 — 공개 페이지에서 슬라이드로 넘겨볼 수 있습니다)</span>
+                </label>
+                {manageItemImages.length > 0 && (
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mb-2">
+                    {manageItemImages.map((img, idx) => (
+                      <div key={img.id} className="group relative aspect-video rounded-md overflow-hidden border border-slate-200 dark:border-neutral-700">
+                        <img src={img.media_url} alt="" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition" />
+                        <div className="absolute top-1 left-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition">
+                          <button type="button" onClick={() => moveSortOrder('portfolio_item_images', manageItemImages, idx, -1)} disabled={idx === 0} aria-label="앞으로" title="앞으로" className="w-5 h-5 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronUp size={10} /></button>
+                          <button type="button" onClick={() => moveSortOrder('portfolio_item_images', manageItemImages, idx, 1)} disabled={idx === manageItemImages.length - 1} aria-label="뒤로" title="뒤로" className="w-5 h-5 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronDown size={10} /></button>
+                        </div>
+                        <button type="button" onClick={() => handleDeleteExtraImage(img)} aria-label="삭제" title="삭제" className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition"><X size={10} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <label className="flex items-center gap-2 w-full bg-slate-50 dark:bg-neutral-900 border border-dashed border-slate-300 dark:border-neutral-700 rounded-md p-3 text-sm text-slate-500 dark:text-neutral-400 cursor-pointer hover:border-indigo-400 transition">
+                  <Upload size={15} className="shrink-0" />
+                  <span className="truncate">{uploadingExtraImages ? '업로드 중...' : '이미지 추가 (여러 장 선택 가능)'}</span>
+                  <input type="file" accept="image/*" multiple disabled={uploadingExtraImages} className="hidden" onChange={e => { if (e.target.files?.length) handleAddExtraImages(e.target.files); e.target.value = ''; }} />
+                </label>
+                {extraImagesError && <p className="text-xs text-red-500 mt-1.5 break-keep">{extraImagesError}</p>}
+              </div>
+            )}
+
             {manageItemMode === 'youtube' && (
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 유튜브 기본 썸네일 사용)</span></label>
@@ -951,6 +1019,9 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                           )}
                           {item.media_type === 'link' && (
                             <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><ExternalLink size={11} className="text-white" /></div>
+                          )}
+                          {item.media_type === 'image' && itemImages.some(img => img.item_id === item.id) && (
+                            <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 h-6 rounded-full bg-black/60 text-white text-[10px] font-bold"><Images size={11} /> {itemImages.filter(img => img.item_id === item.id).length + 1}</div>
                           )}
                           <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
                             <p className="text-[11px] font-bold text-white truncate">{item.title}</p>
