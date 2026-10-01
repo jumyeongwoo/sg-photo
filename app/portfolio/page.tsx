@@ -80,6 +80,61 @@ export default function PortfolioPage() {
   // 라이트박스로 확대해 볼 수 있는 항목(이미지/영상/유튜브)만 별도로 추림 — 링크형 작품은 외부 사이트로 바로 이동하므로 제외
   const mediaItems = useMemo(() => filteredItems.filter(i => i.media_type !== 'link'), [filteredItems]);
   const yearLabel = (id: number) => years.find(y => y.id === id)?.label || '';
+  const categoryLabel = (id: number | null) => categories.find(c => c.id === id)?.label || '';
+
+  // 연도를 선택하고(카테고리는 "전체") 해당 연도에 카테고리가 하나라도 있으면,
+  // 갤러리를 카테고리별 섹션으로 나눠 보여줍니다. 그 외(연도가 "전체"이거나
+  // 특정 카테고리를 선택한 경우)에는 기존처럼 하나의 그리드로 보여줍니다.
+  const categoryGroups = useMemo(() => {
+    if (activeYear === 'all' || activeCategory !== 'all' || activeYearCategories.length === 0) return null;
+    const groups: { id: number | 'none'; label: string; items: typeof filteredItems }[] = [];
+    activeYearCategories.forEach(c => {
+      const its = filteredItems.filter(i => i.category_id === c.id);
+      if (its.length) groups.push({ id: c.id, label: c.label, items: its });
+    });
+    const uncategorized = filteredItems.filter(i => !activeYearCategories.some(c => c.id === i.category_id));
+    if (uncategorized.length) groups.push({ id: 'none', label: '카테고리 없음', items: uncategorized });
+    return groups;
+  }, [activeYear, activeCategory, activeYearCategories, filteredItems]);
+
+  const renderItemCard = (item: any) => {
+    const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
+    const overlay = (
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35 backdrop-blur-[1px]">
+        <p className="text-sm md:text-base font-bold text-white truncate max-w-full">{item.title}</p>
+        {item.author_name && <p className="text-xs text-neutral-200 mt-1 truncate max-w-full">{item.author_name}</p>}
+      </div>
+    );
+
+    if (item.media_type === 'link') {
+      return (
+        <a key={item.id} href={item.link_url || '#'} target="_blank" rel="noopener noreferrer" className={cardClass}>
+          <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+          {overlay}
+          <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+            <ExternalLink size={13} className="text-white" />
+          </div>
+        </a>
+      );
+    }
+
+    const idx = mediaItems.indexOf(item);
+    return (
+      <button key={item.id} onClick={() => setLightboxIndex(idx)} className={cardClass}>
+        {item.media_type === 'video' && !item.thumbnail_url ? (
+          <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+        ) : (
+          <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+        )}
+        {overlay}
+        {(item.media_type === 'video' || item.media_type === 'youtube') && (
+          <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+            <Play size={14} className="text-white fill-white ml-0.5" />
+          </div>
+        )}
+      </button>
+    );
+  };
 
   const closeLightbox = () => setLightboxIndex(null);
   const showPrev = useCallback(() => setLightboxIndex(i => (i === null ? null : (i - 1 + mediaItems.length) % mediaItems.length)), [mediaItems.length]);
@@ -187,46 +242,23 @@ export default function PortfolioPage() {
           <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : filteredItems.length === 0 ? (
           <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">등록된 작품이 없습니다.</div>
+        ) : categoryGroups ? (
+          <div className="space-y-10 md:space-y-14">
+            {categoryGroups.map(group => (
+              <section key={group.id}>
+                <h2 className="flex items-baseline gap-2 text-lg md:text-xl font-bold mb-4 md:mb-5">
+                  {group.label}
+                  <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">{group.items.length}개</span>
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                  {group.items.map(item => renderItemCard(item))}
+                </div>
+              </section>
+            ))}
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
-            {filteredItems.map(item => {
-              const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
-              const overlay = (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35 backdrop-blur-[1px]">
-                  <p className="text-sm md:text-base font-bold text-white truncate max-w-full">{item.title}</p>
-                  {item.author_name && <p className="text-xs text-neutral-200 mt-1 truncate max-w-full">{item.author_name}</p>}
-                </div>
-              );
-
-              if (item.media_type === 'link') {
-                return (
-                  <a key={item.id} href={item.link_url || '#'} target="_blank" rel="noopener noreferrer" className={cardClass}>
-                    <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                    {overlay}
-                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
-                      <ExternalLink size={13} className="text-white" />
-                    </div>
-                  </a>
-                );
-              }
-
-              const idx = mediaItems.indexOf(item);
-              return (
-                <button key={item.id} onClick={() => setLightboxIndex(idx)} className={cardClass}>
-                  {item.media_type === 'video' && !item.thumbnail_url ? (
-                    <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
-                  ) : (
-                    <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                  )}
-                  {overlay}
-                  {(item.media_type === 'video' || item.media_type === 'youtube') && (
-                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
-                      <Play size={14} className="text-white fill-white ml-0.5" />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
+            {filteredItems.map(item => renderItemCard(item))}
           </div>
         )}
       </main>
@@ -259,7 +291,10 @@ export default function PortfolioPage() {
             <div className="flex justify-center min-h-full px-4 md:px-20 py-4" style={{ alignItems: 'safe center' }}>
               <div className="flex flex-col w-fit max-w-full">
                 <div ref={ytHeaderRef} className="text-center mb-3 shrink-0">
-                  <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">{yearLabel(activeItem.year_id)}</p>
+                  <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">
+                    {yearLabel(activeItem.year_id)}
+                    {activeItem.category_id && categoryLabel(activeItem.category_id) && ` · ${categoryLabel(activeItem.category_id)}`}
+                  </p>
                   <h3 className="text-lg md:text-xl font-bold text-white mb-1.5 break-keep">{activeItem.title}</h3>
                   {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
                 </div>
@@ -280,7 +315,7 @@ export default function PortfolioPage() {
                     ) : null;
                   })()
                 ) : (
-                  <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] object-contain rounded-lg shrink-0" />
+                  <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] aspect-[auto_16/9] object-contain rounded-lg shrink-0" />
                 )}
                 {activeItem.description && (
                   <p ref={ytDescRef} className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
