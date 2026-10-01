@@ -1,12 +1,14 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Play, X, ChevronLeft, ChevronRight, Sun, Moon } from 'lucide-react';
 
-const chipClass = (active: boolean) =>
-  `shrink-0 px-4 py-1.5 rounded-full text-xs font-bold border transition ${active
-    ? 'bg-indigo-500 border-indigo-400 text-white shadow-sm'
-    : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-200'}`;
+const THEME_KEY = 'portfolio_theme';
+
+const navItemClass = (active: boolean) =>
+  `shrink-0 px-4 md:px-5 py-3.5 text-sm font-bold transition border-b-2 ${active
+    ? 'text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400'
+    : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`;
 
 export default function PortfolioPage() {
   const [years, setYears] = useState<any[]>([]);
@@ -14,6 +16,24 @@ export default function PortfolioPage() {
   const [loading, setLoading] = useState(true);
   const [activeYear, setActiveYear] = useState<number | 'all'>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(THEME_KEY); } catch { /* 프라이빗 모드 등 접근 불가 시 무시 */ }
+    const initial = stored === 'dark' ? 'dark' : 'light';
+    setTheme(initial);
+    document.documentElement.classList.toggle('dark', initial === 'dark');
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme(prev => {
+      const next = prev === 'light' ? 'dark' : 'light';
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* 무시 */ }
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      return next;
+    });
+  };
 
   const fetchAll = async () => {
     const [{ data: yearsData }, { data: itemsData }] = await Promise.all([
@@ -36,7 +56,6 @@ export default function PortfolioPage() {
 
   const filteredItems = useMemo(() => activeYear === 'all' ? items : items.filter(i => i.year_id === activeYear), [items, activeYear]);
   const yearLabel = (id: number) => years.find(y => y.id === id)?.label || '';
-  const heroImage = useMemo(() => items.find(i => i.media_type === 'image'), [items]);
 
   const closeLightbox = () => setLightboxIndex(null);
   const showPrev = useCallback(() => setLightboxIndex(i => (i === null ? null : (i - 1 + filteredItems.length) % filteredItems.length)), [filteredItems.length]);
@@ -57,52 +76,58 @@ export default function PortfolioPage() {
   const activeItem = lightboxIndex !== null ? filteredItems[lightboxIndex] : null;
 
   return (
-    <div className="min-h-dvh bg-neutral-950 text-white font-sans selection:bg-indigo-400/30">
+    <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans selection:bg-indigo-400/30 transition-colors">
 
       {/* 상단 네비 */}
-      <header className="border-b border-neutral-900">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-4 flex items-center gap-2.5">
-          <img src="/logo_photo.png" alt="로고" className="h-7 w-auto opacity-90" />
-          <span className="font-bold tracking-tight text-sm md:text-base">사진영상콘텐츠과 포트폴리오</span>
+      <header className="border-b border-slate-200 dark:border-neutral-800">
+        <div className="max-w-7xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo_photo.png" alt="로고" className="h-8 md:h-9 w-auto" />
+            <span className="font-bold tracking-tight text-sm md:text-base">사진영상콘텐츠과 포트폴리오</span>
+          </div>
+          <button
+            onClick={toggleTheme}
+            aria-label={theme === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환'}
+            title={theme === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환'}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition"
+          >
+            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
         </div>
       </header>
 
-      {/* 히어로 */}
-      <section className="relative overflow-hidden border-b border-neutral-900">
-        <div className="absolute inset-0 -z-10">
-          {heroImage && <img src={heroImage.media_url} alt="" className="w-full h-full object-cover opacity-20 blur-sm scale-110" />}
-          <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/30 via-neutral-950/80 to-neutral-950" />
-        </div>
-        <div className="max-w-5xl mx-auto px-5 md:px-8 py-20 md:py-32 text-center">
-          <p className="text-indigo-400 text-xs md:text-sm font-bold tracking-[0.2em] uppercase mb-4">Sinku University</p>
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-5 break-keep">사진영상콘텐츠과<br className="md:hidden" /> 포트폴리오</h1>
-          <p className="text-neutral-400 text-sm md:text-base max-w-xl mx-auto break-keep">학생들이 직접 기획하고 촬영한 사진과 영상 작품을 만나보세요.</p>
-        </div>
-      </section>
-
-      {/* 연도 필터 */}
-      <div className="sticky top-0 z-20 bg-neutral-950/90 backdrop-blur-md border-b border-neutral-900">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-3 flex gap-2 overflow-x-auto scrollbar-hide">
-          <button onClick={() => setActiveYear('all')} className={chipClass(activeYear === 'all')}>전체</button>
+      {/* 연도(게시판) 메뉴바 */}
+      <nav className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
+        <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
+          <button onClick={() => setActiveYear('all')} className={navItemClass(activeYear === 'all')}>전체</button>
           {years.map(y => (
-            <button key={y.id} onClick={() => setActiveYear(y.id)} className={chipClass(activeYear === y.id)}>{y.label}</button>
+            <button key={y.id} onClick={() => setActiveYear(y.id)} className={navItemClass(activeYear === y.id)}>{y.label}</button>
           ))}
         </div>
-      </div>
+      </nav>
+
+      {/* 히어로 */}
+      <section className="relative overflow-hidden border-b border-slate-200 dark:border-neutral-800 bg-gradient-to-b from-indigo-50 to-white dark:from-neutral-900 dark:to-neutral-900">
+        <div className="max-w-5xl mx-auto px-5 md:px-8 py-16 md:py-24 text-center">
+          <p className="text-indigo-600 dark:text-indigo-400 text-xs md:text-sm font-bold tracking-[0.2em] uppercase mb-4">Shingu College</p>
+          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-5 break-keep">사진영상콘텐츠과<br className="md:hidden" /> 포트폴리오</h1>
+          <p className="text-slate-500 dark:text-neutral-400 text-sm md:text-base max-w-xl mx-auto break-keep">학생들이 직접 기획하고 촬영한 사진과 영상 작품을 만나보세요.</p>
+        </div>
+      </section>
 
       {/* 갤러리 */}
       <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh]">
         {loading ? (
-          <div className="py-32 text-center text-neutral-600 text-sm">불러오는 중입니다...</div>
+          <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : filteredItems.length === 0 ? (
-          <div className="py-32 text-center text-neutral-600 text-sm">등록된 작품이 없습니다.</div>
+          <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">등록된 작품이 없습니다.</div>
         ) : (
           <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 md:gap-5">
             {filteredItems.map((item, idx) => (
               <button
                 key={item.id}
                 onClick={() => setLightboxIndex(idx)}
-                className="group relative block w-full mb-4 md:mb-5 break-inside-avoid rounded-xl overflow-hidden bg-neutral-900 border border-neutral-800 hover:border-neutral-700 transition text-left"
+                className="group relative block w-full mb-4 md:mb-5 break-inside-avoid rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left"
               >
                 {item.media_type === 'video' ? (
                   <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-auto block" />
@@ -124,11 +149,18 @@ export default function PortfolioPage() {
         )}
       </main>
 
-      <footer className="border-t border-neutral-900 py-8 text-center text-xs text-neutral-600">
-        신구대학교 사진영상콘텐츠과
+      <footer className="border-t border-slate-200 dark:border-neutral-800 py-10 text-center">
+        <p className="text-sm font-bold text-slate-700 dark:text-neutral-300 mb-2">신구대학교 사진영상콘텐츠과</p>
+        <p className="text-xs text-slate-500 dark:text-neutral-500 leading-relaxed break-keep px-5">
+          13174 성남시 중원구 광명로 377(금광2동 2685) 남관 105호 정보미디어학부 사진영상콘텐츠과<br />
+          문의 : 031-740-1319
+        </p>
+        <p className="text-[11px] text-slate-400 dark:text-neutral-600 mt-3 px-5 break-keep">
+          ⓒ 2026 Dept. of Photography &amp; Visual Contents, Shingu College ALL RIGHTS RESERVED.
+        </p>
       </footer>
 
-      {/* 라이트박스 */}
+      {/* 라이트박스 (항상 다크 배경 — 미디어 감상용) */}
       {activeItem && (
         <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex flex-col" onClick={closeLightbox}>
           <div className="flex justify-end p-4 shrink-0">
