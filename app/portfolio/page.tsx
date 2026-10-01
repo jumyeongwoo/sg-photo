@@ -137,24 +137,22 @@ export default function PortfolioPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
             {filteredItems.map(item => {
-              const cardClass = "group flex flex-col w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
-              const caption = (
-                <div className="px-3.5 py-3 min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-neutral-100 truncate">{item.title}</p>
-                  {item.author_name && <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5 truncate">{item.author_name}</p>}
+              const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
+              const overlay = (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35 backdrop-blur-[1px]">
+                  <p className="text-sm md:text-base font-bold text-white truncate max-w-full">{item.title}</p>
+                  {item.author_name && <p className="text-xs text-neutral-200 mt-1 truncate max-w-full">{item.author_name}</p>}
                 </div>
               );
 
               if (item.media_type === 'link') {
                 return (
                   <a key={item.id} href={item.link_url || '#'} target="_blank" rel="noopener noreferrer" className={cardClass}>
-                    <div className="relative aspect-video w-full overflow-hidden shrink-0">
-                      <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                      <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
-                        <ExternalLink size={13} className="text-white" />
-                      </div>
+                    <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                    {overlay}
+                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+                      <ExternalLink size={13} className="text-white" />
                     </div>
-                    {caption}
                   </a>
                 );
               }
@@ -162,19 +160,17 @@ export default function PortfolioPage() {
               const idx = mediaItems.indexOf(item);
               return (
                 <button key={item.id} onClick={() => setLightboxIndex(idx)} className={cardClass}>
-                  <div className="relative aspect-video w-full overflow-hidden shrink-0">
-                    {item.media_type === 'video' && !item.thumbnail_url ? (
-                      <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
-                    ) : (
-                      <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                    )}
-                    {(item.media_type === 'video' || item.media_type === 'youtube') && (
-                      <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
-                        <Play size={14} className="text-white fill-white ml-0.5" />
-                      </div>
-                    )}
-                  </div>
-                  {caption}
+                  {item.media_type === 'video' && !item.thumbnail_url ? (
+                    <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                  ) : (
+                    <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                  )}
+                  {overlay}
+                  {(item.media_type === 'video' || item.media_type === 'youtube') && (
+                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
+                      <Play size={14} className="text-white fill-white ml-0.5" />
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -211,7 +207,7 @@ export default function PortfolioPage() {
                 {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
               </div>
               {activeItem.media_type === 'video' ? (
-                <video src={activeItem.media_url} controls autoPlay className="max-w-full max-h-[55vh] rounded-lg shrink-0" />
+                <video src={activeItem.media_url} controls autoPlay playsInline preload="metadata" className="max-w-full max-h-[55vh] aspect-video object-contain rounded-lg shrink-0" />
               ) : activeItem.media_type === 'youtube' ? (
                 (() => {
                   const ytId = extractYoutubeId(activeItem.link_url || '');
