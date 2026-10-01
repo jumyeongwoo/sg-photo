@@ -149,7 +149,7 @@ export default function PortfolioPage() {
       </nav>
 
       {/* 히어로 */}
-      <section className="relative overflow-hidden border-b border-slate-200 dark:border-neutral-800">
+      <section className="relative isolate overflow-hidden border-b border-slate-200 dark:border-neutral-800">
         <div className="absolute inset-0 -z-10">
           <img src="/background_login.png" alt="" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-white/85 dark:bg-neutral-900/85" />
