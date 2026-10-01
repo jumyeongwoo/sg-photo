@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
@@ -109,9 +109,11 @@ export default function AdminPortfolio() {
 
 function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 'dark'; toggleTheme: () => void; onLock: () => void }) {
   const [years, setYears] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeYear, setActiveYear] = useState<number | 'all'>('all');
+  const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
 
   const [yearsManageModal, setYearsManageModal] = useState(false);
   const [addYearModal, setAddYearModal] = useState(false);
@@ -119,9 +121,15 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [deleteYearTarget, setDeleteYearTarget] = useState<any>(null);
   const [deletingYear, setDeletingYear] = useState(false);
 
+  const [categoriesManageModal, setCategoriesManageModal] = useState(false);
+  const [addCategoryModal, setAddCategoryModal] = useState(false);
+  const [newCategoryLabel, setNewCategoryLabel] = useState('');
+  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<any>(null);
+  const [deletingCategory, setDeletingCategory] = useState(false);
+
   const [addItemModal, setAddItemModal] = useState(false);
   const [newItemMode, setNewItemMode] = useState<ItemMode>('upload');
-  const [newItem, setNewItem] = useState({ year_id: '', title: '', description: '', author_name: '', link_url: '' });
+  const [newItem, setNewItem] = useState({ year_id: '', category_id: '', title: '', description: '', author_name: '', link_url: '' });
   const [newItemFile, setNewItemFile] = useState<File | null>(null);
   const [newItemThumbFile, setNewItemThumbFile] = useState<File | null>(null);
   const [newItemThumbPreview, setNewItemThumbPreview] = useState<string | null>(null);
@@ -133,7 +141,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
   const [manageItemTarget, setManageItemTarget] = useState<any>(null);
   const [manageItemMode, setManageItemMode] = useState<ItemMode>('upload');
-  const [manageItemForm, setManageItemForm] = useState({ year_id: '', title: '', description: '', author_name: '', link_url: '' });
+  const [manageItemForm, setManageItemForm] = useState({ year_id: '', category_id: '', title: '', description: '', author_name: '', link_url: '' });
   const [manageItemFile, setManageItemFile] = useState<File | null>(null);
   const [manageItemThumbFile, setManageItemThumbFile] = useState<File | null>(null);
   const [manageItemThumbPreview, setManageItemThumbPreview] = useState<string | null>(null);
@@ -146,11 +154,13 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [deletingItem, setDeletingItem] = useState(false);
 
   const fetchAll = async () => {
-    const [{ data: yearsData }, { data: itemsData }] = await Promise.all([
+    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }] = await Promise.all([
       supabase.from('portfolio_years').select('*').order('sort_order', { ascending: false }),
+      supabase.from('portfolio_categories').select('*').order('sort_order', { ascending: true }),
       supabase.from('portfolio_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
     ]);
     setYears(yearsData || []);
+    setCategories(categoriesData || []);
     setItems(itemsData || []);
     setLoading(false);
   };
@@ -159,6 +169,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     fetchAll();
     const channel = supabase.channel('admin_portfolio_realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_years' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_categories' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_items' }, fetchAll)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -184,8 +195,19 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     if (activeYear !== 'all' && !years.some(y => y.id === activeYear)) setActiveYear('all');
   }, [years, activeYear]);
 
+  // 선택했던 카테고리가 삭제되면(또는 연도가 바뀌어 더 이상 유효하지 않으면) "전체" 보기로 되돌립니다.
+  useEffect(() => {
+    if (activeCategory !== 'all' && !categories.some(c => c.id === activeCategory && c.year_id === activeYear)) setActiveCategory('all');
+  }, [categories, activeYear, activeCategory]);
+
+  const activeYearCategories = useMemo(() => activeYear === 'all' ? [] : categories.filter(c => c.year_id === activeYear), [categories, activeYear]);
+
   const groupedItems = useMemo(() => years.map(y => ({ year: y, items: items.filter(i => i.year_id === y.id) })), [years, items]);
-  const visibleGroups = useMemo(() => activeYear === 'all' ? groupedItems : groupedItems.filter(g => g.year.id === activeYear), [groupedItems, activeYear]);
+  const visibleGroups = useMemo(() => {
+    const base = activeYear === 'all' ? groupedItems : groupedItems.filter(g => g.year.id === activeYear);
+    if (activeCategory === 'all') return base;
+    return base.map(g => ({ ...g, items: g.items.filter(i => i.category_id === activeCategory) }));
+  }, [groupedItems, activeYear, activeCategory]);
 
   const discardAutoThumb = async (thumb: { url: string; path: string } | null) => {
     if (thumb?.path) { try { await supabase.storage.from('portfolio').remove([thumb.path]); } catch { /* 무시 */ } }
@@ -230,8 +252,27 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     fetchAll();
   };
 
+  const handleAddCategory = async () => {
+    if (!newCategoryLabel.trim() || activeYear === 'all') return;
+    const existing = categories.filter(c => c.year_id === activeYear);
+    const maxOrder = existing.length ? Math.max(...existing.map(c => c.sort_order)) : 0;
+    await supabase.from('portfolio_categories').insert([{ year_id: activeYear, label: newCategoryLabel.trim(), sort_order: maxOrder + 10 }]);
+    setNewCategoryLabel('');
+    setAddCategoryModal(false);
+    fetchAll();
+  };
+
+  const handleDeleteCategory = async () => {
+    if (!deleteCategoryTarget) return;
+    setDeletingCategory(true);
+    await supabase.from('portfolio_categories').delete().eq('id', deleteCategoryTarget.id);
+    setDeletingCategory(false);
+    setDeleteCategoryTarget(null);
+    fetchAll();
+  };
+
   const openAddItem = (yearId?: number) => {
-    setNewItem({ year_id: yearId ? String(yearId) : (years[0] ? String(years[0].id) : ''), title: '', description: '', author_name: '', link_url: '' });
+    setNewItem({ year_id: yearId ? String(yearId) : (years[0] ? String(years[0].id) : ''), category_id: '', title: '', description: '', author_name: '', link_url: '' });
     setNewItemMode('upload');
     setNewItemFile(null);
     setNewItemThumbFile(null);
@@ -311,6 +352,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       const maxOrder = items.length ? Math.max(...items.map(i => i.sort_order)) : 0;
       await supabase.from('portfolio_items').insert([{
         year_id: Number(newItem.year_id),
+        category_id: newItem.category_id ? Number(newItem.category_id) : null,
         title: newItem.title.trim(),
         description: newItem.description.trim() || null,
         author_name: newItem.author_name.trim() || null,
@@ -330,7 +372,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const openManageItem = (item: any) => {
     setManageItemTarget(item);
     setManageItemMode(modeOf(item.media_type));
-    setManageItemForm({ year_id: String(item.year_id), title: item.title, description: item.description || '', author_name: item.author_name || '', link_url: item.link_url || '' });
+    setManageItemForm({ year_id: String(item.year_id), category_id: item.category_id ? String(item.category_id) : '', title: item.title, description: item.description || '', author_name: item.author_name || '', link_url: item.link_url || '' });
     setManageItemFile(null);
     setManageItemThumbFile(null);
     setManageItemAutoThumb(null);
@@ -427,6 +469,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       await supabase.from('portfolio_items').update({
         year_id: Number(manageItemForm.year_id),
+        category_id: manageItemForm.category_id ? Number(manageItemForm.category_id) : null,
         title: manageItemForm.title.trim(),
         description: manageItemForm.description.trim() || null,
         author_name: manageItemForm.author_name.trim() || null,
@@ -463,6 +506,16 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       {years.map(y => <option key={y.id} value={y.id}>{y.label}</option>)}
     </select>
   );
+
+  const CategorySelect = ({ yearId, value, onChange }: { yearId: string; value: string; onChange: (v: string) => void }) => {
+    const opts = categories.filter(c => String(c.year_id) === yearId);
+    return (
+      <select value={value} onChange={e => onChange(e.target.value)} className={inputClass}>
+        <option value="">카테고리 없음</option>
+        {opts.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+      </select>
+    );
+  };
 
   const ModeToggle = ({ value, onChange }: { value: ItemMode; onChange: (v: ItemMode) => void }) => (
     <div className="flex gap-1.5">
@@ -539,16 +592,76 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         </div>
       )}
 
+      {/* 카테고리 관리 모달 */}
+      {categoriesManageModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className={`${modalShellClass} max-w-lg p-6 max-h-[80vh]`} onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between shrink-0">
+              <h3 className="text-base font-bold flex items-center gap-2"><Tag className="text-indigo-500 dark:text-indigo-400 w-4 h-4" /> 카테고리 관리 {activeYear !== 'all' && <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">({years.find(y => y.id === activeYear)?.label})</span>}</h3>
+              <button onClick={() => setAddCategoryModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-md hover:bg-emerald-500 transition shrink-0"><Plus size={13} /> 카테고리 추가</button>
+            </div>
+            <div className="overflow-y-auto flex flex-col gap-2">
+              {activeYearCategories.length === 0 ? (
+                <p className="text-xs text-slate-400 dark:text-neutral-600">등록된 카테고리가 없습니다.</p>
+              ) : activeYearCategories.map(c => (
+                <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-900 text-sm font-bold">
+                  <span>{c.label}</span>
+                  <button onClick={() => setDeleteCategoryTarget(c)} aria-label={`${c.label} 삭제`} title="카테고리 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition"><X size={14} /></button>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-neutral-700 shrink-0">
+              <button onClick={() => setCategoriesManageModal(false)} className="px-4 py-2 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">닫기</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 카테고리 추가 모달 */}
+      {addCategoryModal && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className={`${modalShellClass} max-w-sm p-6`} onClick={e => e.stopPropagation()}>
+            <h3 className="text-base font-bold flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 카테고리 추가</h3>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">카테고리명</label>
+              <input autoFocus type="text" value={newCategoryLabel} onChange={e => setNewCategoryLabel(e.target.value)} placeholder="예: 사진, 영상, 졸업작품전" className={inputClass} onKeyDown={e => { if (e.key === 'Enter') handleAddCategory(); }} />
+            </div>
+            <div className="flex justify-end gap-2 pt-1 border-t border-slate-200 dark:border-neutral-700">
+              <button onClick={() => setAddCategoryModal(false)} className="px-4 py-2.5 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">취소</button>
+              <button onClick={handleAddCategory} className="px-5 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-md hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20 active:scale-[0.97]">추가</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 카테고리 삭제 확인 모달 */}
+      {deleteCategoryTarget && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className={`${modalShellClass} max-w-sm p-6`} onClick={e => e.stopPropagation()}>
+            <h3 className="text-base font-bold">카테고리 삭제</h3>
+            <p className="text-sm text-slate-600 dark:text-neutral-300 break-keep"><span className="font-bold text-slate-900 dark:text-white">{deleteCategoryTarget.label}</span>을(를) 삭제하시겠습니까? 이 카테고리로 분류된 작품은 삭제되지 않고 &ldquo;카테고리 없음&rdquo; 상태가 됩니다.</p>
+            <div className="flex gap-3 pt-1 border-t border-slate-200 dark:border-neutral-700">
+              <button onClick={() => setDeleteCategoryTarget(null)} className="flex-1 py-2.5 rounded-lg bg-slate-100 dark:bg-neutral-700 text-slate-600 dark:text-neutral-300 text-sm font-bold hover:bg-slate-200 dark:hover:bg-neutral-600 transition">취소</button>
+              <button onClick={handleDeleteCategory} disabled={deletingCategory} className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-500 transition flex items-center justify-center gap-2 active:scale-[0.97] disabled:opacity-50"><Trash2 size={15} /> {deletingCategory ? '삭제 중...' : '삭제'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 작품 추가 모달 */}
       {addItemModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className={`${modalShellClass} max-w-2xl p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 작품 추가</h3>
             <ModeToggle value={newItemMode} onChange={changeNewItemMode} />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
-                <YearSelect value={newItem.year_id} onChange={v => setNewItem({ ...newItem, year_id: v })} />
+                <YearSelect value={newItem.year_id} onChange={v => setNewItem({ ...newItem, year_id: v, category_id: '' })} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">카테고리 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택)</span></label>
+                <CategorySelect yearId={newItem.year_id} value={newItem.category_id} onChange={v => setNewItem({ ...newItem, category_id: v })} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
@@ -633,10 +746,14 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full aspect-video rounded-md border border-slate-200 dark:border-neutral-700 object-cover" />
             )}
             <ModeToggle value={manageItemMode} onChange={changeManageItemMode} />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
-                <YearSelect value={manageItemForm.year_id} onChange={v => setManageItemForm({ ...manageItemForm, year_id: v })} />
+                <YearSelect value={manageItemForm.year_id} onChange={v => setManageItemForm({ ...manageItemForm, year_id: v, category_id: '' })} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">카테고리 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택)</span></label>
+                <CategorySelect yearId={manageItemForm.year_id} value={manageItemForm.category_id} onChange={v => setManageItemForm({ ...manageItemForm, category_id: v })} />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
@@ -743,20 +860,40 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         {/* 연도 메뉴바 */}
         <nav className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
-            <button onClick={() => setActiveYear('all')} className={navItemClass(activeYear === 'all')}>전체</button>
+            <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
             {years.map(y => (
-              <button key={y.id} onClick={() => setActiveYear(y.id)} className={navItemClass(activeYear === y.id)}>{y.label}</button>
+              <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={navItemClass(activeYear === y.id)}>{y.label}</button>
             ))}
             <button onClick={() => setAddYearModal(true)} aria-label="연도 추가" title="연도 추가" className="shrink-0 px-3 py-3.5 text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition"><Plus size={16} /></button>
           </div>
         </nav>
+
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) */}
+        {activeYear !== 'all' && (
+          <nav className="border-b border-slate-200 dark:border-neutral-800">
+            <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
+              <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
+              {activeYearCategories.map(c => (
+                <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
+              ))}
+              <button onClick={() => setAddCategoryModal(true)} aria-label="카테고리 추가" title="카테고리 추가" className="shrink-0 px-3 py-3.5 text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition"><Plus size={16} /></button>
+            </div>
+          </nav>
+        )}
       </div>
 
       <div className="max-w-7xl mx-auto px-5 md:px-8 py-8">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-          <button onClick={() => setYearsManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold rounded-md hover:border-slate-400 dark:hover:border-neutral-600 transition">
-            <CalendarDays size={14} className="text-indigo-500 dark:text-indigo-400" /> 연도 관리 <span className="text-slate-400 dark:text-neutral-500 font-normal">({years.length}개 등록됨)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setYearsManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold rounded-md hover:border-slate-400 dark:hover:border-neutral-600 transition">
+              <CalendarDays size={14} className="text-indigo-500 dark:text-indigo-400" /> 연도 관리 <span className="text-slate-400 dark:text-neutral-500 font-normal">({years.length}개 등록됨)</span>
+            </button>
+            {activeYear !== 'all' && (
+              <button onClick={() => setCategoriesManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold rounded-md hover:border-slate-400 dark:hover:border-neutral-600 transition">
+                <Tag size={14} className="text-indigo-500 dark:text-indigo-400" /> 카테고리 관리 <span className="text-slate-400 dark:text-neutral-500 font-normal">({activeYearCategories.length}개)</span>
+              </button>
+            )}
+          </div>
           <button onClick={() => openAddItem()} disabled={years.length === 0} className="flex items-center gap-2 px-4 py-2 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition shrink-0 disabled:opacity-40">
             <Plus size={16} /> 작품 추가
           </button>

@@ -18,9 +18,11 @@ const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center t
 export default function PortfolioPage() {
   const router = useRouter();
   const [years, setYears] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeYear, setActiveYear] = useState<number | 'all'>('all');
+  const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
@@ -42,11 +44,13 @@ export default function PortfolioPage() {
   };
 
   const fetchAll = async () => {
-    const [{ data: yearsData }, { data: itemsData }] = await Promise.all([
+    const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }] = await Promise.all([
       supabase.from('portfolio_years').select('*').order('sort_order', { ascending: false }),
+      supabase.from('portfolio_categories').select('*').order('sort_order', { ascending: true }),
       supabase.from('portfolio_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
     ]);
     setYears(yearsData || []);
+    setCategories(categoriesData || []);
     setItems(itemsData || []);
     setLoading(false);
   };
@@ -55,12 +59,24 @@ export default function PortfolioPage() {
     fetchAll();
     const channel = supabase.channel('public_portfolio_realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_years' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_categories' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_items' }, fetchAll)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  const filteredItems = useMemo(() => activeYear === 'all' ? items : items.filter(i => i.year_id === activeYear), [items, activeYear]);
+  // 선택한 카테고리가 사라지거나(삭제 등) 더 이상 현재 연도에 속하지 않으면 "전체"로 되돌립니다.
+  useEffect(() => {
+    if (activeCategory !== 'all' && !categories.some(c => c.id === activeCategory && c.year_id === activeYear)) setActiveCategory('all');
+  }, [categories, activeYear, activeCategory]);
+
+  const activeYearCategories = useMemo(() => activeYear === 'all' ? [] : categories.filter(c => c.year_id === activeYear), [categories, activeYear]);
+
+  const filteredItems = useMemo(() => {
+    let result = activeYear === 'all' ? items : items.filter(i => i.year_id === activeYear);
+    if (activeCategory !== 'all') result = result.filter(i => i.category_id === activeCategory);
+    return result;
+  }, [items, activeYear, activeCategory]);
   // 라이트박스로 확대해 볼 수 있는 항목(이미지/영상/유튜브)만 별도로 추림 — 링크형 작품은 외부 사이트로 바로 이동하므로 제외
   const mediaItems = useMemo(() => filteredItems.filter(i => i.media_type !== 'link'), [filteredItems]);
   const yearLabel = (id: number) => years.find(y => y.id === id)?.label || '';
@@ -107,12 +123,24 @@ export default function PortfolioPage() {
         {/* 연도(게시판) 메뉴바 */}
         <nav className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
-            <button onClick={() => setActiveYear('all')} className={navItemClass(activeYear === 'all')}>전체</button>
+            <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
             {years.map(y => (
-              <button key={y.id} onClick={() => setActiveYear(y.id)} className={navItemClass(activeYear === y.id)}>{y.label}</button>
+              <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={navItemClass(activeYear === y.id)}>{y.label}</button>
             ))}
           </div>
         </nav>
+
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) */}
+        {activeYear !== 'all' && activeYearCategories.length > 0 && (
+          <nav className="border-b border-slate-200 dark:border-neutral-800">
+            <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
+              <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
+              {activeYearCategories.map(c => (
+                <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
 
       {/* 히어로 */}
