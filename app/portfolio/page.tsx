@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -98,6 +98,31 @@ export default function PortfolioPage() {
   }, [lightboxIndex, showPrev, showNext]);
 
   const activeItem = lightboxIndex !== null ? mediaItems[lightboxIndex] : null;
+
+  // 유튜브 임베드는 video/img와 달리 실제 크기 정보가 없는 요소라 CSS만으로
+  // width:fit-content 부모 안에서 비율/가용 공간에 맞춰 커지지 못하고(항상
+  // 같은 작은 크기로 고정됨) — 헤더/설명의 실제 렌더링 높이를 측정해 남는
+  // 공간만큼 직접 픽셀 크기를 계산해 적용함.
+  const ytHeaderRef = useRef<HTMLDivElement>(null);
+  const ytDescRef = useRef<HTMLParagraphElement>(null);
+  const [ytSize, setYtSize] = useState<{ width: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!activeItem || activeItem.media_type !== 'youtube') { setYtSize(null); return; }
+    const recalc = () => {
+      const headerH = ytHeaderRef.current?.offsetHeight ?? 0;
+      const descH = ytDescRef.current?.offsetHeight ?? 0;
+      const chrome = 72 /* 닫기 버튼 영역 */ + 32 /* 상하 여백 */ + headerH + 12 /* 헤더 아래 간격 */
+        + (descH ? descH + 12 : 0) + 24 /* 여유 */;
+      const availW = Math.min(window.innerWidth * 0.85, 1152);
+      const availH = Math.max(window.innerHeight - chrome, 160);
+      const w = Math.min(availW, availH * 16 / 9);
+      setYtSize({ width: w, height: w * 9 / 16 });
+    };
+    recalc();
+    window.addEventListener('resize', recalc);
+    return () => window.removeEventListener('resize', recalc);
+  }, [activeItem]);
 
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans selection:bg-indigo-400/30 transition-colors">
@@ -233,7 +258,7 @@ export default function PortfolioPage() {
                 (Tailwind의 items-* 유틸은 고정된 키워드만 지원해 임의값을 못 받아 인라인 스타일로 지정). */}
             <div className="flex justify-center min-h-full px-4 md:px-20 py-4" style={{ alignItems: 'safe center' }}>
               <div className="flex flex-col w-fit max-w-full">
-                <div className="text-center mb-3 shrink-0">
+                <div ref={ytHeaderRef} className="text-center mb-3 shrink-0">
                   <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">{yearLabel(activeItem.year_id)}</p>
                   <h3 className="text-lg md:text-xl font-bold text-white mb-1.5 break-keep">{activeItem.title}</h3>
                   {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
@@ -249,7 +274,7 @@ export default function PortfolioPage() {
                         title={activeItem.title}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
-                        style={{ width: 'auto', height: 'auto', maxWidth: 'min(85vw, 1152px)', maxHeight: '55vh', aspectRatio: '16 / 9' }}
+                        style={ytSize ? { width: ytSize.width, height: ytSize.height } : { width: 'min(85vw, 1152px)', aspectRatio: '16 / 9' }}
                         className="max-w-full rounded-lg shrink-0"
                       />
                     ) : null;
@@ -258,7 +283,7 @@ export default function PortfolioPage() {
                   <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] object-contain rounded-lg shrink-0" />
                 )}
                 {activeItem.description && (
-                  <p className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
+                  <p ref={ytDescRef} className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
                 )}
               </div>
             </div>
