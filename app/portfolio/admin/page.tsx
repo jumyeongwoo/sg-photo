@@ -2,16 +2,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink } from 'lucide-react';
+import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2 } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
 const ADMIN_PASSWORD = 'sg2685';
 const MAX_FILE_SIZE_MB = 100;
 
+type ItemMode = 'upload' | 'youtube' | 'link';
+
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const modalShellClass = "bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl w-full shadow-2xl flex flex-col gap-4";
+
+const modeOf = (mediaType: string): ItemMode => mediaType === 'link' ? 'link' : mediaType === 'youtube' ? 'youtube' : 'upload';
 
 export default function AdminPortfolio() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -96,16 +101,26 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [deletingYear, setDeletingYear] = useState(false);
 
   const [addItemModal, setAddItemModal] = useState(false);
-  const [newItemMode, setNewItemMode] = useState<'upload' | 'link'>('upload');
+  const [newItemMode, setNewItemMode] = useState<ItemMode>('upload');
   const [newItem, setNewItem] = useState({ year_id: '', title: '', description: '', author_name: '', link_url: '' });
   const [newItemFile, setNewItemFile] = useState<File | null>(null);
+  const [newItemThumbFile, setNewItemThumbFile] = useState<File | null>(null);
+  const [newItemThumbPreview, setNewItemThumbPreview] = useState<string | null>(null);
+  const [newItemAutoThumb, setNewItemAutoThumb] = useState<{ url: string; path: string } | null>(null);
+  const [autoFetching, setAutoFetching] = useState(false);
+  const [autoFetchError, setAutoFetchError] = useState('');
   const [addingItem, setAddingItem] = useState(false);
   const [addItemError, setAddItemError] = useState('');
 
   const [manageItemTarget, setManageItemTarget] = useState<any>(null);
-  const [manageItemMode, setManageItemMode] = useState<'upload' | 'link'>('upload');
+  const [manageItemMode, setManageItemMode] = useState<ItemMode>('upload');
   const [manageItemForm, setManageItemForm] = useState({ year_id: '', title: '', description: '', author_name: '', link_url: '' });
   const [manageItemFile, setManageItemFile] = useState<File | null>(null);
+  const [manageItemThumbFile, setManageItemThumbFile] = useState<File | null>(null);
+  const [manageItemThumbPreview, setManageItemThumbPreview] = useState<string | null>(null);
+  const [manageItemAutoThumb, setManageItemAutoThumb] = useState<{ url: string; path: string } | null>(null);
+  const [manageAutoFetching, setManageAutoFetching] = useState(false);
+  const [manageAutoFetchError, setManageAutoFetchError] = useState('');
   const [savingItem, setSavingItem] = useState(false);
   const [manageItemError, setManageItemError] = useState('');
   const [deleteItemTarget, setDeleteItemTarget] = useState<any>(null);
@@ -130,16 +145,44 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     return () => { supabase.removeChannel(channel); };
   }, []);
 
+  // 선택한 썸네일 파일의 미리보기 URL을 생성/해제합니다.
+  useEffect(() => {
+    if (!newItemThumbFile) { setNewItemThumbPreview(null); return; }
+    const url = URL.createObjectURL(newItemThumbFile);
+    setNewItemThumbPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [newItemThumbFile]);
+
+  useEffect(() => {
+    if (!manageItemThumbFile) { setManageItemThumbPreview(null); return; }
+    const url = URL.createObjectURL(manageItemThumbFile);
+    setManageItemThumbPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [manageItemThumbFile]);
+
   const groupedItems = useMemo(() => years.map(y => ({ year: y, items: items.filter(i => i.year_id === y.id) })), [years, items]);
 
-  const uploadFile = async (file: File, forceType?: 'link') => {
-    const mediaType = forceType || (file.type.startsWith('video') ? 'video' : 'image');
+  const discardAutoThumb = async (thumb: { url: string; path: string } | null) => {
+    if (thumb?.path) { try { await supabase.storage.from('portfolio').remove([thumb.path]); } catch { /* 무시 */ } }
+  };
+
+  const uploadMainFile = async (file: File) => {
+    const mediaType = file.type.startsWith('video') ? 'video' : 'image';
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
     const { error } = await supabase.storage.from('portfolio').upload(path, file);
     if (error) throw error;
     const { data } = supabase.storage.from('portfolio').getPublicUrl(path);
     return { storage_path: path, media_url: data.publicUrl, media_type: mediaType };
+  };
+
+  const uploadThumbFile = async (file: File) => {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-thumb-${safeName}`;
+    const { error } = await supabase.storage.from('portfolio').upload(path, file);
+    if (error) throw error;
+    const { data } = supabase.storage.from('portfolio').getPublicUrl(path);
+    return { thumbnail_path: path, thumbnail_url: data.publicUrl };
   };
 
   const handleAddYear = async () => {
@@ -154,7 +197,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const handleDeleteYear = async () => {
     if (!deleteYearTarget) return;
     setDeletingYear(true);
-    const paths = items.filter(i => i.year_id === deleteYearTarget.id).map(i => i.storage_path);
+    const paths = items.filter(i => i.year_id === deleteYearTarget.id).flatMap(i => [i.storage_path, i.thumbnail_path].filter(Boolean));
     if (paths.length) await supabase.storage.from('portfolio').remove(paths);
     await supabase.from('portfolio_years').delete().eq('id', deleteYearTarget.id);
     setDeletingYear(false);
@@ -166,28 +209,90 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     setNewItem({ year_id: yearId ? String(yearId) : (years[0] ? String(years[0].id) : ''), title: '', description: '', author_name: '', link_url: '' });
     setNewItemMode('upload');
     setNewItemFile(null);
+    setNewItemThumbFile(null);
+    setNewItemAutoThumb(null);
+    setAutoFetchError('');
     setAddItemError('');
     setAddItemModal(true);
+  };
+
+  const changeNewItemMode = (mode: ItemMode) => {
+    if (newItemMode === 'link') discardAutoThumb(newItemAutoThumb);
+    setNewItemMode(mode);
+    setNewItemFile(null);
+    setNewItemThumbFile(null);
+    setNewItemAutoThumb(null);
+    setAutoFetchError('');
+  };
+
+  const closeAddItemModal = () => {
+    discardAutoThumb(newItemAutoThumb);
+    setAddItemModal(false);
+  };
+
+  const handleAutoFetchNew = async () => {
+    if (!newItem.link_url.trim()) { setAutoFetchError('먼저 링크 주소를 입력해주세요.'); return; }
+    setAutoFetching(true);
+    setAutoFetchError('');
+    try {
+      const res = await fetch(`/api/portfolio/fetch-thumbnail?url=${encodeURIComponent(newItem.link_url.trim())}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || '썸네일을 가져오지 못했습니다.');
+      await discardAutoThumb(newItemAutoThumb);
+      setNewItemThumbFile(null);
+      setNewItemAutoThumb({ url: data.thumbnail_url, path: data.thumbnail_path });
+    } catch (err: any) {
+      setAutoFetchError(err?.message || '썸네일을 가져오지 못했습니다.');
+    } finally {
+      setAutoFetching(false);
+    }
   };
 
   const handleAddItem = async () => {
     setAddItemError('');
     if (!newItem.year_id || !newItem.title.trim()) { setAddItemError('연도와 제목은 필수입니다.'); return; }
-    if (newItemMode === 'link' && !newItem.link_url.trim()) { setAddItemError('링크 주소를 입력해주세요.'); return; }
-    if (!newItemFile) { setAddItemError(newItemMode === 'link' ? '썸네일 이미지를 선택해주세요.' : '파일을 선택해주세요.'); return; }
-    if (newItemFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setAddItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
+
+    let youtubeId: string | null = null;
+    if (newItemMode === 'youtube') {
+      youtubeId = extractYoutubeId(newItem.link_url.trim());
+      if (!youtubeId) { setAddItemError('올바른 유튜브 영상 주소가 아닙니다.'); return; }
+    }
+    if (newItemMode === 'link') {
+      if (!newItem.link_url.trim()) { setAddItemError('링크 주소를 입력해주세요.'); return; }
+      if (!newItemAutoThumb && !newItemThumbFile) { setAddItemError('썸네일 이미지를 가져오거나 직접 업로드해주세요.'); return; }
+    }
+    if (newItemMode === 'upload' && !newItemFile) { setAddItemError('파일을 선택해주세요.'); return; }
+    if (newItemFile && newItemFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setAddItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
+    if (newItemThumbFile && newItemThumbFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setAddItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
+
     setAddingItem(true);
     try {
-      const uploaded = await uploadFile(newItemFile, newItemMode === 'link' ? 'link' : undefined);
+      let mediaFields: { media_type: string; media_url: string | null; storage_path: string | null; link_url: string | null };
+      let thumbFields: { thumbnail_url: string | null; thumbnail_path: string | null };
+
+      if (newItemMode === 'upload') {
+        const uploaded = await uploadMainFile(newItemFile as File);
+        mediaFields = { media_type: uploaded.media_type, media_url: uploaded.media_url, storage_path: uploaded.storage_path, link_url: null };
+        thumbFields = newItemThumbFile ? await uploadThumbFile(newItemThumbFile) : { thumbnail_url: null, thumbnail_path: null };
+      } else if (newItemMode === 'youtube') {
+        mediaFields = { media_type: 'youtube', media_url: null, storage_path: null, link_url: newItem.link_url.trim() };
+        thumbFields = newItemThumbFile ? await uploadThumbFile(newItemThumbFile) : { thumbnail_url: youtubeThumbnailUrl(youtubeId as string), thumbnail_path: null };
+      } else {
+        mediaFields = { media_type: 'link', media_url: null, storage_path: null, link_url: newItem.link_url.trim() };
+        thumbFields = newItemAutoThumb
+          ? { thumbnail_url: newItemAutoThumb.url, thumbnail_path: newItemAutoThumb.path }
+          : await uploadThumbFile(newItemThumbFile as File);
+      }
+
       const maxOrder = items.length ? Math.max(...items.map(i => i.sort_order)) : 0;
       await supabase.from('portfolio_items').insert([{
         year_id: Number(newItem.year_id),
         title: newItem.title.trim(),
         description: newItem.description.trim() || null,
         author_name: newItem.author_name.trim() || null,
-        link_url: newItemMode === 'link' ? newItem.link_url.trim() : null,
         sort_order: maxOrder + 10,
-        ...uploaded,
+        ...mediaFields,
+        ...thumbFields,
       }]);
       setAddItemModal(false);
       fetchAll();
@@ -200,37 +305,112 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
   const openManageItem = (item: any) => {
     setManageItemTarget(item);
-    setManageItemMode(item.media_type === 'link' ? 'link' : 'upload');
+    setManageItemMode(modeOf(item.media_type));
     setManageItemForm({ year_id: String(item.year_id), title: item.title, description: item.description || '', author_name: item.author_name || '', link_url: item.link_url || '' });
     setManageItemFile(null);
+    setManageItemThumbFile(null);
+    setManageItemAutoThumb(null);
+    setManageAutoFetchError('');
     setManageItemError('');
+  };
+
+  const changeManageItemMode = (mode: ItemMode) => {
+    if (manageItemMode === 'link') discardAutoThumb(manageItemAutoThumb);
+    setManageItemMode(mode);
+    setManageItemFile(null);
+    setManageItemThumbFile(null);
+    setManageItemAutoThumb(null);
+    setManageAutoFetchError('');
+  };
+
+  const closeManageModal = () => {
+    discardAutoThumb(manageItemAutoThumb);
+    setManageItemTarget(null);
+  };
+
+  const handleAutoFetchManage = async () => {
+    if (!manageItemForm.link_url.trim()) { setManageAutoFetchError('먼저 링크 주소를 입력해주세요.'); return; }
+    setManageAutoFetching(true);
+    setManageAutoFetchError('');
+    try {
+      const res = await fetch(`/api/portfolio/fetch-thumbnail?url=${encodeURIComponent(manageItemForm.link_url.trim())}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || '썸네일을 가져오지 못했습니다.');
+      await discardAutoThumb(manageItemAutoThumb);
+      setManageItemThumbFile(null);
+      setManageItemAutoThumb({ url: data.thumbnail_url, path: data.thumbnail_path });
+    } catch (err: any) {
+      setManageAutoFetchError(err?.message || '썸네일을 가져오지 못했습니다.');
+    } finally {
+      setManageAutoFetching(false);
+    }
   };
 
   const handleSaveItem = async () => {
     if (!manageItemTarget) return;
     setManageItemError('');
     if (!manageItemForm.year_id || !manageItemForm.title.trim()) { setManageItemError('연도와 제목은 필수입니다.'); return; }
+
+    let youtubeId: string | null = null;
+    if (manageItemMode === 'youtube') {
+      youtubeId = extractYoutubeId(manageItemForm.link_url.trim());
+      if (!youtubeId) { setManageItemError('올바른 유튜브 영상 주소가 아닙니다.'); return; }
+    }
     if (manageItemMode === 'link' && !manageItemForm.link_url.trim()) { setManageItemError('링크 주소를 입력해주세요.'); return; }
+
+    const currentMode = modeOf(manageItemTarget.media_type);
+    if (manageItemMode === 'upload' && currentMode !== 'upload' && !manageItemFile) { setManageItemError('업로드 방식으로 변경하려면 새 파일을 선택해주세요.'); return; }
+    if (manageItemMode === 'link' && currentMode !== 'link' && !manageItemAutoThumb && !manageItemThumbFile) { setManageItemError('썸네일 이미지를 가져오거나 직접 업로드해주세요.'); return; }
     if (manageItemFile && manageItemFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setManageItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
-    const currentMode = manageItemTarget.media_type === 'link' ? 'link' : 'upload';
-    if (manageItemMode !== currentMode && !manageItemFile) { setManageItemError('업로드/링크 단위를 변경하려면 새 파일(썸네일)을 선택해주세요.'); return; }
+    if (manageItemThumbFile && manageItemThumbFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) { setManageItemError(`파일 용량은 ${MAX_FILE_SIZE_MB}MB를 넘을 수 없습니다.`); return; }
+
     setSavingItem(true);
     try {
-      let mediaFields: any = {};
-      let oldPath: string | null = null;
-      if (manageItemFile) {
-        mediaFields = await uploadFile(manageItemFile, manageItemMode === 'link' ? 'link' : undefined);
-        oldPath = manageItemTarget.storage_path;
+      let mediaFields: { media_type: string; media_url: string | null; storage_path: string | null; link_url: string | null };
+      const oldPaths: string[] = [];
+
+      if (manageItemMode === 'upload') {
+        if (manageItemFile) {
+          const uploaded = await uploadMainFile(manageItemFile);
+          mediaFields = { media_type: uploaded.media_type, media_url: uploaded.media_url, storage_path: uploaded.storage_path, link_url: null };
+          if (manageItemTarget.storage_path) oldPaths.push(manageItemTarget.storage_path);
+        } else {
+          mediaFields = { media_type: manageItemTarget.media_type, media_url: manageItemTarget.media_url, storage_path: manageItemTarget.storage_path, link_url: null };
+        }
+      } else if (manageItemMode === 'youtube') {
+        mediaFields = { media_type: 'youtube', media_url: null, storage_path: null, link_url: manageItemForm.link_url.trim() };
+        if (currentMode === 'upload' && manageItemTarget.storage_path) oldPaths.push(manageItemTarget.storage_path);
+      } else {
+        mediaFields = { media_type: 'link', media_url: null, storage_path: null, link_url: manageItemForm.link_url.trim() };
+        if (currentMode === 'upload' && manageItemTarget.storage_path) oldPaths.push(manageItemTarget.storage_path);
       }
+
+      let thumbFields: { thumbnail_url: string | null; thumbnail_path: string | null };
+      if (manageItemMode === 'link' && manageItemAutoThumb) {
+        thumbFields = { thumbnail_url: manageItemAutoThumb.url, thumbnail_path: manageItemAutoThumb.path };
+        if (manageItemTarget.thumbnail_path) oldPaths.push(manageItemTarget.thumbnail_path);
+      } else if (manageItemThumbFile) {
+        thumbFields = await uploadThumbFile(manageItemThumbFile);
+        if (manageItemTarget.thumbnail_path) oldPaths.push(manageItemTarget.thumbnail_path);
+      } else if (manageItemMode === 'youtube' && !manageItemTarget.thumbnail_path) {
+        // 커스텀 썸네일이 없던 항목(또는 방금 유튜브로 전환) → 현재 영상 ID 기준 기본 썸네일 사용
+        thumbFields = { thumbnail_url: youtubeThumbnailUrl(youtubeId as string), thumbnail_path: null };
+      } else {
+        thumbFields = { thumbnail_url: manageItemTarget.thumbnail_url, thumbnail_path: manageItemTarget.thumbnail_path };
+      }
+
       await supabase.from('portfolio_items').update({
         year_id: Number(manageItemForm.year_id),
         title: manageItemForm.title.trim(),
         description: manageItemForm.description.trim() || null,
         author_name: manageItemForm.author_name.trim() || null,
-        link_url: manageItemMode === 'link' ? manageItemForm.link_url.trim() : null,
         ...mediaFields,
+        ...thumbFields,
       }).eq('id', manageItemTarget.id);
-      if (oldPath) await supabase.storage.from('portfolio').remove([oldPath]);
+
+      const uniqueOldPaths = Array.from(new Set(oldPaths)).filter(Boolean);
+      if (uniqueOldPaths.length) await supabase.storage.from('portfolio').remove(uniqueOldPaths);
+
       setManageItemTarget(null);
       fetchAll();
     } catch (err: any) {
@@ -243,7 +423,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const handleDeleteItem = async () => {
     if (!deleteItemTarget) return;
     setDeletingItem(true);
-    await supabase.storage.from('portfolio').remove([deleteItemTarget.storage_path]);
+    const paths = [deleteItemTarget.storage_path, deleteItemTarget.thumbnail_path].filter(Boolean);
+    if (paths.length) await supabase.storage.from('portfolio').remove(paths);
     await supabase.from('portfolio_items').delete().eq('id', deleteItemTarget.id);
     setDeletingItem(false);
     setDeleteItemTarget(null);
@@ -257,18 +438,19 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     </select>
   );
 
-  const ModeToggle = ({ value, onChange }: { value: 'upload' | 'link'; onChange: (v: 'upload' | 'link') => void }) => (
-    <div className="flex gap-2">
-      <button type="button" onClick={() => onChange('upload')} className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border text-xs font-bold transition ${value === 'upload' ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-500 dark:text-neutral-400'}`}><Upload size={13} /> 이미지/영상 업로드</button>
-      <button type="button" onClick={() => onChange('link')} className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border text-xs font-bold transition ${value === 'link' ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-500 dark:text-neutral-400'}`}><Link2 size={13} /> 개인 포폴 링크</button>
+  const ModeToggle = ({ value, onChange }: { value: ItemMode; onChange: (v: ItemMode) => void }) => (
+    <div className="flex gap-1.5">
+      <button type="button" onClick={() => onChange('upload')} className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-md border text-[11px] md:text-xs font-bold transition ${value === 'upload' ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-500 dark:text-neutral-400'}`}><Upload size={13} /> 파일 업로드</button>
+      <button type="button" onClick={() => onChange('youtube')} className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-md border text-[11px] md:text-xs font-bold transition ${value === 'youtube' ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-500 dark:text-neutral-400'}`}><Video size={13} /> 유튜브 링크</button>
+      <button type="button" onClick={() => onChange('link')} className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-md border text-[11px] md:text-xs font-bold transition ${value === 'link' ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-500 dark:text-neutral-400'}`}><Link2 size={13} /> 포폴 링크</button>
     </div>
   );
 
-  const FileInput = ({ file, onChange, label }: { file: File | null; onChange: (f: File | null) => void; label: string }) => (
+  const FileInput = ({ file, onChange, label, accept }: { file: File | null; onChange: (f: File | null) => void; label: string; accept: string }) => (
     <label className="flex items-center gap-2 w-full bg-slate-50 dark:bg-neutral-900 border border-dashed border-slate-300 dark:border-neutral-700 rounded-md p-3 text-sm text-slate-500 dark:text-neutral-400 cursor-pointer hover:border-indigo-400 transition">
       <Upload size={15} className="shrink-0" />
       <span className="truncate">{file ? file.name : label}</span>
-      <input type="file" accept="image/*,video/*" className="hidden" onChange={e => onChange(e.target.files?.[0] || null)} />
+      <input type="file" accept={accept} className="hidden" onChange={e => onChange(e.target.files?.[0] || null)} />
     </label>
   );
 
@@ -333,10 +515,10 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 작품 추가 모달 */}
       {addItemModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setAddItemModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={closeAddItemModal}>
           <div className={`${modalShellClass} max-w-sm p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 작품 추가</h3>
-            <ModeToggle value={newItemMode} onChange={setNewItemMode} />
+            <ModeToggle value={newItemMode} onChange={changeNewItemMode} />
             <div>
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
               <YearSelect value={newItem.year_id} onChange={v => setNewItem({ ...newItem, year_id: v })} />
@@ -345,10 +527,10 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
               <input type="text" value={newItem.title} onChange={e => setNewItem({ ...newItem, title: e.target.value })} placeholder="작품 제목" className={inputClass} />
             </div>
-            {newItemMode === 'link' && (
+            {(newItemMode === 'youtube' || newItemMode === 'link') && (
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">포트폴리오 사이트 주소</label>
-                <input type="url" value={newItem.link_url} onChange={e => setNewItem({ ...newItem, link_url: e.target.value })} placeholder="https://..." className={inputClass} />
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">{newItemMode === 'youtube' ? '유튜브 영상 주소' : '포트폴리오 사이트 주소'}</label>
+                <input type="url" value={newItem.link_url} onChange={e => setNewItem({ ...newItem, link_url: e.target.value })} placeholder={newItemMode === 'youtube' ? 'https://www.youtube.com/watch?v=...' : 'https://...'} className={inputClass} />
               </div>
             )}
             <div>
@@ -359,13 +541,53 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">설명 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택)</span></label>
               <textarea value={newItem.description} onChange={e => setNewItem({ ...newItem, description: e.target.value })} placeholder="작품 설명" className={`${inputClass} h-20 resize-none`} />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">{newItemMode === 'link' ? '썸네일 이미지' : '이미지 / 영상 파일'} <span className="text-slate-400 dark:text-neutral-500 font-normal">(최대 {MAX_FILE_SIZE_MB}MB)</span></label>
-              <FileInput file={newItemFile} onChange={setNewItemFile} label="파일 선택" />
-            </div>
+
+            {newItemMode === 'upload' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">이미지 / 영상 파일 <span className="text-slate-400 dark:text-neutral-500 font-normal">(최대 {MAX_FILE_SIZE_MB}MB)</span></label>
+                <FileInput file={newItemFile} onChange={setNewItemFile} label="파일 선택" accept="image/*,video/*" />
+              </div>
+            )}
+
+            {newItemMode === 'upload' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 파일 그대로 사용)</span></label>
+                <FileInput file={newItemThumbFile} onChange={setNewItemThumbFile} label="썸네일 선택" accept="image/*" />
+                {newItemThumbPreview && <img src={newItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />}
+              </div>
+            )}
+
+            {newItemMode === 'youtube' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 유튜브 기본 썸네일 사용)</span></label>
+                <FileInput file={newItemThumbFile} onChange={setNewItemThumbFile} label="썸네일 선택" accept="image/*" />
+                {newItemThumbPreview ? (
+                  <img src={newItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                ) : extractYoutubeId(newItem.link_url) ? (
+                  <img src={youtubeThumbnailUrl(extractYoutubeId(newItem.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                ) : null}
+              </div>
+            )}
+
+            {newItemMode === 'link' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지</label>
+                <div className="flex gap-2">
+                  <button type="button" onClick={handleAutoFetchNew} disabled={autoFetching} className="flex items-center gap-1.5 px-3 py-2.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition disabled:opacity-50 shrink-0">
+                    {autoFetching ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} 자동 가져오기
+                  </button>
+                  <FileInput file={newItemThumbFile} onChange={f => { setNewItemThumbFile(f); if (f) { discardAutoThumb(newItemAutoThumb); setNewItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
+                </div>
+                {autoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{autoFetchError}</p>}
+                {(newItemAutoThumb || newItemThumbPreview) && (
+                  <img src={newItemAutoThumb ? newItemAutoThumb.url : (newItemThumbPreview as string)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                )}
+              </div>
+            )}
+
             {addItemError && <p className="text-xs text-red-500 break-keep">{addItemError}</p>}
             <div className="flex justify-end gap-2 pt-1 border-t border-slate-200 dark:border-neutral-700">
-              <button onClick={() => setAddItemModal(false)} className="px-4 py-2.5 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">취소</button>
+              <button onClick={closeAddItemModal} className="px-4 py-2.5 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">취소</button>
               <button onClick={handleAddItem} disabled={addingItem} className="px-5 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-md hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20 active:scale-[0.97] disabled:opacity-50">{addingItem ? '업로드 중...' : '추가'}</button>
             </div>
           </div>
@@ -374,15 +596,17 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 작품 관리 모달 */}
       {manageItemTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setManageItemTarget(null)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={closeManageModal}>
           <div className={`${modalShellClass} max-w-sm p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Settings2 className="text-indigo-500 dark:text-indigo-400 w-4 h-4" /> 작품 관리</h3>
             {manageItemTarget.media_type === 'video' ? (
               <video src={manageItemTarget.media_url} muted controls className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48" />
-            ) : (
+            ) : manageItemTarget.media_type === 'image' ? (
               <img src={manageItemTarget.media_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
+            ) : (
+              <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
             )}
-            <ModeToggle value={manageItemMode} onChange={setManageItemMode} />
+            <ModeToggle value={manageItemMode} onChange={changeManageItemMode} />
             <div>
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
               <YearSelect value={manageItemForm.year_id} onChange={v => setManageItemForm({ ...manageItemForm, year_id: v })} />
@@ -391,10 +615,10 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
               <input type="text" value={manageItemForm.title} onChange={e => setManageItemForm({ ...manageItemForm, title: e.target.value })} className={inputClass} />
             </div>
-            {manageItemMode === 'link' && (
+            {(manageItemMode === 'youtube' || manageItemMode === 'link') && (
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">포트폴리오 사이트 주소</label>
-                <input type="url" value={manageItemForm.link_url} onChange={e => setManageItemForm({ ...manageItemForm, link_url: e.target.value })} placeholder="https://..." className={inputClass} />
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">{manageItemMode === 'youtube' ? '유튜브 영상 주소' : '포트폴리오 사이트 주소'}</label>
+                <input type="url" value={manageItemForm.link_url} onChange={e => setManageItemForm({ ...manageItemForm, link_url: e.target.value })} placeholder={manageItemMode === 'youtube' ? 'https://www.youtube.com/watch?v=...' : 'https://...'} className={inputClass} />
               </div>
             )}
             <div>
@@ -405,15 +629,55 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">설명</label>
               <textarea value={manageItemForm.description} onChange={e => setManageItemForm({ ...manageItemForm, description: e.target.value })} className={`${inputClass} h-20 resize-none`} />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">{manageItemMode === 'link' ? '썸네일 교체' : '파일 교체'} <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 최대 {MAX_FILE_SIZE_MB}MB)</span></label>
-              <FileInput file={manageItemFile} onChange={setManageItemFile} label="기존 파일 유지" />
-            </div>
+
+            {manageItemMode === 'upload' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">파일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 최대 {MAX_FILE_SIZE_MB}MB)</span></label>
+                <FileInput file={manageItemFile} onChange={setManageItemFile} label="기존 파일 유지" accept="image/*,video/*" />
+              </div>
+            )}
+
+            {manageItemMode === 'upload' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 최대 {MAX_FILE_SIZE_MB}MB)</span></label>
+                <FileInput file={manageItemThumbFile} onChange={setManageItemThumbFile} label={manageItemTarget.thumbnail_url ? '기존 썸네일 유지' : '썸네일 선택'} accept="image/*" />
+                {manageItemThumbPreview && <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />}
+              </div>
+            )}
+
+            {manageItemMode === 'youtube' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 유튜브 기본 썸네일 사용)</span></label>
+                <FileInput file={manageItemThumbFile} onChange={setManageItemThumbFile} label="썸네일 선택" accept="image/*" />
+                {manageItemThumbPreview ? (
+                  <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                ) : extractYoutubeId(manageItemForm.link_url) ? (
+                  <img src={youtubeThumbnailUrl(extractYoutubeId(manageItemForm.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                ) : null}
+              </div>
+            )}
+
+            {manageItemMode === 'link' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체</label>
+                <div className="flex gap-2">
+                  <button type="button" onClick={handleAutoFetchManage} disabled={manageAutoFetching} className="flex items-center gap-1.5 px-3 py-2.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition disabled:opacity-50 shrink-0">
+                    {manageAutoFetching ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} 자동 가져오기
+                  </button>
+                  <FileInput file={manageItemThumbFile} onChange={f => { setManageItemThumbFile(f); if (f) { discardAutoThumb(manageItemAutoThumb); setManageItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
+                </div>
+                {manageAutoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{manageAutoFetchError}</p>}
+                {(manageItemAutoThumb || manageItemThumbPreview) && (
+                  <img src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview as string)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                )}
+              </div>
+            )}
+
             {manageItemError && <p className="text-xs text-red-500 break-keep">{manageItemError}</p>}
             <div className="flex justify-between items-center gap-2 pt-3 border-t border-slate-200 dark:border-neutral-700">
               <button onClick={() => { const t = manageItemTarget; setManageItemTarget(null); setDeleteItemTarget(t); }} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-500 hover:bg-red-500/10 rounded-md transition"><Trash2 size={13} /> 삭제</button>
               <div className="flex gap-2">
-                <button onClick={() => setManageItemTarget(null)} className="px-4 py-2 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">취소</button>
+                <button onClick={closeManageModal} className="px-4 py-2 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">취소</button>
                 <button onClick={handleSaveItem} disabled={savingItem} className="px-4 py-2 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-50 active:scale-[0.97]">{savingItem ? '저장 중...' : '저장'}</button>
               </div>
             </div>
@@ -480,12 +744,12 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                     {yearItems.map(item => (
                       <button key={item.id} onClick={() => openManageItem(item)} className="group relative aspect-square rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50 transition text-left">
-                        {item.media_type === 'video' ? (
+                        {item.media_type === 'video' && !item.thumbnail_url ? (
                           <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
                         ) : (
-                          <img src={item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover" />
+                          <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover" />
                         )}
-                        {item.media_type === 'video' && (
+                        {(item.media_type === 'video' || item.media_type === 'youtube') && (
                           <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><Play size={11} className="text-white fill-white ml-0.5" /></div>
                         )}
                         {item.media_type === 'link' && (

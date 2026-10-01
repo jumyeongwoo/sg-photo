@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { extractYoutubeId, youtubeEmbedUrl } from '@/lib/youtube';
 import { Play, X, ChevronLeft, ChevronRight, Sun, Moon, Wrench, ExternalLink } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
@@ -75,7 +76,7 @@ export default function PortfolioPage() {
   }, []);
 
   const filteredItems = useMemo(() => activeYear === 'all' ? items : items.filter(i => i.year_id === activeYear), [items, activeYear]);
-  // 라이트박스로 확대해 볼 수 있는 항목(이미지/영상)만 별도로 추림 — 링크형 작품은 외부 사이트로 바로 이동하므로 제외
+  // 라이트박스로 확대해 볼 수 있는 항목(이미지/영상/유튜브)만 별도로 추림 — 링크형 작품은 외부 사이트로 바로 이동하므로 제외
   const mediaItems = useMemo(() => filteredItems.filter(i => i.media_type !== 'link'), [filteredItems]);
   const yearLabel = (id: number) => years.find(y => y.id === id)?.label || '';
 
@@ -181,7 +182,7 @@ export default function PortfolioPage() {
               if (item.media_type === 'link') {
                 return (
                   <a key={item.id} href={item.link_url || '#'} target="_blank" rel="noopener noreferrer" className={cardClass}>
-                    <img src={item.media_url} alt={item.title} loading="lazy" className="w-full h-auto block transition duration-500 group-hover:scale-[1.03]" />
+                    <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="w-full h-auto block transition duration-500 group-hover:scale-[1.03]" />
                     <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
                       <ExternalLink size={13} className="text-white" />
                     </div>
@@ -193,12 +194,12 @@ export default function PortfolioPage() {
               const idx = mediaItems.indexOf(item);
               return (
                 <button key={item.id} onClick={() => setLightboxIndex(idx)} className={cardClass}>
-                  {item.media_type === 'video' ? (
+                  {item.media_type === 'video' && !item.thumbnail_url ? (
                     <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-auto block" />
                   ) : (
-                    <img src={item.media_url} alt={item.title} loading="lazy" className="w-full h-auto block transition duration-500 group-hover:scale-[1.03]" />
+                    <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-auto block transition duration-500 group-hover:scale-[1.03]" />
                   )}
-                  {item.media_type === 'video' && (
+                  {(item.media_type === 'video' || item.media_type === 'youtube') && (
                     <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur flex items-center justify-center">
                       <Play size={14} className="text-white fill-white ml-0.5" />
                     </div>
@@ -234,6 +235,19 @@ export default function PortfolioPage() {
             )}
             {activeItem.media_type === 'video' ? (
               <video src={activeItem.media_url} controls autoPlay className="max-w-full max-h-[65vh] rounded-lg" />
+            ) : activeItem.media_type === 'youtube' ? (
+              (() => {
+                const ytId = extractYoutubeId(activeItem.link_url || '');
+                return ytId ? (
+                  <iframe
+                    src={youtubeEmbedUrl(ytId)}
+                    title={activeItem.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full max-w-3xl aspect-video rounded-lg"
+                  />
+                ) : null;
+              })()
             ) : (
               <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[65vh] object-contain rounded-lg" />
             )}
