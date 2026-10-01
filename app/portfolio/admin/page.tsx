@@ -485,7 +485,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 연도 관리 모달 */}
       {yearsManageModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setYearsManageModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className={`${modalShellClass} max-w-lg p-6 max-h-[80vh]`} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-base font-bold flex items-center gap-2"><CalendarDays className="text-indigo-500 dark:text-indigo-400 w-4 h-4" /> 연도 관리</h3>
@@ -510,7 +510,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 연도 추가 모달 */}
       {addYearModal && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setAddYearModal(false)}>
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className={`${modalShellClass} max-w-sm p-6`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 연도 추가</h3>
             <div>
@@ -527,7 +527,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 연도 삭제 확인 모달 */}
       {deleteYearTarget && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setDeleteYearTarget(null)}>
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className={`${modalShellClass} max-w-sm p-6`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold">연도 삭제</h3>
             <p className="text-sm text-slate-600 dark:text-neutral-300 break-keep"><span className="font-bold text-slate-900 dark:text-white">{deleteYearTarget.label}</span>을(를) 삭제하시겠습니까? 이 연도에 등록된 모든 작품이 함께 삭제되며 되돌릴 수 없습니다.</p>
@@ -541,17 +541,19 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 작품 추가 모달 */}
       {addItemModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={closeAddItemModal}>
-          <div className={`${modalShellClass} max-w-sm p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className={`${modalShellClass} max-w-2xl p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Plus className="text-emerald-500 w-4 h-4" /> 작품 추가</h3>
             <ModeToggle value={newItemMode} onChange={changeNewItemMode} />
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
-              <YearSelect value={newItem.year_id} onChange={v => setNewItem({ ...newItem, year_id: v })} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
-              <input type="text" value={newItem.title} onChange={e => setNewItem({ ...newItem, title: e.target.value })} placeholder="작품 제목" className={inputClass} />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
+                <YearSelect value={newItem.year_id} onChange={v => setNewItem({ ...newItem, year_id: v })} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
+                <input type="text" value={newItem.title} onChange={e => setNewItem({ ...newItem, title: e.target.value })} placeholder="작품 제목" className={inputClass} />
+              </div>
             </div>
             {(newItemMode === 'youtube' || newItemMode === 'link') && (
               <div>
@@ -565,7 +567,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">설명 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택)</span></label>
-              <textarea value={newItem.description} onChange={e => setNewItem({ ...newItem, description: e.target.value })} placeholder="작품 설명" className={`${inputClass} h-20 resize-none`} />
+              <textarea value={newItem.description} onChange={e => setNewItem({ ...newItem, description: e.target.value })} placeholder="작품 설명" className={`${inputClass} h-36 resize-none`} />
             </div>
 
             {newItemMode === 'upload' && (
@@ -620,8 +622,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 작품 관리 모달 */}
       {manageItemTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={closeManageModal}>
-          <div className={`${modalShellClass} max-w-sm p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className={`${modalShellClass} max-w-2xl p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Settings2 className="text-indigo-500 dark:text-indigo-400 w-4 h-4" /> 작품 관리</h3>
             {manageItemTarget.media_type === 'video' ? (
               <video src={manageItemTarget.media_url} muted controls className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48" />
@@ -631,13 +633,15 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
             )}
             <ModeToggle value={manageItemMode} onChange={changeManageItemMode} />
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
-              <YearSelect value={manageItemForm.year_id} onChange={v => setManageItemForm({ ...manageItemForm, year_id: v })} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
-              <input type="text" value={manageItemForm.title} onChange={e => setManageItemForm({ ...manageItemForm, title: e.target.value })} className={inputClass} />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">연도</label>
+                <YearSelect value={manageItemForm.year_id} onChange={v => setManageItemForm({ ...manageItemForm, year_id: v })} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">제목</label>
+                <input type="text" value={manageItemForm.title} onChange={e => setManageItemForm({ ...manageItemForm, title: e.target.value })} className={inputClass} />
+              </div>
             </div>
             {(manageItemMode === 'youtube' || manageItemMode === 'link') && (
               <div>
@@ -651,7 +655,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">설명</label>
-              <textarea value={manageItemForm.description} onChange={e => setManageItemForm({ ...manageItemForm, description: e.target.value })} className={`${inputClass} h-20 resize-none`} />
+              <textarea value={manageItemForm.description} onChange={e => setManageItemForm({ ...manageItemForm, description: e.target.value })} className={`${inputClass} h-36 resize-none`} />
             </div>
 
             {manageItemMode === 'upload' && (
@@ -709,7 +713,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
 
       {/* 작품 삭제 확인 모달 */}
       {deleteItemTarget && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setDeleteItemTarget(null)}>
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className={`${modalShellClass} max-w-sm p-6`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold">작품 삭제</h3>
             <p className="text-sm text-slate-600 dark:text-neutral-300 break-keep"><span className="font-bold text-slate-900 dark:text-white">{deleteItemTarget.title}</span>을(를) 삭제하시겠습니까? 되돌릴 수 없습니다.</p>
@@ -777,7 +781,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                     {yearItems.map(item => (
-                      <button key={item.id} onClick={() => openManageItem(item)} className="group relative aspect-square rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50 transition text-left">
+                      <button key={item.id} onClick={() => openManageItem(item)} className="group relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50 transition text-left">
                         {item.media_type === 'video' && !item.thumbnail_url ? (
                           <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
                         ) : (

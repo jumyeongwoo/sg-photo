@@ -214,7 +214,7 @@ export default function PortfolioPage() {
                     title={activeItem.title}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
-                    className="w-full max-w-3xl aspect-video rounded-lg"
+                    className="w-full max-w-5xl aspect-video rounded-lg"
                   />
                 ) : null;
               })()
@@ -229,7 +229,7 @@ export default function PortfolioPage() {
             <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">{yearLabel(activeItem.year_id)}</p>
             <h3 className="text-lg md:text-xl font-bold text-white mb-1.5 break-keep">{activeItem.title}</h3>
             {activeItem.author_name && <p className="text-xs text-neutral-400 mb-2">{activeItem.author_name}</p>}
-            {activeItem.description && <p className="text-sm text-neutral-400 break-keep leading-relaxed">{activeItem.description}</p>}
+            {activeItem.description && <p className="text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap">{activeItem.description}</p>}
           </div>
         </div>
       )}

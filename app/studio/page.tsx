@@ -384,7 +384,7 @@ const executeReservationSubmit = async () => {
       )}
 
       {showAllResModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowAllResModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6 w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col" onClick={e=>e.stopPropagation()}>
             <button onClick={() => setShowAllResModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800">✕</button>
             <h3 className="text-lg md:text-xl font-bold text-neutral-100 mb-2 flex items-center gap-2">

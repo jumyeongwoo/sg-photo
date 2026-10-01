@@ -57,7 +57,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
   return (
     <>
       {showPenaltyModal && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowPenaltyModal(false)}>
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button onClick={() => setShowPenaltyModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"><X className="w-5 h-5" /></button>
             <h3 className="text-xl font-bold text-neutral-100 mb-2 flex items-center gap-2">
