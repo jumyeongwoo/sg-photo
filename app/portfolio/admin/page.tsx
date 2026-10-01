@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown, Images } from 'lucide-react';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown, Images, GripVertical } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
@@ -143,6 +143,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [manageItemMode, setManageItemMode] = useState<ItemMode>('upload');
   const [manageItemForm, setManageItemForm] = useState({ year_id: '', category_id: '', title: '', description: '', author_name: '', link_url: '' });
   const [manageItemFile, setManageItemFile] = useState<File | null>(null);
+  const [manageItemFilePreview, setManageItemFilePreview] = useState<string | null>(null);
   const [manageItemThumbFile, setManageItemThumbFile] = useState<File | null>(null);
   const [manageItemThumbPreview, setManageItemThumbPreview] = useState<string | null>(null);
   const [manageItemAutoThumb, setManageItemAutoThumb] = useState<{ url: string; path: string } | null>(null);
@@ -155,6 +156,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [itemImages, setItemImages] = useState<any[]>([]);
   const [uploadingExtraImages, setUploadingExtraImages] = useState(false);
   const [extraImagesError, setExtraImagesError] = useState('');
+  const [dragEnabled, setDragEnabled] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   const fetchAll = async () => {
     const [{ data: yearsData }, { data: categoriesData }, { data: itemsData }, { data: itemImagesData }] = await Promise.all([
@@ -196,9 +199,19 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     return () => URL.revokeObjectURL(url);
   }, [manageItemThumbFile]);
 
-  // 선택했던 연도가 삭제되면 "전체" 보기로 되돌립니다.
   useEffect(() => {
-    if (activeYear !== 'all' && !years.some(y => y.id === activeYear)) setActiveYear('all');
+    if (!manageItemFile) { setManageItemFilePreview(null); return; }
+    const url = URL.createObjectURL(manageItemFile);
+    setManageItemFilePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [manageItemFile]);
+
+  // 연도 선택 화면은 더 이상 "전체"를 지원하지 않습니다 — 연도가 있으면 항상 그중 하나(기본: 첫 번째)가
+  // 선택돼 있어야 하고, 선택된 연도가 삭제되면 첫 번째 연도로 되돌립니다. 연도가 하나도 없을 때만 'all'을
+  // 내부 placeholder로 사용합니다.
+  useEffect(() => {
+    if (years.length === 0) { if (activeYear !== 'all') setActiveYear('all'); return; }
+    if (activeYear === 'all' || !years.some(y => y.id === activeYear)) setActiveYear(years[0].id);
   }, [years, activeYear]);
 
   // 선택했던 카테고리가 삭제되면(또는 연도가 바뀌어 더 이상 유효하지 않으면) "전체" 보기로 되돌립니다.
@@ -209,12 +222,23 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const activeYearCategories = useMemo(() => activeYear === 'all' ? [] : categories.filter(c => c.year_id === activeYear), [categories, activeYear]);
   const manageItemImages = useMemo(() => manageItemTarget ? itemImages.filter(i => i.item_id === manageItemTarget.id) : [], [itemImages, manageItemTarget]);
 
-  const groupedItems = useMemo(() => years.map(y => ({ year: y, items: items.filter(i => i.year_id === y.id) })), [years, items]);
-  const visibleGroups = useMemo(() => {
-    const base = activeYear === 'all' ? groupedItems : groupedItems.filter(g => g.year.id === activeYear);
-    if (activeCategory === 'all') return base;
-    return base.map(g => ({ ...g, items: g.items.filter(i => i.category_id === activeCategory) }));
-  }, [groupedItems, activeYear, activeCategory]);
+  const activeYearItems = useMemo(() => activeYear === 'all' ? [] : items.filter(i => i.year_id === activeYear), [items, activeYear]);
+  const visibleItems = useMemo(
+    () => activeCategory === 'all' ? activeYearItems : activeYearItems.filter(i => i.category_id === activeCategory),
+    [activeYearItems, activeCategory]
+  );
+  // 카테고리를 "전체"로 보고 있고 이 연도에 카테고리가 하나라도 있으면, 작품 목록을 카테고리별 섹션으로 나눕니다.
+  const adminCategoryGroups = useMemo(() => {
+    if (activeCategory !== 'all' || activeYearCategories.length === 0) return null;
+    const groups: { id: number | 'none'; label: string; items: typeof activeYearItems }[] = [];
+    activeYearCategories.forEach(c => {
+      const its = activeYearItems.filter(i => i.category_id === c.id);
+      if (its.length) groups.push({ id: c.id, label: c.label, items: its });
+    });
+    const uncategorized = activeYearItems.filter(i => !activeYearCategories.some(c => c.id === i.category_id));
+    if (uncategorized.length) groups.push({ id: 'none', label: '카테고리 없음', items: uncategorized });
+    return groups;
+  }, [activeCategory, activeYearCategories, activeYearItems]);
 
   const discardAutoThumb = async (thumb: { url: string; path: string } | null) => {
     if (thumb?.path) { try { await supabase.storage.from('portfolio').remove([thumb.path]); } catch { /* 무시 */ } }
@@ -322,8 +346,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     fetchAll();
   };
 
-  const openAddItem = (yearId?: number) => {
-    setNewItem({ year_id: yearId ? String(yearId) : (years[0] ? String(years[0].id) : ''), category_id: '', title: '', description: '', author_name: '', link_url: '' });
+  const openAddItem = () => {
+    setNewItem({ year_id: activeYear !== 'all' ? String(activeYear) : (years[0] ? String(years[0].id) : ''), category_id: '', title: '', description: '', author_name: '', link_url: '' });
     setNewItemMode('upload');
     setNewItemFile(null);
     setNewItemThumbFile(null);
@@ -585,6 +609,71 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     </label>
   );
 
+  // 드래그로 작품을 끌어다 놓으면, 현재 보이는 목록(list) 순서대로 sort_order를 10 간격으로
+  // 다시 매겨 저장합니다(여러 칸을 한 번에 건너뛰어도 정확히 반영되도록 위/아래 버튼의
+  // "인접 교환" 방식과 달리 전체를 재정렬).
+  const handleItemDrop = async (list: any[], dropIndex: number) => {
+    if (dragIndex === null || dragIndex === dropIndex) { setDragIndex(null); return; }
+    const reordered = [...list];
+    const [moved] = reordered.splice(dragIndex, 1);
+    reordered.splice(dropIndex, 0, moved);
+    setDragIndex(null);
+    await Promise.all(reordered.map((item, i) => supabase.from('portfolio_items').update({ sort_order: (i + 1) * 10 }).eq('id', item.id)));
+    fetchAll();
+  };
+
+  const renderAdminItemGrid = (list: any[]) => (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+      {list.map((item, idx) => (
+        <div
+          key={item.id}
+          draggable={dragEnabled}
+          onDragStart={() => setDragIndex(idx)}
+          onDragOver={e => { if (dragEnabled) e.preventDefault(); }}
+          onDrop={() => handleItemDrop(list, idx)}
+          className={`group relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border transition ${dragEnabled ? 'cursor-move border-indigo-300 dark:border-indigo-500/40' : 'border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50'}`}
+        >
+          <button onClick={() => openManageItem(item)} disabled={dragEnabled} className="absolute inset-0 w-full h-full text-left">
+            {item.media_type === 'video' && !item.thumbnail_url ? (
+              <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+            ) : (
+              <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover" />
+            )}
+            {(item.media_type === 'video' || item.media_type === 'youtube') && (
+              <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><Play size={11} className="text-white fill-white ml-0.5" /></div>
+            )}
+            {item.media_type === 'link' && (
+              <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><ExternalLink size={11} className="text-white" /></div>
+            )}
+            {item.media_type === 'image' && itemImages.some(img => img.item_id === item.id) && (
+              <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 h-6 rounded-full bg-black/60 text-white text-[10px] font-bold"><Images size={11} /> {itemImages.filter(img => img.item_id === item.id).length + 1}</div>
+            )}
+            <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
+              <p className="text-[9px] font-bold text-indigo-300 uppercase tracking-wider truncate">
+                {years.find(y => y.id === item.year_id)?.label}
+                {item.category_id && categories.find(c => c.id === item.category_id)?.label && ` · ${categories.find(c => c.id === item.category_id)?.label}`}
+              </p>
+              <p className="text-[11px] font-bold text-white truncate">{item.title}</p>
+            </div>
+            {!dragEnabled && (
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
+                <Settings2 size={18} className="text-white opacity-0 group-hover:opacity-100 transition" />
+              </div>
+            )}
+          </button>
+          {dragEnabled ? (
+            <div className="absolute top-2 left-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white pointer-events-none"><GripVertical size={12} /></div>
+          ) : (
+            <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition">
+              <button onClick={() => moveSortOrder('portfolio_items', list, idx, -1)} disabled={idx === 0} aria-label="노출 순서 앞으로" title="노출 순서 앞으로" className="w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronUp size={12} /></button>
+              <button onClick={() => moveSortOrder('portfolio_items', list, idx, 1)} disabled={idx === list.length - 1} aria-label="노출 순서 뒤로" title="노출 순서 뒤로" className="w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronDown size={12} /></button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
 
@@ -798,12 +887,35 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className={`${modalShellClass} max-w-2xl p-6 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold flex items-center gap-2"><Settings2 className="text-indigo-500 dark:text-indigo-400 w-4 h-4" /> 작품 관리</h3>
-            {manageItemTarget.media_type === 'video' ? (
-              <video src={manageItemTarget.media_url} muted controls className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48" />
-            ) : manageItemTarget.media_type === 'image' ? (
-              <img src={manageItemTarget.media_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
+            {/* 미리보기는 여기 한 곳에서만 보여주고, 아래에서 파일/썸네일을 새로 고르면 바로 이 미리보기가 갱신됩니다. */}
+            {manageItemMode === 'upload' ? (
+              manageItemFile ? (
+                manageItemFile.type.startsWith('video') ? (
+                  <video src={manageItemFilePreview ?? undefined} muted controls className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48" />
+                ) : (
+                  <img src={manageItemFilePreview ?? undefined} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
+                )
+              ) : manageItemThumbFile && manageItemThumbPreview ? (
+                <img src={manageItemThumbPreview} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
+              ) : manageItemTarget.media_type === 'video' ? (
+                <video src={manageItemTarget.media_url} muted controls className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48" />
+              ) : manageItemTarget.media_type === 'image' ? (
+                <img src={manageItemTarget.media_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
+              ) : (
+                <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full aspect-video rounded-md border border-slate-200 dark:border-neutral-700 object-cover" />
+              )
+            ) : manageItemMode === 'youtube' ? (
+              <img
+                src={manageItemThumbPreview || (extractYoutubeId(manageItemForm.link_url) ? youtubeThumbnailUrl(extractYoutubeId(manageItemForm.link_url) as string) : (manageItemTarget.thumbnail_url || LINK_DEFAULT_THUMB))}
+                alt={manageItemTarget.title}
+                className="w-full aspect-video rounded-md border border-slate-200 dark:border-neutral-700 object-cover"
+              />
             ) : (
-              <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full aspect-video rounded-md border border-slate-200 dark:border-neutral-700 object-cover" />
+              <img
+                src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview || manageItemTarget.thumbnail_url || LINK_DEFAULT_THUMB)}
+                alt={manageItemTarget.title}
+                className="w-full aspect-video rounded-md border border-slate-200 dark:border-neutral-700 object-cover"
+              />
             )}
             <ModeToggle value={manageItemMode} onChange={changeManageItemMode} />
             <div className="grid grid-cols-3 gap-3">
@@ -846,7 +958,6 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 최대 {MAX_FILE_SIZE_MB}MB)</span></label>
                 <FileInput file={manageItemThumbFile} onChange={setManageItemThumbFile} label={manageItemTarget.thumbnail_url ? '기존 썸네일 유지' : '썸네일 선택'} accept="image/*" />
-                {manageItemThumbPreview && <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />}
               </div>
             )}
 
@@ -883,11 +994,6 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 유튜브 기본 썸네일 사용)</span></label>
                 <FileInput file={manageItemThumbFile} onChange={setManageItemThumbFile} label="썸네일 선택" accept="image/*" />
-                {manageItemThumbPreview ? (
-                  <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
-                ) : extractYoutubeId(manageItemForm.link_url) ? (
-                  <img src={youtubeThumbnailUrl(extractYoutubeId(manageItemForm.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
-                ) : null}
               </div>
             )}
 
@@ -901,7 +1007,6 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <FileInput file={manageItemThumbFile} onChange={f => { setManageItemThumbFile(f); if (f) { discardAutoThumb(manageItemAutoThumb); setManageItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
                 </div>
                 {manageAutoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{manageAutoFetchError}</p>}
-                <img src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview || manageItemTarget.thumbnail_url || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
               </div>
             )}
 
@@ -946,10 +1051,12 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
           </div>
         </header>
 
-        {/* 연도 메뉴바 */}
+        {/* 연도 메뉴바 — "전체" 대신 연도 관리 버튼을 둠(관리자 페이지는 항상 특정 연도 하나를 봄) */}
         <nav className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
-            <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
+            <button onClick={() => setYearsManageModal(true)} aria-label="연도 관리" title="연도 관리" className={`${navItemClass(false)} flex items-center gap-1.5`}>
+              <CalendarDays size={14} /> 연도 관리
+            </button>
             {years.map(y => (
               <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={navItemClass(activeYear === y.id)}>{y.label}</button>
             ))}
@@ -957,7 +1064,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
           </div>
         </nav>
 
-        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) */}
+        {/* 카테고리 메뉴바 */}
         {activeYear !== 'all' && (
           <nav className="border-b border-slate-200 dark:border-neutral-800">
             <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
@@ -974,14 +1081,14 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
       <div className="max-w-7xl mx-auto px-5 md:px-8 py-8">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => setYearsManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold rounded-md hover:border-slate-400 dark:hover:border-neutral-600 transition">
-              <CalendarDays size={14} className="text-indigo-500 dark:text-indigo-400" /> 연도 관리 <span className="text-slate-400 dark:text-neutral-500 font-normal">({years.length}개 등록됨)</span>
-            </button>
             {activeYear !== 'all' && (
               <button onClick={() => setCategoriesManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold rounded-md hover:border-slate-400 dark:hover:border-neutral-600 transition">
                 <Tag size={14} className="text-indigo-500 dark:text-indigo-400" /> 카테고리 관리 <span className="text-slate-400 dark:text-neutral-500 font-normal">({activeYearCategories.length}개)</span>
               </button>
             )}
+            <button onClick={() => setDragEnabled(v => !v)} className={`flex items-center gap-1.5 px-3 py-2 border text-xs font-bold rounded-md transition ${dragEnabled ? 'bg-indigo-500 border-indigo-400 text-white' : 'bg-slate-100 dark:bg-neutral-800 border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 hover:border-slate-400 dark:hover:border-neutral-600'}`}>
+              <GripVertical size={14} className={dragEnabled ? '' : 'text-indigo-500 dark:text-indigo-400'} /> 드래그로 순서 변경 {dragEnabled ? 'ON' : 'OFF'}
+            </button>
           </div>
           <button onClick={() => openAddItem()} disabled={years.length === 0} className="flex items-center gap-2 px-4 py-2 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition shrink-0 disabled:opacity-40">
             <Plus size={16} /> 작품 추가
@@ -994,58 +1101,24 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
           <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm bg-slate-50 dark:bg-neutral-800/50 border border-slate-200 dark:border-neutral-800 rounded-xl">
             등록된 연도가 없습니다. 먼저 &quot;연도 관리&quot;에서 연도를 추가해주세요.
           </div>
-        ) : (
+        ) : activeYearItems.length === 0 ? (
+          <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm bg-slate-50 dark:bg-neutral-800/50 border border-slate-200 dark:border-neutral-800 rounded-xl">
+            등록된 작품이 없습니다.
+          </div>
+        ) : adminCategoryGroups ? (
           <div className="flex flex-col gap-8">
-            {visibleGroups.map(({ year, items: yearItems }) => (
-              <div key={year.id}>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold flex items-center gap-2">{year.label} <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">({yearItems.length}개)</span></h3>
-                  <button onClick={() => openAddItem(year.id)} className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-md transition"><Plus size={12} /> 이 연도에 추가</button>
-                </div>
-                {yearItems.length === 0 ? (
-                  <div className="py-10 text-center text-slate-400 dark:text-neutral-600 text-xs bg-slate-50 dark:bg-neutral-800/50 border border-dashed border-slate-200 dark:border-neutral-800 rounded-lg">등록된 작품이 없습니다.</div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                    {yearItems.map((item, idx) => (
-                      <div key={item.id} className="group relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-400/50 transition">
-                        <button onClick={() => openManageItem(item)} className="absolute inset-0 w-full h-full text-left">
-                          {item.media_type === 'video' && !item.thumbnail_url ? (
-                            <video src={item.media_url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
-                          ) : (
-                            <img src={item.thumbnail_url || item.media_url} alt={item.title} loading="lazy" className="w-full h-full object-cover" />
-                          )}
-                          {(item.media_type === 'video' || item.media_type === 'youtube') && (
-                            <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><Play size={11} className="text-white fill-white ml-0.5" /></div>
-                          )}
-                          {item.media_type === 'link' && (
-                            <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><ExternalLink size={11} className="text-white" /></div>
-                          )}
-                          {item.media_type === 'image' && itemImages.some(img => img.item_id === item.id) && (
-                            <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 h-6 rounded-full bg-black/60 text-white text-[10px] font-bold"><Images size={11} /> {itemImages.filter(img => img.item_id === item.id).length + 1}</div>
-                          )}
-                          <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
-                            <p className="text-[9px] font-bold text-indigo-300 uppercase tracking-wider truncate">
-                              {year.label}
-                              {item.category_id && categories.find(c => c.id === item.category_id)?.label && ` · ${categories.find(c => c.id === item.category_id)?.label}`}
-                            </p>
-                            <p className="text-[11px] font-bold text-white truncate">{item.title}</p>
-                          </div>
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
-                            <Settings2 size={18} className="text-white opacity-0 group-hover:opacity-100 transition" />
-                          </div>
-                        </button>
-                        <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition">
-                          <button onClick={() => moveSortOrder('portfolio_items', yearItems, idx, -1)} disabled={idx === 0} aria-label="노출 순서 앞으로" title="노출 순서 앞으로" className="w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronUp size={12} /></button>
-                          <button onClick={() => moveSortOrder('portfolio_items', yearItems, idx, 1)} disabled={idx === yearItems.length - 1} aria-label="노출 순서 뒤로" title="노출 순서 뒤로" className="w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white disabled:opacity-30"><ChevronDown size={12} /></button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+            {adminCategoryGroups.map(group => (
+              <div key={group.id}>
+                <h3 className="text-sm font-bold flex items-center gap-2 mb-3">{group.label} <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">({group.items.length}개)</span></h3>
+                {renderAdminItemGrid(group.items)}
               </div>
             ))}
           </div>
-        )}
+        ) : visibleItems.length === 0 ? (
+          <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm bg-slate-50 dark:bg-neutral-800/50 border border-slate-200 dark:border-neutral-800 rounded-xl">
+            등록된 작품이 없습니다.
+          </div>
+        ) : renderAdminItemGrid(visibleItems)}
       </div>
     </div>
   );

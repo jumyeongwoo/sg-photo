@@ -101,6 +101,31 @@ export default function PortfolioPage() {
     return groups;
   }, [activeYear, activeCategory, activeYearCategories, filteredItems]);
 
+  // 연도가 "전체"일 때는, 등록된 작품이 있는 연도별로 섹션을 나누고 그 안에서 다시
+  // 카테고리가 있으면 카테고리별로 더 나눠 보여줍니다.
+  const yearSections: any[] | null = useMemo(() => {
+    if (activeYear !== 'all' || activeCategory !== 'all') return null;
+    const sections: any[] = [];
+    years.forEach(y => {
+      const yearItems = filteredItems.filter(i => i.year_id === y.id);
+      if (yearItems.length === 0) return;
+      const yCats = categories.filter(c => c.year_id === y.id);
+      let catGroups: { id: number | 'none'; label: string; items: any[] }[] | null = null;
+      if (yCats.length > 0) {
+        const groups: { id: number | 'none'; label: string; items: any[] }[] = [];
+        yCats.forEach(c => {
+          const its = yearItems.filter(i => i.category_id === c.id);
+          if (its.length) groups.push({ id: c.id, label: c.label, items: its });
+        });
+        const uncategorized = yearItems.filter(i => !yCats.some(c => c.id === i.category_id));
+        if (uncategorized.length) groups.push({ id: 'none', label: '카테고리 없음', items: uncategorized });
+        if (groups.length > 0) catGroups = groups;
+      }
+      sections.push({ year: y, categoryGroups: catGroups, items: yearItems });
+    });
+    return sections;
+  }, [activeYear, activeCategory, years, categories, filteredItems]);
+
   const renderItemCard = (item: any) => {
     const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
     const overlay = (
@@ -178,6 +203,19 @@ export default function PortfolioPage() {
   );
   const [slideIndex, setSlideIndex] = useState(0);
   useEffect(() => { setSlideIndex(0); }, [activeItem?.id]);
+
+  // 이미지 위에서 마우스 휠을 돌리면 슬라이드를 넘김 — 트랙패드 등에서 휠 이벤트가
+  // 한 번의 제스처에 여러 번 발생해도 한 번만 넘어가도록 쿨다운을 둠.
+  const slideWheelCooldownRef = useRef(false);
+  const handleSlideWheel = (e: React.WheelEvent) => {
+    if (slides.length <= 1) return;
+    e.preventDefault();
+    if (slideWheelCooldownRef.current) return;
+    slideWheelCooldownRef.current = true;
+    setTimeout(() => { slideWheelCooldownRef.current = false; }, 350);
+    if (e.deltaY > 0) setSlideIndex(i => (i + 1) % slides.length);
+    else if (e.deltaY < 0) setSlideIndex(i => (i - 1 + slides.length) % slides.length);
+  };
 
   // 유튜브 임베드는 video/img와 달리 실제 크기 정보가 없는 요소라 CSS만으로
   // width:fit-content 부모 안에서 비율/가용 공간에 맞춰 커지지 못하고(항상
@@ -267,6 +305,33 @@ export default function PortfolioPage() {
           <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : filteredItems.length === 0 ? (
           <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">등록된 작품이 없습니다.</div>
+        ) : yearSections ? (
+          <div className="space-y-16 md:space-y-24">
+            {yearSections.map(section => (
+              <section key={section.year.id}>
+                <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight mb-6 md:mb-8 pb-3 border-b border-slate-200 dark:border-neutral-800">{section.year.label}</h2>
+                {section.categoryGroups ? (
+                  <div className="space-y-10 md:space-y-14">
+                    {section.categoryGroups.map((group: any) => (
+                      <section key={group.id}>
+                        <h3 className="flex items-baseline gap-2 text-lg md:text-xl font-bold mb-4 md:mb-5">
+                          {group.label}
+                          <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">{group.items.length}개</span>
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                          {group.items.map((item: any) => renderItemCard(item))}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                    {section.items.map((item: any) => renderItemCard(item))}
+                  </div>
+                )}
+              </section>
+            ))}
+          </div>
         ) : categoryGroups ? (
           <div className="space-y-10 md:space-y-14">
             {categoryGroups.map(group => (
@@ -303,18 +368,19 @@ export default function PortfolioPage() {
       {activeItem && (
         <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex flex-col" onClick={closeLightbox}>
           <div className="flex justify-end p-4 shrink-0">
-            <button onClick={closeLightbox} aria-label="닫기" className="w-10 h-10 rounded-full bg-neutral-900/80 flex items-center justify-center text-white hover:bg-neutral-800 transition"><X size={18} /></button>
+            <button onClick={closeLightbox} aria-label="닫기" className="text-white/70 hover:text-white transition"><X size={28} /></button>
           </div>
-          <div className="relative flex-1 overflow-y-auto min-h-0" onClick={e => e.stopPropagation()}>
+          {/* 배경(빈 공간) 클릭 시 닫히도록, 실제 콘텐츠 블록과 이전/다음 버튼에서만 클릭 전파를 막음 */}
+          <div className="relative flex-1 overflow-y-auto min-h-0">
             {mediaItems.length > 1 && (
-              <button onClick={showPrev} aria-label="이전 작품" className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-neutral-900/80 items-center justify-center text-white hover:bg-neutral-800 transition z-10"><ChevronLeft size={20} /></button>
+              <button onClick={e => { e.stopPropagation(); showPrev(); }} aria-label="이전 작품" className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 items-center justify-center text-white/70 hover:text-white transition z-10"><ChevronLeft size={32} /></button>
             )}
             {/* 세로 스크롤은 화면 폭 전체를 쓰는 바깥쪽 컨테이너가 맡고(스크롤바가 화면 가장자리에 생김),
                 안쪽은 미디어 가로폭에 맞춰 가운데 정렬만 담당(스크롤바가 미디어 옆에 붙어 보이는 것 방지).
                 alignItems: 'safe center'는 내용이 세로로 넘칠 때 위쪽이 잘려 보이지 않도록 함
                 (Tailwind의 items-* 유틸은 고정된 키워드만 지원해 임의값을 못 받아 인라인 스타일로 지정). */}
             <div className="flex justify-center min-h-full px-4 md:px-20 py-4" style={{ alignItems: 'safe center' }}>
-              <div className="flex flex-col w-fit max-w-full">
+              <div className="flex flex-col w-fit max-w-full" onClick={e => e.stopPropagation()}>
                 <div ref={ytHeaderRef} className="text-center mb-3 shrink-0">
                   <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">
                     {yearLabel(activeItem.year_id)}
@@ -340,7 +406,7 @@ export default function PortfolioPage() {
                     ) : null;
                   })()
                 ) : (
-                  <div className="relative shrink-0">
+                  <div className="relative shrink-0" onWheel={handleSlideWheel} style={slides.length > 1 ? { cursor: 'ns-resize' } : undefined}>
                     <img src={slides[slideIndex] ?? activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] aspect-[auto_16/9] object-contain rounded-lg" />
                     {slides.length > 1 && (
                       <>
@@ -357,7 +423,7 @@ export default function PortfolioPage() {
               </div>
             </div>
             {mediaItems.length > 1 && (
-              <button onClick={showNext} aria-label="다음 작품" className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-neutral-900/80 items-center justify-center text-white hover:bg-neutral-800 transition z-10"><ChevronRight size={20} /></button>
+              <button onClick={e => { e.stopPropagation(); showNext(); }} aria-label="다음 작품" className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 items-center justify-center text-white/70 hover:text-white transition z-10"><ChevronRight size={32} /></button>
             )}
           </div>
         </div>
