@@ -10,6 +10,13 @@
   --foreground: #171717;
 }
 
+/* 페이지마다 세로 스크롤 유무가 달라 스크롤바 폭만큼 본문(헤더 포함)이
+   좌우로 미세하게 밀리는 현상을 방지하기 위해, 스크롤바 공간을 항상
+   예약해둡니다. */
+html {
+  scrollbar-gutter: stable;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
