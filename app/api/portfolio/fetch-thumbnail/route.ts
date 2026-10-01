@@ -6,15 +6,15 @@ import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
+export const maxDuration = 45;
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
-const NAV_TIMEOUT_MS = 15000;
-const SETTLE_DELAY_MS = 1200;
+const NAV_TIMEOUT_MS = 9000;
+const SETTLE_DELAY_MS = 800;
 // 썸네일 카드가 16:9 비율로 표시되므로 같은 비율의 뷰포트로 캡처합니다.
 const VIEWPORT = { width: 1280, height: 720 };
 
@@ -38,18 +38,29 @@ function isPrivateIp(ip: string): boolean {
   return true;
 }
 
-async function assertPublicHost(hostname: string) {
+async function assertPublicHost(hostname: string, cache?: Map<string, boolean>) {
   const lower = hostname.toLowerCase();
-  if (lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.local')) {
-    throw new Error('허용되지 않은 주소입니다.');
-  }
-  if (net.isIP(hostname)) {
-    if (isPrivateIp(hostname)) throw new Error('허용되지 않은 주소입니다.');
+  const cached = cache?.get(lower);
+  if (cached !== undefined) {
+    if (!cached) throw new Error('허용되지 않은 주소입니다.');
     return;
   }
-  const records = await dns.lookup(hostname, { all: true });
-  if (records.length === 0 || records.some(r => isPrivateIp(r.address))) {
-    throw new Error('허용되지 않은 주소입니다.');
+  try {
+    if (lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.local')) {
+      throw new Error('허용되지 않은 주소입니다.');
+    }
+    if (net.isIP(hostname)) {
+      if (isPrivateIp(hostname)) throw new Error('허용되지 않은 주소입니다.');
+    } else {
+      const records = await dns.lookup(hostname, { all: true });
+      if (records.length === 0 || records.some(r => isPrivateIp(r.address))) {
+        throw new Error('허용되지 않은 주소입니다.');
+      }
+    }
+    cache?.set(lower, true);
+  } catch (err) {
+    cache?.set(lower, false);
+    throw err;
   }
 }
 
@@ -66,8 +77,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: '올바른 URL이 아닙니다.' }, { status: 400 });
   }
 
+  const hostCache = new Map<string, boolean>();
+
   try {
-    await assertPublicHost(parsedTarget.hostname);
+    await assertPublicHost(parsedTarget.hostname, hostCache);
   } catch (err) {
     const message = err instanceof Error ? err.message : '허용되지 않은 주소입니다.';
     return NextResponse.json({ error: message }, { status: 400 });
@@ -83,13 +96,13 @@ export async function GET(req: Request) {
     });
 
     const page = await browser.newPage();
-    // 리다이렉트나 하위 리소스 요청이 사설/루프백 주소로 가지 않는지 요청마다 확인합니다.
+    // 리다이렉트나 하위 리소스 요청이 사설/루프백 주소로 가지 않는지 요청마다 확인합니다(동일 호스트는 캐시로 재검사 생략).
     await page.setRequestInterception(true);
     page.on('request', async request => {
       try {
         const u = new URL(request.url());
         if (u.protocol !== 'http:' && u.protocol !== 'https:') { await request.abort(); return; }
-        await assertPublicHost(u.hostname);
+        await assertPublicHost(u.hostname, hostCache);
         await request.continue();
       } catch {
         await request.abort();
@@ -111,7 +124,10 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ thumbnail_url: data.publicUrl, thumbnail_path: path });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '사이트 화면을 캡처하지 못했습니다. 직접 업로드해주세요.';
+    const isTimeout = err instanceof Error && /timeout/i.test(err.message);
+    const message = isTimeout
+      ? '사이트 로딩이 너무 오래 걸려 캡처하지 못했습니다. 직접 업로드해주세요.'
+      : err instanceof Error ? err.message : '사이트 화면을 캡처하지 못했습니다. 직접 업로드해주세요.';
     return NextResponse.json({ error: message }, { status: 500 });
   } finally {
     if (browser) await browser.close().catch(() => {});
