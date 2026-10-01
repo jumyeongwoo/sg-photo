@@ -2,18 +2,21 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import chromium from '@sparticuz/chromium';
+import puppeteer from 'puppeteer-core';
 
 export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
-const FETCH_TIMEOUT_MS = 6000;
-const MAX_HTML_BYTES = 300 * 1024;
-const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
-const MAX_REDIRECTS = 3;
+const NAV_TIMEOUT_MS = 15000;
+const SETTLE_DELAY_MS = 1200;
+// 썸네일 카드가 16:9 비율로 표시되므로 같은 비율의 뷰포트로 캡처합니다.
+const VIEWPORT = { width: 1280, height: 720 };
 
 function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
@@ -50,72 +53,6 @@ async function assertPublicHost(hostname: string) {
   }
 }
 
-async function safeFetch(targetUrl: string, accept: string): Promise<Response> {
-  let current = targetUrl;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const parsed = new URL(current);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('허용되지 않은 프로토콜입니다.');
-    await assertPublicHost(parsed.hostname);
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    let res: Response;
-    try {
-      res = await fetch(current, {
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SgPhotoBot/1.0)', Accept: accept },
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location');
-      if (!location) throw new Error('리다이렉트 대상을 확인할 수 없습니다.');
-      current = new URL(location, current).toString();
-      continue;
-    }
-    return res;
-  }
-  throw new Error('리다이렉트가 너무 많습니다.');
-}
-
-async function readBounded(res: Response, maxBytes: number): Promise<Buffer> {
-  const reader = res.body?.getReader();
-  if (!reader) return Buffer.from(await res.arrayBuffer());
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      total += value.byteLength;
-      if (total > maxBytes) { reader.cancel(); break; }
-      chunks.push(value);
-    }
-  }
-  return Buffer.concat(chunks);
-}
-
-function extractOgImage(html: string, baseUrl: string): string | null {
-  const metaRegex = /<meta\s+[^>]*>/gi;
-  const matches = html.match(metaRegex) || [];
-  const props = ['og:image:secure_url', 'og:image', 'twitter:image'];
-  const found: Record<string, string> = {};
-  for (const tag of matches) {
-    const propMatch = tag.match(/(?:property|name)\s*=\s*["']([^"']+)["']/i);
-    const contentMatch = tag.match(/content\s*=\s*["']([^"']*)["']/i);
-    if (propMatch && contentMatch) found[propMatch[1].toLowerCase()] = contentMatch[1];
-  }
-  for (const prop of props) {
-    if (found[prop]) {
-      try { return new URL(found[prop], baseUrl).toString(); } catch { /* 무시 */ }
-    }
-  }
-  return null;
-}
-
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const targetUrl = searchParams.get('url');
@@ -130,35 +67,53 @@ export async function GET(req: Request) {
   }
 
   try {
-    const pageRes = await safeFetch(parsedTarget.toString(), 'text/html');
-    if (!pageRes.ok) return NextResponse.json({ error: '페이지를 불러오지 못했습니다.' }, { status: 502 });
-    const contentType = pageRes.headers.get('content-type') || '';
-    if (!contentType.includes('text/html')) {
-      return NextResponse.json({ error: '이미지를 찾을 수 없습니다.' }, { status: 404 });
-    }
-    const htmlBuf = await readBounded(pageRes, MAX_HTML_BYTES);
-    const html = htmlBuf.toString('utf-8');
-    const imageUrl = extractOgImage(html, pageRes.url || parsedTarget.toString());
-    if (!imageUrl) return NextResponse.json({ error: '썸네일 이미지를 찾을 수 없습니다. 직접 업로드해주세요.' }, { status: 404 });
+    await assertPublicHost(parsedTarget.hostname);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '허용되지 않은 주소입니다.';
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
 
-    const imageRes = await safeFetch(imageUrl, 'image/*');
-    if (!imageRes.ok) return NextResponse.json({ error: '썸네일 이미지를 가져오지 못했습니다.' }, { status: 502 });
-    const imageContentType = imageRes.headers.get('content-type') || '';
-    if (!imageContentType.startsWith('image/')) {
-      return NextResponse.json({ error: '찾은 썸네일이 이미지 형식이 아닙니다.' }, { status: 404 });
-    }
-    const imageBuf = await readBounded(imageRes, MAX_IMAGE_BYTES);
-    if (imageBuf.length === 0) return NextResponse.json({ error: '썸네일 이미지를 가져오지 못했습니다.' }, { status: 502 });
+  let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+  try {
+    browser = await puppeteer.launch({
+      args: chromium.args,
+      defaultViewport: VIEWPORT,
+      executablePath: await chromium.executablePath(),
+      headless: true,
+    });
 
-    const ext = imageContentType.split('/')[1]?.split(';')[0].replace(/[^a-zA-Z0-9]/g, '') || 'jpg';
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-auto-thumb.${ext}`;
-    const { error: uploadError } = await supabase.storage.from('portfolio').upload(path, imageBuf, { contentType: imageContentType });
+    const page = await browser.newPage();
+    // 리다이렉트나 하위 리소스 요청이 사설/루프백 주소로 가지 않는지 요청마다 확인합니다.
+    await page.setRequestInterception(true);
+    page.on('request', async request => {
+      try {
+        const u = new URL(request.url());
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') { await request.abort(); return; }
+        await assertPublicHost(u.hostname);
+        await request.continue();
+      } catch {
+        await request.abort();
+      }
+    });
+
+    await page.goto(parsedTarget.toString(), { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT_MS });
+    await new Promise(resolve => setTimeout(resolve, SETTLE_DELAY_MS));
+
+    const screenshot = await page.screenshot({ type: 'jpeg', quality: 80 });
+    await browser.close();
+    browser = null;
+
+    const imageBuf = Buffer.from(screenshot);
+    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-auto-thumb.jpg`;
+    const { error: uploadError } = await supabase.storage.from('portfolio').upload(path, imageBuf, { contentType: 'image/jpeg' });
     if (uploadError) throw uploadError;
     const { data } = supabase.storage.from('portfolio').getPublicUrl(path);
 
     return NextResponse.json({ thumbnail_url: data.publicUrl, thumbnail_path: path });
   } catch (err) {
-    const message = err instanceof Error ? err.message : '썸네일을 가져오는 중 오류가 발생했습니다.';
+    const message = err instanceof Error ? err.message : '사이트 화면을 캡처하지 못했습니다. 직접 업로드해주세요.';
     return NextResponse.json({ error: message }, { status: 500 });
+  } finally {
+    if (browser) await browser.close().catch(() => {});
   }
 }

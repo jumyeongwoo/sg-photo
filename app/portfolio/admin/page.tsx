@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2 } from 'lucide-react';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
@@ -13,10 +13,19 @@ const MAX_FILE_SIZE_MB = 100;
 type ItemMode = 'upload' | 'youtube' | 'link';
 
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
+const navItemClass = (active: boolean) =>
+  `shrink-0 px-4 md:px-5 py-3.5 text-sm font-bold transition border-b-2 ${active
+    ? 'text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400'
+    : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`;
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const modalShellClass = "bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl w-full shadow-2xl flex flex-col gap-4";
 
 const modeOf = (mediaType: string): ItemMode => mediaType === 'link' ? 'link' : mediaType === 'youtube' ? 'youtube' : 'upload';
+
+const normalizeUrl = (v: string) => {
+  const t = v.trim();
+  return t && !/^https?:\/\//i.test(t) ? `https://${t}` : t;
+};
 
 export default function AdminPortfolio() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -67,7 +76,6 @@ export default function AdminPortfolio() {
       <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 flex items-center justify-center p-4 transition-colors">
         <div className="w-full max-w-xs text-center">
           <img src="/logo_photo.png" alt="로고" className="h-10 w-auto invert dark:invert-0 mx-auto mb-6" />
-          <h1 className="text-base font-bold mb-1">포트폴리오 관리자</h1>
           <p className="text-xs text-slate-500 dark:text-neutral-500 mb-6">비밀번호를 입력해주세요.</p>
           <input
             type="password"
@@ -79,7 +87,7 @@ export default function AdminPortfolio() {
             className={`${inputClass} text-center`}
           />
           {gateError && <p className="text-xs text-red-500 mt-2">{gateError}</p>}
-          <button onClick={handleGateSubmit} className="w-full mt-4 py-3 bg-indigo-600 text-white text-sm font-bold rounded-md hover:bg-indigo-500 transition">입장</button>
+          <button onClick={handleGateSubmit} className="w-full mt-4 py-3 bg-indigo-600 text-white text-sm font-bold rounded-md hover:bg-indigo-500 transition">확인</button>
           <Link href="/portfolio" className="block mt-4 text-xs text-slate-400 dark:text-neutral-600 hover:text-slate-600 dark:hover:text-neutral-400 transition">← 사이트로 돌아가기</Link>
         </div>
       </div>
@@ -93,6 +101,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [years, setYears] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeYear, setActiveYear] = useState<number | 'all'>('all');
 
   const [yearsManageModal, setYearsManageModal] = useState(false);
   const [addYearModal, setAddYearModal] = useState(false);
@@ -160,7 +169,13 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     return () => URL.revokeObjectURL(url);
   }, [manageItemThumbFile]);
 
+  // 선택했던 연도가 삭제되면 "전체" 보기로 되돌립니다.
+  useEffect(() => {
+    if (activeYear !== 'all' && !years.some(y => y.id === activeYear)) setActiveYear('all');
+  }, [years, activeYear]);
+
   const groupedItems = useMemo(() => years.map(y => ({ year: y, items: items.filter(i => i.year_id === y.id) })), [years, items]);
+  const visibleGroups = useMemo(() => activeYear === 'all' ? groupedItems : groupedItems.filter(g => g.year.id === activeYear), [groupedItems, activeYear]);
 
   const discardAutoThumb = async (thumb: { url: string; path: string } | null) => {
     if (thumb?.path) { try { await supabase.storage.from('portfolio').remove([thumb.path]); } catch { /* 무시 */ } }
@@ -530,7 +545,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             {(newItemMode === 'youtube' || newItemMode === 'link') && (
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">{newItemMode === 'youtube' ? '유튜브 영상 주소' : '포트폴리오 사이트 주소'}</label>
-                <input type="url" value={newItem.link_url} onChange={e => setNewItem({ ...newItem, link_url: e.target.value })} placeholder={newItemMode === 'youtube' ? 'https://www.youtube.com/watch?v=...' : 'https://...'} className={inputClass} />
+                <input type="url" value={newItem.link_url} onChange={e => setNewItem({ ...newItem, link_url: e.target.value })} onBlur={e => setNewItem(prev => ({ ...prev, link_url: normalizeUrl(e.target.value) }))} placeholder={newItemMode === 'youtube' ? 'https://www.youtube.com/watch?v=...' : 'https://...'} className={inputClass} />
               </div>
             )}
             <div>
@@ -618,7 +633,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             {(manageItemMode === 'youtube' || manageItemMode === 'link') && (
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">{manageItemMode === 'youtube' ? '유튜브 영상 주소' : '포트폴리오 사이트 주소'}</label>
-                <input type="url" value={manageItemForm.link_url} onChange={e => setManageItemForm({ ...manageItemForm, link_url: e.target.value })} placeholder={manageItemMode === 'youtube' ? 'https://www.youtube.com/watch?v=...' : 'https://...'} className={inputClass} />
+                <input type="url" value={manageItemForm.link_url} onChange={e => setManageItemForm({ ...manageItemForm, link_url: e.target.value })} onBlur={e => setManageItemForm(prev => ({ ...prev, link_url: normalizeUrl(e.target.value) }))} placeholder={manageItemMode === 'youtube' ? 'https://www.youtube.com/watch?v=...' : 'https://...'} className={inputClass} />
               </div>
             )}
             <div>
@@ -699,22 +714,34 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         </div>
       )}
 
-      {/* 헤더 */}
-      <header className="border-b border-slate-200 dark:border-neutral-800">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <img src="/logo_photo.png" alt="로고" className="h-8 w-auto invert dark:invert-0 transition-[filter]" />
-            <span className="font-bold text-sm md:text-base">포트폴리오 관리</span>
+      {/* 헤더 + 연도 메뉴바 (함께 스크롤 고정) */}
+      <div className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md">
+        <header className="border-b border-slate-200 dark:border-neutral-800">
+          <div className="max-w-7xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
+            <Link href="/portfolio">
+              <img src="/logo_photo.png" alt="로고" className="h-8 w-auto invert dark:invert-0 transition-[filter]" />
+            </Link>
+            <div className="flex items-center gap-2">
+              <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+              <button onClick={onLock} aria-label="잠금" title="잠금" className={iconButtonClass}><Lock size={16} /></button>
+              <Link href="/portfolio" aria-label="사이트로 돌아가기" title="사이트로 돌아가기" className={iconButtonClass}><ArrowLeft size={16} /></Link>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Link href="/portfolio" className="px-3 py-2 text-xs font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition shrink-0">사이트로 돌아가기</Link>
-            <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
-            <button onClick={onLock} aria-label="잠금" title="잠금" className={iconButtonClass}><Lock size={16} /></button>
-          </div>
-        </div>
-      </header>
+        </header>
 
-      <div className="max-w-6xl mx-auto px-5 md:px-8 py-8">
+        {/* 연도 메뉴바 */}
+        <nav className="border-b border-slate-200 dark:border-neutral-800">
+          <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
+            <button onClick={() => setActiveYear('all')} className={navItemClass(activeYear === 'all')}>전체</button>
+            {years.map(y => (
+              <button key={y.id} onClick={() => setActiveYear(y.id)} className={navItemClass(activeYear === y.id)}>{y.label}</button>
+            ))}
+            <button onClick={() => setAddYearModal(true)} aria-label="연도 추가" title="연도 추가" className="shrink-0 px-3 py-3.5 text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition"><Plus size={16} /></button>
+          </div>
+        </nav>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <button onClick={() => setYearsManageModal(true)} className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold rounded-md hover:border-slate-400 dark:hover:border-neutral-600 transition">
             <CalendarDays size={14} className="text-indigo-500 dark:text-indigo-400" /> 연도 관리 <span className="text-slate-400 dark:text-neutral-500 font-normal">({years.length}개 등록됨)</span>
@@ -732,7 +759,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
           </div>
         ) : (
           <div className="flex flex-col gap-8">
-            {groupedItems.map(({ year, items: yearItems }) => (
+            {visibleGroups.map(({ year, items: yearItems }) => (
               <div key={year.id}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold flex items-center gap-2">{year.label} <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">({yearItems.length}개)</span></h3>
