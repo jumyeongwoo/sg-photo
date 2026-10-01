@@ -581,7 +581,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 파일 그대로 사용)</span></label>
                 <FileInput file={newItemThumbFile} onChange={setNewItemThumbFile} label="썸네일 선택" accept="image/*" />
-                {newItemThumbPreview && <img src={newItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />}
+                {newItemThumbPreview && <img src={newItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />}
               </div>
             )}
 
@@ -590,9 +590,9 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 이미지 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 유튜브 기본 썸네일 사용)</span></label>
                 <FileInput file={newItemThumbFile} onChange={setNewItemThumbFile} label="썸네일 선택" accept="image/*" />
                 {newItemThumbPreview ? (
-                  <img src={newItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                  <img src={newItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
                 ) : extractYoutubeId(newItem.link_url) ? (
-                  <img src={youtubeThumbnailUrl(extractYoutubeId(newItem.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                  <img src={youtubeThumbnailUrl(extractYoutubeId(newItem.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
                 ) : null}
               </div>
             )}
@@ -607,7 +607,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <FileInput file={newItemThumbFile} onChange={f => { setNewItemThumbFile(f); if (f) { discardAutoThumb(newItemAutoThumb); setNewItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
                 </div>
                 {autoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{autoFetchError}</p>}
-                <img src={newItemAutoThumb ? newItemAutoThumb.url : (newItemThumbPreview || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                <img src={newItemAutoThumb ? newItemAutoThumb.url : (newItemThumbPreview || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
               </div>
             )}
 
@@ -630,7 +630,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             ) : manageItemTarget.media_type === 'image' ? (
               <img src={manageItemTarget.media_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
             ) : (
-              <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-48 object-cover" />
+              <img src={manageItemTarget.thumbnail_url} alt={manageItemTarget.title} className="w-full aspect-video rounded-md border border-slate-200 dark:border-neutral-700 object-cover" />
             )}
             <ModeToggle value={manageItemMode} onChange={changeManageItemMode} />
             <div className="grid grid-cols-2 gap-3">
@@ -669,7 +669,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
               <div>
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 최대 {MAX_FILE_SIZE_MB}MB)</span></label>
                 <FileInput file={manageItemThumbFile} onChange={setManageItemThumbFile} label={manageItemTarget.thumbnail_url ? '기존 썸네일 유지' : '썸네일 선택'} accept="image/*" />
-                {manageItemThumbPreview && <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />}
+                {manageItemThumbPreview && <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />}
               </div>
             )}
 
@@ -678,9 +678,9 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                 <label className="block text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5">썸네일 교체 <span className="text-slate-400 dark:text-neutral-500 font-normal">(선택, 미지정시 유튜브 기본 썸네일 사용)</span></label>
                 <FileInput file={manageItemThumbFile} onChange={setManageItemThumbFile} label="썸네일 선택" accept="image/*" />
                 {manageItemThumbPreview ? (
-                  <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                  <img src={manageItemThumbPreview} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
                 ) : extractYoutubeId(manageItemForm.link_url) ? (
-                  <img src={youtubeThumbnailUrl(extractYoutubeId(manageItemForm.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                  <img src={youtubeThumbnailUrl(extractYoutubeId(manageItemForm.link_url) as string)} alt="유튜브 기본 썸네일" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
                 ) : null}
               </div>
             )}
@@ -695,7 +695,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                   <FileInput file={manageItemThumbFile} onChange={f => { setManageItemThumbFile(f); if (f) { discardAutoThumb(manageItemAutoThumb); setManageItemAutoThumb(null); } }} label="직접 업로드" accept="image/*" />
                 </div>
                 {manageAutoFetchError && <p className="text-xs text-red-500 mt-1.5 break-keep">{manageAutoFetchError}</p>}
-                <img src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview || manageItemTarget.thumbnail_url || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 max-h-40 object-cover" />
+                <img src={manageItemAutoThumb ? manageItemAutoThumb.url : (manageItemThumbPreview || manageItemTarget.thumbnail_url || LINK_DEFAULT_THUMB)} alt="썸네일 미리보기" className="mt-2 w-full rounded-md border border-slate-200 dark:border-neutral-700 aspect-video object-cover" />
               </div>
             )}
 
