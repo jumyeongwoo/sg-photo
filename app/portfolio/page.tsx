@@ -49,7 +49,7 @@ export default function PortfolioPage() {
   const handleAdminSubmit = () => {
     if (adminPassword === ADMIN_PASSWORD) {
       try { sessionStorage.setItem(ADMIN_UNLOCK_KEY, '1'); } catch { /* 무시 */ }
-      router.push('/admin/portfolio');
+      router.push('/portfolio/admin');
     } else {
       setAdminError('비밀번호가 올바르지 않습니다.');
     }
