@@ -149,7 +149,11 @@ export default function PortfolioPage() {
       </nav>
 
       {/* 히어로 */}
-      <section className="relative overflow-hidden border-b border-slate-200 dark:border-neutral-800 bg-gradient-to-b from-indigo-50 to-white dark:from-neutral-900 dark:to-neutral-900">
+      <section className="relative overflow-hidden border-b border-slate-200 dark:border-neutral-800">
+        <div className="absolute inset-0 -z-10">
+          <img src="/background_login.png" alt="" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-white/85 dark:bg-neutral-900/85" />
+        </div>
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-16 md:py-24 text-center">
           <p className="text-indigo-600 dark:text-indigo-400 text-xs md:text-sm font-bold tracking-[0.2em] uppercase mb-4">Shingu College</p>
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-5 break-keep">사진영상콘텐츠과<br className="md:hidden" /> 포트폴리오</h1>
