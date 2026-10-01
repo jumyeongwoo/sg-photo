@@ -223,39 +223,44 @@ export default function PortfolioPage() {
           <div className="flex justify-end p-4 shrink-0">
             <button onClick={closeLightbox} aria-label="닫기" className="w-10 h-10 rounded-full bg-neutral-900/80 flex items-center justify-center text-white hover:bg-neutral-800 transition"><X size={18} /></button>
           </div>
-          <div className="relative flex-1 flex items-center justify-center px-4 md:px-20 min-h-0 py-4" onClick={e => e.stopPropagation()}>
+          <div className="relative flex-1 overflow-y-auto min-h-0" onClick={e => e.stopPropagation()}>
             {mediaItems.length > 1 && (
               <button onClick={showPrev} aria-label="이전 작품" className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-neutral-900/80 items-center justify-center text-white hover:bg-neutral-800 transition z-10"><ChevronLeft size={20} /></button>
             )}
-            {/* 가로폭을 미디어 자체 너비에 맞추기 위해 w-fit 컨테이너로 감싸고, 텍스트 블록은 기본 stretch로 같은 폭을 따라감 */}
-            <div className="flex flex-col w-fit max-w-full max-h-full overflow-y-auto">
-              <div className="text-center mb-3 shrink-0">
-                <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">{yearLabel(activeItem.year_id)}</p>
-                <h3 className="text-lg md:text-xl font-bold text-white mb-1.5 break-keep">{activeItem.title}</h3>
-                {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
+            {/* 세로 스크롤은 화면 폭 전체를 쓰는 바깥쪽 컨테이너가 맡고(스크롤바가 화면 가장자리에 생김),
+                안쪽은 미디어 가로폭에 맞춰 가운데 정렬만 담당(스크롤바가 미디어 옆에 붙어 보이는 것 방지).
+                alignItems: 'safe center'는 내용이 세로로 넘칠 때 위쪽이 잘려 보이지 않도록 함
+                (Tailwind의 items-* 유틸은 고정된 키워드만 지원해 임의값을 못 받아 인라인 스타일로 지정). */}
+            <div className="flex justify-center min-h-full px-4 md:px-20 py-4" style={{ alignItems: 'safe center' }}>
+              <div className="flex flex-col w-fit max-w-full">
+                <div className="text-center mb-3 shrink-0">
+                  <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider mb-1">{yearLabel(activeItem.year_id)}</p>
+                  <h3 className="text-lg md:text-xl font-bold text-white mb-1.5 break-keep">{activeItem.title}</h3>
+                  {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
+                </div>
+                {activeItem.media_type === 'video' ? (
+                  <video src={activeItem.media_url} controls autoPlay playsInline preload="metadata" className="max-w-full max-h-[55vh] aspect-video object-contain rounded-lg shrink-0" />
+                ) : activeItem.media_type === 'youtube' ? (
+                  (() => {
+                    const ytId = extractYoutubeId(activeItem.link_url || '');
+                    return ytId ? (
+                      <iframe
+                        src={youtubeEmbedUrl(ytId)}
+                        title={activeItem.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        style={{ width: 'min(85vw, 1152px)', aspectRatio: '16 / 9' }}
+                        className="max-w-full rounded-lg shrink-0"
+                      />
+                    ) : null;
+                  })()
+                ) : (
+                  <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] object-contain rounded-lg shrink-0" />
+                )}
+                {activeItem.description && (
+                  <p className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
+                )}
               </div>
-              {activeItem.media_type === 'video' ? (
-                <video src={activeItem.media_url} controls autoPlay playsInline preload="metadata" className="max-w-full max-h-[55vh] aspect-video object-contain rounded-lg shrink-0" />
-              ) : activeItem.media_type === 'youtube' ? (
-                (() => {
-                  const ytId = extractYoutubeId(activeItem.link_url || '');
-                  return ytId ? (
-                    <iframe
-                      src={youtubeEmbedUrl(ytId)}
-                      title={activeItem.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      style={{ width: 'min(85vw, 1152px)', aspectRatio: '16 / 9' }}
-                      className="max-w-full rounded-lg shrink-0"
-                    />
-                  ) : null;
-                })()
-              ) : (
-                <img src={activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] object-contain rounded-lg shrink-0" />
-              )}
-              {activeItem.description && (
-                <p className="mt-3 text-sm text-neutral-400 break-keep leading-relaxed whitespace-pre-wrap text-center shrink-0">{activeItem.description}</p>
-              )}
             </div>
             {mediaItems.length > 1 && (
               <button onClick={showNext} aria-label="다음 작품" className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-neutral-900/80 items-center justify-center text-white hover:bg-neutral-800 transition z-10"><ChevronRight size={20} /></button>
