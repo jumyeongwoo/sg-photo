@@ -389,8 +389,13 @@ export default function PortfolioPage() {
                   <h3 className="text-lg md:text-xl font-bold text-white mb-1.5 break-keep">{activeItem.title}</h3>
                   {activeItem.author_name && <p className="text-xs text-neutral-400">{activeItem.author_name}</p>}
                 </div>
+                {/* self-center: 설명 텍스트 등 형제 요소가 미디어보다 자연스러운 폭이 더 넓으면
+                    width:fit-content인 바깥 컨테이너가 그 폭에 맞춰 넓어지는데, 미디어 요소는
+                    명시적인 width(또는 자기 실제 크기)를 가지고 있어 늘어나지(stretch) 않고
+                    그 넓어진 컨테이너 안에서 기본값(flex-start)대로 왼쪽에 붙어버림 — 항상
+                    가운데 정렬되도록 명시. */}
                 {activeItem.media_type === 'video' ? (
-                  <video src={activeItem.media_url} controls autoPlay playsInline preload="metadata" className="max-w-full max-h-[55vh] aspect-video object-contain rounded-lg shrink-0" />
+                  <video src={activeItem.media_url} controls autoPlay playsInline preload="metadata" className="max-w-full max-h-[55vh] aspect-video object-contain rounded-lg shrink-0 self-center" />
                 ) : activeItem.media_type === 'youtube' ? (
                   (() => {
                     const ytId = extractYoutubeId(activeItem.link_url || '');
@@ -400,13 +405,13 @@ export default function PortfolioPage() {
                         title={activeItem.title}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
-                        style={ytSize ? { width: ytSize.width, height: ytSize.height } : { width: 'min(85vw, 1152px)', aspectRatio: '16 / 9' }}
+                        style={{ ...(ytSize ? { width: ytSize.width, height: ytSize.height } : { width: 'min(85vw, 1152px)', aspectRatio: '16 / 9' }), alignSelf: 'center' }}
                         className="max-w-full rounded-lg shrink-0"
                       />
                     ) : null;
                   })()
                 ) : (
-                  <div className="relative shrink-0" onWheel={handleSlideWheel} style={slides.length > 1 ? { cursor: 'ns-resize' } : undefined}>
+                  <div className="relative shrink-0 self-center" onWheel={handleSlideWheel} style={slides.length > 1 ? { cursor: 'ns-resize' } : undefined}>
                     <img src={slides[slideIndex] ?? activeItem.media_url} alt={activeItem.title} className="max-w-full max-h-[55vh] aspect-[auto_16/9] object-contain rounded-lg" />
                     {slides.length > 1 && (
                       <>
