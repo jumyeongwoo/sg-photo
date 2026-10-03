@@ -254,7 +254,9 @@ export default function PortfolioPage() {
       <div className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md">
         <header className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
-            <Link href="/portfolio">
+            {/* 이미 /portfolio에 있을 때는 Link만으로는 라우트가 안 바뀌어 아무 반응이 없어 보이므로,
+                클릭 시 항상 "전체" 보기로 돌아가도록 명시적으로 필터를 초기화함. */}
+            <Link href="/portfolio" onClick={() => { setActiveYear('all'); setActiveCategory('all'); }}>
               <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-9 w-auto invert dark:invert-0 transition-[filter]" />
             </Link>
             <div className="flex items-center gap-2">
