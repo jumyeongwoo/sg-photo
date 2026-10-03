@@ -308,7 +308,7 @@ export default function PortfolioPage() {
           펼쳐져 보이고, 특정 연도를 선택하면 그 연도만 펼쳐지고(연도 이름 자체는 이미 보고 있는
           중이라 클릭 불가) 나머지 연도는 이름만 보임. */}
       <aside
-        className="hidden min-[1728px]:block fixed top-40 w-48 z-10"
+        className="hidden min-[1728px]:block fixed top-[480px] w-48 z-10"
         style={{ left: 'max(1rem, calc(50% - 54rem))' }}
       >
         <nav className="flex flex-col gap-1">
