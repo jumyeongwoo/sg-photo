@@ -18,6 +18,10 @@ const navItemClass = (active: boolean) =>
   `shrink-0 px-4 md:px-5 py-3.5 text-sm font-bold transition border-b-2 ${active
     ? 'text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400'
     : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`;
+const sideNavItemClass = (active: boolean) =>
+  `text-left px-3 py-2 rounded-lg text-sm font-bold transition truncate ${active
+    ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+    : 'text-slate-500 dark:text-neutral-400 hover:bg-slate-100 dark:hover:bg-neutral-800 hover:text-slate-800 dark:hover:text-neutral-200'}`;
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const modalShellClass = "bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl w-full shadow-2xl flex flex-col gap-4";
 
@@ -1081,8 +1085,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
           </div>
         </header>
 
-        {/* 연도 메뉴바 — "전체" 대신 연도 관리 버튼을 둠(관리자 페이지는 항상 특정 연도 하나를 봄) */}
-        <nav className="border-b border-slate-200 dark:border-neutral-800">
+        {/* 연도 메뉴바 — "전체" 대신 연도 관리 버튼을 둠(관리자 페이지는 항상 특정 연도 하나를 봄). lg 이상에서는 옆 사이드바가 대신함. */}
+        <nav className="lg:hidden border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
             <button onClick={() => setYearsManageModal(true)} aria-label="연도 관리" title="연도 관리" className={`${navItemClass(false)} flex items-center gap-1.5`}>
               <CalendarDays size={14} /> 연도 관리
@@ -1094,9 +1098,9 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
           </div>
         </nav>
 
-        {/* 카테고리 메뉴바 */}
+        {/* 카테고리 메뉴바 (lg 미만에서만) */}
         {activeYear !== 'all' && (
-          <nav className="border-b border-slate-200 dark:border-neutral-800">
+          <nav className="lg:hidden border-b border-slate-200 dark:border-neutral-800">
             <div className="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto scrollbar-hide">
               <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
               {activeYearCategories.map(c => (
@@ -1108,7 +1112,38 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         )}
       </div>
 
-      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 flex gap-10 lg:gap-14 items-start">
+        {/* 옆에 따라다니는 사이드바 (lg 이상에서만 표시) */}
+        <aside className="hidden lg:block w-48 shrink-0">
+          <div className="sticky top-20 flex flex-col gap-7">
+            <nav className="flex flex-col gap-0.5">
+              <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">연도</p>
+              <button onClick={() => setYearsManageModal(true)} className={`${sideNavItemClass(false)} flex items-center gap-1.5`}>
+                <CalendarDays size={13} /> 연도 관리
+              </button>
+              {years.map(y => (
+                <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === y.id)}>{y.label}</button>
+              ))}
+              <button onClick={() => setAddYearModal(true)} className={`${sideNavItemClass(false)} flex items-center gap-1.5 text-indigo-500 dark:text-indigo-400`}>
+                <Plus size={13} /> 연도 추가
+              </button>
+            </nav>
+            {activeYear !== 'all' && (
+              <nav className="flex flex-col gap-0.5">
+                <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">카테고리</p>
+                <button onClick={() => setActiveCategory('all')} className={sideNavItemClass(activeCategory === 'all')}>전체</button>
+                {activeYearCategories.map(c => (
+                  <button key={c.id} onClick={() => setActiveCategory(c.id)} className={sideNavItemClass(activeCategory === c.id)}>{c.label}</button>
+                ))}
+                <button onClick={() => setAddCategoryModal(true)} className={`${sideNavItemClass(false)} flex items-center gap-1.5 text-indigo-500 dark:text-indigo-400`}>
+                  <Plus size={13} /> 카테고리 추가
+                </button>
+              </nav>
+            )}
+          </div>
+        </aside>
+
+        <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div className="flex flex-wrap items-center gap-2">
             {activeYear !== 'all' && (
@@ -1149,6 +1184,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             등록된 작품이 없습니다.
           </div>
         ) : renderAdminItemGrid(visibleItems)}
+        </div>
       </div>
     </div>
   );
