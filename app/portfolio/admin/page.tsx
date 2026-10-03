@@ -1112,7 +1112,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
         )}
       </div>
 
-      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 flex gap-10 lg:gap-14 items-start">
+      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 flex gap-10 lg:gap-14">
         {/* 옆에 따라다니는 사이드바 (lg 이상에서만 표시) */}
         <aside className="hidden lg:block w-48 shrink-0">
           <div className="sticky top-20 flex flex-col gap-7">
