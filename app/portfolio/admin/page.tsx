@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeThumbnailUrl } from '@/lib/youtube';
-import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown, Images, GripVertical } from 'lucide-react';
+import { Plus, Trash2, X, Settings2, CalendarDays, Upload, Play, Sun, Moon, Lock, Link2, ExternalLink, Video, Sparkles, Loader2, ArrowLeft, Tag, ChevronUp, ChevronDown, Images, GripVertical, Pencil, Check } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 const ADMIN_UNLOCK_KEY = 'portfolio_admin_unlocked';
@@ -126,6 +126,8 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
   const [newCategoryLabel, setNewCategoryLabel] = useState('');
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<any>(null);
   const [deletingCategory, setDeletingCategory] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [editingCategoryLabel, setEditingCategoryLabel] = useState('');
 
   const [addItemModal, setAddItemModal] = useState(false);
   const [newItemMode, setNewItemMode] = useState<ItemMode>('upload');
@@ -301,6 +303,15 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
     await supabase.from('portfolio_categories').delete().eq('id', deleteCategoryTarget.id);
     setDeletingCategory(false);
     setDeleteCategoryTarget(null);
+    fetchAll();
+  };
+
+  const startEditCategory = (c: any) => { setEditingCategoryId(c.id); setEditingCategoryLabel(c.label); };
+  const cancelEditCategory = () => { setEditingCategoryId(null); setEditingCategoryLabel(''); };
+  const saveEditCategory = async () => {
+    if (!editingCategoryLabel.trim() || editingCategoryId === null) { cancelEditCategory(); return; }
+    await supabase.from('portfolio_categories').update({ label: editingCategoryLabel.trim() }).eq('id', editingCategoryId);
+    cancelEditCategory();
     fetchAll();
   };
 
@@ -648,7 +659,7 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
             {item.media_type === 'image' && itemImages.some(img => img.item_id === item.id) && (
               <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 h-6 rounded-full bg-black/60 text-white text-[10px] font-bold"><Images size={11} /> {itemImages.filter(img => img.item_id === item.id).length + 1}</div>
             )}
-            <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
+            <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/95 via-black/65 to-transparent">
               <p className="text-[9px] font-bold text-indigo-300 uppercase tracking-wider truncate">
                 {years.find(y => y.id === item.year_id)?.label}
                 {item.category_id && categories.find(c => c.id === item.category_id)?.label && ` · ${categories.find(c => c.id === item.category_id)?.label}`}
@@ -750,17 +761,36 @@ function PortfolioAdminPanel({ theme, toggleTheme, onLock }: { theme: 'light' | 
                 <p className="text-xs text-slate-400 dark:text-neutral-600">등록된 카테고리가 없습니다.</p>
               ) : activeYearCategories.map((c, idx) => (
                 <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-900 text-sm font-bold">
-                  <span>{c.label}</span>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => moveSortOrder('portfolio_categories', activeYearCategories, idx, -1)} disabled={idx === 0} aria-label={`${c.label} 위로`} title="위로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronUp size={14} /></button>
-                    <button onClick={() => moveSortOrder('portfolio_categories', activeYearCategories, idx, 1)} disabled={idx === activeYearCategories.length - 1} aria-label={`${c.label} 아래로`} title="아래로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronDown size={14} /></button>
-                    <button onClick={() => setDeleteCategoryTarget(c)} aria-label={`${c.label} 삭제`} title="카테고리 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition ml-1"><X size={14} /></button>
+                  {editingCategoryId === c.id ? (
+                    <input
+                      autoFocus
+                      type="text"
+                      value={editingCategoryLabel}
+                      onChange={e => setEditingCategoryLabel(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') saveEditCategory(); else if (e.key === 'Escape') cancelEditCategory(); }}
+                      onBlur={saveEditCategory}
+                      className="flex-1 bg-white dark:bg-neutral-800 border border-indigo-400 rounded px-2 py-1 text-sm font-bold text-slate-900 dark:text-neutral-100 outline-none min-w-0"
+                    />
+                  ) : (
+                    <span className="truncate">{c.label}</span>
+                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {editingCategoryId === c.id ? (
+                      <button onMouseDown={e => e.preventDefault()} onClick={saveEditCategory} aria-label="저장" title="저장" className="text-emerald-500 hover:text-emerald-600 transition"><Check size={14} /></button>
+                    ) : (
+                      <>
+                        <button onClick={() => startEditCategory(c)} aria-label={`${c.label} 이름 수정`} title="이름 수정" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition"><Pencil size={13} /></button>
+                        <button onClick={() => moveSortOrder('portfolio_categories', activeYearCategories, idx, -1)} disabled={idx === 0} aria-label={`${c.label} 위로`} title="위로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronUp size={14} /></button>
+                        <button onClick={() => moveSortOrder('portfolio_categories', activeYearCategories, idx, 1)} disabled={idx === activeYearCategories.length - 1} aria-label={`${c.label} 아래로`} title="아래로" className="text-slate-400 dark:text-neutral-500 hover:text-indigo-500 transition disabled:opacity-30 disabled:hover:text-slate-400 dark:disabled:hover:text-neutral-500"><ChevronDown size={14} /></button>
+                        <button onClick={() => setDeleteCategoryTarget(c)} aria-label={`${c.label} 삭제`} title="카테고리 삭제" className="text-slate-400 dark:text-neutral-500 hover:text-red-500 transition ml-1"><X size={14} /></button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
             <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-neutral-700 shrink-0">
-              <button onClick={() => setCategoriesManageModal(false)} className="px-4 py-2 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">닫기</button>
+              <button onClick={() => { cancelEditCategory(); setCategoriesManageModal(false); }} className="px-4 py-2 text-sm font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition">닫기</button>
             </div>
           </div>
         </div>

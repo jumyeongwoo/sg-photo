@@ -129,7 +129,7 @@ export default function PortfolioPage() {
   const renderItemCard = (item: any) => {
     const cardClass = "group relative block w-full aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 hover:border-indigo-300 dark:hover:border-neutral-600 shadow-sm hover:shadow-md transition text-left";
     const overlay = (
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/35">
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/55">
         <p className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider mb-1 truncate max-w-full">
           {yearLabel(item.year_id)}
           {item.category_id && categoryLabel(item.category_id) && ` · ${categoryLabel(item.category_id)}`}
@@ -273,17 +273,6 @@ export default function PortfolioPage() {
           </div>
         </nav>
 
-        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) */}
-        {activeYear !== 'all' && activeYearCategories.length > 0 && (
-          <nav className="border-b border-slate-200 dark:border-neutral-800">
-            <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
-              <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
-              {activeYearCategories.map(c => (
-                <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
-              ))}
-            </div>
-          </nav>
-        )}
       </div>
 
       {/* 히어로 */}
@@ -301,6 +290,16 @@ export default function PortfolioPage() {
 
       {/* 갤러리 */}
       <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh]">
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
+            카테고리 유무에 따라 고정 헤더 높이가 변해 페이지가 늘었다 줄었다 하는 느낌이 들지 않도록 함. */}
+        {activeYear !== 'all' && activeYearCategories.length > 0 && (
+          <nav className="flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
+            <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
+            {activeYearCategories.map(c => (
+              <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
+            ))}
+          </nav>
+        )}
         {loading ? (
           <div className="py-32 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : filteredItems.length === 0 ? (
@@ -318,14 +317,14 @@ export default function PortfolioPage() {
                           {group.label}
                           <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">{group.items.length}개</span>
                         </h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5">
                           {group.items.map((item: any) => renderItemCard(item))}
                         </div>
                       </section>
                     ))}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5">
                     {section.items.map((item: any) => renderItemCard(item))}
                   </div>
                 )}
@@ -340,14 +339,14 @@ export default function PortfolioPage() {
                   {group.label}
                   <span className="text-xs font-normal text-slate-400 dark:text-neutral-500">{group.items.length}개</span>
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5">
                   {group.items.map(item => renderItemCard(item))}
                 </div>
               </section>
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5">
             {filteredItems.map(item => renderItemCard(item))}
           </div>
         )}
