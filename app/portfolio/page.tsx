@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { extractYoutubeId, youtubeEmbedUrl } from '@/lib/youtube';
-import { Play, X, ChevronLeft, ChevronRight, Sun, Moon, Wrench, ExternalLink, Images } from 'lucide-react';
+import { Play, X, ChevronLeft, ChevronRight, Sun, Moon, Wrench, ExternalLink, Images, Globe, SquarePlay, Camera } from 'lucide-react';
 
 const THEME_KEY = 'portfolio_theme';
 
@@ -258,6 +258,15 @@ export default function PortfolioPage() {
               <img src="/logo_photo.png" alt="신구대학교 사진영상콘텐츠과 로고" className="h-8 md:h-9 w-auto invert dark:invert-0 transition-[filter]" />
             </Link>
             <div className="flex items-center gap-2">
+              <a href="https://www.shingu.ac.kr/intro/photo.html" target="_blank" rel="noopener noreferrer" aria-label="학과 홈페이지" title="학과 홈페이지" className={iconButtonClass}>
+                <Globe size={16} />
+              </a>
+              <a href="https://www.youtube.com/@shingu_photo" target="_blank" rel="noopener noreferrer" aria-label="학과 유튜브" title="학과 유튜브" className={iconButtonClass}>
+                <SquarePlay size={16} />
+              </a>
+              <a href="https://www.instagram.com/shingu_photo/" target="_blank" rel="noopener noreferrer" aria-label="학과 인스타그램" title="학과 인스타그램" className={iconButtonClass}>
+                <Camera size={16} />
+              </a>
               <button onClick={toggleTheme} aria-label={theme === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환'} title={theme === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환'} className={iconButtonClass}>
                 {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
               </button>
@@ -268,8 +277,8 @@ export default function PortfolioPage() {
           </div>
         </header>
 
-        {/* 연도(게시판) 메뉴바 — 화면이 충분히 넓어 사이드바가 본문 바깥 여백에 들어갈 수 있을 때만 사이드바가 대신함 */}
-        <nav className="min-[1728px]:hidden border-b border-slate-200 dark:border-neutral-800">
+        {/* 연도(게시판) 메뉴바 — 화면이 넓어 사이드바가 함께 보일 때도 그대로 유지 */}
+        <nav className="border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
             <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
             {years.map(y => (
@@ -295,55 +304,48 @@ export default function PortfolioPage() {
 
       {/* 옆에 따라다니는 사이드바 — 본문(max-w-7xl) 바깥 여백에 고정 배치해서, 본문 폭(썸네일 크기)에는
           전혀 영향을 주지 않도록 함. 본문 바깥쪽에 사이드바+여백이 들어갈 만큼 화면이 넓을 때만 표시.
-          전체일 땐 연도별로 묶어 카테고리까지 보여주고, 특정 연도를 선택했을 땐 그 연도의 카테고리만 보여줌. */}
+          연도와 그 연도의 카테고리를 한 트리로 묶어서 보여줌 — "전체"일 땐 모든 연도가 카테고리까지
+          펼쳐져 보이고, 특정 연도를 선택하면 그 연도만 펼쳐지고(연도 이름 자체는 이미 보고 있는
+          중이라 클릭 불가) 나머지 연도는 이름만 보임. */}
       <aside
-        className="hidden min-[1728px]:block fixed top-20 w-48 z-10"
+        className="hidden min-[1728px]:block fixed top-40 w-48 z-10"
         style={{ left: 'max(1rem, calc(50% - 54rem))' }}
       >
-        <div className="flex flex-col gap-7">
-          <nav className="flex flex-col gap-0.5">
-            <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">연도</p>
-            <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === 'all')}>전체</button>
-            {years.map(y => (
-              <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === y.id)}>{y.label}</button>
-            ))}
-          </nav>
-          {activeYear === 'all' ? (
-            categories.length > 0 && (
-              <div className="flex flex-col gap-4">
-                <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider px-3">카테고리</p>
-                {years.map(y => {
-                  const yCats = categories.filter(c => c.year_id === y.id);
-                  if (yCats.length === 0) return null;
-                  return (
-                    <div key={y.id} className="flex flex-col gap-0.5">
-                      <p className="text-[11px] font-bold text-slate-400 dark:text-neutral-500 px-3 mb-0.5">{y.label}</p>
-                      {yCats.map(c => (
-                        <button key={c.id} onClick={() => { setActiveYear(y.id); setActiveCategory(c.id); }} className={sideNavItemClass(false)}>{c.label}</button>
-                      ))}
-                    </div>
-                  );
-                })}
+        <nav className="flex flex-col gap-1">
+          <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === 'all')}>전체</button>
+          {years.map(y => {
+            const yCats = categories.filter(c => c.year_id === y.id);
+            const isActiveYear = activeYear === y.id;
+            const expanded = activeYear === 'all' || isActiveYear;
+            return (
+              <div key={y.id} className="flex flex-col gap-0.5">
+                {isActiveYear ? (
+                  <p className="px-3 py-2 text-sm font-bold text-slate-400 dark:text-neutral-500">{y.label}</p>
+                ) : (
+                  <button onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={sideNavItemClass(false)}>{y.label}</button>
+                )}
+                {expanded && yCats.length > 0 && (
+                  <div className="flex flex-col gap-0.5 pl-3">
+                    {isActiveYear && (
+                      <button onClick={() => setActiveCategory('all')} className={sideNavItemClass(activeCategory === 'all')}>전체</button>
+                    )}
+                    {yCats.map(c => (
+                      <button key={c.id} onClick={() => { setActiveYear(y.id); setActiveCategory(c.id); }} className={sideNavItemClass(isActiveYear && activeCategory === c.id)}>{c.label}</button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )
-          ) : activeYearCategories.length > 0 && (
-            <nav className="flex flex-col gap-0.5">
-              <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">카테고리</p>
-              <button onClick={() => setActiveCategory('all')} className={sideNavItemClass(activeCategory === 'all')}>전체</button>
-              {activeYearCategories.map(c => (
-                <button key={c.id} onClick={() => setActiveCategory(c.id)} className={sideNavItemClass(activeCategory === c.id)}>{c.label}</button>
-              ))}
-            </nav>
-          )}
-        </div>
+            );
+          })}
+        </nav>
       </aside>
 
       {/* 갤러리 */}
       <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh]">
-        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시, 사이드바가 보이지 않을 때만) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
             카테고리 유무에 따라 고정 헤더 높이가 변해 페이지가 늘었다 줄었다 하는 느낌이 들지 않도록 함. */}
         {activeYear !== 'all' && activeYearCategories.length > 0 && (
-          <nav className="min-[1728px]:hidden flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
+          <nav className="flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
             <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
             {activeYearCategories.map(c => (
               <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
