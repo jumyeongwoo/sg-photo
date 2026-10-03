@@ -286,7 +286,7 @@ export default function PortfolioPage() {
           <img src="/background_login.png" alt="" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-white/85 dark:bg-neutral-900/85" />
         </div>
-        <div className="max-w-5xl mx-auto px-5 md:px-8 py-16 md:py-24 text-center">
+        <div className="max-w-5xl mx-auto px-5 md:px-8 py-12 md:py-24 text-center">
           <p className="text-indigo-600 dark:text-indigo-400 text-xs md:text-sm font-bold tracking-[0.2em] uppercase mb-4">Shingu College</p>
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-5 break-keep">사진영상콘텐츠과<br className="md:hidden" /> 포트폴리오</h1>
           <p className="text-slate-500 dark:text-neutral-400 text-sm md:text-base max-w-xl mx-auto break-keep">학생들이 직접 기획하고 촬영한 사진과 영상 작품을 만나보세요.</p>
@@ -413,12 +413,13 @@ export default function PortfolioPage() {
 
       {/* 라이트박스 (항상 다크 배경 — 미디어 감상용) */}
       {activeItem && (
-        <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex flex-col" onClick={closeLightbox}>
-          <div className="flex justify-end p-4 shrink-0">
-            <button onClick={closeLightbox} aria-label="닫기" className="text-white/70 hover:text-white transition"><X size={28} /></button>
-          </div>
+        <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm" onClick={closeLightbox}>
+          {/* 닫기 버튼을 플렉스 행이 아니라 오버레이로 띄워서, 아래 콘텐츠 영역이 화면 전체 높이를
+              기준으로 가운데 정렬되도록 함(버튼이 레이아웃 높이를 차지하면 그만큼 중심이 아래로
+              쏠려 보임). */}
+          <button onClick={closeLightbox} aria-label="닫기" className="absolute top-4 right-4 z-20 text-white/70 hover:text-white transition"><X size={28} /></button>
           {/* 배경(빈 공간) 클릭 시 닫히도록, 실제 콘텐츠 블록과 이전/다음 버튼에서만 클릭 전파를 막음 */}
-          <div className="relative flex-1 overflow-y-auto min-h-0">
+          <div className="relative h-full overflow-y-auto">
             {mediaItems.length > 1 && (
               <button onClick={e => { e.stopPropagation(); showPrev(); }} aria-label="이전 작품" className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 items-center justify-center text-white/70 hover:text-white transition z-10"><ChevronLeft size={32} /></button>
             )}
