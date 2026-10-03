@@ -15,6 +15,11 @@ const navItemClass = (active: boolean) =>
 
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition";
 
+const sideNavItemClass = (active: boolean) =>
+  `text-left px-3 py-2 rounded-lg text-sm font-bold transition truncate ${active
+    ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+    : 'text-slate-500 dark:text-neutral-400 hover:bg-slate-100 dark:hover:bg-neutral-800 hover:text-slate-800 dark:hover:text-neutral-200'}`;
+
 export default function PortfolioPage() {
   const router = useRouter();
   const [years, setYears] = useState<any[]>([]);
@@ -263,8 +268,8 @@ export default function PortfolioPage() {
           </div>
         </header>
 
-        {/* 연도(게시판) 메뉴바 */}
-        <nav className="border-b border-slate-200 dark:border-neutral-800">
+        {/* 연도(게시판) 메뉴바 — lg 이상에서는 옆 사이드바가 대신함 */}
+        <nav className="lg:hidden border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
             <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
             {years.map(y => (
@@ -281,7 +286,7 @@ export default function PortfolioPage() {
           <img src="/background_login.png" alt="" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-white/85 dark:bg-neutral-900/85" />
         </div>
-        <div className="max-w-5xl mx-auto px-5 md:px-8 py-16 md:py-24 text-center">
+        <div className="max-w-5xl mx-auto px-5 md:px-8 py-12 md:py-24 text-center">
           <p className="text-indigo-600 dark:text-indigo-400 text-xs md:text-sm font-bold tracking-[0.2em] uppercase mb-4">Shingu College</p>
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-5 break-keep">사진영상콘텐츠과<br className="md:hidden" /> 포트폴리오</h1>
           <p className="text-slate-500 dark:text-neutral-400 text-sm md:text-base max-w-xl mx-auto break-keep">학생들이 직접 기획하고 촬영한 사진과 영상 작품을 만나보세요.</p>
@@ -289,11 +294,53 @@ export default function PortfolioPage() {
       </section>
 
       {/* 갤러리 */}
-      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh]">
-        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
-            카테고리 유무에 따라 고정 헤더 높이가 변해 페이지가 늘었다 줄었다 하는 느낌이 들지 않도록 함. */}
+      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh] flex gap-10 lg:gap-14 items-start">
+        {/* 옆에 따라다니는 사이드바 (lg 이상에서만 표시) — 전체일 땐 연도별로 묶어 카테고리까지 보여주고,
+            특정 연도를 선택했을 땐 그 연도의 카테고리만 보여줌. */}
+        <aside className="hidden lg:block w-48 shrink-0">
+          <div className="sticky top-20 flex flex-col gap-7">
+            <nav className="flex flex-col gap-0.5">
+              <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">연도</p>
+              <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === 'all')}>전체</button>
+              {years.map(y => (
+                <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === y.id)}>{y.label}</button>
+              ))}
+            </nav>
+            {activeYear === 'all' ? (
+              categories.length > 0 && (
+                <div className="flex flex-col gap-4">
+                  <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider px-3">카테고리</p>
+                  {years.map(y => {
+                    const yCats = categories.filter(c => c.year_id === y.id);
+                    if (yCats.length === 0) return null;
+                    return (
+                      <div key={y.id} className="flex flex-col gap-0.5">
+                        <p className="text-[11px] font-bold text-slate-400 dark:text-neutral-500 px-3 mb-0.5">{y.label}</p>
+                        {yCats.map(c => (
+                          <button key={c.id} onClick={() => { setActiveYear(y.id); setActiveCategory(c.id); }} className={sideNavItemClass(false)}>{c.label}</button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : activeYearCategories.length > 0 && (
+              <nav className="flex flex-col gap-0.5">
+                <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">카테고리</p>
+                <button onClick={() => setActiveCategory('all')} className={sideNavItemClass(activeCategory === 'all')}>전체</button>
+                {activeYearCategories.map(c => (
+                  <button key={c.id} onClick={() => setActiveCategory(c.id)} className={sideNavItemClass(activeCategory === c.id)}>{c.label}</button>
+                ))}
+              </nav>
+            )}
+          </div>
+        </aside>
+
+        <div className="flex-1 min-w-0">
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시, lg 미만에서만) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
+            카테고리 유무에 따라 고정 헤더 높이가 변해 페이지가 늘었다 줄었다 하는 느낌이 들지 않도록 함. lg 이상은 옆 사이드바가 대신함. */}
         {activeYear !== 'all' && activeYearCategories.length > 0 && (
-          <nav className="flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
+          <nav className="lg:hidden flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
             <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
             {activeYearCategories.map(c => (
               <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
@@ -350,6 +397,7 @@ export default function PortfolioPage() {
             {filteredItems.map(item => renderItemCard(item))}
           </div>
         )}
+        </div>
       </main>
 
       <footer className="border-t border-slate-200 dark:border-neutral-800 py-10 text-center">
@@ -365,12 +413,13 @@ export default function PortfolioPage() {
 
       {/* 라이트박스 (항상 다크 배경 — 미디어 감상용) */}
       {activeItem && (
-        <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex flex-col" onClick={closeLightbox}>
-          <div className="flex justify-end p-4 shrink-0">
-            <button onClick={closeLightbox} aria-label="닫기" className="text-white/70 hover:text-white transition"><X size={28} /></button>
-          </div>
+        <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm" onClick={closeLightbox}>
+          {/* 닫기 버튼을 플렉스 행이 아니라 오버레이로 띄워서, 아래 콘텐츠 영역이 화면 전체 높이를
+              기준으로 가운데 정렬되도록 함(버튼이 레이아웃 높이를 차지하면 그만큼 중심이 아래로
+              쏠려 보임). */}
+          <button onClick={closeLightbox} aria-label="닫기" className="absolute top-4 right-4 z-20 text-white/70 hover:text-white transition"><X size={28} /></button>
           {/* 배경(빈 공간) 클릭 시 닫히도록, 실제 콘텐츠 블록과 이전/다음 버튼에서만 클릭 전파를 막음 */}
-          <div className="relative flex-1 overflow-y-auto min-h-0">
+          <div className="relative h-full overflow-y-auto">
             {mediaItems.length > 1 && (
               <button onClick={e => { e.stopPropagation(); showPrev(); }} aria-label="이전 작품" className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 items-center justify-center text-white/70 hover:text-white transition z-10"><ChevronLeft size={32} /></button>
             )}
