@@ -268,8 +268,8 @@ export default function PortfolioPage() {
           </div>
         </header>
 
-        {/* 연도(게시판) 메뉴바 — lg 이상에서는 옆 사이드바가 대신함 */}
-        <nav className="lg:hidden border-b border-slate-200 dark:border-neutral-800">
+        {/* 연도(게시판) 메뉴바 — 화면이 충분히 넓어 사이드바가 본문 바깥 여백에 들어갈 수 있을 때만 사이드바가 대신함 */}
+        <nav className="min-[1728px]:hidden border-b border-slate-200 dark:border-neutral-800">
           <div className="max-w-7xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
             <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={navItemClass(activeYear === 'all')}>전체</button>
             {years.map(y => (
@@ -293,54 +293,57 @@ export default function PortfolioPage() {
         </div>
       </section>
 
-      {/* 갤러리 */}
-      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh] flex gap-10 lg:gap-14">
-        {/* 옆에 따라다니는 사이드바 (lg 이상에서만 표시) — 전체일 땐 연도별로 묶어 카테고리까지 보여주고,
-            특정 연도를 선택했을 땐 그 연도의 카테고리만 보여줌. */}
-        <aside className="hidden lg:block w-48 shrink-0">
-          <div className="sticky top-20 flex flex-col gap-7">
+      {/* 옆에 따라다니는 사이드바 — 본문(max-w-7xl) 바깥 여백에 고정 배치해서, 본문 폭(썸네일 크기)에는
+          전혀 영향을 주지 않도록 함. 본문 바깥쪽에 사이드바+여백이 들어갈 만큼 화면이 넓을 때만 표시.
+          전체일 땐 연도별로 묶어 카테고리까지 보여주고, 특정 연도를 선택했을 땐 그 연도의 카테고리만 보여줌. */}
+      <aside
+        className="hidden min-[1728px]:block fixed top-20 w-48 z-10"
+        style={{ left: 'max(1rem, calc(50% - 54rem))' }}
+      >
+        <div className="flex flex-col gap-7">
+          <nav className="flex flex-col gap-0.5">
+            <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">연도</p>
+            <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === 'all')}>전체</button>
+            {years.map(y => (
+              <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === y.id)}>{y.label}</button>
+            ))}
+          </nav>
+          {activeYear === 'all' ? (
+            categories.length > 0 && (
+              <div className="flex flex-col gap-4">
+                <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider px-3">카테고리</p>
+                {years.map(y => {
+                  const yCats = categories.filter(c => c.year_id === y.id);
+                  if (yCats.length === 0) return null;
+                  return (
+                    <div key={y.id} className="flex flex-col gap-0.5">
+                      <p className="text-[11px] font-bold text-slate-400 dark:text-neutral-500 px-3 mb-0.5">{y.label}</p>
+                      {yCats.map(c => (
+                        <button key={c.id} onClick={() => { setActiveYear(y.id); setActiveCategory(c.id); }} className={sideNavItemClass(false)}>{c.label}</button>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : activeYearCategories.length > 0 && (
             <nav className="flex flex-col gap-0.5">
-              <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">연도</p>
-              <button onClick={() => { setActiveYear('all'); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === 'all')}>전체</button>
-              {years.map(y => (
-                <button key={y.id} onClick={() => { setActiveYear(y.id); setActiveCategory('all'); }} className={sideNavItemClass(activeYear === y.id)}>{y.label}</button>
+              <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">카테고리</p>
+              <button onClick={() => setActiveCategory('all')} className={sideNavItemClass(activeCategory === 'all')}>전체</button>
+              {activeYearCategories.map(c => (
+                <button key={c.id} onClick={() => setActiveCategory(c.id)} className={sideNavItemClass(activeCategory === c.id)}>{c.label}</button>
               ))}
             </nav>
-            {activeYear === 'all' ? (
-              categories.length > 0 && (
-                <div className="flex flex-col gap-4">
-                  <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider px-3">카테고리</p>
-                  {years.map(y => {
-                    const yCats = categories.filter(c => c.year_id === y.id);
-                    if (yCats.length === 0) return null;
-                    return (
-                      <div key={y.id} className="flex flex-col gap-0.5">
-                        <p className="text-[11px] font-bold text-slate-400 dark:text-neutral-500 px-3 mb-0.5">{y.label}</p>
-                        {yCats.map(c => (
-                          <button key={c.id} onClick={() => { setActiveYear(y.id); setActiveCategory(c.id); }} className={sideNavItemClass(false)}>{c.label}</button>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              )
-            ) : activeYearCategories.length > 0 && (
-              <nav className="flex flex-col gap-0.5">
-                <p className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-1.5 px-3">카테고리</p>
-                <button onClick={() => setActiveCategory('all')} className={sideNavItemClass(activeCategory === 'all')}>전체</button>
-                {activeYearCategories.map(c => (
-                  <button key={c.id} onClick={() => setActiveCategory(c.id)} className={sideNavItemClass(activeCategory === c.id)}>{c.label}</button>
-                ))}
-              </nav>
-            )}
-          </div>
-        </aside>
+          )}
+        </div>
+      </aside>
 
-        <div className="flex-1 min-w-0">
-        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시, lg 미만에서만) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
-            카테고리 유무에 따라 고정 헤더 높이가 변해 페이지가 늘었다 줄었다 하는 느낌이 들지 않도록 함. lg 이상은 옆 사이드바가 대신함. */}
+      {/* 갤러리 */}
+      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh]">
+        {/* 카테고리 메뉴바 (연도를 선택했을 때만 표시, 사이드바가 보이지 않을 때만) — 상단 고정 바가 아니라 갤러리 바로 위에 둬서,
+            카테고리 유무에 따라 고정 헤더 높이가 변해 페이지가 늘었다 줄었다 하는 느낌이 들지 않도록 함. */}
         {activeYear !== 'all' && activeYearCategories.length > 0 && (
-          <nav className="lg:hidden flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
+          <nav className="min-[1728px]:hidden flex gap-1 overflow-x-auto scrollbar-hide border-b border-slate-200 dark:border-neutral-800 mb-8 md:mb-10">
             <button onClick={() => setActiveCategory('all')} className={navItemClass(activeCategory === 'all')}>전체</button>
             {activeYearCategories.map(c => (
               <button key={c.id} onClick={() => setActiveCategory(c.id)} className={navItemClass(activeCategory === c.id)}>{c.label}</button>
@@ -397,7 +400,6 @@ export default function PortfolioPage() {
             {filteredItems.map(item => renderItemCard(item))}
           </div>
         )}
-        </div>
       </main>
 
       <footer className="border-t border-slate-200 dark:border-neutral-800 py-10 text-center">
