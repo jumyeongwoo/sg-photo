@@ -294,7 +294,7 @@ export default function PortfolioPage() {
       </section>
 
       {/* 갤러리 */}
-      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh] flex gap-10 lg:gap-14 items-start">
+      <main className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 min-h-[40vh] flex gap-10 lg:gap-14">
         {/* 옆에 따라다니는 사이드바 (lg 이상에서만 표시) — 전체일 땐 연도별로 묶어 카테고리까지 보여주고,
             특정 연도를 선택했을 땐 그 연도의 카테고리만 보여줌. */}
         <aside className="hidden lg:block w-48 shrink-0">
