@@ -44,12 +44,26 @@ type Reservation = {
   pickup_done_at: string | null;
   pickup_done_by: string | null;
   pickup_note: string | null;
+  created_by: string | null;
 };
 
 type StageKey = 'photo' | 'retouch' | 'print' | 'pickup';
+// 촬영 탭은 화면상으로는 단체/증명 두 개로 나뉘어 보이지만, 데이터상으로는 둘 다 같은 'photo' 단계임
+// (촬영 완료 처리 자체가 단체/증명으로 나뉘어 있는 게 아니라, 보여주는 목록만 촬영 구분으로 걸러냄).
+type ActiveTab = 'overview' | 'reception' | 'photo_group' | 'photo_id' | 'retouch' | 'print' | 'pickup';
 
 const STAGES: { key: StageKey; label: string; icon: typeof Camera }[] = [
   { key: 'photo', label: '촬영', icon: Camera },
+  { key: 'retouch', label: '보정', icon: WandSparkles },
+  { key: 'print', label: '인화', icon: Printer },
+  { key: 'pickup', label: '사진 인수', icon: PackageCheck },
+];
+
+const NAV_ITEMS: { key: ActiveTab; label: string; icon: typeof Camera }[] = [
+  { key: 'overview', label: '전체', icon: LayoutGrid },
+  { key: 'reception', label: '예약 및 접수', icon: ClipboardList },
+  { key: 'photo_group', label: '촬영(단체)', icon: Camera },
+  { key: 'photo_id', label: '촬영(증명)', icon: Camera },
   { key: 'retouch', label: '보정', icon: WandSparkles },
   { key: 'print', label: '인화', icon: Printer },
   { key: 'pickup', label: '사진 인수', icon: PackageCheck },
@@ -134,7 +148,7 @@ export default function StudioShinguPage() {
   const [now, setNow] = useState<Date | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'reception' | StageKey>('overview');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ReservationForm>(emptyForm);
@@ -145,6 +159,7 @@ export default function StudioShinguPage() {
   const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
   const selectFileInputRef = useRef<HTMLInputElement>(null);
   const folderFileInputRef = useRef<HTMLInputElement>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
   const [uploadKind, setUploadKind] = useState<'raw' | 'final'>('raw');
   const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
@@ -254,8 +269,12 @@ export default function StudioShinguPage() {
     } catch { /* 실패해도 조용히 무시 — 카운트 표시만 비게 됨 */ }
   }, [queues.photo.pending]);
 
+  // 촬영(단체)/촬영(증명) 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
   useEffect(() => {
-    if (activeTab === 'photo') refreshPhotoCounts();
+    if (activeTab !== 'photo_group' && activeTab !== 'photo_id') return;
+    refreshPhotoCounts();
+    const id = setInterval(refreshPhotoCounts, 10000);
+    return () => clearInterval(id);
   }, [activeTab, refreshPhotoCounts]);
 
   const todayCompletedCount = useMemo(() => {
@@ -322,7 +341,7 @@ export default function StudioShinguPage() {
     if (editingId !== null) {
       await supabase.from('studio_shingu_reservations').update(payload).eq('id', editingId);
     } else {
-      await supabase.from('studio_shingu_reservations').insert(payload);
+      await supabase.from('studio_shingu_reservations').insert({ ...payload, created_by: staffName });
     }
     closeForm();
   };
@@ -379,6 +398,8 @@ export default function StudioShinguPage() {
     const kind = uploadKind;
     const mode = uploadMode;
     const target = reservations.find(r => r.id === id);
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
     setUploadingId(id);
     setUploadError(null);
     try {
@@ -390,7 +411,7 @@ export default function StudioShinguPage() {
       fd.append('phone', target?.phone || '');
       fd.append('reservation_date', target ? reservationDateFolder(target) : '');
       fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
-      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
+      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd, signal: controller.signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
       if (kind === 'raw') {
@@ -400,11 +421,21 @@ export default function StudioShinguPage() {
         await completeStage(id, 'retouch', { final_photo_path: data.path, final_photo_url: data.url });
       }
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
+      if (err instanceof Error && err.name === 'AbortError') {
+        setUploadError('업로드를 취소했습니다. 이미 올라간 파일은 NAS에서 삭제를 시도합니다.');
+        if (kind === 'raw') refreshPhotoCounts();
+      } else {
+        setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
+      }
     } finally {
       setUploadingId(null);
       setUploadTargetId(null);
+      uploadAbortRef.current = null;
     }
+  };
+  const cancelUpload = () => {
+    if (!window.confirm('업로드를 취소하시겠습니까? 지금까지 올라간 파일은 NAS에서 삭제됩니다.')) return;
+    uploadAbortRef.current?.abort();
   };
 
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
@@ -425,30 +456,56 @@ export default function StudioShinguPage() {
     );
   }
 
+  // 카드 왼쪽의 예약 정보 블록 — 목록 카드와 검색 모달에서 함께 씀.
+  const reservationInfo = (r: Reservation) => (
+    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-bold text-base">{r.representative_name}</span>
+        {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
+        {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
+        {r.created_by && <span className="text-xs text-slate-400 dark:text-neutral-500">등록 {r.created_by}</span>}
+      </div>
+      <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-neutral-300 flex-wrap">
+        <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
+        {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
+      </div>
+      {(r.shoot_types.length > 0 || formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {r.shoot_types.map(t => <span key={t} className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{t}</span>)}
+          {formatCounts(r.print_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">인화 {formatCounts(r.print_counts)}</span>}
+          {formatCounts(r.frame_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">액자 {formatCounts(r.frame_counts)}</span>}
+        </div>
+      )}
+      {r.notes && <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-2 py-1 rounded w-fit">{r.notes}</p>}
+    </div>
+  );
+
   const renderRow = (r: Reservation, children: React.ReactNode) => (
     <div key={r.id} className="bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-bold text-base">{r.representative_name}</span>
-          {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
-          {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
-        </div>
-        <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-neutral-300 flex-wrap">
-          <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
-          {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
-        </div>
-        {(r.shoot_types.length > 0 || formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {r.shoot_types.map(t => <span key={t} className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{t}</span>)}
-            {formatCounts(r.print_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">인화 {formatCounts(r.print_counts)}</span>}
-            {formatCounts(r.frame_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">액자 {formatCounts(r.frame_counts)}</span>}
-          </div>
-        )}
-        {r.notes && <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-2 py-1 rounded w-fit">{r.notes}</p>}
-      </div>
+      {reservationInfo(r)}
       <div className="flex items-center gap-2 shrink-0 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
+
+  // 검색 결과 모달에서 예약의 전체 진행 상태(등록 -> 입장 -> 촬영 -> 보정 -> 인화 -> 인수)를 한눈에 보여줌.
+  const stageStatus = (r: Reservation) => {
+    const steps: { label: string; at: string | null; by: string | null }[] = [
+      { label: '입장', at: r.checked_in_at, by: r.checked_in_by },
+      { label: '촬영', at: r.photo_done_at, by: r.photo_done_by },
+      { label: '보정', at: r.retouch_done_at, by: r.retouch_done_by },
+      { label: '인화', at: r.print_done_at, by: r.print_done_by },
+      { label: '인수', at: r.pickup_done_at, by: r.pickup_done_by },
+    ];
+    return (
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {steps.map(s => (
+          <span key={s.label} className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${s.at ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-neutral-700 text-slate-400 dark:text-neutral-500'}`}>
+            {s.label} {s.at ? `${formatTime(s.at)}·${s.by}` : '대기'}
+          </span>
+        ))}
+      </div>
+    );
+  };
 
   const linkField = (r: Reservation, field: 'raw_photo_url' | 'final_photo_url', label: string) => {
     const value = r[field];
@@ -478,9 +535,11 @@ export default function StudioShinguPage() {
     );
   };
 
+  // 촬영 구분이 아직 없는 예약은 어느 탭에서도 안 보이면 놓치기 쉬우니 양쪽 탭에 모두 표시.
   const tabCounts: Record<string, number> = {
     reception: pendingReception.length,
-    photo: queues.photo.pending.length,
+    photo_group: queues.photo.pending.filter(r => r.shoot_types[0] === '단체' || !r.shoot_types[0]).length,
+    photo_id: queues.photo.pending.filter(r => r.shoot_types[0] === '증명' || !r.shoot_types[0]).length,
     retouch: queues.retouch.pending.length,
     print: queues.print.pending.length,
     pickup: queues.pickup.pending.length,
@@ -507,16 +566,25 @@ export default function StudioShinguPage() {
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
+            <div className="relative w-28 sm:w-44">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+              <input
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="예약자/전화번호 검색"
+                className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+              />
+            </div>
           </div>
         </div>
         <nav className="max-w-5xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
-          {[{ key: 'overview', label: '전체', icon: LayoutGrid }, { key: 'reception', label: '예약 및 접수', icon: ClipboardList }, ...STAGES].map(t => {
+          {NAV_ITEMS.map(t => {
             const Icon = t.icon;
             const active = activeTab === t.key;
             return (
               <button
                 key={t.key}
-                onClick={() => setActiveTab(t.key as typeof activeTab)}
+                onClick={() => setActiveTab(t.key)}
                 className={`shrink-0 flex items-center gap-1.5 px-3.5 py-3 text-sm font-bold transition border-b-2 ${active
                   ? 'text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400'
                   : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
@@ -543,7 +611,8 @@ export default function StudioShinguPage() {
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
               {[
                 { label: '현재 예약된 건수', value: pendingReception.length },
-                { label: '촬영 진행 건수', value: queues.photo.pending.length },
+                { label: '촬영(단체) 진행 건수', value: tabCounts.photo_group },
+                { label: '촬영(증명) 진행 건수', value: tabCounts.photo_id },
                 { label: '보정 중인 건수', value: queues.retouch.pending.length },
                 { label: '인화 중인 건수', value: queues.print.pending.length },
                 { label: '사진 인수 대기 건수', value: queues.pickup.pending.length },
@@ -554,29 +623,6 @@ export default function StudioShinguPage() {
                   <span className="text-xl font-extrabold">{stat.value}</span>
                 </div>
               ))}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <p className={sectionLabelClass}>예약 검색(이름/전화번호)</p>
-              <div className="relative max-w-sm">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
-                <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="이름 또는 전화번호" className={inputClass + " pl-8"} />
-              </div>
-              {searchQuery.trim() !== '' && (
-                <div className="flex flex-col gap-2 max-w-sm">
-                  {searchResults.length === 0 ? (
-                    <p className="text-center text-xs text-slate-400 dark:text-neutral-600 py-4">검색 결과가 없습니다.</p>
-                  ) : searchResults.map(r => (
-                    <div key={r.id} className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold truncate">{r.representative_name}</p>
-                        <p className="text-xs text-slate-400 dark:text-neutral-500 truncate tabular-nums">{r.phone ? formatPhoneNumber(r.phone) : '전화번호 없음'}</p>
-                      </div>
-                      <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="shrink-0 text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         ) : activeTab === 'reception' ? (
@@ -599,22 +645,32 @@ export default function StudioShinguPage() {
               </>))}
             </div>
 
-            <button onClick={() => setShowDoneLists(s => ({ ...s, reception: !s.reception }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
-              입장 완료 {checkedIn.length}건 {showDoneLists.reception ? '숨기기' : '보기'}
-            </button>
-            {showDoneLists.reception && (
-              <div className="flex flex-col gap-2.5">
-                {checkedIn.map(r => renderRow(r, <>
-                  <span className="text-xs text-slate-400 dark:text-neutral-500">{formatTime(r.checked_in_at)} 입장 · {r.checked_in_by}</span>
-                  <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
-                </>))}
-              </div>
+            {checkedIn.length > 0 && (
+              <>
+                <button onClick={() => setShowDoneLists(s => ({ ...s, reception: !s.reception }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
+                  입장 완료 {checkedIn.length}건 {showDoneLists.reception ? '숨기기' : '보기'}
+                </button>
+                {showDoneLists.reception && (
+                  <div className="flex flex-col gap-2.5">
+                    {checkedIn.map(r => renderRow(r, <>
+                      <span className="text-xs text-slate-400 dark:text-neutral-500">{formatTime(r.checked_in_at)} 입장 · {r.checked_in_by}</span>
+                      <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                    </>))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : (
           (() => {
-            const stage = STAGES.find(s => s.key === activeTab)!;
-            const { pending, done } = queues[stage.key];
+            // 촬영(단체)/촬영(증명)은 화면상의 별도 탭이지만 데이터상으로는 둘 다 'photo' 단계를 가리킴 —
+            // 촬영 구분으로 목록만 걸러서 보여줌(구분이 아직 없는 예약은 어느 쪽에도 보이게 함).
+            const photoView = activeTab === 'photo_group' ? '단체' : activeTab === 'photo_id' ? '증명' : null;
+            const stage = STAGES.find(s => s.key === (photoView ? 'photo' : activeTab))!;
+            const matchesPhotoView = (r: Reservation) => !photoView || r.shoot_types[0] === photoView || !r.shoot_types[0];
+            const pending = queues[stage.key].pending.filter(matchesPhotoView);
+            const done = queues[stage.key].done.filter(matchesPhotoView);
+            const tabLabel = photoView ? `촬영(${photoView})` : stage.label;
 
             const pendingChildren = (r: Reservation) => (
               <>
@@ -622,19 +678,25 @@ export default function StudioShinguPage() {
                 {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
                 {stage.key === 'photo' ? (
                   <>
-                    {photoCounts[r.id] && (photoCounts[r.id].select + photoCounts[r.id].folder) > 0 && (
-                      <span className="text-xs text-slate-400 dark:text-neutral-500">
-                        셀렉 {photoCounts[r.id].select} · 전체 {photoCounts[r.id].folder}
-                      </span>
+                    <div className="flex flex-col items-center gap-1">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-md hover:bg-sky-400 transition disabled:opacity-60">
+                        {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                        파일 업로드(셀렉)
+                      </button>
+                      <span className="text-[11px] text-slate-400 dark:text-neutral-500">셀렉 {photoCounts[r.id]?.select ?? 0}개</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-1">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition disabled:opacity-60">
+                        {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                        파일 업로드(전체)
+                      </button>
+                      <span className="text-[11px] text-slate-400 dark:text-neutral-500">전체 {photoCounts[r.id]?.folder ?? 0}개</span>
+                    </div>
+                    {uploadingId === r.id && uploadKind === 'raw' && (
+                      <button onClick={cancelUpload} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                        <X size={13} /> 업로드 취소
+                      </button>
                     )}
-                    <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
-                      {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                      파일 업로드(셀렉)
-                    </button>
-                    <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
-                      {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                      파일 업로드(전체)
-                    </button>
                     <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
@@ -672,12 +734,12 @@ export default function StudioShinguPage() {
               </div>
             );
 
-            const doneSection = (
+            const doneSection = done.length === 0 ? null : (
               <>
-                <button onClick={() => setShowDoneLists(s => ({ ...s, [stage.key]: !s[stage.key] }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
-                  {stage.label} 완료 {done.length}건 {showDoneLists[stage.key] ? '숨기기' : '보기'}
+                <button onClick={() => setShowDoneLists(s => ({ ...s, [activeTab]: !s[activeTab] }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
+                  {tabLabel} 완료 {done.length}건 {showDoneLists[activeTab] ? '숨기기' : '보기'}
                 </button>
-                {showDoneLists[stage.key] && (
+                {showDoneLists[activeTab] && (
                   <div className="flex flex-col gap-2.5">
                     {done.map(r => renderRow(r, <>
                       {stage.key === 'photo' && linkField(r, 'raw_photo_url', '원본')}
@@ -692,35 +754,6 @@ export default function StudioShinguPage() {
               </>
             );
 
-            // 촬영 탭은 처음부터 증명/단체로 대기열을 나눠서 보여줌(현장 운영상 둘을 섞어서 보면 헷갈림).
-            if (stage.key === 'photo') {
-              const unclassified = pending.filter(r => !r.shoot_types[0]);
-              return (
-                <div className="flex flex-col gap-8">
-                  {SHOOT_TYPE_OPTIONS.map(type => {
-                    const items = pending.filter(r => r.shoot_types[0] === type);
-                    return (
-                      <div key={type} className="flex flex-col gap-6">
-                        <div className="flex items-center min-h-9">
-                          <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">{type} 대기 중 ({items.length})</h2>
-                        </div>
-                        {pendingList(items)}
-                      </div>
-                    );
-                  })}
-                  {unclassified.length > 0 && (
-                    <div className="flex flex-col gap-6">
-                      <div className="flex items-center min-h-9">
-                        <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">촬영 구분 미지정 ({unclassified.length})</h2>
-                      </div>
-                      {pendingList(unclassified)}
-                    </div>
-                  )}
-                  {doneSection}
-                </div>
-              );
-            }
-
             return (
               <div className="flex flex-col gap-6">
                 <div className="flex items-center min-h-9">
@@ -733,6 +766,39 @@ export default function StudioShinguPage() {
           })()
         )}
       </main>
+
+      {searchQuery.trim() !== '' && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setSearchQuery('')}>
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">검색 결과 ({searchResults.length})</h3>
+              <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+            </div>
+            {searchResults.length === 0 ? (
+              <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">검색 결과가 없습니다.</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {searchResults.map(r => (
+                  <div key={r.id} className="bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      {reservationInfo(r)}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button onClick={() => { setSearchQuery(''); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                        <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
+                      </div>
+                    </div>
+                    {stageStatus(r)}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {linkField(r, 'raw_photo_url', '원본')}
+                      {linkField(r, 'final_photo_url', '최종본')}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {formOpen && (
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4">
