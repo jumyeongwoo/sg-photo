@@ -167,6 +167,7 @@ export default function StudioShinguPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number }>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeSearch, setActiveSearch] = useState('');
   const [stageSearch, setStageSearch] = useState('');
 
   useEffect(() => {
@@ -290,11 +291,20 @@ export default function StudioShinguPage() {
     return reservations.filter(r => r.pickup_done_at && kstDateFormatter.format(new Date(r.pickup_done_at)) === today).length;
   }, [reservations]);
 
+  // 입력 중에는 검색하지 않고, 엔터(제출)를 눌렀을 때의 검색어로만 결과를 보여줌.
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim();
+    const q = activeSearch.trim();
     if (!q) return [];
     return reservations.filter(r => r.representative_name.includes(q) || (r.phone || '').includes(q));
-  }, [reservations, searchQuery]);
+  }, [reservations, activeSearch]);
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setActiveSearch(searchQuery.trim());
+  };
+  const closeSearch = () => {
+    setActiveSearch('');
+    setSearchQuery('');
+  };
 
   // 현장 방문이 아닌 예약끼리, 같은 시간에 같은 촬영 구분이 이미 있는지 확인(경고용 — 추가 자체는 막지 않음).
   const reservationTimeConflict = useMemo(() => {
@@ -600,15 +610,15 @@ export default function StudioShinguPage() {
               );
             })}
           </nav>
-          <div className="relative w-28 sm:w-44 shrink-0">
+          <form onSubmit={submitSearch} className="relative w-28 sm:w-44 shrink-0">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="예약자/전화번호 검색"
+              placeholder="예약자/전화번호 검색 후 엔터"
               className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
             />
-          </div>
+          </form>
         </div>
       </header>
 
@@ -799,12 +809,12 @@ export default function StudioShinguPage() {
         )}
       </main>
 
-      {searchQuery.trim() !== '' && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setSearchQuery('')}>
+      {activeSearch.trim() !== '' && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={closeSearch}>
           <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">검색 결과 ({searchResults.length})</h3>
-              <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+              <button type="button" onClick={closeSearch} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
             {searchResults.length === 0 ? (
               <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">검색 결과가 없습니다.</p>
@@ -815,7 +825,7 @@ export default function StudioShinguPage() {
                     <div className="flex items-start justify-between gap-2">
                       {reservationInfo(r)}
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button onClick={() => { setSearchQuery(''); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                        <button onClick={() => { closeSearch(); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
                         <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
                       </div>
                     </div>
