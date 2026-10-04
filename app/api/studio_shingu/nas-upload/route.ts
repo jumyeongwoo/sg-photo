@@ -3,7 +3,15 @@ import { NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-type SynoResponse<T> = { success: true; data: T } | { success: false; error: { code: number } };
+type SynoError = { code: number; errors?: unknown };
+type SynoResponse<T> = { success: true; data: T } | { success: false; error: SynoError };
+
+// NAS가 code 숫자 말고 errors 필드로 더 구체적인 사유(예: 어떤 경로 때문에 막혔는지)를
+// 같이 보내주는 경우가 있어서, 있으면 그것까지 에러 메시지에 그대로 남김.
+function describeSynoError(error: SynoError): string {
+  const detail = error.errors !== undefined ? `, detail=${JSON.stringify(error.errors)}` : '';
+  return `code ${error.code}${detail}`;
+}
 
 // fetch() 자체가 실패하면(DNS 실패, 연결 거부, TLS 인증서 오류, 타임아웃 등) Node가
 // 그냥 "fetch failed"만 던지고 실제 원인은 err.cause에 숨겨둠 — 사용자가 원인을 알 수
@@ -64,7 +72,7 @@ async function dsmLogin(nasUrl: string, account: string, password: string): Prom
   }).toString();
   const res = await fetch(url, { cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ sid: string }>;
-  if (!data.success) throw new Error(`NAS 로그인에 실패했습니다(code ${data.error.code}). 계정 정보를 확인해주세요.`);
+  if (!data.success) throw new Error(`NAS 로그인에 실패했습니다(${describeSynoError(data.error)}). 계정 정보를 확인해주세요.`);
   return data.data.sid;
 }
 
@@ -131,7 +139,7 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
   url.searchParams.set('_sid', sid);
   const res = await fetch(url, { method: 'POST', body: form, signal });
   const data = (await res.json()) as SynoResponse<unknown>;
-  if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(code ${data.error.code}). 폴더 경로/권한을 확인해주세요.`);
+  if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(${describeSynoError(data.error)}). 폴더 경로/권한을 확인해주세요.`);
 }
 
 // 삭제는 비동기 작업임(method='delete'는 즉시 응답하지만 실제로는 아무 일도 안 일어남) —
@@ -150,7 +158,7 @@ async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Pro
   startUrl.searchParams.set('_sid', sid);
   const startRes = await fetch(startUrl, { method: 'POST', body: startForm });
   const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
-  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(code ${startData.error.code}).`);
+  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(${describeSynoError(startData.error)}).`);
   const taskid = startData.data.taskid;
 
   for (let i = 0; i < 40; i++) {
@@ -162,7 +170,7 @@ async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Pro
     }).toString();
     const statusRes = await fetch(statusUrl, { cache: 'no-store' });
     const statusData = (await statusRes.json()) as SynoResponse<{ finished: boolean }>;
-    if (!statusData.success) throw new Error(`NAS 파일 삭제 확인에 실패했습니다(code ${statusData.error.code}).`);
+    if (!statusData.success) throw new Error(`NAS 파일 삭제 확인에 실패했습니다(${describeSynoError(statusData.error)}).`);
     if (statusData.data.finished) return;
   }
   throw new Error('NAS 파일 삭제가 시간 내에 끝나지 않았습니다.');
@@ -180,7 +188,7 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(code ${data.error.code}, path=${api.path}, version=${api.maxVersion}).`);
+  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error)}, path=${api.path}, version=${api.maxVersion}).`);
   if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
   return data.data.links[0].url;
 }
