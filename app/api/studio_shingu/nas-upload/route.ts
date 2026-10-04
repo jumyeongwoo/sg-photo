@@ -104,7 +104,7 @@ async function dsmCountFiles(nasUrl: string, sid: string, folder: string): Promi
   return data.data.files.filter(f => !f.isdir).length;
 }
 
-async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string): Promise<void> {
+async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string, signal?: AbortSignal): Promise<void> {
   const form = new FormData();
   form.append('api', 'SYNO.FileStation.Upload');
   form.append('version', '2');
@@ -115,9 +115,24 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
   form.append('file', file, destFilename);
   const url = new URL('/webapi/entry.cgi', nasUrl);
   url.searchParams.set('_sid', sid);
-  const res = await fetch(url, { method: 'POST', body: form });
+  const res = await fetch(url, { method: 'POST', body: form, signal });
   const data = (await res.json()) as SynoResponse<unknown>;
   if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(code ${data.error.code}). 폴더 경로/권한을 확인해주세요.`);
+}
+
+// 취소 시 이미 올라간 파일들을 되돌리기 위한 삭제. 여러 경로를 한 번에 지울 때는 JSON 배열로 넘김
+// (공유 링크 생성(create)의 path는 문자열 하나라 다르지만, 삭제는 여러 경로를 받는 게 일반적인 동작).
+async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Delete');
+  const form = new FormData();
+  form.append('api', 'SYNO.FileStation.Delete');
+  form.append('version', String(api.maxVersion));
+  form.append('method', 'delete');
+  form.append('path', JSON.stringify(paths));
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.searchParams.set('_sid', sid);
+  await fetch(url, { method: 'POST', body: form }).catch(() => {});
 }
 
 async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
@@ -129,7 +144,9 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(code ${data.error.code}).`);
+  // 경로 형식/엔드포인트 자동 조회 두 가지 수정으로도 안 고쳐져서, 다음 실패 시 원인을
+  // 바로 알 수 있도록 실제 조회된 경로/버전까지 에러 메시지에 남김.
+  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(code ${data.error.code}, path=${api.path}, version=${api.maxVersion}).`);
   if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
   return data.data.links[0].url;
 }
@@ -181,18 +198,26 @@ export async function POST(req: Request) {
   };
 
   let sid: string | null = null;
+  // 업로드 도중 취소되면, 지금까지 이번 요청으로 올라간 파일들만 다시 지움(기존 파일은 그대로 둠).
+  const uploadedPaths: string[] = [];
   try {
     sid = await dsmLogin(nasUrl, account, password);
     const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder);
     for (let i = 0; i < files.length; i++) {
+      if (req.signal.aborted) throw new DOMException('업로드가 취소되었습니다.', 'AbortError');
       const file = files[i];
       const seq = String(existingCount + i + 1).padStart(3, '0');
-      await dsmUpload(nasUrl, sid, targetFolder, file, destFilenameFor(seq, extOf(file.name)));
+      const destFilename = destFilenameFor(seq, extOf(file.name));
+      await dsmUpload(nasUrl, sid, targetFolder, file, destFilename, req.signal);
+      uploadedPaths.push(`${targetFolder}/${destFilename}`);
     }
     const count = existingCount + files.length;
     const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
     return NextResponse.json({ path: targetFolder, url, count });
   } catch (err) {
+    const aborted = err instanceof Error && err.name === 'AbortError';
+    if (aborted && sid) await dsmDeleteFiles(nasUrl, sid, uploadedPaths);
+    if (aborted) return NextResponse.json({ error: '업로드가 취소되어 올라간 파일을 삭제했습니다.' }, { status: 499 });
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {
     if (sid) await dsmLogout(nasUrl, sid);
