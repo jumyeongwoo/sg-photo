@@ -87,6 +87,7 @@ const toDatetimeLocalValue = (iso: string) => {
 };
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
+const sumCounts = (counts: Record<string, number>) => Object.values(counts).reduce((sum, v) => sum + v, 0);
 // 증명/단체 배지가 같은 색이라 헷갈린다는 피드백으로 구분 색 지정 — 카드 배경에도 은은한 그라데이션으로 반영.
 const SHOOT_TYPE_STYLES: Record<string, { badge: string; card: string }> = {
   '단체': {
@@ -314,19 +315,20 @@ export default function StudioShinguPage() {
     return reservations.filter(r => reservationDateFolder(r) === today).length;
   }, [reservations]);
 
-  // "통계 확인하기"에서 고른 날짜의 단계별 완료 건수 — 각 단계가 그 날짜에 완료된 건수를 셈.
-  const countDoneOn = useCallback((field: 'photo_done_at' | 'retouch_done_at' | 'print_done_at' | 'pickup_done_at', date: string) =>
-    reservations.filter(r => r[field] && kstDateFormatter.format(new Date(r[field]!)) === date).length, [reservations]);
+  // "통계 확인하기"에서 고른 날짜의 전체/촬영구분별 예약 건수와 인화·액자 수량 합계.
   const dateStats = useMemo(() => {
     if (!statsDate) return null;
-    return {
-      total: reservations.filter(r => reservationDateFolder(r) === statsDate).length,
-      photo: countDoneOn('photo_done_at', statsDate),
-      retouch: countDoneOn('retouch_done_at', statsDate),
-      print: countDoneOn('print_done_at', statsDate),
-      pickup: countDoneOn('pickup_done_at', statsDate),
+    const onDate = reservations.filter(r => reservationDateFolder(r) === statsDate);
+    const byType = (type: string) => {
+      const list = onDate.filter(r => r.shoot_types[0] === type);
+      return {
+        count: list.length,
+        print: list.reduce((sum, r) => sum + sumCounts(r.print_counts), 0),
+        frame: list.reduce((sum, r) => sum + sumCounts(r.frame_counts), 0),
+      };
     };
-  }, [reservations, statsDate, countDoneOn]);
+    return { total: onDate.length, group: byType('단체'), id: byType('증명') };
+  }, [reservations, statsDate]);
   const openStatsModal = () => {
     setStatsDate(kstDateFormatter.format(new Date()));
     setStatsModalOpen(true);
@@ -950,27 +952,38 @@ export default function StudioShinguPage() {
             </div>
             <input type="date" value={statsDate} onChange={e => setStatsDate(e.target.value)} className={inputClass} />
             {dateStats && (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center gap-2.5 p-3 rounded-lg bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20">
+                  <div className="w-8 h-8 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0">
+                    <CalendarDays size={15} />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold text-sky-700 dark:text-sky-400">전체 예약건수</span>
+                    <span className="text-lg font-extrabold text-sky-700 dark:text-sky-300">{dateStats.total}</span>
+                  </div>
+                </div>
                 {[
-                  { label: '전체 예약 건수', value: dateStats.total, icon: CalendarDays },
-                  { label: '촬영 완료 건수', value: dateStats.photo, icon: Camera },
-                  { label: '보정 완료 건수', value: dateStats.retouch, icon: WandSparkles },
-                  { label: '인화 완료 건수', value: dateStats.print, icon: Printer },
-                  { label: '인수 완료 건수', value: dateStats.pickup, icon: PackageCheck },
-                ].map(stat => {
-                  const StatIcon = stat.icon;
-                  return (
-                    <div key={stat.label} className="flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
-                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-neutral-300 flex items-center justify-center shrink-0">
-                        <StatIcon size={15} />
+                  { label: '단체', data: dateStats.group },
+                  { label: '증명', data: dateStats.id },
+                ].map(group => (
+                  <div key={group.label} className="p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 flex flex-col gap-2">
+                    <span className={`self-start px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(group.label)}`}>{group.label}</span>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div>
+                        <p className="text-[11px] text-slate-400 dark:text-neutral-500">예약 건수</p>
+                        <p className="text-base font-extrabold">{group.data.count}</p>
                       </div>
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-xs text-slate-500 dark:text-neutral-400 truncate">{stat.label}</span>
-                        <span className="text-lg font-extrabold">{stat.value}</span>
+                      <div>
+                        <p className="text-[11px] text-slate-400 dark:text-neutral-500"><span className="font-bold">인화</span></p>
+                        <p className="text-base font-extrabold">{group.data.print}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-slate-400 dark:text-neutral-500"><span className="font-bold">액자</span></p>
+                        <p className="text-base font-extrabold">{group.data.frame}</p>
                       </div>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             )}
           </div>
