@@ -87,6 +87,21 @@ const toDatetimeLocalValue = (iso: string) => {
 };
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
+// 증명/단체 배지가 같은 색이라 헷갈린다는 피드백으로 구분 색 지정 — 카드 배경에도 은은한 그라데이션으로 반영.
+const SHOOT_TYPE_STYLES: Record<string, { badge: string; card: string }> = {
+  '단체': {
+    badge: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400',
+    card: 'bg-gradient-to-r from-blue-50 to-white dark:from-blue-500/10 dark:to-neutral-800',
+  },
+  '증명': {
+    badge: 'bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400',
+    card: 'bg-gradient-to-r from-violet-50 to-white dark:from-violet-500/10 dark:to-neutral-800',
+  },
+};
+const shootTypeBadgeClass = (type: string) =>
+  SHOOT_TYPE_STYLES[type]?.badge || 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
+const cardAccentClass = (r: Pick<Reservation, 'shoot_types'>, fallback: string) =>
+  SHOOT_TYPE_STYLES[r.shoot_types[0]]?.card || fallback;
 // 전화번호를 000-0000-0000 형식으로 맞춰 보여줌(저장된 값에 하이픈이 없어도 동작).
 const formatPhoneNumber = (value: string) => {
   const digits = value.replace(/\D/g, '').slice(0, 11);
@@ -166,9 +181,12 @@ export default function StudioShinguPage() {
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number }>>({});
+  const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [stageSearch, setStageSearch] = useState('');
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [statsDate, setStatsDate] = useState('');
 
   useEffect(() => {
     try {
@@ -296,6 +314,24 @@ export default function StudioShinguPage() {
     const today = kstDateFormatter.format(new Date());
     return reservations.filter(r => reservationDateFolder(r) === today).length;
   }, [reservations]);
+
+  // "통계 확인하기"에서 고른 날짜의 단계별 완료 건수 — 각 단계가 그 날짜에 완료된 건수를 셈.
+  const countDoneOn = useCallback((field: 'photo_done_at' | 'retouch_done_at' | 'print_done_at' | 'pickup_done_at', date: string) =>
+    reservations.filter(r => r[field] && kstDateFormatter.format(new Date(r[field]!)) === date).length, [reservations]);
+  const dateStats = useMemo(() => {
+    if (!statsDate) return null;
+    return {
+      total: reservations.filter(r => reservationDateFolder(r) === statsDate).length,
+      photo: countDoneOn('photo_done_at', statsDate),
+      retouch: countDoneOn('retouch_done_at', statsDate),
+      print: countDoneOn('print_done_at', statsDate),
+      pickup: countDoneOn('pickup_done_at', statsDate),
+    };
+  }, [reservations, statsDate, countDoneOn]);
+  const openStatsModal = () => {
+    setStatsDate(kstDateFormatter.format(new Date()));
+    setStatsModalOpen(true);
+  };
 
   // 입력 중에는 검색하지 않고, 엔터(제출)를 눌렀을 때의 검색어로만 결과를 보여줌.
   const searchResults = useMemo(() => {
@@ -462,6 +498,37 @@ export default function StudioShinguPage() {
     uploadAbortRef.current?.abort();
   };
 
+  // 셀렉/전체 중 고른 쪽에 이미 올라간 파일을 전부 지움(업로드 초기화). 잘못 올렸을 때 다시 시작할 수 있게.
+  const deleteUploadedFiles = async (id: number, mode: 'select' | 'folder') => {
+    const label = mode === 'select' ? '셀렉' : '전체';
+    if (!window.confirm(`${label}로 올라간 파일을 모두 삭제하시겠습니까? NAS에서 영구 삭제되며 되돌릴 수 없습니다.`)) return;
+    const target = reservations.find(r => r.id === id);
+    if (!target) return;
+    const key = `${id}-${mode}`;
+    setDeletingUploadKey(key);
+    setUploadError(null);
+    try {
+      const res = await fetch('/api/studio_shingu/nas-upload', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'raw', mode,
+          representative_name: target.representative_name,
+          phone: target.phone || '',
+          reservation_date: reservationDateFolder(target),
+          reservation_label: reservationDateTimeLabel(target),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '삭제에 실패했습니다.');
+      await refreshPhotoCounts();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
+    } finally {
+      setDeletingUploadKey(null);
+    }
+  };
+
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
   if (!staffName) {
     return (
@@ -484,6 +551,7 @@ export default function StudioShinguPage() {
   const reservationInfo = (r: Reservation) => (
     <div className="flex-1 min-w-0 flex flex-col gap-1.5">
       <div className="flex items-center gap-2 flex-wrap">
+        {r.shoot_types.map(t => <span key={t} className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(t)}`}>{t}</span>)}
         <span className="font-bold text-base">{r.representative_name}</span>
         {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
         {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
@@ -493,19 +561,18 @@ export default function StudioShinguPage() {
         <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
         {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
       </div>
-      {(r.shoot_types.length > 0 || formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
+      {(formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          {r.shoot_types.map(t => <span key={t} className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{t}</span>)}
-          {formatCounts(r.print_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">인화 {formatCounts(r.print_counts)}</span>}
-          {formatCounts(r.frame_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">액자 {formatCounts(r.frame_counts)}</span>}
+          {formatCounts(r.print_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400"><span className="font-bold">인화</span> {formatCounts(r.print_counts)}</span>}
+          {formatCounts(r.frame_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400"><span className="font-bold">액자</span> {formatCounts(r.frame_counts)}</span>}
         </div>
       )}
-      {r.notes && <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-2 py-1 rounded w-fit">{r.notes}</p>}
+      {r.notes && <p className="text-xs text-slate-500 dark:text-neutral-400">비고 {r.notes}</p>}
     </div>
   );
 
   const renderRow = (r: Reservation, children: React.ReactNode) => (
-    <div key={r.id} className="bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+    <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
       {reservationInfo(r)}
       <div className="flex items-center gap-2 shrink-0 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
@@ -573,7 +640,8 @@ export default function StudioShinguPage() {
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
       {/* accept="image/*"였을 때 RAW 파일(CR2/NEF/ARW 등)이 브라우저에 이미지로 인식되지 않아 선택조차 안 됐음 — 모든 파일 허용으로 변경. */}
       <input ref={selectFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
-      <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
+      {/* 전에는 폴더째로 고르는 방식(webkitdirectory)이었는데, 폴더 선택창은 안의 파일 목록이 안 보여서 뭘 고르는지 확인하기 어려웠음 — 셀렉과 동일하게 여러 파일을 직접 골라서 보고 선택하는 방식으로 변경. */}
+      <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-6xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
@@ -639,13 +707,24 @@ export default function StudioShinguPage() {
           <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : activeTab === 'overview' ? (
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
-              <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                <CalendarDays size={20} />
+            <div className="flex items-stretch gap-2.5">
+              <div className="flex-1 flex items-center gap-3 p-4 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20">
+                <div className="w-11 h-11 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0">
+                  <CalendarDays size={20} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-sky-700 dark:text-sky-400">오늘의 전체 예약 건수</span>
+                  <span className="text-2xl font-extrabold text-sky-700 dark:text-sky-300">{todayTotalReservations}</span>
+                </div>
               </div>
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">오늘의 전체 예약 건수</span>
-                <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{todayTotalReservations}</span>
+              <div className="flex-1 flex items-center gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+                <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                  <CheckCheck size={20} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">오늘의 완료 건수</span>
+                  <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{todayCompletedCount}</span>
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
@@ -656,7 +735,6 @@ export default function StudioShinguPage() {
                 { label: '보정 중인 건수', value: queues.retouch.pending.length, icon: WandSparkles },
                 { label: '인화 중인 건수', value: queues.print.pending.length, icon: Printer },
                 { label: '사진 인수 대기 건수', value: queues.pickup.pending.length, icon: PackageCheck },
-                { label: '오늘의 완료 건수', value: todayCompletedCount, icon: CheckCheck },
               ].map(stat => {
                 const StatIcon = stat.icon;
                 return (
@@ -672,6 +750,9 @@ export default function StudioShinguPage() {
                 );
               })}
             </div>
+            <button onClick={openStatsModal} className="self-center flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-neutral-600 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+              <CalendarDays size={14} /> 통계 확인하기
+            </button>
           </div>
         ) : activeTab === 'reception' ? (
           <div className="flex flex-col gap-6">
@@ -739,14 +820,28 @@ export default function StudioShinguPage() {
                         {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(셀렉)
                       </button>
-                      <span className="text-[11px] text-slate-400 dark:text-neutral-500">셀렉 {photoCounts[r.id]?.select ?? 0}개</span>
+                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
+                        셀렉 {photoCounts[r.id]?.select ?? 0}개
+                        {(photoCounts[r.id]?.select ?? 0) > 0 && (
+                          <button onClick={() => deleteUploadedFiles(r.id, 'select')} disabled={deletingUploadKey === `${r.id}-select`} aria-label="셀렉 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                            {deletingUploadKey === `${r.id}-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                          </button>
+                        )}
+                      </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(전체)
                       </button>
-                      <span className="text-[11px] text-slate-400 dark:text-neutral-500">전체 {photoCounts[r.id]?.folder ?? 0}개</span>
+                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
+                        전체 {photoCounts[r.id]?.folder ?? 0}개
+                        {(photoCounts[r.id]?.folder ?? 0) > 0 && (
+                          <button onClick={() => deleteUploadedFiles(r.id, 'folder')} disabled={deletingUploadKey === `${r.id}-folder`} aria-label="전체 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                            {deletingUploadKey === `${r.id}-folder` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                          </button>
+                        )}
+                      </span>
                     </div>
                     {uploadingId === r.id && uploadKind === 'raw' && (
                       <button onClick={cancelUpload} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
@@ -844,7 +939,7 @@ export default function StudioShinguPage() {
             ) : (
               <div className="flex flex-col gap-3">
                 {searchResults.map(r => (
-                  <div key={r.id} className="bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5">
+                  <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5`}>
                     <div className="flex items-start justify-between gap-2">
                       {reservationInfo(r)}
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -859,6 +954,42 @@ export default function StudioShinguPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {statsModalOpen && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setStatsModalOpen(false)}>
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">날짜별 통계</h3>
+              <button type="button" onClick={() => setStatsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+            </div>
+            <input type="date" value={statsDate} onChange={e => setStatsDate(e.target.value)} className={inputClass} />
+            {dateStats && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { label: '전체 예약 건수', value: dateStats.total, icon: CalendarDays },
+                  { label: '촬영 완료 건수', value: dateStats.photo, icon: Camera },
+                  { label: '보정 완료 건수', value: dateStats.retouch, icon: WandSparkles },
+                  { label: '인화 완료 건수', value: dateStats.print, icon: Printer },
+                  { label: '인수 완료 건수', value: dateStats.pickup, icon: PackageCheck },
+                ].map(stat => {
+                  const StatIcon = stat.icon;
+                  return (
+                    <div key={stat.label} className="flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
+                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-neutral-300 flex items-center justify-center shrink-0">
+                        <StatIcon size={15} />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-xs text-slate-500 dark:text-neutral-400 truncate">{stat.label}</span>
+                        <span className="text-lg font-extrabold">{stat.value}</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
