@@ -169,6 +169,8 @@ export default function StudioShinguPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [stageSearch, setStageSearch] = useState('');
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [statsDate, setStatsDate] = useState('');
 
   useEffect(() => {
     try {
@@ -296,6 +298,24 @@ export default function StudioShinguPage() {
     const today = kstDateFormatter.format(new Date());
     return reservations.filter(r => reservationDateFolder(r) === today).length;
   }, [reservations]);
+
+  // "통계 확인하기"에서 고른 날짜의 단계별 완료 건수 — 각 단계가 그 날짜에 완료된 건수를 셈.
+  const countDoneOn = useCallback((field: 'photo_done_at' | 'retouch_done_at' | 'print_done_at' | 'pickup_done_at', date: string) =>
+    reservations.filter(r => r[field] && kstDateFormatter.format(new Date(r[field]!)) === date).length, [reservations]);
+  const dateStats = useMemo(() => {
+    if (!statsDate) return null;
+    return {
+      total: reservations.filter(r => reservationDateFolder(r) === statsDate).length,
+      photo: countDoneOn('photo_done_at', statsDate),
+      retouch: countDoneOn('retouch_done_at', statsDate),
+      print: countDoneOn('print_done_at', statsDate),
+      pickup: countDoneOn('pickup_done_at', statsDate),
+    };
+  }, [reservations, statsDate, countDoneOn]);
+  const openStatsModal = () => {
+    setStatsDate(kstDateFormatter.format(new Date()));
+    setStatsModalOpen(true);
+  };
 
   // 입력 중에는 검색하지 않고, 엔터(제출)를 눌렀을 때의 검색어로만 결과를 보여줌.
   const searchResults = useMemo(() => {
@@ -573,7 +593,8 @@ export default function StudioShinguPage() {
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
       {/* accept="image/*"였을 때 RAW 파일(CR2/NEF/ARW 등)이 브라우저에 이미지로 인식되지 않아 선택조차 안 됐음 — 모든 파일 허용으로 변경. */}
       <input ref={selectFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
-      <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
+      {/* 전에는 폴더째로 고르는 방식(webkitdirectory)이었는데, 폴더 선택창은 안의 파일 목록이 안 보여서 뭘 고르는지 확인하기 어려웠음 — 셀렉과 동일하게 여러 파일을 직접 골라서 보고 선택하는 방식으로 변경. */}
+      <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-6xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
@@ -672,6 +693,9 @@ export default function StudioShinguPage() {
                 );
               })}
             </div>
+            <button onClick={openStatsModal} className="self-center flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-neutral-600 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+              <CalendarDays size={14} /> 통계 확인하기
+            </button>
           </div>
         ) : activeTab === 'reception' ? (
           <div className="flex flex-col gap-6">
@@ -859,6 +883,42 @@ export default function StudioShinguPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {statsModalOpen && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setStatsModalOpen(false)}>
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">날짜별 통계</h3>
+              <button type="button" onClick={() => setStatsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+            </div>
+            <input type="date" value={statsDate} onChange={e => setStatsDate(e.target.value)} className={inputClass} />
+            {dateStats && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { label: '전체 예약 건수', value: dateStats.total, icon: CalendarDays },
+                  { label: '촬영 완료 건수', value: dateStats.photo, icon: Camera },
+                  { label: '보정 완료 건수', value: dateStats.retouch, icon: WandSparkles },
+                  { label: '인화 완료 건수', value: dateStats.print, icon: Printer },
+                  { label: '인수 완료 건수', value: dateStats.pickup, icon: PackageCheck },
+                ].map(stat => {
+                  const StatIcon = stat.icon;
+                  return (
+                    <div key={stat.label} className="flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
+                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-neutral-300 flex items-center justify-center shrink-0">
+                        <StatIcon size={15} />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-xs text-slate-500 dark:text-neutral-400 truncate">{stat.label}</span>
+                        <span className="text-lg font-extrabold">{stat.value}</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
