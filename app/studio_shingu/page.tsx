@@ -250,7 +250,6 @@ export default function StudioShinguPage() {
   }, []);
 
   const pendingReception = useMemo(() => reservations.filter(r => !r.checked_in_at), [reservations]);
-  const checkedIn = useMemo(() => reservations.filter(r => r.checked_in_at), [reservations]);
 
   const queues = useMemo(() => {
     const isDone = (r: Reservation, key: StageKey) => !!r[`${key}_done_at` as const];
@@ -777,24 +776,6 @@ export default function StudioShinguPage() {
                 </button>
               </>))}
             </div>
-
-            {checkedIn.length > 0 && (
-              <>
-                <button onClick={() => setShowDoneLists(s => ({ ...s, reception: !s.reception }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
-                  입장 완료 {checkedIn.length}건 {showDoneLists.reception ? '숨기기' : '보기'}
-                </button>
-                {showDoneLists.reception && (
-                  <div className="flex flex-col gap-2.5">
-                    {checkedIn.map(r => renderRow(r, <>
-                      <span className="text-xs text-slate-400 dark:text-neutral-500">{formatTime(r.checked_in_at)} 입장 · {r.checked_in_by}</span>
-                      <button onClick={() => openEditForm(r)} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
-                        <Pencil size={13} /> 예약 수정
-                      </button>
-                    </>))}
-                  </div>
-                )}
-              </>
-            )}
           </div>
         ) : (
           (() => {
