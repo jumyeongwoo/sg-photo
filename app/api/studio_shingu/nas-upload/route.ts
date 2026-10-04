@@ -93,10 +93,26 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
   return `${folder}/${destFilename}`;
 }
 
-async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
-  const url = new URL('/webapi/entry.cgi', nasUrl);
+// webapi/entry.cgi로 아무 API나 호출 가능하다고 가정했던 게 잘못이었음 — API마다 실제
+// 등록된 경로/최대 버전이 다를 수 있어, SYNO.API.Info로 먼저 조회해서 그 경로/버전을 써야 함
+// (다른 Synology 클라이언트 라이브러리들도 이렇게 동작함).
+async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<{ path: string; maxVersion: number }> {
+  const url = new URL('/webapi/query.cgi', nasUrl);
   url.search = new URLSearchParams({
-    api: 'SYNO.FileStation.Sharing', version: '3', method: 'create',
+    api: 'SYNO.API.Info', version: '1', method: 'query', query: apiName,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as { success: boolean; data?: Record<string, { path: string; maxVersion: number }> };
+  const info = data.data?.[apiName];
+  if (!data.success || !info) throw new Error(`NAS API 정보 조회에 실패했습니다(${apiName}).`);
+  return { path: info.path, maxVersion: info.maxVersion };
+}
+
+async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
     path, _sid: sid,
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
