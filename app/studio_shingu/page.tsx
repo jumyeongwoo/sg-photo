@@ -454,12 +454,12 @@ export default function StudioShinguPage() {
             <span className="font-extrabold text-base tracking-tight">STUDIO SHINGU</span>
           </button>
           <div className="flex items-center gap-2">
-            <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             {now && (
               <span className="hidden sm:inline text-xs text-slate-400 dark:text-neutral-500 tabular-nums">
                 {`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`}
               </span>
             )}
+            <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
