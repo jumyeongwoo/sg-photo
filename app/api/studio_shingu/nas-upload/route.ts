@@ -17,8 +17,6 @@ function describeError(err: unknown): string {
   return 'NAS 업로드 중 알 수 없는 오류가 발생했습니다.';
 }
 
-// 예약자별로 폴더를 나누고(이름_전화번호), 원본 카메라 파일명 대신 "원본/최종_날짜시간"으로
-// 통일된 이름을 붙여 올림 — 보정/인화 담당자가 폴더만 봐도 누구 것인지 바로 알 수 있도록 함.
 function sanitizeSegment(value: string): string {
   const cleaned = value.trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '');
   return cleaned || '미상';
@@ -76,7 +74,37 @@ async function dsmLogout(nasUrl: string, sid: string) {
   await fetch(url, { cache: 'no-store' }).catch(() => {});
 }
 
-async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string): Promise<string> {
+// webapi/entry.cgi로 아무 API나 바로 호출 가능하다고 가정했던 게 잘못이었음 — API마다 실제
+// 등록된 경로/최대 버전이 다를 수 있어, SYNO.API.Info로 먼저 조회해서 그 경로/버전을 써야 함
+// (다른 Synology 클라이언트 라이브러리들도 이렇게 동작함).
+async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<{ path: string; maxVersion: number }> {
+  const url = new URL('/webapi/query.cgi', nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.API.Info', version: '1', method: 'query', query: apiName,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as { success: boolean; data?: Record<string, { path: string; maxVersion: number }> };
+  const info = data.data?.[apiName];
+  if (!data.success || !info) throw new Error(`NAS API 정보 조회에 실패했습니다(${apiName}).`);
+  return { path: info.path, maxVersion: info.maxVersion };
+}
+
+// 올릴 폴더에 이미 파일이 몇 개 있는지 세어서, 이번에 올리는 파일들의 번호를 그 다음부터 이어가기
+// 위함. 하위 폴더(예: "전체 촬영본")는 파일이 아니므로 세지 않음. 폴더가 아직 없으면(첫 업로드) 0건으로 봄.
+async function dsmCountFiles(nasUrl: string, sid: string, folder: string): Promise<number> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(api.maxVersion), method: 'list',
+    folder_path: folder, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { isdir: boolean }[] }>;
+  if (!data.success) return 0; // 폴더가 없거나 비어있으면 0건으로 취급(첫 업로드).
+  return data.data.files.filter(f => !f.isdir).length;
+}
+
+async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string): Promise<void> {
   const form = new FormData();
   form.append('api', 'SYNO.FileStation.Upload');
   form.append('version', '2');
@@ -90,22 +118,6 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
   const res = await fetch(url, { method: 'POST', body: form });
   const data = (await res.json()) as SynoResponse<unknown>;
   if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(code ${data.error.code}). 폴더 경로/권한을 확인해주세요.`);
-  return `${folder}/${destFilename}`;
-}
-
-// webapi/entry.cgi로 아무 API나 호출 가능하다고 가정했던 게 잘못이었음 — API마다 실제
-// 등록된 경로/최대 버전이 다를 수 있어, SYNO.API.Info로 먼저 조회해서 그 경로/버전을 써야 함
-// (다른 Synology 클라이언트 라이브러리들도 이렇게 동작함).
-async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<{ path: string; maxVersion: number }> {
-  const url = new URL('/webapi/query.cgi', nasUrl);
-  url.search = new URLSearchParams({
-    api: 'SYNO.API.Info', version: '1', method: 'query', query: apiName,
-  }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
-  const data = (await res.json()) as { success: boolean; data?: Record<string, { path: string; maxVersion: number }> };
-  const info = data.data?.[apiName];
-  if (!data.success || !info) throw new Error(`NAS API 정보 조회에 실패했습니다(${apiName}).`);
-  return { path: info.path, maxVersion: info.maxVersion };
 }
 
 async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
@@ -131,13 +143,14 @@ export async function POST(req: Request) {
   }
 
   const formData = await req.formData();
-  const file = formData.get('file');
+  const files = formData.getAll('files').filter((f): f is File => f instanceof File);
   const kind = formData.get('kind') === 'final' ? 'final' : 'raw';
+  const mode = formData.get('mode') === 'folder' ? 'folder' : 'select';
   const representativeName = String(formData.get('representative_name') || '');
   const phone = String(formData.get('phone') || '');
   const reservationDate = resolveDateFolder(String(formData.get('reservation_date') || ''));
   const reservationLabel = resolveDateTimeLabel(String(formData.get('reservation_label') || ''));
-  if (!(file instanceof File)) {
+  if (files.length === 0) {
     return NextResponse.json({ error: '업로드할 파일이 없습니다.' }, { status: 400 });
   }
   if (!representativeName) {
@@ -149,18 +162,36 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
   }
 
-  // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더
-  // (예약일시_이름_전화번호)를 두고 그 안에 "원본/최종_날짜시간" 이름으로 저장.
-  // 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨(새로 안 만들고 건너뜀).
+  // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
+  // 둠. 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨.
+  //
+  // 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고:
+  //  - 셀렉(mode='select', 직접 고른 파일들): 촬영/ 바로 밑에 "원본_YYYYMMDD_HHMMSS_순번"
+  //  - 전체(mode='folder', 폴더째로): 촬영/전체 촬영본/ 밑에 "순번"만
+  // 보정 최종본(kind='final')은 예약자 폴더 바로 밑에 "최종_순번"으로 저장.
   const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
-  const destFilename = `${kind === 'final' ? '최종' : '원본'}_${timestampForFilename()}${extOf(file.name)}`;
+  const shootFolder = `${reservationFolder}/촬영`;
+  const targetFolder = kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) : reservationFolder;
+  const shareFolder = kind === 'raw' ? shootFolder : reservationFolder;
+  const batchTimestamp = timestampForFilename();
+  const destFilenameFor = (seq: string, ext: string) => {
+    if (kind === 'final') return `최종_${seq}${ext}`;
+    if (mode === 'folder') return `${seq}${ext}`;
+    return `원본_${batchTimestamp}_${seq}${ext}`;
+  };
 
   let sid: string | null = null;
   try {
     sid = await dsmLogin(nasUrl, account, password);
-    const path = await dsmUpload(nasUrl, sid, reservationFolder, file, destFilename);
-    const url = await dsmCreateShareLink(nasUrl, sid, path);
-    return NextResponse.json({ path, url });
+    const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder);
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const seq = String(existingCount + i + 1).padStart(3, '0');
+      await dsmUpload(nasUrl, sid, targetFolder, file, destFilenameFor(seq, extOf(file.name)));
+    }
+    const count = existingCount + files.length;
+    const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
+    return NextResponse.json({ path: targetFolder, url, count });
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {
