@@ -72,13 +72,31 @@ const toDatetimeLocalValue = (iso: string) => {
 };
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
+// NAS 업로드 폴더를 예약일(YYYY-MM-DD, 한국 시간 기준)별로 나누고, 예약자 폴더명 앞에
+// 예약 일시(YYYYMMDD_HHmm)를 붙이기 위한 계산 — 예약 일시가 있으면 그 시각, 현장 접수라
+// 예약 일시가 없으면 입장(체크인)한 시각을 씀.
+const kstDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+const kstDateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+});
+const reservationSourceDate = (r: Pick<Reservation, 'reservation_datetime' | 'checked_in_at'>) => {
+  const source = r.reservation_datetime || r.checked_in_at;
+  return source ? new Date(source) : new Date();
+};
+const reservationDateFolder = (r: Pick<Reservation, 'reservation_datetime' | 'checked_in_at'>) =>
+  kstDateFormatter.format(reservationSourceDate(r));
+const reservationDateTimeLabel = (r: Pick<Reservation, 'reservation_datetime' | 'checked_in_at'>) => {
+  const parts = kstDateTimeFormatter.formatToParts(reservationSourceDate(r));
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00';
+  return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
+};
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
 const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5";
 
 type ReservationForm = {
-  department: string;
   representative_name: string;
   headcount: string;
   phone: string;
@@ -90,7 +108,7 @@ type ReservationForm = {
   notes: string;
 };
 const emptyForm: ReservationForm = {
-  department: '', representative_name: '', headcount: '', phone: '',
+  representative_name: '', headcount: '', phone: '',
   is_walk_in: false, reservation_datetime_input: '',
   shoot_types: [],
   print_counts: Object.fromEntries(PRINT_TYPE_OPTIONS.map(k => [k, ''])),
@@ -189,7 +207,7 @@ export default function StudioShinguPage() {
   const openEditForm = (r: Reservation) => {
     setEditingId(r.id);
     setForm({
-      department: r.department || '', representative_name: r.representative_name || '',
+      representative_name: r.representative_name || '',
       headcount: r.headcount || '', phone: r.phone || '',
       is_walk_in: r.is_walk_in, reservation_datetime_input: r.reservation_datetime ? toDatetimeLocalValue(r.reservation_datetime) : '',
       shoot_types: r.shoot_types || [],
@@ -214,7 +232,6 @@ export default function StudioShinguPage() {
     e.preventDefault();
     if (!form.representative_name.trim()) return;
     const payload = {
-      department: form.department.trim() || null,
       representative_name: form.representative_name.trim(),
       headcount: form.headcount.trim() || null,
       phone: form.phone.trim() || null,
@@ -286,6 +303,8 @@ export default function StudioShinguPage() {
       fd.append('kind', 'raw');
       fd.append('representative_name', target?.representative_name || '');
       fd.append('phone', target?.phone || '');
+      fd.append('reservation_date', target ? reservationDateFolder(target) : '');
+      fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
       const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
@@ -518,10 +537,7 @@ export default function StudioShinguPage() {
             <div className="flex flex-col gap-2.5">
               <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} placeholder="대표자 이름 *" required className={inputClass} />
               <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="전화번호" className={inputClass} />
-              <div className="flex gap-2">
-                <input value={form.department} onChange={e => setForm(f => ({ ...f, department: e.target.value }))} placeholder="학과" className={inputClass} />
-                <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
-              </div>
+              <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
             </div>
 
             <div>
