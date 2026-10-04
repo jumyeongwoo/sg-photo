@@ -5,6 +5,27 @@ export const maxDuration = 60;
 
 type SynoResponse<T> = { success: true; data: T } | { success: false; error: { code: number } };
 
+// 예약자별로 폴더를 나누고(이름_전화번호), 원본 카메라 파일명 대신 "원본/최종_날짜시간"으로
+// 통일된 이름을 붙여 올림 — 보정/인화 담당자가 폴더만 봐도 누구 것인지 바로 알 수 있도록 함.
+function sanitizeSegment(value: string): string {
+  const cleaned = value.trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '');
+  return cleaned || '미상';
+}
+
+function extOf(filename: string): string {
+  const m = /\.[^./\\]+$/.exec(filename);
+  return m ? m[0] : '';
+}
+
+function timestampForFilename(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00';
+  return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}${get('second')}`;
+}
+
 async function dsmLogin(nasUrl: string, account: string, password: string): Promise<string> {
   const url = new URL('/webapi/auth.cgi', nasUrl);
   url.search = new URLSearchParams({
@@ -23,7 +44,7 @@ async function dsmLogout(nasUrl: string, sid: string) {
   await fetch(url, { cache: 'no-store' }).catch(() => {});
 }
 
-async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File): Promise<string> {
+async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string): Promise<string> {
   const form = new FormData();
   form.append('api', 'SYNO.FileStation.Upload');
   form.append('version', '2');
@@ -31,13 +52,13 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
   form.append('path', folder);
   form.append('create_parents', 'true');
   form.append('overwrite', 'true');
-  form.append('file', file, file.name);
+  form.append('file', file, destFilename);
   const url = new URL('/webapi/entry.cgi', nasUrl);
   url.searchParams.set('_sid', sid);
   const res = await fetch(url, { method: 'POST', body: form });
   const data = (await res.json()) as SynoResponse<unknown>;
   if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(code ${data.error.code}). 폴더 경로/권한을 확인해주세요.`);
-  return `${folder}/${file.name}`;
+  return `${folder}/${destFilename}`;
 }
 
 async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
@@ -63,19 +84,28 @@ export async function POST(req: Request) {
   const formData = await req.formData();
   const file = formData.get('file');
   const kind = formData.get('kind') === 'final' ? 'final' : 'raw';
+  const representativeName = String(formData.get('representative_name') || '');
+  const phone = String(formData.get('phone') || '');
   if (!(file instanceof File)) {
     return NextResponse.json({ error: '업로드할 파일이 없습니다.' }, { status: 400 });
   }
+  if (!representativeName) {
+    return NextResponse.json({ error: '예약자 정보가 없어 폴더를 만들 수 없습니다.' }, { status: 400 });
+  }
 
-  const folder = kind === 'final' ? process.env.STUDIO_SHINGU_NAS_FINAL_FOLDER : process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
-  if (!folder) {
+  const baseFolder = kind === 'final' ? process.env.STUDIO_SHINGU_NAS_FINAL_FOLDER : process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
+  if (!baseFolder) {
     return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
   }
+
+  // 예약자별 폴더(이름_전화번호) 아래에 "원본/최종_날짜시간" 이름으로 저장.
+  const reservationFolder = `${baseFolder}/${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
+  const destFilename = `${kind === 'final' ? '최종' : '원본'}_${timestampForFilename()}${extOf(file.name)}`;
 
   let sid: string | null = null;
   try {
     sid = await dsmLogin(nasUrl, account, password);
-    const path = await dsmUpload(nasUrl, sid, folder, file);
+    const path = await dsmUpload(nasUrl, sid, reservationFolder, file, destFilename);
     const url = await dsmCreateShareLink(nasUrl, sid, path);
     return NextResponse.json({ path, url });
   } catch (err) {

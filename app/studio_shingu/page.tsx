@@ -277,12 +277,15 @@ export default function StudioShinguPage() {
     e.target.value = '';
     if (!file || uploadTargetId === null) return;
     const id = uploadTargetId;
+    const target = reservations.find(r => r.id === id);
     setUploadingId(id);
     setUploadError(null);
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('kind', 'raw');
+      fd.append('representative_name', target?.representative_name || '');
+      fd.append('phone', target?.phone || '');
       const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
