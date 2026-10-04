@@ -167,6 +167,7 @@ export default function StudioShinguPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number }>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [stageSearch, setStageSearch] = useState('');
 
   useEffect(() => {
     try {
@@ -234,7 +235,9 @@ export default function StudioShinguPage() {
 
   const queues = useMemo(() => {
     const isDone = (r: Reservation, key: StageKey) => !!r[`${key}_done_at` as const];
-    const prevDone = (r: Reservation, idx: number) => idx === 0 ? !!r.checked_in_at : isDone(r, STAGES[idx - 1].key);
+    // 각 단계로 "넘어온 시각"(= 이전 단계 완료 시각, 촬영은 입장 시각) 기준으로 줄을 세움 — 먼저 넘어온 건이 위로.
+    const prevDoneAt = (r: Reservation, idx: number): string | null => idx === 0 ? r.checked_in_at : r[`${STAGES[idx - 1].key}_done_at` as const];
+    const prevDone = (r: Reservation, idx: number) => !!prevDoneAt(r, idx);
     const result: Record<StageKey, { pending: Reservation[]; done: Reservation[] }> = {
       photo: { pending: [], done: [] },
       retouch: { pending: [], done: [] },
@@ -242,7 +245,9 @@ export default function StudioShinguPage() {
       pickup: { pending: [], done: [] },
     };
     STAGES.forEach((stage, idx) => {
-      result[stage.key].pending = reservations.filter(r => prevDone(r, idx) && !isDone(r, stage.key));
+      result[stage.key].pending = reservations
+        .filter(r => prevDone(r, idx) && !isDone(r, stage.key))
+        .sort((a, b) => new Date(prevDoneAt(a, idx)!).getTime() - new Date(prevDoneAt(b, idx)!).getTime());
       result[stage.key].done = reservations.filter(r => isDone(r, stage.key));
     });
     return result;
@@ -276,6 +281,9 @@ export default function StudioShinguPage() {
     const id = setInterval(refreshPhotoCounts, 10000);
     return () => clearInterval(id);
   }, [activeTab, refreshPhotoCounts]);
+
+  // 탭을 옮기면 이전 탭에서 하던 영역 내 검색은 비워줌.
+  useEffect(() => { setStageSearch(''); }, [activeTab]);
 
   const todayCompletedCount = useMemo(() => {
     const today = kstDateFormatter.format(new Date());
@@ -668,8 +676,10 @@ export default function StudioShinguPage() {
             const photoView = activeTab === 'photo_group' ? '단체' : activeTab === 'photo_id' ? '증명' : null;
             const stage = STAGES.find(s => s.key === (photoView ? 'photo' : activeTab))!;
             const matchesPhotoView = (r: Reservation) => !photoView || r.shoot_types[0] === photoView || !r.shoot_types[0];
-            const pending = queues[stage.key].pending.filter(matchesPhotoView);
-            const done = queues[stage.key].done.filter(matchesPhotoView);
+            const searchQ = stageSearch.trim();
+            const matchesStageSearch = (r: Reservation) => !searchQ || r.representative_name.includes(searchQ) || (r.phone || '').includes(searchQ);
+            const pending = queues[stage.key].pending.filter(matchesPhotoView).filter(matchesStageSearch);
+            const done = queues[stage.key].done.filter(matchesPhotoView).filter(matchesStageSearch);
             const tabLabel = photoView ? `촬영(${photoView})` : stage.label;
 
             const pendingChildren = (r: Reservation) => (
@@ -756,8 +766,17 @@ export default function StudioShinguPage() {
 
             return (
               <div className="flex flex-col gap-6">
-                <div className="flex items-center min-h-9">
+                <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
                   <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pending.length})</h2>
+                  <div className="relative w-full max-w-[220px]">
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+                    <input
+                      value={stageSearch}
+                      onChange={e => setStageSearch(e.target.value)}
+                      placeholder="대표자명 또는 전화번호 검색"
+                      className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+                    />
+                  </div>
                 </div>
                 {pendingList(pending)}
                 {doneSection}
