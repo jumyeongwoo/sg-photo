@@ -5,6 +5,18 @@ export const maxDuration = 60;
 
 type SynoResponse<T> = { success: true; data: T } | { success: false; error: { code: number } };
 
+// fetch() 자체가 실패하면(DNS 실패, 연결 거부, TLS 인증서 오류, 타임아웃 등) Node가
+// 그냥 "fetch failed"만 던지고 실제 원인은 err.cause에 숨겨둠 — 사용자가 원인을 알 수
+// 있도록 cause까지 메시지에 포함시킴(우리가 직접 던진 에러에는 cause가 없어 그대로 노출됨).
+function describeError(err: unknown): string {
+  if (err instanceof Error) {
+    const cause = (err as Error & { cause?: unknown }).cause;
+    const causeText = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : undefined;
+    return causeText ? `${err.message}: ${causeText}` : err.message;
+  }
+  return 'NAS 업로드 중 알 수 없는 오류가 발생했습니다.';
+}
+
 // 예약자별로 폴더를 나누고(이름_전화번호), 원본 카메라 파일명 대신 "원본/최종_날짜시간"으로
 // 통일된 이름을 붙여 올림 — 보정/인화 담당자가 폴더만 봐도 누구 것인지 바로 알 수 있도록 함.
 function sanitizeSegment(value: string): string {
@@ -133,8 +145,7 @@ export async function POST(req: Request) {
     const url = await dsmCreateShareLink(nasUrl, sid, path);
     return NextResponse.json({ path, url });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'NAS 업로드 중 알 수 없는 오류가 발생했습니다.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {
     if (sid) await dsmLogout(nasUrl, sid);
   }
