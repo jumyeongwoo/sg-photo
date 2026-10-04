@@ -101,7 +101,8 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  if (!data.success || !data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다.');
+  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(code ${data.error.code}).`);
+  if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
   return data.data.links[0].url;
 }
 
