@@ -73,6 +73,14 @@ const toDatetimeLocalValue = (iso: string) => {
 };
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
+// 전화번호를 000-0000-0000 형식으로 맞춰 보여줌(저장된 값에 하이픈이 없어도 동작).
+const formatPhoneNumber = (value: string) => {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length < 4) return digits;
+  if (digits.length < 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  if (digits.length < 11) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
+};
 // NAS 업로드 폴더를 예약일(YYYY-MM-DD, 한국 시간 기준)별로 나누고, 예약자 폴더명 앞에
 // 예약 일시(YYYYMMDD_HHmm)를 붙이기 위한 계산 — 예약 일시가 있으면 그 시각, 현장 접수라
 // 예약 일시가 없으면 입장(체크인)한 시각을 씀.
@@ -93,7 +101,7 @@ const reservationDateTimeLabel = (r: Pick<Reservation, 'reservation_datetime' | 
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
 };
 
-const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
+const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
 const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400";
 
@@ -123,6 +131,7 @@ export default function StudioShinguPage() {
   const [passwordInput, setPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [now, setNow] = useState<Date | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'reception' | StageKey>('overview');
@@ -151,6 +160,12 @@ export default function StudioShinguPage() {
       setTheme(initial);
       document.documentElement.classList.toggle('dark', initial === 'dark');
     } catch { /* 프라이빗 모드 등 접근 불가 시 무시 */ }
+  }, []);
+
+  useEffect(() => {
+    setNow(new Date());
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
   }, []);
 
   const toggleTheme = () => {
@@ -359,7 +374,7 @@ export default function StudioShinguPage() {
             <input autoFocus value={nameInput} onChange={e => setNameInput(e.target.value)} placeholder="이름" className={inputClass + " text-center"} />
             <input type="password" value={passwordInput} onChange={e => { setPasswordInput(e.target.value); setPasswordError(false); }} placeholder="비밀번호" className={inputClass + " text-center"} />
             {passwordError && <p className="text-xs text-red-500">비밀번호가 올바르지 않습니다.</p>}
-            <button type="submit" disabled={!nameInput.trim() || !passwordInput.trim()} className="w-full py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">입장하기</button>
+            <button type="submit" disabled={!nameInput.trim() || !passwordInput.trim()} className="w-full py-2.5 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40">입장하기</button>
           </div>
         </form>
       </div>
@@ -367,27 +382,27 @@ export default function StudioShinguPage() {
   }
 
   const renderRow = (r: Reservation, children: React.ReactNode) => (
-    <div key={r.id} className="bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-wrap items-center gap-3">
-      <div className="flex-1 min-w-[180px]">
+    <div key={r.id} className="bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-bold text-sm">{r.representative_name}</span>
+          <span className="font-bold text-base">{r.representative_name}</span>
           {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
-          {r.headcount && <span className="flex items-center gap-0.5 text-xs text-slate-400 dark:text-neutral-500"><Users size={11} />{r.headcount}</span>}
+          {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
         </div>
-        <div className="flex items-center gap-3 mt-1 text-xs text-slate-400 dark:text-neutral-500 flex-wrap">
-          <span className="flex items-center gap-0.5"><Clock size={11} />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
-          {r.phone && <span className="flex items-center gap-0.5"><Phone size={11} />{r.phone}</span>}
+        <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-neutral-300 flex-wrap">
+          <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
+          {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
         </div>
         {(r.shoot_types.length > 0 || formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
-          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-            {r.shoot_types.map(t => <span key={t} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-neutral-700 text-[10px] font-bold text-slate-500 dark:text-neutral-300">{t}</span>)}
-            {formatCounts(r.print_counts) && <span className="text-[10px] text-slate-400 dark:text-neutral-500">인화 {formatCounts(r.print_counts)}</span>}
-            {formatCounts(r.frame_counts) && <span className="text-[10px] text-slate-400 dark:text-neutral-500">액자 {formatCounts(r.frame_counts)}</span>}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {r.shoot_types.map(t => <span key={t} className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{t}</span>)}
+            {formatCounts(r.print_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">인화 {formatCounts(r.print_counts)}</span>}
+            {formatCounts(r.frame_counts) && <span className="text-xs text-slate-500 dark:text-neutral-400">액자 {formatCounts(r.frame_counts)}</span>}
           </div>
         )}
-        {r.notes && <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{r.notes}</p>}
+        {r.notes && <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-2 py-1 rounded w-fit">{r.notes}</p>}
       </div>
-      <div className="flex items-center gap-2 shrink-0">{children}</div>
+      <div className="flex items-center gap-2 shrink-0 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
 
@@ -405,15 +420,15 @@ export default function StudioShinguPage() {
     if (value) {
       return (
         <div className="flex items-center gap-1">
-          <a href={value} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition">
+          <a href={value} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
             <Download size={12} />{label}
           </a>
-          <button onClick={() => openLinkEdit(r.id, field, value)} aria-label="링크 수정" className="text-slate-400 hover:text-indigo-500 transition"><Pencil size={12} /></button>
+          <button onClick={() => openLinkEdit(r.id, field, value)} aria-label="링크 수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={12} /></button>
         </div>
       );
     }
     return (
-      <button onClick={() => openLinkEdit(r.id, field, null)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-dashed border-slate-300 dark:border-neutral-600 text-slate-400 dark:text-neutral-500 text-xs font-bold hover:border-indigo-400 hover:text-indigo-500 transition">
+      <button onClick={() => openLinkEdit(r.id, field, null)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-dashed border-slate-300 dark:border-neutral-600 text-slate-400 dark:text-neutral-500 text-xs font-bold hover:border-emerald-400 hover:text-emerald-500 transition">
         <Link2 size={12} />{label} 링크 추가
       </button>
     );
@@ -439,7 +454,12 @@ export default function StudioShinguPage() {
             <span className="font-extrabold text-base tracking-tight">STUDIO SHINGU</span>
           </button>
           <div className="flex items-center gap-2">
-            <button onClick={changeName} className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
+            <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
+            {now && (
+              <span className="hidden sm:inline text-xs text-slate-400 dark:text-neutral-500 tabular-nums">
+                {`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`}
+              </span>
+            )}
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
@@ -454,7 +474,7 @@ export default function StudioShinguPage() {
                 key={t.key}
                 onClick={() => setActiveTab(t.key as typeof activeTab)}
                 className={`shrink-0 flex items-center gap-1.5 px-3.5 py-3 text-sm font-bold transition border-b-2 ${active
-                  ? 'text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400'
+                  ? 'text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400'
                   : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
               >
                 <Icon size={14} />{t.label}
@@ -506,7 +526,7 @@ export default function StudioShinguPage() {
                     <div key={r.id} className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
                       <div className="min-w-0">
                         <p className="text-sm font-bold truncate">{r.representative_name}</p>
-                        <p className="text-xs text-slate-400 dark:text-neutral-500 truncate">{r.phone || '전화번호 없음'}</p>
+                        <p className="text-xs text-slate-400 dark:text-neutral-500 truncate tabular-nums">{r.phone ? formatPhoneNumber(r.phone) : '전화번호 없음'}</p>
                       </div>
                       <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="shrink-0 text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
                     </div>
@@ -517,9 +537,9 @@ export default function StudioShinguPage() {
           </div>
         ) : activeTab === 'reception' ? (
           <div className="flex flex-col gap-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between min-h-9">
               <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pendingReception.length})</h2>
-              <button onClick={openAddForm} className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition">
+              <button onClick={openAddForm} className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition">
                 <Plus size={15} /> 새 예약 추가
               </button>
             </div>
@@ -527,9 +547,9 @@ export default function StudioShinguPage() {
               {pendingReception.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
               ) : pendingReception.map(r => renderRow(r, <>
-                <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-indigo-500 transition"><Pencil size={14} /></button>
+                <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
                 <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
-                <button onClick={() => checkIn(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition">
+                <button onClick={() => checkIn(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                   <LogIn size={13} /> 입장 확인
                 </button>
               </>))}
@@ -542,7 +562,7 @@ export default function StudioShinguPage() {
               <div className="flex flex-col gap-2.5">
                 {checkedIn.map(r => renderRow(r, <>
                   <span className="text-xs text-slate-400 dark:text-neutral-500">{formatTime(r.checked_in_at)} 입장 · {r.checked_in_by}</span>
-                  <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-indigo-500 transition"><Pencil size={14} /></button>
+                  <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
                 </>))}
               </div>
             )}
@@ -553,7 +573,9 @@ export default function StudioShinguPage() {
             const { pending, done } = queues[stage.key];
             return (
               <div className="flex flex-col gap-6">
-                <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pending.length})</h2>
+                <div className="flex items-center min-h-9">
+                  <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pending.length})</h2>
+                </div>
                 <div className="flex flex-col gap-2.5">
                   {pending.length === 0 ? (
                     <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 항목이 없습니다.</p>
@@ -561,12 +583,12 @@ export default function StudioShinguPage() {
                     {stage.key === 'retouch' && linkField(r, 'raw_photo_url', '원본')}
                     {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
                     {stage.key === 'photo' ? (
-                      <button onClick={() => triggerUpload(r.id, 'raw')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
                         {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         {uploadingId === r.id ? '업로드 중...' : '촬영 완료(사진 업로드)'}
                       </button>
                     ) : stage.key === 'retouch' ? (
-                      <button onClick={() => triggerUpload(r.id, 'final')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'final')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
                         {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         {uploadingId === r.id ? '업로드 중...' : '보정 완료(보정본 업로드)'}
                       </button>
@@ -574,16 +596,16 @@ export default function StudioShinguPage() {
                       pickupNoteFor === r.id ? (
                         <div className="flex items-center gap-1">
                           <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " w-40 text-xs py-1.5"} />
-                          <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition"><Check size={13} />확인</button>
+                          <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition"><Check size={13} />확인</button>
                           <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
                         </div>
                       ) : (
-                        <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition">
+                        <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                           <PackageCheck size={13} /> 인수 완료
                         </button>
                       )
                     ) : (
-                      <button onClick={() => completeStage(r.id, stage.key)} className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition">
+                      <button onClick={() => completeStage(r.id, stage.key)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                         <Check size={13} /> {stage.label} 완료
                       </button>
                     )}
@@ -621,7 +643,7 @@ export default function StudioShinguPage() {
 
             <div className="flex flex-col gap-2">
               <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} placeholder="대표자 이름 *" required className={inputClass} />
-              <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="전화번호" className={inputClass} />
+              <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: formatPhoneNumber(e.target.value) }))} placeholder="전화번호" inputMode="numeric" className={inputClass} />
               <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
             </div>
 
@@ -689,7 +711,7 @@ export default function StudioShinguPage() {
 
             <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="비고" className={inputClass} />
 
-            <button type="submit" disabled={!form.representative_name.trim()} className="py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">
+            <button type="submit" disabled={!form.representative_name.trim()} className="py-2.5 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40">
               {editingId !== null ? '저장' : '추가'}
             </button>
           </form>
