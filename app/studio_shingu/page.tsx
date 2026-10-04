@@ -574,39 +574,41 @@ export default function StudioShinguPage() {
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
-            <div className="relative w-28 sm:w-44">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
-              <input
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="예약자/전화번호 검색"
-                className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
-              />
-            </div>
           </div>
         </div>
-        <nav className="max-w-5xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
-          {NAV_ITEMS.map(t => {
-            const Icon = t.icon;
-            const active = activeTab === t.key;
-            return (
-              <button
-                key={t.key}
-                onClick={() => setActiveTab(t.key)}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-3 text-sm font-bold transition border-b-2 ${active
-                  ? 'text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400'
-                  : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
-              >
-                <Icon size={14} />{t.label}
-                {t.key !== 'overview' && (
-                  <span className={`min-w-[18px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-neutral-700 text-[10px] text-center tabular-nums ${tabCounts[t.key] > 0 ? '' : 'invisible'}`}>
-                    {tabCounts[t.key] || 0}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="max-w-5xl mx-auto px-5 md:px-8 flex items-center gap-3">
+          <nav className="flex-1 min-w-0 flex gap-1 overflow-x-auto scrollbar-hide">
+            {NAV_ITEMS.map(t => {
+              const Icon = t.icon;
+              const active = activeTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  onClick={() => setActiveTab(t.key)}
+                  className={`shrink-0 flex items-center gap-1.5 px-3.5 py-3 text-sm font-bold transition border-b-2 ${active
+                    ? 'text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400'
+                    : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
+                >
+                  <Icon size={14} />{t.label}
+                  {t.key !== 'overview' && (
+                    <span className={`min-w-[18px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-neutral-700 text-[10px] text-center tabular-nums ${tabCounts[t.key] > 0 ? '' : 'invisible'}`}>
+                      {tabCounts[t.key] || 0}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="relative w-28 sm:w-44 shrink-0">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+            <input
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="예약자/전화번호 검색"
+              className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+            />
+          </div>
+        </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-5 md:px-8 py-8">
@@ -717,7 +719,7 @@ export default function StudioShinguPage() {
                         <X size={13} /> 업로드 취소
                       </button>
                     )}
-                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
+                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
                   </>
