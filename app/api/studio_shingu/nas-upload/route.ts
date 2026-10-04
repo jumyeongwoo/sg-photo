@@ -104,6 +104,20 @@ async function dsmCountFiles(nasUrl: string, sid: string, folder: string): Promi
   return data.data.files.filter(f => !f.isdir).length;
 }
 
+// 업로드한 파일을 통째로 삭제(초기화)할 때 쓰기 위해, 폴더 안 파일들의 실제 NAS 경로를 모두 가져옴.
+async function dsmListFilePaths(nasUrl: string, sid: string, folder: string): Promise<string[]> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(api.maxVersion), method: 'list',
+    folder_path: folder, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
+  if (!data.success) return [];
+  return data.data.files.filter(f => !f.isdir).map(f => f.path);
+}
+
 async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string, signal?: AbortSignal): Promise<void> {
   const form = new FormData();
   form.append('api', 'SYNO.FileStation.Upload');
@@ -151,6 +165,18 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   return data.data.links[0].url;
 }
 
+// 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
+// 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
+// "전체 촬영본" 폴더를 씀. 보정 최종본(kind='final')은 예약자 폴더를 그대로 씀. 업로드(POST)와
+// 파일 삭제(DELETE) 모두 같은 규칙으로 폴더를 찾아야 해서 공통 함수로 뺌.
+function resolveTargetFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string, kind: 'raw' | 'final', mode: 'select' | 'folder') {
+  const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
+  const shootFolder = `${reservationFolder}/촬영`;
+  const targetFolder = kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) : reservationFolder;
+  const shareFolder = kind === 'raw' ? shootFolder : reservationFolder;
+  return { targetFolder, shareFolder };
+}
+
 export async function POST(req: Request) {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
   const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
@@ -179,17 +205,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
   }
 
-  // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
-  // 둠. 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨.
-  //
-  // 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고:
-  //  - 셀렉(mode='select', 직접 고른 파일들): 촬영/ 바로 밑에 "원본_YYYYMMDD_HHMMSS_순번"
-  //  - 전체(mode='folder', 폴더째로): 촬영/전체 촬영본/ 밑에 "순번"만
-  // 보정 최종본(kind='final')은 예약자 폴더 바로 밑에 "최종_순번"으로 저장.
-  const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
-  const shootFolder = `${reservationFolder}/촬영`;
-  const targetFolder = kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) : reservationFolder;
-  const shareFolder = kind === 'raw' ? shootFolder : reservationFolder;
+  // 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨.
+  // 셀렉(mode='select')은 "원본_YYYYMMDD_HHMMSS_순번", 전체(mode='folder')는 "순번"만,
+  // 보정 최종본(kind='final')은 "최종_순번"으로 저장.
+  const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
   const batchTimestamp = timestampForFilename();
   const destFilenameFor = (seq: string, ext: string) => {
     if (kind === 'final') return `최종_${seq}${ext}`;
@@ -218,6 +237,48 @@ export async function POST(req: Request) {
     const aborted = err instanceof Error && err.name === 'AbortError';
     if (aborted && sid) await dsmDeleteFiles(nasUrl, sid, uploadedPaths);
     if (aborted) return NextResponse.json({ error: '업로드가 취소되어 올라간 파일을 삭제했습니다.' }, { status: 499 });
+    return NextResponse.json({ error: describeError(err) }, { status: 500 });
+  } finally {
+    if (sid) await dsmLogout(nasUrl, sid);
+  }
+}
+
+// 이미 올라간 파일을 전부 삭제(업로드 초기화)하기 위함 — 셀렉/전체 중 고른 쪽 폴더의 파일만 지움.
+export async function DELETE(req: Request) {
+  const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
+  const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
+  const password = process.env.STUDIO_SHINGU_NAS_PASSWORD;
+  if (!nasUrl || !account || !password) {
+    return NextResponse.json({ error: 'NAS 연동이 아직 설정되지 않았습니다.' }, { status: 500 });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    kind?: string; mode?: string; representative_name?: string; phone?: string;
+    reservation_date?: string; reservation_label?: string;
+  } | null;
+  const kind = body?.kind === 'final' ? 'final' : 'raw';
+  const mode = body?.mode === 'folder' ? 'folder' : 'select';
+  const representativeName = String(body?.representative_name || '');
+  const phone = String(body?.phone || '');
+  const reservationDate = resolveDateFolder(String(body?.reservation_date || ''));
+  const reservationLabel = resolveDateTimeLabel(String(body?.reservation_label || ''));
+  if (!representativeName) {
+    return NextResponse.json({ error: '예약자 정보가 없어 폴더를 찾을 수 없습니다.' }, { status: 400 });
+  }
+
+  const baseFolder = kind === 'final' ? process.env.STUDIO_SHINGU_NAS_FINAL_FOLDER : process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
+  if (!baseFolder) {
+    return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
+  }
+  const { targetFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
+
+  let sid: string | null = null;
+  try {
+    sid = await dsmLogin(nasUrl, account, password);
+    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder);
+    await dsmDeleteFiles(nasUrl, sid, paths);
+    return NextResponse.json({ deleted: paths.length });
+  } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {
     if (sid) await dsmLogout(nasUrl, sid);
