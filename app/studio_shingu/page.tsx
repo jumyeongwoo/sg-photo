@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
@@ -143,12 +143,14 @@ export default function StudioShinguPage() {
   const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
-  const rawFileInputRef = useRef<HTMLInputElement>(null);
-  const finalFileInputRef = useRef<HTMLInputElement>(null);
+  const selectFileInputRef = useRef<HTMLInputElement>(null);
+  const folderFileInputRef = useRef<HTMLInputElement>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
   const [uploadKind, setUploadKind] = useState<'raw' | 'final'>('raw');
+  const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number }>>({});
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -230,6 +232,31 @@ export default function StudioShinguPage() {
     });
     return result;
   }, [reservations]);
+
+  // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접 세어옴.
+  const refreshPhotoCounts = useCallback(async () => {
+    const items = queues.photo.pending.map(r => ({
+      id: r.id,
+      representative_name: r.representative_name,
+      phone: r.phone || '',
+      reservation_date: reservationDateFolder(r),
+      reservation_label: reservationDateTimeLabel(r),
+    }));
+    if (items.length === 0) return;
+    try {
+      const res = await fetch('/api/studio_shingu/nas-file-count', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      const data = await res.json();
+      if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
+    } catch { /* 실패해도 조용히 무시 — 카운트 표시만 비게 됨 */ }
+  }, [queues.photo.pending]);
+
+  useEffect(() => {
+    if (activeTab === 'photo') refreshPhotoCounts();
+  }, [activeTab, refreshPhotoCounts]);
 
   const todayCompletedCount = useMemo(() => {
     const today = kstDateFormatter.format(new Date());
@@ -333,27 +360,32 @@ export default function StudioShinguPage() {
     setPickupNoteInput('');
   };
 
-  // 촬영/보정 완료 = 파일 선택기로 완료 사진을 골라 NAS에 업로드 → 성공하면 그 경로/링크와 함께 완료 처리.
-  // kind='raw'는 촬영 원본(촬영 단계 완료), kind='final'은 보정 최종본(보정 단계 완료).
-  const triggerUpload = (id: number, kind: 'raw' | 'final') => {
+  // 촬영 원본 업로드와 "촬영 완료" 처리는 분리되어 있음 — 파일은 몇 번에 걸쳐서든 추가로 올릴 수
+  // 있고(올릴 때마다 NAS의 기존 파일 수를 세어 그 다음 번호부터 이어붙임), 완료 여부와는 무관함.
+  // mode='select'는 파일 여러 개를 직접 고르는 선택창, mode='folder'는 폴더 하나를 통째로 선택.
+  // 보정 최종본(kind='final')은 기존처럼 업로드 성공 시 바로 보정 완료 처리까지 함께 됨.
+  const triggerUpload = (id: number, kind: 'raw' | 'final', mode: 'select' | 'folder') => {
     setUploadError(null);
     setUploadTargetId(id);
     setUploadKind(kind);
-    (kind === 'raw' ? rawFileInputRef : finalFileInputRef).current?.click();
+    setUploadMode(mode);
+    (mode === 'select' ? selectFileInputRef : folderFileInputRef).current?.click();
   };
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file || uploadTargetId === null) return;
+    if (files.length === 0 || uploadTargetId === null) return;
     const id = uploadTargetId;
     const kind = uploadKind;
+    const mode = uploadMode;
     const target = reservations.find(r => r.id === id);
     setUploadingId(id);
     setUploadError(null);
     try {
       const fd = new FormData();
-      fd.append('file', file);
+      files.forEach(f => fd.append('files', f));
       fd.append('kind', kind);
+      fd.append('mode', mode);
       fd.append('representative_name', target?.representative_name || '');
       fd.append('phone', target?.phone || '');
       fd.append('reservation_date', target ? reservationDateFolder(target) : '');
@@ -362,7 +394,8 @@ export default function StudioShinguPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
       if (kind === 'raw') {
-        await completeStage(id, 'photo', { raw_photo_path: data.path, raw_photo_url: data.url });
+        await supabase.from('studio_shingu_reservations').update({ raw_photo_path: data.path, raw_photo_url: data.url }).eq('id', id);
+        refreshPhotoCounts();
       } else {
         await completeStage(id, 'retouch', { final_photo_path: data.path, final_photo_url: data.url });
       }
@@ -455,8 +488,8 @@ export default function StudioShinguPage() {
 
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
-      <input ref={rawFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-      <input ref={finalFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+      <input ref={selectFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+      <input ref={folderFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
@@ -588,12 +621,26 @@ export default function StudioShinguPage() {
                 {stage.key === 'retouch' && linkField(r, 'raw_photo_url', '원본')}
                 {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
                 {stage.key === 'photo' ? (
-                  <button onClick={() => triggerUpload(r.id, 'raw')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
-                    {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                    {uploadingId === r.id ? '업로드 중...' : '촬영 완료(사진 업로드)'}
-                  </button>
+                  <>
+                    {photoCounts[r.id] && (photoCounts[r.id].select + photoCounts[r.id].folder) > 0 && (
+                      <span className="text-xs text-slate-400 dark:text-neutral-500">
+                        셀렉 {photoCounts[r.id].select} · 전체 {photoCounts[r.id].folder}
+                      </span>
+                    )}
+                    <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
+                      {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                      파일 업로드(셀렉)
+                    </button>
+                    <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
+                      {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                      파일 업로드(전체)
+                    </button>
+                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
+                      <Check size={13} /> 촬영 완료
+                    </button>
+                  </>
                 ) : stage.key === 'retouch' ? (
-                  <button onClick={() => triggerUpload(r.id, 'final')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
+                  <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
                     {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                     {uploadingId === r.id ? '업로드 중...' : '보정 완료(보정본 업로드)'}
                   </button>
