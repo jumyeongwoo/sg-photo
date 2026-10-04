@@ -555,8 +555,9 @@ export default function StudioShinguPage() {
 
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
-      <input ref={selectFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
-      <input ref={folderFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
+      {/* accept="image/*"였을 때 RAW 파일(CR2/NEF/ARW 등)이 브라우저에 이미지로 인식되지 않아 선택조차 안 됐음 — 모든 파일 허용으로 변경. */}
+      <input ref={selectFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
+      <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
@@ -574,35 +575,41 @@ export default function StudioShinguPage() {
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
-            <div className="relative w-28 sm:w-44">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
-              <input
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="예약자/전화번호 검색"
-                className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
-              />
-            </div>
           </div>
         </div>
-        <nav className="max-w-5xl mx-auto px-5 md:px-8 flex gap-1 overflow-x-auto scrollbar-hide">
-          {NAV_ITEMS.map(t => {
-            const Icon = t.icon;
-            const active = activeTab === t.key;
-            return (
-              <button
-                key={t.key}
-                onClick={() => setActiveTab(t.key)}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-3 text-sm font-bold transition border-b-2 ${active
-                  ? 'text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400'
-                  : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
-              >
-                <Icon size={14} />{t.label}
-                {tabCounts[t.key] > 0 && <span className="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-neutral-700 text-[10px]">{tabCounts[t.key]}</span>}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="max-w-5xl mx-auto px-5 md:px-8 flex items-center gap-3">
+          <nav className="flex-1 min-w-0 flex gap-1 overflow-x-auto scrollbar-hide">
+            {NAV_ITEMS.map(t => {
+              const Icon = t.icon;
+              const active = activeTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  onClick={() => setActiveTab(t.key)}
+                  className={`shrink-0 flex items-center gap-1.5 px-3.5 py-3 text-sm font-bold transition border-b-2 ${active
+                    ? 'text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400'
+                    : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
+                >
+                  <Icon size={14} />{t.label}
+                  {t.key !== 'overview' && (
+                    <span className={`min-w-[18px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-neutral-700 text-[10px] text-center tabular-nums ${tabCounts[t.key] > 0 ? '' : 'invisible'}`}>
+                      {tabCounts[t.key] || 0}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="relative w-28 sm:w-44 shrink-0">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+            <input
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="예약자/전화번호 검색"
+              className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+            />
+          </div>
+        </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-5 md:px-8 py-8">
@@ -645,8 +652,12 @@ export default function StudioShinguPage() {
               {pendingReception.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
               ) : pendingReception.map(r => renderRow(r, <>
-                <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
-                <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
+                <button onClick={() => openEditForm(r)} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                  <Pencil size={13} /> 예약 수정
+                </button>
+                <button onClick={() => deleteReservation(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                  <Trash2 size={13} /> 예약 삭제
+                </button>
                 <button onClick={() => checkIn(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                   <LogIn size={13} /> 입장 확인
                 </button>
@@ -662,7 +673,9 @@ export default function StudioShinguPage() {
                   <div className="flex flex-col gap-2.5">
                     {checkedIn.map(r => renderRow(r, <>
                       <span className="text-xs text-slate-400 dark:text-neutral-500">{formatTime(r.checked_in_at)} 입장 · {r.checked_in_by}</span>
-                      <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                      <button onClick={() => openEditForm(r)} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                        <Pencil size={13} /> 예약 수정
+                      </button>
                     </>))}
                   </div>
                 )}
@@ -707,7 +720,7 @@ export default function StudioShinguPage() {
                         <X size={13} /> 업로드 취소
                       </button>
                     )}
-                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
+                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
                   </>
