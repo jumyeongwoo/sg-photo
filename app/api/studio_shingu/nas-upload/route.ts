@@ -134,19 +134,38 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
   if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(code ${data.error.code}). 폴더 경로/권한을 확인해주세요.`);
 }
 
-// 취소 시 이미 올라간 파일들을 되돌리기 위한 삭제. 여러 경로를 한 번에 지울 때는 JSON 배열로 넘김
-// (공유 링크 생성(create)의 path는 문자열 하나라 다르지만, 삭제는 여러 경로를 받는 게 일반적인 동작).
+// 삭제는 비동기 작업임(method='delete'는 즉시 응답하지만 실제로는 아무 일도 안 일어남) —
+// method='start'로 작업을 시작해 taskid를 받고, method='status'로 finished가 될 때까지
+// 확인해야 실제로 지워짐(최대 약 20초, 0.5초 간격 확인).
 async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Promise<void> {
   if (paths.length === 0) return;
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Delete');
-  const form = new FormData();
-  form.append('api', 'SYNO.FileStation.Delete');
-  form.append('version', String(api.maxVersion));
-  form.append('method', 'delete');
-  form.append('path', JSON.stringify(paths));
-  const url = new URL(`/webapi/${api.path}`, nasUrl);
-  url.searchParams.set('_sid', sid);
-  await fetch(url, { method: 'POST', body: form }).catch(() => {});
+  const startForm = new FormData();
+  startForm.append('api', 'SYNO.FileStation.Delete');
+  startForm.append('version', String(api.maxVersion));
+  startForm.append('method', 'start');
+  startForm.append('path', JSON.stringify(paths));
+  startForm.append('accurate_progress', 'true');
+  const startUrl = new URL(`/webapi/${api.path}`, nasUrl);
+  startUrl.searchParams.set('_sid', sid);
+  const startRes = await fetch(startUrl, { method: 'POST', body: startForm });
+  const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
+  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(code ${startData.error.code}).`);
+  const taskid = startData.data.taskid;
+
+  for (let i = 0; i < 40; i++) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const statusUrl = new URL(`/webapi/${api.path}`, nasUrl);
+    statusUrl.search = new URLSearchParams({
+      api: 'SYNO.FileStation.Delete', version: String(api.maxVersion), method: 'status',
+      taskid, _sid: sid,
+    }).toString();
+    const statusRes = await fetch(statusUrl, { cache: 'no-store' });
+    const statusData = (await statusRes.json()) as SynoResponse<{ finished: boolean }>;
+    if (!statusData.success) throw new Error(`NAS 파일 삭제 확인에 실패했습니다(code ${statusData.error.code}).`);
+    if (statusData.data.finished) return;
+  }
+  throw new Error('NAS 파일 삭제가 시간 내에 끝나지 않았습니다.');
 }
 
 async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
@@ -154,12 +173,13 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   const url = new URL(`/webapi/${api.path}`, nasUrl);
   url.search = new URLSearchParams({
     api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
-    path, _sid: sid,
+    // path는 JSON 배열이 아니라 JSON으로 인코딩된 문자열 하나(따옴표 포함)여야 함 — 일반
+    // 문자열이나 배열로 보내면 code 101(파라미터 없음)로 실패함(실제로 동작하는 다른
+    // 클라이언트 구현에서 확인).
+    path: JSON.stringify(path), _sid: sid,
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  // 경로 형식/엔드포인트 자동 조회 두 가지 수정으로도 안 고쳐져서, 다음 실패 시 원인을
-  // 바로 알 수 있도록 실제 조회된 경로/버전까지 에러 메시지에 남김.
   if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(code ${data.error.code}, path=${api.path}, version=${api.maxVersion}).`);
   if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
   return data.data.links[0].url;
@@ -235,7 +255,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ path: targetFolder, url, count });
   } catch (err) {
     const aborted = err instanceof Error && err.name === 'AbortError';
-    if (aborted && sid) await dsmDeleteFiles(nasUrl, sid, uploadedPaths);
+    if (aborted && sid) {
+      try { await dsmDeleteFiles(nasUrl, sid, uploadedPaths); } catch { /* 롤백 실패해도 취소 자체는 알려줘야 함 */ }
+    }
     if (aborted) return NextResponse.json({ error: '업로드가 취소되어 올라간 파일을 삭제했습니다.' }, { status: 499 });
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {

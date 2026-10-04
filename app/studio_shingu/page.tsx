@@ -175,7 +175,6 @@ export default function StudioShinguPage() {
   const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
   const selectFileInputRef = useRef<HTMLInputElement>(null);
   const folderFileInputRef = useRef<HTMLInputElement>(null);
-  const uploadAbortRef = useRef<AbortController | null>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
   const [uploadKind, setUploadKind] = useState<'raw' | 'final'>('raw');
   const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
@@ -459,8 +458,6 @@ export default function StudioShinguPage() {
     const kind = uploadKind;
     const mode = uploadMode;
     const target = reservations.find(r => r.id === id);
-    const controller = new AbortController();
-    uploadAbortRef.current = controller;
     setUploadingId(id);
     setUploadError(null);
     try {
@@ -472,7 +469,7 @@ export default function StudioShinguPage() {
       fd.append('phone', target?.phone || '');
       fd.append('reservation_date', target ? reservationDateFolder(target) : '');
       fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
-      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd, signal: controller.signal });
+      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
       if (kind === 'raw') {
@@ -482,21 +479,11 @@ export default function StudioShinguPage() {
         await completeStage(id, 'retouch', { final_photo_path: data.path, final_photo_url: data.url });
       }
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        setUploadError('업로드를 취소했습니다. 이미 올라간 파일은 NAS에서 삭제를 시도합니다.');
-        if (kind === 'raw') refreshPhotoCounts();
-      } else {
-        setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
-      }
+      setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
     } finally {
       setUploadingId(null);
       setUploadTargetId(null);
-      uploadAbortRef.current = null;
     }
-  };
-  const cancelUpload = () => {
-    if (!window.confirm('업로드를 취소하시겠습니까? 지금까지 올라간 파일은 NAS에서 삭제됩니다.')) return;
-    uploadAbortRef.current?.abort();
   };
 
   // 셀렉/전체 중 고른 쪽에 이미 올라간 파일을 전부 지움(업로드 초기화). 잘못 올렸을 때 다시 시작할 수 있게.
@@ -826,11 +813,6 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    {uploadingId === r.id && uploadKind === 'raw' && (
-                      <button onClick={cancelUpload} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
-                        <X size={13} /> 업로드 취소
-                      </button>
-                    )}
                     <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
