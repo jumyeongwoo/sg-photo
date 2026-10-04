@@ -344,7 +344,7 @@ export default function StudioShinguPage() {
     return (
       <div className={`min-h-dvh flex items-center justify-center bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans px-5 transition-colors ${theme === 'dark' ? 'dark' : ''}`}>
         <form onSubmit={enterWithName} className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-lg p-6 text-center">
-          <h1 className="text-lg font-extrabold mb-1">스튜디오 신구</h1>
+          <img src="/studio-shingu-logo.webp" alt="스튜디오 신구" className="w-48 mx-auto mb-4 rounded-lg" />
           <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">이름을 입력하고 입장해주세요</p>
           <input autoFocus value={nameInput} onChange={e => setNameInput(e.target.value)} placeholder="이름" className={inputClass + " text-center mb-3"} />
           <button type="submit" disabled={!nameInput.trim()} className="w-full py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">입장하기</button>
@@ -421,7 +421,7 @@ export default function StudioShinguPage() {
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
-          <h1 className="font-extrabold text-lg">스튜디오 신구</h1>
+          <img src="/studio-shingu-logo.webp" alt="스튜디오 신구" className="h-9 w-auto rounded-md" />
           <div className="flex items-center gap-2">
             <button onClick={changeName} className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
