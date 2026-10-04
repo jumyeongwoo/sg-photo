@@ -97,7 +97,7 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   const url = new URL('/webapi/entry.cgi', nasUrl);
   url.search = new URLSearchParams({
     api: 'SYNO.FileStation.Sharing', version: '3', method: 'create',
-    path: JSON.stringify([path]), _sid: sid,
+    path, _sid: sid,
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
