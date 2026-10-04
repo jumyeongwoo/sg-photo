@@ -242,6 +242,16 @@ export default function StudioShinguPage() {
     return reservations.filter(r => r.representative_name.includes(q) || (r.phone || '').includes(q));
   }, [reservations, searchQuery]);
 
+  // 현장 방문이 아닌 예약끼리, 같은 시간에 같은 촬영 구분이 이미 있는지 확인(경고용 — 추가 자체는 막지 않음).
+  const reservationTimeConflict = useMemo(() => {
+    if (form.is_walk_in || !form.reservation_datetime_input || form.shoot_types.length === 0) return false;
+    const targetIso = new Date(form.reservation_datetime_input).toISOString();
+    return reservations.some(r =>
+      r.id !== editingId && !r.is_walk_in && r.reservation_datetime === targetIso &&
+      r.shoot_types.some(t => form.shoot_types.includes(t))
+    );
+  }, [reservations, editingId, form.is_walk_in, form.reservation_datetime_input, form.shoot_types]);
+
   const openAddForm = () => { setEditingId(null); setForm(emptyForm); setFormOpen(true); };
   const openEditForm = (r: Reservation) => {
     setEditingId(r.id);
@@ -258,8 +268,9 @@ export default function StudioShinguPage() {
   };
   const closeForm = () => { setFormOpen(false); setEditingId(null); setForm(emptyForm); };
 
-  const toggleShootType = (opt: string) => {
-    setForm(f => ({ ...f, shoot_types: f.shoot_types.includes(opt) ? f.shoot_types.filter(t => t !== opt) : [...f.shoot_types, opt] }));
+  // 촬영 구분은 하나만 고를 수 있음(다시 누르면 선택 해제).
+  const selectShootType = (opt: string) => {
+    setForm(f => ({ ...f, shoot_types: f.shoot_types[0] === opt ? [] : [opt] }));
   };
   const setCountValue = (group: 'print_counts' | 'frame_counts', key: string, value: string) => {
     setForm(f => ({ ...f, [group]: { ...f[group], [key]: value } }));
@@ -642,9 +653,18 @@ export default function StudioShinguPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} placeholder="대표자 이름 *" required className={inputClass} />
-              <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: formatPhoneNumber(e.target.value) }))} placeholder="전화번호" inputMode="numeric" className={inputClass} />
-              <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
+              <label className="flex flex-col gap-1">
+                <span className={sectionLabelClass}>대표자 이름 *</span>
+                <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} required className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={sectionLabelClass}>전화번호</span>
+                <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: formatPhoneNumber(e.target.value) }))} inputMode="numeric" className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={sectionLabelClass}>전체 인원</span>
+                <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} className={inputClass} />
+              </label>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -669,8 +689,9 @@ export default function StudioShinguPage() {
                 value={form.reservation_datetime_input}
                 disabled={form.is_walk_in}
                 onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
-                className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
+                className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed ${reservationTimeConflict ? 'border-red-400 dark:border-red-500 focus:border-red-400' : ''}`}
               />
+              {reservationTimeConflict && <p className="text-xs text-red-500">이미 해당 시간에 예약이 있습니다.</p>}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -678,7 +699,7 @@ export default function StudioShinguPage() {
               <div className="flex gap-3">
                 {SHOOT_TYPE_OPTIONS.map(opt => (
                   <label key={opt} className="flex items-center gap-1.5 text-sm">
-                    <input type="checkbox" checked={form.shoot_types.includes(opt)} onChange={() => toggleShootType(opt)} />
+                    <input type="radio" name="shoot_type" checked={form.shoot_types[0] === opt} onChange={() => selectShootType(opt)} />
                     {opt}
                   </label>
                 ))}
@@ -687,10 +708,10 @@ export default function StudioShinguPage() {
 
             <div className="flex flex-col gap-2">
               <p className={sectionLabelClass}>인화 구분(수량)</p>
-              <div className="flex gap-3">
+              <div className="flex flex-col gap-1.5">
                 {PRINT_TYPE_OPTIONS.map(opt => (
-                  <div key={opt} className="flex items-center gap-1.5 flex-1">
-                    <span className="text-xs text-slate-500 dark:text-neutral-400 w-10 shrink-0">{countLabel(opt)}</span>
+                  <div key={opt} className="flex items-center gap-2">
+                    <span className="text-sm text-slate-600 dark:text-neutral-300 w-20 shrink-0">{countLabel(opt)}</span>
                     <input type="number" min="0" value={form.print_counts[opt]} onChange={e => setCountValue('print_counts', opt, e.target.value)} className={inputClass} />
                   </div>
                 ))}
@@ -699,17 +720,20 @@ export default function StudioShinguPage() {
 
             <div className="flex flex-col gap-2">
               <p className={sectionLabelClass}>액자 구분(수량)</p>
-              <div className="flex gap-3">
+              <div className="flex flex-col gap-1.5">
                 {FRAME_TYPE_OPTIONS.map(opt => (
-                  <div key={opt} className="flex items-center gap-1.5 flex-1">
-                    <span className="text-xs text-slate-500 dark:text-neutral-400 w-12 shrink-0">{countLabel(opt)}</span>
+                  <div key={opt} className="flex items-center gap-2">
+                    <span className="text-sm text-slate-600 dark:text-neutral-300 w-20 shrink-0">{countLabel(opt)}</span>
                     <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
                   </div>
                 ))}
               </div>
             </div>
 
-            <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="비고" className={inputClass} />
+            <label className="flex flex-col gap-1">
+              <span className={sectionLabelClass}>비고</span>
+              <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={4} className={inputClass + " resize-none"} />
+            </label>
 
             <button type="submit" disabled={!form.representative_name.trim()} className="py-2.5 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40">
               {editingId !== null ? '저장' : '추가'}
