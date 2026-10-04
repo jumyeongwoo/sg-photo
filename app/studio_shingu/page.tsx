@@ -9,6 +9,7 @@ import {
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
 const THEME_KEY = 'portfolio_theme';
+const STAFF_PASSWORD = 'photo1319';
 
 const SHOOT_TYPE_OPTIONS = ['증명', '단체'];
 const PRINT_TYPE_OPTIONS = ['4x6', 'A4'];
@@ -119,6 +120,8 @@ const emptyForm: ReservationForm = {
 export default function StudioShinguPage() {
   const [staffName, setStaffName] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [passwordError, setPasswordError] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -164,6 +167,11 @@ export default function StudioShinguPage() {
     e.preventDefault();
     const trimmed = nameInput.trim();
     if (!trimmed) return;
+    if (passwordInput !== STAFF_PASSWORD) {
+      setPasswordError(true);
+      return;
+    }
+    setPasswordError(false);
     try { localStorage.setItem(STAFF_NAME_KEY, trimmed); } catch { /* 무시 */ }
     setStaffName(trimmed);
   };
@@ -172,6 +180,8 @@ export default function StudioShinguPage() {
     try { localStorage.removeItem(STAFF_NAME_KEY); } catch { /* 무시 */ }
     setStaffName(null);
     setNameInput('');
+    setPasswordInput('');
+    setPasswordError(false);
   };
 
   const fetchAll = async () => {
@@ -339,15 +349,19 @@ export default function StudioShinguPage() {
     }
   };
 
-  // 이름 입력 게이트 — 로그인 없이, 처음 접속 시 이름만 입력하면 됨(기기당 1회, localStorage).
+  // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
   if (!staffName) {
     return (
       <div className={`min-h-dvh flex items-center justify-center bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans px-5 transition-colors ${theme === 'dark' ? 'dark' : ''}`}>
         <form onSubmit={enterWithName} className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-lg p-6 text-center">
-          <h1 className="text-lg font-extrabold mb-1">스튜디오 신구</h1>
-          <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">이름을 입력하고 입장해주세요</p>
-          <input autoFocus value={nameInput} onChange={e => setNameInput(e.target.value)} placeholder="이름" className={inputClass + " text-center mb-3"} />
-          <button type="submit" disabled={!nameInput.trim()} className="w-full py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">입장하기</button>
+          <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="w-48 mx-auto mb-4 invert dark:invert-0 transition-[filter]" />
+          <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">이름과 비밀번호를 입력하고 입장해주세요</p>
+          <div className="flex flex-col gap-2">
+            <input autoFocus value={nameInput} onChange={e => setNameInput(e.target.value)} placeholder="이름" className={inputClass + " text-center"} />
+            <input type="password" value={passwordInput} onChange={e => { setPasswordInput(e.target.value); setPasswordError(false); }} placeholder="비밀번호" className={inputClass + " text-center"} />
+            {passwordError && <p className="text-xs text-red-500">비밀번호가 올바르지 않습니다.</p>}
+            <button type="submit" disabled={!nameInput.trim() || !passwordInput.trim()} className="w-full py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">입장하기</button>
+          </div>
         </form>
       </div>
     );
@@ -421,7 +435,7 @@ export default function StudioShinguPage() {
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
-          <h1 className="font-extrabold text-lg">스튜디오 신구</h1>
+          <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="h-9 w-auto invert dark:invert-0 transition-[filter]" />
           <div className="flex items-center gap-2">
             <button onClick={changeName} className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
