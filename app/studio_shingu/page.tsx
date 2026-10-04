@@ -87,7 +87,6 @@ const toDatetimeLocalValue = (iso: string) => {
 };
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
-const sumCounts = (counts: Record<string, number>) => Object.values(counts).reduce((sum, v) => sum + v, 0);
 // 증명/단체 배지가 같은 색이라 헷갈린다는 피드백으로 구분 색 지정 — 카드 배경에도 은은한 그라데이션으로 반영.
 const SHOOT_TYPE_STYLES: Record<string, { badge: string; card: string }> = {
   '단체': {
@@ -175,7 +174,6 @@ export default function StudioShinguPage() {
   const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
   const selectFileInputRef = useRef<HTMLInputElement>(null);
   const folderFileInputRef = useRef<HTMLInputElement>(null);
-  const uploadAbortRef = useRef<AbortController | null>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
   const [uploadKind, setUploadKind] = useState<'raw' | 'final'>('raw');
   const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
@@ -188,6 +186,9 @@ export default function StudioShinguPage() {
   const [stageSearch, setStageSearch] = useState('');
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsDate, setStatsDate] = useState('');
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [historyDate, setHistoryDate] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
 
   useEffect(() => {
     try {
@@ -315,7 +316,16 @@ export default function StudioShinguPage() {
     return reservations.filter(r => reservationDateFolder(r) === today).length;
   }, [reservations]);
 
-  // "통계 확인하기"에서 고른 날짜의 전체/촬영구분별 예약 건수와 인화·액자 수량 합계.
+  // 여러 예약의 인화/액자 수량을 세부 구분(4x6, A4 등)별로 합쳐서 보여주기 위함.
+  const mergeCounts = (list: Reservation[], field: 'print_counts' | 'frame_counts'): Record<string, number> => {
+    const result: Record<string, number> = {};
+    list.forEach(r => {
+      Object.entries(r[field]).forEach(([k, v]) => { result[k] = (result[k] || 0) + v; });
+    });
+    return result;
+  };
+
+  // "통계 확인하기"에서 고른 날짜의 전체/촬영구분별 예약 건수와 인화·액자 세부 구분별 수량.
   const dateStats = useMemo(() => {
     if (!statsDate) return null;
     const onDate = reservations.filter(r => reservationDateFolder(r) === statsDate);
@@ -323,8 +333,8 @@ export default function StudioShinguPage() {
       const list = onDate.filter(r => r.shoot_types[0] === type);
       return {
         count: list.length,
-        print: list.reduce((sum, r) => sum + sumCounts(r.print_counts), 0),
-        frame: list.reduce((sum, r) => sum + sumCounts(r.frame_counts), 0),
+        printCounts: mergeCounts(list, 'print_counts'),
+        frameCounts: mergeCounts(list, 'frame_counts'),
       };
     };
     return { total: onDate.length, group: byType('단체'), id: byType('증명') };
@@ -332,6 +342,21 @@ export default function StudioShinguPage() {
   const openStatsModal = () => {
     setStatsDate(kstDateFormatter.format(new Date()));
     setStatsModalOpen(true);
+  };
+
+  // "예약 내역 조회"에서 고른 날짜(+ 선택한 검색어)에 해당하는 예약 목록.
+  const historyResults = useMemo(() => {
+    if (!historyDate) return [];
+    const q = historySearch.trim();
+    return reservations.filter(r =>
+      reservationDateFolder(r) === historyDate &&
+      (!q || r.representative_name.includes(q) || (r.phone || '').includes(q))
+    );
+  }, [reservations, historyDate, historySearch]);
+  const openHistoryModal = () => {
+    setHistoryDate(kstDateFormatter.format(new Date()));
+    setHistorySearch('');
+    setHistoryModalOpen(true);
   };
 
   // 입력 중에는 검색하지 않고, 엔터(제출)를 눌렀을 때의 검색어로만 결과를 보여줌.
@@ -459,8 +484,6 @@ export default function StudioShinguPage() {
     const kind = uploadKind;
     const mode = uploadMode;
     const target = reservations.find(r => r.id === id);
-    const controller = new AbortController();
-    uploadAbortRef.current = controller;
     setUploadingId(id);
     setUploadError(null);
     try {
@@ -472,7 +495,7 @@ export default function StudioShinguPage() {
       fd.append('phone', target?.phone || '');
       fd.append('reservation_date', target ? reservationDateFolder(target) : '');
       fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
-      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd, signal: controller.signal });
+      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
       if (kind === 'raw') {
@@ -482,21 +505,11 @@ export default function StudioShinguPage() {
         await completeStage(id, 'retouch', { final_photo_path: data.path, final_photo_url: data.url });
       }
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        setUploadError('업로드를 취소했습니다. 이미 올라간 파일은 NAS에서 삭제를 시도합니다.');
-        if (kind === 'raw') refreshPhotoCounts();
-      } else {
-        setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
-      }
+      setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
     } finally {
       setUploadingId(null);
       setUploadTargetId(null);
-      uploadAbortRef.current = null;
     }
-  };
-  const cancelUpload = () => {
-    if (!window.confirm('업로드를 취소하시겠습니까? 지금까지 올라간 파일은 NAS에서 삭제됩니다.')) return;
-    uploadAbortRef.current?.abort();
   };
 
   // 셀렉/전체 중 고른 쪽에 이미 올라간 파일을 전부 지움(업로드 초기화). 잘못 올렸을 때 다시 시작할 수 있게.
@@ -751,9 +764,14 @@ export default function StudioShinguPage() {
                 );
               })}
             </div>
-            <button onClick={openStatsModal} className="self-center flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-neutral-600 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
-              <CalendarDays size={14} /> 통계 확인하기
-            </button>
+            <div className="flex items-center justify-center gap-2.5">
+              <button onClick={openStatsModal} className="flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-neutral-600 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+                <CalendarDays size={14} /> 통계 확인하기
+              </button>
+              <button onClick={openHistoryModal} className="flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-neutral-600 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+                <Search size={14} /> 예약 내역 조회
+              </button>
+            </div>
           </div>
         ) : activeTab === 'reception' ? (
           <div className="flex flex-col gap-6">
@@ -826,11 +844,6 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    {uploadingId === r.id && uploadKind === 'raw' && (
-                      <button onClick={cancelUpload} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
-                        <X size={13} /> 업로드 취소
-                      </button>
-                    )}
                     <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
@@ -950,7 +963,7 @@ export default function StudioShinguPage() {
               <h3 className="font-bold text-sm">날짜별 통계</h3>
               <button type="button" onClick={() => setStatsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
-            <input type="date" value={statsDate} onChange={e => setStatsDate(e.target.value)} className={inputClass} />
+            <input type="date" value={statsDate} onChange={e => setStatsDate(e.target.value)} style={{ colorScheme: theme }} className={inputClass} />
             {dateStats && (
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2.5 p-3 rounded-lg bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20">
@@ -967,20 +980,58 @@ export default function StudioShinguPage() {
                   { label: '증명', data: dateStats.id },
                 ].map(group => (
                   <div key={group.label} className="p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 flex flex-col gap-2">
-                    <span className={`self-start px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(group.label)}`}>{group.label}</span>
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div>
-                        <p className="text-[11px] text-slate-400 dark:text-neutral-500">예약 건수</p>
-                        <p className="text-base font-extrabold">{group.data.count}</p>
+                    <div className="flex items-center justify-between">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(group.label)}`}>{group.label}</span>
+                      <span className="text-xs text-slate-400 dark:text-neutral-500">예약 {group.data.count}건</span>
+                    </div>
+                    <div className="flex flex-col gap-1 text-xs text-slate-600 dark:text-neutral-300">
+                      <span><span className="font-bold">인화</span> {formatCounts(group.data.printCounts) || '없음'}</span>
+                      <span><span className="font-bold">액자</span> {formatCounts(group.data.frameCounts) || '없음'}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {historyModalOpen && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setHistoryModalOpen(false)}>
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">예약 내역 조회 ({historyResults.length})</h3>
+              <button type="button" onClick={() => setHistoryModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="date" value={historyDate} onChange={e => setHistoryDate(e.target.value)} style={{ colorScheme: theme }} className={inputClass + " w-auto"} />
+              <div className="relative flex-1 min-w-0">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+                <input
+                  value={historySearch}
+                  onChange={e => setHistorySearch(e.target.value)}
+                  placeholder="대표자명 또는 전화번호 검색"
+                  className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md pl-8 pr-2.5 py-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+                />
+              </div>
+            </div>
+            {historyResults.length === 0 ? (
+              <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">해당 날짜의 예약 내역이 없습니다.</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {historyResults.map(r => (
+                  <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5`}>
+                    <div className="flex items-start justify-between gap-2">
+                      {reservationInfo(r)}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button onClick={() => { setHistoryModalOpen(false); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                        <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
                       </div>
-                      <div>
-                        <p className="text-[11px] text-slate-400 dark:text-neutral-500"><span className="font-bold">인화</span></p>
-                        <p className="text-base font-extrabold">{group.data.print}</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-slate-400 dark:text-neutral-500"><span className="font-bold">액자</span></p>
-                        <p className="text-base font-extrabold">{group.data.frame}</p>
-                      </div>
+                    </div>
+                    {stageStatus(r)}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {linkField(r, 'raw_photo_url', '원본')}
+                      {linkField(r, 'final_photo_url', '최종본')}
                     </div>
                   </div>
                 ))}
