@@ -598,7 +598,11 @@ export default function StudioShinguPage() {
                   : 'text-slate-500 dark:text-neutral-400 border-transparent hover:text-slate-800 dark:hover:text-neutral-200'}`}
               >
                 <Icon size={14} />{t.label}
-                {tabCounts[t.key] > 0 && <span className="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-neutral-700 text-[10px]">{tabCounts[t.key]}</span>}
+                {t.key !== 'overview' && (
+                  <span className={`min-w-[18px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-neutral-700 text-[10px] text-center tabular-nums ${tabCounts[t.key] > 0 ? '' : 'invisible'}`}>
+                    {tabCounts[t.key] || 0}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -645,8 +649,12 @@ export default function StudioShinguPage() {
               {pendingReception.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
               ) : pendingReception.map(r => renderRow(r, <>
-                <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
-                <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
+                <button onClick={() => openEditForm(r)} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                  <Pencil size={13} /> 예약 수정
+                </button>
+                <button onClick={() => deleteReservation(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                  <Trash2 size={13} /> 예약 삭제
+                </button>
                 <button onClick={() => checkIn(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                   <LogIn size={13} /> 입장 확인
                 </button>
@@ -662,7 +670,9 @@ export default function StudioShinguPage() {
                   <div className="flex flex-col gap-2.5">
                     {checkedIn.map(r => renderRow(r, <>
                       <span className="text-xs text-slate-400 dark:text-neutral-500">{formatTime(r.checked_in_at)} 입장 · {r.checked_in_by}</span>
-                      <button onClick={() => openEditForm(r)} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                      <button onClick={() => openEditForm(r)} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                        <Pencil size={13} /> 예약 수정
+                      </button>
                     </>))}
                   </div>
                 )}
