@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
-  Link2, Download, Check, Upload, LoaderCircle, LayoutGrid, Search,
+  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays,
 } from 'lucide-react';
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
@@ -167,6 +167,7 @@ export default function StudioShinguPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number }>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeSearch, setActiveSearch] = useState('');
   const [stageSearch, setStageSearch] = useState('');
 
   useEffect(() => {
@@ -290,11 +291,26 @@ export default function StudioShinguPage() {
     return reservations.filter(r => r.pickup_done_at && kstDateFormatter.format(new Date(r.pickup_done_at)) === today).length;
   }, [reservations]);
 
+  // 예약일시가 오늘(현장 방문은 접수 시각이 곧 예약일시로 저장됨) 기준 전체 예약 건수.
+  const todayTotalReservations = useMemo(() => {
+    const today = kstDateFormatter.format(new Date());
+    return reservations.filter(r => reservationDateFolder(r) === today).length;
+  }, [reservations]);
+
+  // 입력 중에는 검색하지 않고, 엔터(제출)를 눌렀을 때의 검색어로만 결과를 보여줌.
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim();
+    const q = activeSearch.trim();
     if (!q) return [];
     return reservations.filter(r => r.representative_name.includes(q) || (r.phone || '').includes(q));
-  }, [reservations, searchQuery]);
+  }, [reservations, activeSearch]);
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setActiveSearch(searchQuery.trim());
+  };
+  const closeSearch = () => {
+    setActiveSearch('');
+    setSearchQuery('');
+  };
 
   // 현장 방문이 아닌 예약끼리, 같은 시간에 같은 촬영 구분이 이미 있는지 확인(경고용 — 추가 자체는 막지 않음).
   const reservationTimeConflict = useMemo(() => {
@@ -560,7 +576,7 @@ export default function StudioShinguPage() {
       <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
-        <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
           <button onClick={() => setActiveTab('overview')} className="flex items-center gap-2">
             <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="h-9 w-auto invert dark:invert-0 transition-[filter]" />
             <span className="font-extrabold text-base tracking-tight">STUDIO SHINGU</span>
@@ -577,7 +593,7 @@ export default function StudioShinguPage() {
             </button>
           </div>
         </div>
-        <div className="max-w-5xl mx-auto px-5 md:px-8 flex items-center gap-3">
+        <div className="max-w-6xl mx-auto px-5 md:px-8 flex items-center gap-3">
           <nav className="flex-1 min-w-0 flex gap-1 overflow-x-auto scrollbar-hide">
             {NAV_ITEMS.map(t => {
               const Icon = t.icon;
@@ -600,19 +616,19 @@ export default function StudioShinguPage() {
               );
             })}
           </nav>
-          <div className="relative w-28 sm:w-44 shrink-0">
+          <form onSubmit={submitSearch} className="relative w-28 sm:w-44 shrink-0">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="예약자/전화번호 검색"
+              placeholder="예약자/전화번호 검색 후 엔터"
               className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
             />
-          </div>
+          </form>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-5 md:px-8 py-8">
+      <main className="max-w-6xl mx-auto px-5 md:px-8 py-8">
         {uploadError && (
           <div className="mb-5 flex items-start justify-between gap-3 px-4 py-3 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 text-sm">
             <span>{uploadError}</span>
@@ -622,22 +638,39 @@ export default function StudioShinguPage() {
         {loading ? (
           <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : activeTab === 'overview' ? (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+              <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                <CalendarDays size={20} />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">오늘의 전체 예약 건수</span>
+                <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{todayTotalReservations}</span>
+              </div>
+            </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
               {[
-                { label: '현재 예약된 건수', value: pendingReception.length },
-                { label: '촬영(단체) 진행 건수', value: tabCounts.photo_group },
-                { label: '촬영(증명) 진행 건수', value: tabCounts.photo_id },
-                { label: '보정 중인 건수', value: queues.retouch.pending.length },
-                { label: '인화 중인 건수', value: queues.print.pending.length },
-                { label: '사진 인수 대기 건수', value: queues.pickup.pending.length },
-                { label: '오늘의 완료 건수', value: todayCompletedCount },
-              ].map(stat => (
-                <div key={stat.label} className="flex flex-col gap-0.5 p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
-                  <span className="text-xs text-slate-500 dark:text-neutral-400">{stat.label}</span>
-                  <span className="text-xl font-extrabold">{stat.value}</span>
-                </div>
-              ))}
+                { label: '현재 예약된 건수', value: pendingReception.length, icon: ClipboardList },
+                { label: '촬영(단체) 진행 건수', value: tabCounts.photo_group, icon: Camera },
+                { label: '촬영(증명) 진행 건수', value: tabCounts.photo_id, icon: Camera },
+                { label: '보정 중인 건수', value: queues.retouch.pending.length, icon: WandSparkles },
+                { label: '인화 중인 건수', value: queues.print.pending.length, icon: Printer },
+                { label: '사진 인수 대기 건수', value: queues.pickup.pending.length, icon: PackageCheck },
+                { label: '오늘의 완료 건수', value: todayCompletedCount, icon: CheckCheck },
+              ].map(stat => {
+                const StatIcon = stat.icon;
+                return (
+                  <div key={stat.label} className="flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700">
+                    <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-neutral-300 flex items-center justify-center shrink-0">
+                      <StatIcon size={15} />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-xs text-slate-500 dark:text-neutral-400 truncate">{stat.label}</span>
+                      <span className="text-lg font-extrabold">{stat.value}</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         ) : activeTab === 'reception' ? (
@@ -799,12 +832,12 @@ export default function StudioShinguPage() {
         )}
       </main>
 
-      {searchQuery.trim() !== '' && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setSearchQuery('')}>
+      {activeSearch.trim() !== '' && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={closeSearch}>
           <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">검색 결과 ({searchResults.length})</h3>
-              <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+              <button type="button" onClick={closeSearch} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
             {searchResults.length === 0 ? (
               <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">검색 결과가 없습니다.</p>
@@ -815,7 +848,7 @@ export default function StudioShinguPage() {
                     <div className="flex items-start justify-between gap-2">
                       {reservationInfo(r)}
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button onClick={() => { setSearchQuery(''); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+                        <button onClick={() => { closeSearch(); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
                         <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
                       </div>
                     </div>
