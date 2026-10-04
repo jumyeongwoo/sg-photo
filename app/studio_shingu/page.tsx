@@ -707,13 +707,24 @@ export default function StudioShinguPage() {
           <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : activeTab === 'overview' ? (
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
-              <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                <CalendarDays size={20} />
+            <div className="flex items-stretch gap-2.5">
+              <div className="flex-1 flex items-center gap-3 p-4 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20">
+                <div className="w-11 h-11 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0">
+                  <CalendarDays size={20} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-sky-700 dark:text-sky-400">오늘의 전체 예약 건수</span>
+                  <span className="text-2xl font-extrabold text-sky-700 dark:text-sky-300">{todayTotalReservations}</span>
+                </div>
               </div>
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">오늘의 전체 예약 건수</span>
-                <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{todayTotalReservations}</span>
+              <div className="flex-1 flex items-center gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+                <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                  <CheckCheck size={20} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">오늘의 완료 건수</span>
+                  <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{todayCompletedCount}</span>
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
@@ -724,7 +735,6 @@ export default function StudioShinguPage() {
                 { label: '보정 중인 건수', value: queues.retouch.pending.length, icon: WandSparkles },
                 { label: '인화 중인 건수', value: queues.print.pending.length, icon: Printer },
                 { label: '사진 인수 대기 건수', value: queues.pickup.pending.length, icon: PackageCheck },
-                { label: '오늘의 완료 건수', value: todayCompletedCount, icon: CheckCheck },
               ].map(stat => {
                 const StatIcon = stat.icon;
                 return (
