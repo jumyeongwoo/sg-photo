@@ -726,7 +726,7 @@ export default function StudioShinguPage() {
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {[
                 { label: '현재 예약된 건수', value: pendingReception.length, icon: ClipboardList },
                 { label: '촬영(단체) 진행 건수', value: tabCounts.photo_group, icon: Camera },
