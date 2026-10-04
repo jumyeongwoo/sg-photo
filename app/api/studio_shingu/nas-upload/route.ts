@@ -26,6 +26,12 @@ function timestampForFilename(): string {
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}${get('second')}`;
 }
 
+const kstDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+// 클라이언트가 보낸 예약일(YYYY-MM-DD)을 쓰되, 형식이 이상하면(비정상 입력 방지 포함) 오늘 날짜(KST)로 대체.
+function resolveDateFolder(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : kstDateFormatter.format(new Date());
+}
+
 async function dsmLogin(nasUrl: string, account: string, password: string): Promise<string> {
   const url = new URL('/webapi/auth.cgi', nasUrl);
   url.search = new URLSearchParams({
@@ -86,6 +92,7 @@ export async function POST(req: Request) {
   const kind = formData.get('kind') === 'final' ? 'final' : 'raw';
   const representativeName = String(formData.get('representative_name') || '');
   const phone = String(formData.get('phone') || '');
+  const reservationDate = resolveDateFolder(String(formData.get('reservation_date') || ''));
   if (!(file instanceof File)) {
     return NextResponse.json({ error: '업로드할 파일이 없습니다.' }, { status: 400 });
   }
@@ -98,8 +105,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
   }
 
-  // 예약자별 폴더(이름_전화번호) 아래에 "원본/최종_날짜시간" 이름으로 저장.
-  const reservationFolder = `${baseFolder}/${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
+  // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(이름_전화번호)를 두고
+  // 그 안에 "원본/최종_날짜시간" 이름으로 저장. 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents),
+  // 이미 있으면 그대로 재사용됨(새로 안 만들고 건너뜀).
+  const reservationFolder = `${baseFolder}/${reservationDate}/${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
   const destFilename = `${kind === 'final' ? '최종' : '원본'}_${timestampForFilename()}${extOf(file.name)}`;
 
   let sid: string | null = null;

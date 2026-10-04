@@ -72,6 +72,13 @@ const toDatetimeLocalValue = (iso: string) => {
 };
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
+// NAS 업로드 폴더를 예약일(YYYY-MM-DD, 한국 시간 기준)별로 나누기 위한 날짜 계산 —
+// 예약 일시가 있으면 그 날짜, 현장 접수라 예약 일시가 없으면 입장(체크인)한 날짜를 씀.
+const kstDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+const reservationDateFolder = (r: Pick<Reservation, 'reservation_datetime' | 'checked_in_at'>) => {
+  const source = r.reservation_datetime || r.checked_in_at;
+  return source ? kstDateFormatter.format(new Date(source)) : kstDateFormatter.format(new Date());
+};
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
@@ -286,6 +293,7 @@ export default function StudioShinguPage() {
       fd.append('kind', 'raw');
       fd.append('representative_name', target?.representative_name || '');
       fd.append('phone', target?.phone || '');
+      fd.append('reservation_date', target ? reservationDateFolder(target) : '');
       const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
