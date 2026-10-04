@@ -998,14 +998,20 @@ export default function StudioShinguPage() {
 
       {historyModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setHistoryModalOpen(false)}>
-          <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto overflow-x-hidden bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">예약 내역 조회 ({historyResults.length})</h3>
               <button type="button" onClick={() => setHistoryModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
-            <div className="flex items-center gap-2">
-              <input type="date" value={historyDate} onChange={e => setHistoryDate(e.target.value)} style={{ colorScheme: theme }} className={inputClass + " w-auto"} />
-              <div className="relative flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="date"
+                value={historyDate}
+                onChange={e => setHistoryDate(e.target.value)}
+                style={{ colorScheme: theme }}
+                className="shrink-0 bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+              />
+              <div className="relative flex-1 min-w-[140px]">
                 <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
                 <input
                   value={historySearch}
