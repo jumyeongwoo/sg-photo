@@ -582,47 +582,51 @@ export default function StudioShinguPage() {
           (() => {
             const stage = STAGES.find(s => s.key === activeTab)!;
             const { pending, done } = queues[stage.key];
-            return (
-              <div className="flex flex-col gap-6">
-                <div className="flex items-center min-h-9">
-                  <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pending.length})</h2>
-                </div>
-                <div className="flex flex-col gap-2.5">
-                  {pending.length === 0 ? (
-                    <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 항목이 없습니다.</p>
-                  ) : pending.map(r => renderRow(r, <>
-                    {stage.key === 'retouch' && linkField(r, 'raw_photo_url', '원본')}
-                    {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
-                    {stage.key === 'photo' ? (
-                      <button onClick={() => triggerUpload(r.id, 'raw')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
-                        {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        {uploadingId === r.id ? '업로드 중...' : '촬영 완료(사진 업로드)'}
-                      </button>
-                    ) : stage.key === 'retouch' ? (
-                      <button onClick={() => triggerUpload(r.id, 'final')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
-                        {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        {uploadingId === r.id ? '업로드 중...' : '보정 완료(보정본 업로드)'}
-                      </button>
-                    ) : stage.key === 'pickup' ? (
-                      pickupNoteFor === r.id ? (
-                        <div className="flex items-center gap-1">
-                          <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " w-40 text-xs py-1.5"} />
-                          <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition"><Check size={13} />확인</button>
-                          <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
-                        </div>
-                      ) : (
-                        <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                          <PackageCheck size={13} /> 인수 완료
-                        </button>
-                      )
-                    ) : (
-                      <button onClick={() => completeStage(r.id, stage.key)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                        <Check size={13} /> {stage.label} 완료
-                      </button>
-                    )}
-                  </>))}
-                </div>
 
+            const pendingChildren = (r: Reservation) => (
+              <>
+                {stage.key === 'retouch' && linkField(r, 'raw_photo_url', '원본')}
+                {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
+                {stage.key === 'photo' ? (
+                  <button onClick={() => triggerUpload(r.id, 'raw')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
+                    {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                    {uploadingId === r.id ? '업로드 중...' : '촬영 완료(사진 업로드)'}
+                  </button>
+                ) : stage.key === 'retouch' ? (
+                  <button onClick={() => triggerUpload(r.id, 'final')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
+                    {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                    {uploadingId === r.id ? '업로드 중...' : '보정 완료(보정본 업로드)'}
+                  </button>
+                ) : stage.key === 'pickup' ? (
+                  pickupNoteFor === r.id ? (
+                    <div className="flex items-center gap-1">
+                      <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " w-40 text-xs py-1.5"} />
+                      <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition"><Check size={13} />확인</button>
+                      <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
+                    </div>
+                  ) : (
+                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <PackageCheck size={13} /> 인수 완료
+                    </button>
+                  )
+                ) : (
+                  <button onClick={() => completeStage(r.id, stage.key)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <Check size={13} /> {stage.label} 완료
+                  </button>
+                )}
+              </>
+            );
+
+            const pendingList = (items: Reservation[]) => (
+              <div className="flex flex-col gap-2.5">
+                {items.length === 0 ? (
+                  <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 항목이 없습니다.</p>
+                ) : items.map(r => renderRow(r, pendingChildren(r)))}
+              </div>
+            );
+
+            const doneSection = (
+              <>
                 <button onClick={() => setShowDoneLists(s => ({ ...s, [stage.key]: !s[stage.key] }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
                   {stage.label} 완료 {done.length}건 {showDoneLists[stage.key] ? '숨기기' : '보기'}
                 </button>
@@ -638,6 +642,45 @@ export default function StudioShinguPage() {
                     </>))}
                   </div>
                 )}
+              </>
+            );
+
+            // 촬영 탭은 처음부터 증명/단체로 대기열을 나눠서 보여줌(현장 운영상 둘을 섞어서 보면 헷갈림).
+            if (stage.key === 'photo') {
+              const unclassified = pending.filter(r => !r.shoot_types[0]);
+              return (
+                <div className="flex flex-col gap-8">
+                  {SHOOT_TYPE_OPTIONS.map(type => {
+                    const items = pending.filter(r => r.shoot_types[0] === type);
+                    return (
+                      <div key={type} className="flex flex-col gap-6">
+                        <div className="flex items-center min-h-9">
+                          <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">{type} 대기 중 ({items.length})</h2>
+                        </div>
+                        {pendingList(items)}
+                      </div>
+                    );
+                  })}
+                  {unclassified.length > 0 && (
+                    <div className="flex flex-col gap-6">
+                      <div className="flex items-center min-h-9">
+                        <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">촬영 구분 미지정 ({unclassified.length})</h2>
+                      </div>
+                      {pendingList(unclassified)}
+                    </div>
+                  )}
+                  {doneSection}
+                </div>
+              );
+            }
+
+            return (
+              <div className="flex flex-col gap-6">
+                <div className="flex items-center min-h-9">
+                  <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pending.length})</h2>
+                </div>
+                {pendingList(pending)}
+                {doneSection}
               </div>
             );
           })()
@@ -663,7 +706,7 @@ export default function StudioShinguPage() {
               </label>
               <label className="flex flex-col gap-1">
                 <span className={sectionLabelClass}>전체 인원</span>
-                <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} className={inputClass} />
+                <input type="number" min="0" value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} className={inputClass} />
               </label>
             </div>
 
@@ -686,6 +729,7 @@ export default function StudioShinguPage() {
               </label>
               <input
                 type="datetime-local"
+                step={300}
                 value={form.reservation_datetime_input}
                 disabled={form.is_walk_in}
                 onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
