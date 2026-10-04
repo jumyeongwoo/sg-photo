@@ -555,8 +555,9 @@ export default function StudioShinguPage() {
 
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
-      <input ref={selectFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
-      <input ref={folderFileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
+      {/* accept="image/*"였을 때 RAW 파일(CR2/NEF/ARW 등)이 브라우저에 이미지로 인식되지 않아 선택조차 안 됐음 — 모든 파일 허용으로 변경. */}
+      <input ref={selectFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
+      <input ref={folderFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} {...{ webkitdirectory: 'true', directory: 'true' }} />
 
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
