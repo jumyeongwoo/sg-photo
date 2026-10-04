@@ -94,7 +94,7 @@ const reservationDateTimeLabel = (r: Pick<Reservation, 'reservation_datetime' | 
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
-const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5";
+const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400";
 
 type ReservationForm = {
   representative_name: string;
@@ -236,7 +236,7 @@ export default function StudioShinguPage() {
       headcount: form.headcount.trim() || null,
       phone: form.phone.trim() || null,
       is_walk_in: form.is_walk_in,
-      reservation_datetime: !form.is_walk_in && form.reservation_datetime_input ? new Date(form.reservation_datetime_input).toISOString() : null,
+      reservation_datetime: form.reservation_datetime_input ? new Date(form.reservation_datetime_input).toISOString() : null,
       shoot_types: form.shoot_types,
       print_counts: parseCounts(form.print_counts),
       frame_counts: parseCounts(form.frame_counts),
@@ -527,33 +527,48 @@ export default function StudioShinguPage() {
       </main>
 
       {formOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4" onClick={closeForm}>
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4">
           <form onSubmit={submitForm} onClick={e => e.stopPropagation()} className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">{editingId !== null ? '예약 수정' : '새 예약 추가'}</h3>
               <button type="button" onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} placeholder="대표자 이름 *" required className={inputClass} />
               <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="전화번호" className={inputClass} />
               <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
             </div>
 
-            <div>
+            <div className="flex flex-col gap-2">
               <p className={sectionLabelClass}>예약 시간</p>
-              <label className="flex items-center gap-2 text-sm mb-2">
-                <input type="checkbox" checked={form.is_walk_in} onChange={e => setForm(f => ({ ...f, is_walk_in: e.target.checked }))} />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.is_walk_in}
+                  onChange={e => {
+                    const checked = e.target.checked;
+                    setForm(f => ({
+                      ...f,
+                      is_walk_in: checked,
+                      reservation_datetime_input: checked ? toDatetimeLocalValue(new Date().toISOString()) : f.reservation_datetime_input,
+                    }));
+                  }}
+                />
                 현장 방문(사전 예약 없음)
               </label>
-              {!form.is_walk_in && (
-                <input type="datetime-local" value={form.reservation_datetime_input} onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))} className={inputClass} />
-              )}
+              <input
+                type="datetime-local"
+                value={form.reservation_datetime_input}
+                disabled={form.is_walk_in}
+                onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
+                className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
+              />
             </div>
 
-            <div>
+            <div className="flex flex-col gap-2">
               <p className={sectionLabelClass}>촬영 구분</p>
-              <div className="flex gap-4">
+              <div className="flex gap-3">
                 {SHOOT_TYPE_OPTIONS.map(opt => (
                   <label key={opt} className="flex items-center gap-1.5 text-sm">
                     <input type="checkbox" checked={form.shoot_types.includes(opt)} onChange={() => toggleShootType(opt)} />
@@ -563,7 +578,7 @@ export default function StudioShinguPage() {
               </div>
             </div>
 
-            <div>
+            <div className="flex flex-col gap-2">
               <p className={sectionLabelClass}>인화 구분(수량)</p>
               <div className="flex gap-3">
                 {PRINT_TYPE_OPTIONS.map(opt => (
@@ -575,7 +590,7 @@ export default function StudioShinguPage() {
               </div>
             </div>
 
-            <div>
+            <div className="flex flex-col gap-2">
               <p className={sectionLabelClass}>액자 구분(수량)</p>
               <div className="flex gap-3">
                 {FRAME_TYPE_OPTIONS.map(opt => (
