@@ -1,14 +1,19 @@
 "use client";
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
-  Link2, Download, Check,
+  Link2, Download, Check, Upload, LoaderCircle,
 } from 'lucide-react';
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
 const THEME_KEY = 'portfolio_theme';
+
+const SHOOT_TYPE_OPTIONS = ['증명', '단체'];
+const PRINT_TYPE_OPTIONS = ['4x6', 'A4'];
+const FRAME_TYPE_OPTIONS = ['4x6', 'A4우드', 'A4블랙'];
+const countLabel = (key: string) => key === '4x6' ? '4×6' : key;
 
 type Reservation = {
   id: number;
@@ -17,7 +22,11 @@ type Reservation = {
   representative_name: string;
   headcount: string | null;
   phone: string | null;
-  reservation_time: string | null;
+  is_walk_in: boolean;
+  reservation_datetime: string | null;
+  shoot_types: string[];
+  print_counts: Record<string, number>;
+  frame_counts: Record<string, number>;
   notes: string | null;
   checked_in_at: string | null;
   checked_in_by: string | null;
@@ -50,19 +59,44 @@ const formatTime = (iso: string | null) => {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+const formatDateTime = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()} ${formatTime(iso)}`;
+};
+// <input type="datetime-local">은 타임존 없는 "로컬" 문자열을 쓰므로, ISO(UTC) <-> 로컬 입력값 간 변환이 필요함.
+const toDatetimeLocalValue = (iso: string) => {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const formatCounts = (counts: Record<string, number>) =>
+  Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-indigo-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
+const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400 mb-1.5";
 
 type ReservationForm = {
   department: string;
   representative_name: string;
   headcount: string;
   phone: string;
-  reservation_time: string;
+  is_walk_in: boolean;
+  reservation_datetime_input: string;
+  shoot_types: string[];
+  print_counts: Record<string, string>;
+  frame_counts: Record<string, string>;
   notes: string;
 };
-const emptyForm: ReservationForm = { department: '', representative_name: '', headcount: '', phone: '', reservation_time: '', notes: '' };
+const emptyForm: ReservationForm = {
+  department: '', representative_name: '', headcount: '', phone: '',
+  is_walk_in: false, reservation_datetime_input: '',
+  shoot_types: [],
+  print_counts: Object.fromEntries(PRINT_TYPE_OPTIONS.map(k => [k, ''])),
+  frame_counts: Object.fromEntries(FRAME_TYPE_OPTIONS.map(k => [k, ''])),
+  notes: '',
+};
 
 export default function StudioShinguPage() {
   const [staffName, setStaffName] = useState<string | null>(null);
@@ -79,6 +113,10 @@ export default function StudioShinguPage() {
   const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
+  const rawFileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -152,11 +190,25 @@ export default function StudioShinguPage() {
     setEditingId(r.id);
     setForm({
       department: r.department || '', representative_name: r.representative_name || '',
-      headcount: r.headcount || '', phone: r.phone || '', reservation_time: r.reservation_time || '', notes: r.notes || '',
+      headcount: r.headcount || '', phone: r.phone || '',
+      is_walk_in: r.is_walk_in, reservation_datetime_input: r.reservation_datetime ? toDatetimeLocalValue(r.reservation_datetime) : '',
+      shoot_types: r.shoot_types || [],
+      print_counts: Object.fromEntries(PRINT_TYPE_OPTIONS.map(k => [k, r.print_counts?.[k] ? String(r.print_counts[k]) : ''])),
+      frame_counts: Object.fromEntries(FRAME_TYPE_OPTIONS.map(k => [k, r.frame_counts?.[k] ? String(r.frame_counts[k]) : ''])),
+      notes: r.notes || '',
     });
     setFormOpen(true);
   };
   const closeForm = () => { setFormOpen(false); setEditingId(null); setForm(emptyForm); };
+
+  const toggleShootType = (opt: string) => {
+    setForm(f => ({ ...f, shoot_types: f.shoot_types.includes(opt) ? f.shoot_types.filter(t => t !== opt) : [...f.shoot_types, opt] }));
+  };
+  const setCountValue = (group: 'print_counts' | 'frame_counts', key: string, value: string) => {
+    setForm(f => ({ ...f, [group]: { ...f[group], [key]: value } }));
+  };
+  const parseCounts = (counts: Record<string, string>) =>
+    Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, parseInt(v, 10) || 0]).filter(([, v]) => (v as number) > 0));
 
   const submitForm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,7 +218,11 @@ export default function StudioShinguPage() {
       representative_name: form.representative_name.trim(),
       headcount: form.headcount.trim() || null,
       phone: form.phone.trim() || null,
-      reservation_time: form.reservation_time.trim() || null,
+      is_walk_in: form.is_walk_in,
+      reservation_datetime: !form.is_walk_in && form.reservation_datetime_input ? new Date(form.reservation_datetime_input).toISOString() : null,
+      shoot_types: form.shoot_types,
+      print_counts: parseCounts(form.print_counts),
+      frame_counts: parseCounts(form.frame_counts),
       notes: form.notes.trim() || null,
     };
     if (editingId !== null) {
@@ -210,7 +266,36 @@ export default function StudioShinguPage() {
     setPickupNoteInput('');
   };
 
-  // 라이트박스 이름 입력 게이트 — 로그인 없이, 처음 접속 시 이름만 입력하면 됨(기기당 1회, localStorage).
+  // 촬영 완료 = 파일 선택기로 완료 사진을 골라 NAS에 업로드 → 성공하면 그 경로/링크와 함께 완료 처리.
+  const triggerRawUpload = (id: number) => {
+    setUploadError(null);
+    setUploadTargetId(id);
+    rawFileInputRef.current?.click();
+  };
+  const handleRawFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadTargetId === null) return;
+    const id = uploadTargetId;
+    setUploadingId(id);
+    setUploadError(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('kind', 'raw');
+      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
+      await completeStage(id, 'photo', { raw_photo_path: data.path, raw_photo_url: data.url });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
+    } finally {
+      setUploadingId(null);
+      setUploadTargetId(null);
+    }
+  };
+
+  // 이름 입력 게이트 — 로그인 없이, 처음 접속 시 이름만 입력하면 됨(기기당 1회, localStorage).
   if (!staffName) {
     return (
       <div className={`min-h-dvh flex items-center justify-center bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans px-5 transition-colors ${theme === 'dark' ? 'dark' : ''}`}>
@@ -226,16 +311,23 @@ export default function StudioShinguPage() {
 
   const renderRow = (r: Reservation, children: React.ReactNode) => (
     <div key={r.id} className="bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-wrap items-center gap-3">
-      <div className="flex-1 min-w-[160px]">
+      <div className="flex-1 min-w-[180px]">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-bold text-sm">{r.representative_name}</span>
           {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
           {r.headcount && <span className="flex items-center gap-0.5 text-xs text-slate-400 dark:text-neutral-500"><Users size={11} />{r.headcount}</span>}
         </div>
-        <div className="flex items-center gap-3 mt-1 text-xs text-slate-400 dark:text-neutral-500">
-          {r.reservation_time && <span className="flex items-center gap-0.5"><Clock size={11} />{r.reservation_time}</span>}
+        <div className="flex items-center gap-3 mt-1 text-xs text-slate-400 dark:text-neutral-500 flex-wrap">
+          <span className="flex items-center gap-0.5"><Clock size={11} />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
           {r.phone && <span className="flex items-center gap-0.5"><Phone size={11} />{r.phone}</span>}
         </div>
+        {(r.shoot_types.length > 0 || formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
+          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+            {r.shoot_types.map(t => <span key={t} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-neutral-700 text-[10px] font-bold text-slate-500 dark:text-neutral-300">{t}</span>)}
+            {formatCounts(r.print_counts) && <span className="text-[10px] text-slate-400 dark:text-neutral-500">인화 {formatCounts(r.print_counts)}</span>}
+            {formatCounts(r.frame_counts) && <span className="text-[10px] text-slate-400 dark:text-neutral-500">액자 {formatCounts(r.frame_counts)}</span>}
+          </div>
+        )}
         {r.notes && <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{r.notes}</p>}
       </div>
       <div className="flex items-center gap-2 shrink-0">{children}</div>
@@ -280,6 +372,8 @@ export default function StudioShinguPage() {
 
   return (
     <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
+      <input ref={rawFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleRawFileChange} />
+
       <header className="sticky top-0 z-20 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800">
         <div className="max-w-5xl mx-auto px-5 md:px-8 py-3.5 flex items-center justify-between">
           <h1 className="font-extrabold text-lg">스튜디오 신구</h1>
@@ -311,6 +405,12 @@ export default function StudioShinguPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-5 md:px-8 py-8">
+        {uploadError && (
+          <div className="mb-5 flex items-start justify-between gap-3 px-4 py-3 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 text-sm">
+            <span>{uploadError}</span>
+            <button onClick={() => setUploadError(null)} className="shrink-0"><X size={16} /></button>
+          </div>
+        )}
         {loading ? (
           <div className="py-20 text-center text-slate-400 dark:text-neutral-600 text-sm">불러오는 중입니다...</div>
         ) : activeTab === 'reception' ? (
@@ -358,7 +458,12 @@ export default function StudioShinguPage() {
                   ) : pending.map(r => renderRow(r, <>
                     {stage.key === 'retouch' && linkField(r, 'raw_photo_url', '원본')}
                     {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
-                    {stage.key === 'pickup' ? (
+                    {stage.key === 'photo' ? (
+                      <button onClick={() => triggerRawUpload(r.id)} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white text-xs font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-60">
+                        {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                        {uploadingId === r.id ? '업로드 중...' : '촬영 완료(사진 업로드)'}
+                      </button>
+                    ) : stage.key === 'pickup' ? (
                       pickupNoteFor === r.id ? (
                         <div className="flex items-center gap-1">
                           <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " w-40 text-xs py-1.5"} />
@@ -401,20 +506,71 @@ export default function StudioShinguPage() {
 
       {formOpen && (
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4" onClick={closeForm}>
-          <form onSubmit={submitForm} onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between mb-1">
+          <form onSubmit={submitForm} onClick={e => e.stopPropagation()} className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">{editingId !== null ? '예약 수정' : '새 예약 추가'}</h3>
               <button type="button" onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
-            <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} placeholder="대표자 이름 *" required className={inputClass} />
-            <input value={form.department} onChange={e => setForm(f => ({ ...f, department: e.target.value }))} placeholder="학과" className={inputClass} />
-            <div className="flex gap-2">
-              <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
-              <input value={form.reservation_time} onChange={e => setForm(f => ({ ...f, reservation_time: e.target.value }))} placeholder="예약시간(또는 현장)" className={inputClass} />
+
+            <div className="flex flex-col gap-2.5">
+              <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} placeholder="대표자 이름 *" required className={inputClass} />
+              <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="전화번호" className={inputClass} />
+              <div className="flex gap-2">
+                <input value={form.department} onChange={e => setForm(f => ({ ...f, department: e.target.value }))} placeholder="학과" className={inputClass} />
+                <input value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} placeholder="전체 인원" className={inputClass} />
+              </div>
             </div>
-            <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="전화번호" className={inputClass} />
+
+            <div>
+              <p className={sectionLabelClass}>예약 시간</p>
+              <label className="flex items-center gap-2 text-sm mb-2">
+                <input type="checkbox" checked={form.is_walk_in} onChange={e => setForm(f => ({ ...f, is_walk_in: e.target.checked }))} />
+                현장 방문(사전 예약 없음)
+              </label>
+              {!form.is_walk_in && (
+                <input type="datetime-local" value={form.reservation_datetime_input} onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))} className={inputClass} />
+              )}
+            </div>
+
+            <div>
+              <p className={sectionLabelClass}>촬영 구분</p>
+              <div className="flex gap-4">
+                {SHOOT_TYPE_OPTIONS.map(opt => (
+                  <label key={opt} className="flex items-center gap-1.5 text-sm">
+                    <input type="checkbox" checked={form.shoot_types.includes(opt)} onChange={() => toggleShootType(opt)} />
+                    {opt}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className={sectionLabelClass}>인화 구분(수량)</p>
+              <div className="flex gap-3">
+                {PRINT_TYPE_OPTIONS.map(opt => (
+                  <div key={opt} className="flex items-center gap-1.5 flex-1">
+                    <span className="text-xs text-slate-500 dark:text-neutral-400 w-10 shrink-0">{countLabel(opt)}</span>
+                    <input type="number" min="0" value={form.print_counts[opt]} onChange={e => setCountValue('print_counts', opt, e.target.value)} className={inputClass} />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className={sectionLabelClass}>액자 구분(수량)</p>
+              <div className="flex gap-3">
+                {FRAME_TYPE_OPTIONS.map(opt => (
+                  <div key={opt} className="flex items-center gap-1.5 flex-1">
+                    <span className="text-xs text-slate-500 dark:text-neutral-400 w-12 shrink-0">{countLabel(opt)}</span>
+                    <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="비고" className={inputClass} />
-            <button type="submit" disabled={!form.representative_name.trim()} className="mt-1 py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">
+
+            <button type="submit" disabled={!form.representative_name.trim()} className="py-2.5 bg-indigo-500 text-white text-sm font-bold rounded-md hover:bg-indigo-400 transition disabled:opacity-40">
               {editingId !== null ? '저장' : '추가'}
             </button>
           </form>
