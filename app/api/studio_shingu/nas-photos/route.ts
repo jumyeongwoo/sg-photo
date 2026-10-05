@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   resolveDateFolder, resolveDateTimeLabel, describeError,
-  dsmLogin, dsmLogout, dsmListFilePaths, resolveTargetFolder, filenamePrefixFor,
+  dsmListFilePaths, resolveTargetFolder, filenamePrefixFor, withNasSession,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
@@ -32,15 +32,13 @@ export async function GET(req: Request) {
   }
   const { targetFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, 'final', 'select');
 
-  let sid: string | null = null;
   try {
-    sid = await dsmLogin(nasUrl, account, password);
-    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor('final'));
-    const files = paths.map(p => p.split('/').pop() || '').filter(Boolean).sort();
+    const files = await withNasSession(nasUrl, account, password, async (sid) => {
+      const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor('final'));
+      return paths.map(p => p.split('/').pop() || '').filter(Boolean).sort();
+    });
     return NextResponse.json({ files });
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
-  } finally {
-    if (sid) await dsmLogout(nasUrl, sid);
   }
 }

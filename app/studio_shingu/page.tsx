@@ -229,8 +229,6 @@ export default function StudioShinguPage() {
   // 어긋나버림. 접수 단계에서 쓰는 일반 "예약 수정"에서는 그대로 바꿀 수 있어야 해서 안 잠금.
   const [editScheduleLocked, setEditScheduleLocked] = useState(false);
   const [form, setForm] = useState<ReservationForm>(emptyForm);
-  const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
-  const [pickupNoteInput, setPickupNoteInput] = useState('');
   const selectFileInputRef = useRef<HTMLInputElement>(null);
   const folderFileInputRef = useRef<HTMLInputElement>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
@@ -238,6 +236,8 @@ export default function StudioShinguPage() {
   const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // 업로드 중인 버튼 배경을 이 값(0~100)만큼 채워서 진행률을 보여줌.
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number; psd: number; print: number; final: number }>>({});
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
   // 인수 탭 "사진 확인" 모달 — 최종JPG 다운로드 대신 NAS에 올라온 사진을 바로 팝업으로 보여줌.
@@ -679,17 +679,6 @@ export default function StudioShinguPage() {
   };
 
 
-  const confirmPickup = (id: number) => {
-    setConfirmState({
-      message: '인수 완료 처리하시겠습니까?',
-      confirmLabel: '완료', danger: false,
-      onConfirm: async () => {
-        await completeStage(id, 'pickup', { pickup_note: pickupNoteInput.trim() || null });
-        setPickupNoteFor(null);
-        setPickupNoteInput('');
-      },
-    });
-  };
 
   // 촬영 원본/보정 쪽 업로드와 "완료" 처리는 분리되어 있음 — 파일은 몇 번에 걸쳐서든 추가로
   // 올릴 수 있고(올릴 때마다 NAS의 기존 파일 수를 세어 그 다음 번호부터 이어붙임), 완료 여부와는
@@ -731,18 +720,32 @@ export default function StudioShinguPage() {
     const target = reservations.find(r => r.id === id);
     setUploadingId(id);
     setUploadError(null);
+    setUploadProgress(0);
+    const fileProgress = new Array(files.length).fill(0);
+    const applyProgress = () => {
+      const sum = fileProgress.reduce((a, b) => a + b, 0);
+      setUploadProgress(Math.min(99, Math.round((sum / files.length) * 100)));
+    };
     let lastResult: { path?: string; url?: string } = {};
     try {
-      for (const file of files) {
-        const blob = await upload(file.name, file, {
-          access: 'public',
-          handleUploadUrl: '/api/studio_shingu/nas-upload-blob-token',
-        });
+      // 1) Blob 업로드는 파일끼리 서로 독립적이라(NAS 파일 번호와 무관) 한꺼번에 올려서
+      //    네트워크 구간이 겹치게 함 — 한 장씩 순서대로 올리는 것보다 체감 속도가 빠름.
+      const blobs = await Promise.all(files.map((file, i) => upload(file.name, file, {
+        access: 'public',
+        handleUploadUrl: '/api/studio_shingu/nas-upload-blob-token',
+        onUploadProgress: ({ percentage }) => {
+          fileProgress[i] = percentage / 100;
+          applyProgress();
+        },
+      })));
+      // 2) NAS로 올리는 건 파일 번호(순번)가 꼬이지 않도록 순서대로 하나씩 처리.
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
         const res = await fetch('/api/studio_shingu/nas-upload-blob', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            blob_url: blob.url,
+            blob_url: blobs[i].url,
             filename: file.name,
             kind, mode,
             representative_name: target?.representative_name || '',
@@ -754,6 +757,7 @@ export default function StudioShinguPage() {
         const data = await parseJsonSafe(res);
         if (!res.ok) throw new Error(data.error || `${file.name} 업로드에 실패했습니다.`);
         lastResult = data;
+        setUploadProgress(Math.round(((i + 1) / files.length) * 100));
       }
       if (kind === 'raw') {
         await supabase.from('studio_shingu_reservations').update({ raw_photo_path: lastResult.path, raw_photo_url: lastResult.url }).eq('id', id);
@@ -767,6 +771,7 @@ export default function StudioShinguPage() {
     } finally {
       setUploadingId(null);
       setUploadTargetId(null);
+      setUploadProgress(0);
     }
   };
 
@@ -883,6 +888,12 @@ export default function StudioShinguPage() {
       )}
       {r.notes && <p className="text-xs text-slate-500 dark:text-neutral-400"><span className="font-bold">비고</span> {r.notes}</p>}
     </div>
+  );
+
+  // 업로드 중인 버튼 배경을 진행률만큼 왼쪽부터 채워서 보여줌 — 버튼 쪽에서 position:
+  // relative + overflow-hidden을 주고, 아이콘/텍스트는 이 레이어 위에 z-10으로 띄워야 함.
+  const uploadFill = (active: boolean) => active && (
+    <span className="absolute inset-y-0 left-0 bg-white/30 transition-[width] duration-200 ease-out pointer-events-none" style={{ width: `${uploadProgress}%` }} />
   );
 
   // 보정 카드처럼 버튼(+개수 캡션)이 여러 개인 경우, flex-wrap으로는 버튼마다 너비가 달라서
@@ -1178,9 +1189,12 @@ export default function StudioShinguPage() {
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
-                        {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        파일 업로드(셀렉)
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                        {uploadFill(uploadingId === r.id && uploadMode === 'select')}
+                        <span className="relative z-10 flex items-center gap-1.5">
+                          {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                          파일 업로드(셀렉)
+                        </span>
                       </button>
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         셀렉 {photoCounts[r.id]?.select ?? 0}개
@@ -1192,9 +1206,12 @@ export default function StudioShinguPage() {
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
-                        {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        파일 업로드(전체)
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                        {uploadFill(uploadingId === r.id && uploadMode === 'folder')}
+                        <span className="relative z-10 flex items-center gap-1.5">
+                          {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                          파일 업로드(전체)
+                        </span>
                       </button>
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         전체 {photoCounts[r.id]?.folder ?? 0}개
@@ -1233,9 +1250,12 @@ export default function StudioShinguPage() {
                         <Download size={13} /> 원본 다운로드(셀렉)
                       </a>
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
-                          {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                          파일 업로드(보정PSD)
+                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                          {uploadFill(uploadingId === r.id && uploadKind === 'psd')}
+                          <span className="relative z-10 flex items-center gap-1.5">
+                            {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                            파일 업로드(보정PSD)
+                          </span>
                         </button>
                         <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                           보정PSD {photoCounts[r.id]?.psd ?? 0}개
@@ -1247,9 +1267,12 @@ export default function StudioShinguPage() {
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => triggerUpload(r.id, 'print', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
-                          {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                          파일 업로드(인화PSD)
+                        <button onClick={() => triggerUpload(r.id, 'print', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                          {uploadFill(uploadingId === r.id && uploadKind === 'print')}
+                          <span className="relative z-10 flex items-center gap-1.5">
+                            {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                            파일 업로드(인화PSD)
+                          </span>
                         </button>
                         <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                           인화PSD {photoCounts[r.id]?.print ?? 0}개
@@ -1276,9 +1299,12 @@ export default function StudioShinguPage() {
                     </a>
                     {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
                     <div className="col-span-2 flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
-                        {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        파일 업로드(최종JPG)
+                      <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
+                        {uploadFill(uploadingId === r.id && uploadKind === 'final')}
+                        <span className="relative z-10 flex items-center gap-1.5">
+                          {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                          파일 업로드(최종JPG)
+                        </span>
                       </button>
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         최종JPG {photoCounts[r.id]?.final ?? 0}개
@@ -1294,17 +1320,9 @@ export default function StudioShinguPage() {
                     </button>
                   </>
                 ) : stage.key === 'pickup' ? (
-                  pickupNoteFor === r.id ? (
-                    <div className="col-span-2 flex items-center gap-1">
-                      <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " flex-1 text-xs py-1.5"} />
-                      <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition shrink-0"><Check size={13} />확인</button>
-                      <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition shrink-0"><X size={16} /></button>
-                    </div>
-                  ) : (
-                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                      <PackageCheck size={13} /> 인수 완료
-                    </button>
-                  )
+                  <button onClick={() => completeStageWithConfirm(r.id, 'pickup', '인수')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <PackageCheck size={13} /> 인수 완료
+                  </button>
                 ) : (
                   <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                     <Check size={13} /> {stage.label} 완료

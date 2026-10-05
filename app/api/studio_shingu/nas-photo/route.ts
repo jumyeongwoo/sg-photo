@@ -1,15 +1,29 @@
 import { NextResponse } from 'next/server';
 import {
   type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel,
-  dsmLogin, dsmLogout, dsmQueryApiInfo, resolveTargetFolder, filenamePrefixFor,
+  dsmQueryApiInfo, resolveTargetFolder, filenamePrefixFor, withNasSession,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
+// 확장자로 image/* Content-Type을 직접 정함 — NAS가 돌려주는 content-type을 그대로 믿으면
+// mode='download'일 때 종종 application/octet-stream으로 와서, <img> 태그는 바이트를 보고
+// 알아서 그려주지만(관대함) 클릭해서 새 탭으로 직접 열 때는 브라우저가 "무슨 파일인지
+// 모르겠다"며 다운로드를 띄워버리는 문제가 있었음.
+function imageContentTypeFor(filename: string): string {
+  const ext = (filename.split('.').pop() || '').toLowerCase();
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'png') return 'image/png';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'gif') return 'image/gif';
+  if (ext === 'heic' || ext === 'heif') return 'image/heic';
+  return 'image/jpeg';
+}
+
 // "사진 확인" 모달의 <img>가 한 장씩 불러오는 주소 — nas-download는 여러 장이면 zip으로
 // 묶어서 "다운로드"로 내려주지만, 여긴 지정한 파일 하나만 이미지 그대로 스트리밍해서
-// <img> 태그가 바로 렌더링할 수 있게 함.
+// <img> 태그/새 탭 클릭 둘 다 바로 보여지게(다운로드 아님) 함.
 export async function GET(req: Request) {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
   const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
@@ -37,30 +51,31 @@ export async function GET(req: Request) {
   const { targetFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, 'final', 'select');
   const path = `${targetFolder}/${file}`;
 
-  let sid: string | null = null;
   try {
-    sid = await dsmLogin(nasUrl, account, password);
-    const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Download');
-    const url = new URL(`/webapi/${api.path}`, nasUrl);
-    url.search = new URLSearchParams({
-      api: 'SYNO.FileStation.Download', version: String(api.maxVersion), method: 'download',
-      path: JSON.stringify([path]), mode: 'download', _sid: sid,
-    }).toString();
-    const res = await fetch(url, { cache: 'no-store' });
-    const contentType = res.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      const data = (await res.json()) as SynoResponse<unknown>;
-      const message = !data.success ? describeSynoError(data.error, res.status) : '예상치 못한 응답';
-      return NextResponse.json({ error: `NAS 이미지 조회에 실패했습니다(${message}).` }, { status: 500 });
-    }
-    const buffer = await res.arrayBuffer();
-    // Content-Disposition을 attachment로 줘도 <img> 태그는 무시하고 그대로 그려주므로 상관없음.
+    const buffer = await withNasSession(nasUrl, account, password, async (sid) => {
+      const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Download');
+      const url = new URL(`/webapi/${api.path}`, nasUrl);
+      url.search = new URLSearchParams({
+        api: 'SYNO.FileStation.Download', version: String(api.maxVersion), method: 'download',
+        path: JSON.stringify([path]), mode: 'download', _sid: sid,
+      }).toString();
+      const res = await fetch(url, { cache: 'no-store' });
+      const resContentType = res.headers.get('content-type') || '';
+      if (resContentType.includes('application/json')) {
+        const data = (await res.json()) as SynoResponse<unknown>;
+        const message = !data.success ? describeSynoError(data.error, res.status) : '예상치 못한 응답';
+        throw new Error(`NAS 이미지 조회에 실패했습니다(${message}).`);
+      }
+      return res.arrayBuffer();
+    });
     return new NextResponse(buffer, {
-      headers: { 'Content-Type': contentType || 'image/jpeg', 'Cache-Control': 'private, max-age=60' },
+      headers: {
+        'Content-Type': imageContentTypeFor(file),
+        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(file)}`,
+        'Cache-Control': 'private, max-age=60',
+      },
     });
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
-  } finally {
-    if (sid) await dsmLogout(nasUrl, sid);
   }
 }
