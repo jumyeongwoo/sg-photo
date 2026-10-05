@@ -135,11 +135,11 @@ export async function POST(req: Request) {
 
   // 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨.
   // 셀렉(mode='select')은 "원본_YYYYMMDD_HHMMSS_순번", 전체(mode='folder')는 "순번"만,
-  // 보정 최종본(kind='final')은 "최종_순번"으로 저장.
+  // 보정본(kind='final')은 "보정" 폴더 안에 "보정_순번"으로 저장.
   const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
   const batchTimestamp = timestampForFilename();
   const destFilenameFor = (seq: string, ext: string) => {
-    if (kind === 'final') return `최종_${seq}${ext}`;
+    if (kind === 'final') return `보정_${seq}${ext}`;
     if (mode === 'folder') return `${seq}${ext}`;
     return `원본_${batchTimestamp}_${seq}${ext}`;
   };
