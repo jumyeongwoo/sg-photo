@@ -36,6 +36,8 @@ type Reservation = {
   photo_done_by: string | null;
   raw_photo_path: string | null;
   raw_photo_url: string | null;
+  retouch_started_at: string | null;
+  retouch_started_by: string | null;
   retouch_done_at: string | null;
   retouch_done_by: string | null;
   final_photo_path: string | null;
@@ -218,7 +220,9 @@ export default function StudioShinguPage() {
   const [historyPage, setHistoryPage] = useState(1);
   // 삭제 등 되돌릴 수 없는 작업 전 경고 모달 — 네이티브 confirm() 대신 모든 경고를 이 모달
   // 하나로 통일(바깥 클릭으로 안 닫히는 것도 다른 모달들과 동일하게).
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  // danger=true면 삭제류(빨간 버튼), false면 완료/확인류(초록 버튼) — 버튼 문구/색이 실제
+  // 동작과 맞게 매번 지정해서 씀("완료 처리하시겠습니까?"에 빨간 "삭제" 버튼이 뜨던 문제 수정).
+  const [confirmState, setConfirmState] = useState<{ message: string; confirmLabel: string; danger: boolean; onConfirm: () => void } | null>(null);
 
   useEffect(() => {
     try {
@@ -304,10 +308,11 @@ export default function StudioShinguPage() {
   }, [reservations]);
 
   // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접
-  // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정 탭에서는 보정 대기 목록을 셈(둘 다 같은 API가
-  // 예약당 셀렉/전체/보정 세 가지를 한꺼번에 세어서 돌려줌).
+  // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정/인화 탭에서는 각각의 대기 목록을 셈(세 탭 모두
+  // 같은 API가 예약당 셀렉/전체/보정PSD/인화PSD/최종JPG 다섯 가지를 한꺼번에 세어서 돌려줌 —
+  // 최종JPG는 인화 탭에서 올리므로 인화 대기 목록을 셀 때만 최신화됨).
   const refreshPhotoCounts = useCallback(async () => {
-    const pendingList = activeTab === 'retouch' ? queues.retouch.pending : queues.photo.pending;
+    const pendingList = activeTab === 'retouch' ? queues.retouch.pending : activeTab === 'print' ? queues.print.pending : queues.photo.pending;
     const items = pendingList.map(r => ({
       id: r.id,
       representative_name: r.representative_name,
@@ -325,11 +330,11 @@ export default function StudioShinguPage() {
       const data = await res.json();
       if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
     } catch { /* 실패해도 조용히 무시 — 카운트 표시만 비게 됨 */ }
-  }, [activeTab, queues.photo.pending, queues.retouch.pending]);
+  }, [activeTab, queues.photo.pending, queues.retouch.pending, queues.print.pending]);
 
-  // 촬영(단체)/촬영(증명)/보정 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
+  // 촬영(단체)/촬영(증명)/보정/인화 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
   useEffect(() => {
-    if (activeTab !== 'photo_group' && activeTab !== 'photo_id' && activeTab !== 'retouch') return;
+    if (activeTab !== 'photo_group' && activeTab !== 'photo_id' && activeTab !== 'retouch' && activeTab !== 'print') return;
     refreshPhotoCounts();
     const id = setInterval(refreshPhotoCounts, 10000);
     return () => clearInterval(id);
@@ -477,6 +482,7 @@ export default function StudioShinguPage() {
   const deleteReservation = (id: number) => {
     setConfirmState({
       message: '이 예약을 삭제하시겠습니까?\n삭제하면 되돌릴 수 없습니다.',
+      confirmLabel: '삭제', danger: true,
       onConfirm: async () => { await supabase.from('studio_shingu_reservations').delete().eq('id', id); },
     });
   };
@@ -485,6 +491,7 @@ export default function StudioShinguPage() {
   const checkIn = (id: number) => {
     setConfirmState({
       message: '입장 확인하시겠습니까?',
+      confirmLabel: '확인', danger: false,
       onConfirm: async () => {
         await supabase.from('studio_shingu_reservations').update({ checked_in_at: new Date().toISOString(), checked_in_by: staffName }).eq('id', id);
       },
@@ -503,8 +510,15 @@ export default function StudioShinguPage() {
   const completeStageWithConfirm = (id: number, stage: StageKey, label: string, extra: Record<string, string | null> = {}) => {
     setConfirmState({
       message: `${label} 완료 처리하시겠습니까?`,
+      confirmLabel: '완료', danger: false,
       onConfirm: () => completeStage(id, stage, extra),
     });
+  };
+
+  // 누가 보정을 시작했는지 표시해서 다른 담당자가 같은 건을 중복으로 작업하지 않게 함. 완료와
+  // 달리 가볍게 되돌릴 수 있는 표시용 동작이라 확인 모달은 안 거침.
+  const startRetouch = async (id: number) => {
+    await supabase.from('studio_shingu_reservations').update({ retouch_started_at: new Date().toISOString(), retouch_started_by: staffName }).eq('id', id);
   };
 
   const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
@@ -521,6 +535,7 @@ export default function StudioShinguPage() {
   const confirmPickup = (id: number) => {
     setConfirmState({
       message: '인수 완료 처리하시겠습니까?',
+      confirmLabel: '완료', danger: false,
       onConfirm: async () => {
         await completeStage(id, 'pickup', { pickup_note: pickupNoteInput.trim() || null });
         setPickupNoteFor(null);
@@ -585,6 +600,7 @@ export default function StudioShinguPage() {
     const label = kind === 'psd' ? '보정PSD' : kind === 'print' ? '인화PSD' : kind === 'final' ? '최종JPG' : mode === 'select' ? '셀렉' : '전체';
     setConfirmState({
       message: `${label}로 올라간 파일을 모두 삭제하시겠습니까?\nNAS에서 영구 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제', danger: true,
       onConfirm: async () => {
         const target = reservations.find(r => r.id === id);
         if (!target) return;
@@ -727,19 +743,20 @@ export default function StudioShinguPage() {
     );
   };
 
-  // 검색 결과/예약 내역 조회에서는 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이,
-  // NAS에서 바로 원본(셀렉)/최종JPG를 받는 다운로드 버튼으로 보여줌. 꽉 찬 색 버튼으로 해서
-  // 바로 위 stageStatus의 연한 초록 배지(상태 표시용, 클릭 불가)와 헷갈리지 않게 하고, 원본/
-  // 최종본 둘도 서로 다른 색으로 구분함.
+  // 검색 결과/예약 내역 조회에서는 결과 한 건이 실무적으로 궁금한 건 최종 결과물(최종JPG)이라
+  // 그것만 보여줌 — 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이 NAS에서 바로 받음.
+  // 아직 하나도 안 올라갔으면(final_photo_url이 비어있으면) 눌러도 받을 게 없으니 회색으로
+  // 비활성 표시만 하고 링크는 안 걺.
   const downloadLinksRow = (r: Reservation) => (
-    <div className="flex items-center gap-2 flex-wrap">
-      <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-teal-600 text-white text-xs font-bold hover:bg-teal-500 transition">
-        <Download size={12} />원본 다운로드
+    r.final_photo_url ? (
+      <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
+        <Download size={12} />최종JPG 다운로드
       </a>
-      <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition">
-        <Download size={12} />최종본 다운로드
-      </a>
-    </div>
+    ) : (
+      <span className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-200 dark:bg-neutral-700 text-slate-400 dark:text-neutral-500 text-xs font-bold w-fit">
+        <Download size={12} />최종JPG 다운로드
+      </span>
+    )
   );
 
   // 촬영 구분이 아직 없는 예약은 어느 탭에서도 안 보이면 놓치기 쉬우니 양쪽 탭에 모두 표시.
@@ -951,9 +968,23 @@ export default function StudioShinguPage() {
                   </>
                 ) : stage.key === 'retouch' ? (
                   <>
-                    {/* 다운로드는 "업로드"(sky/amber/violet)와 구분되도록, 앱 전체에서 공유 링크
-                        다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤). */}
-                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    {/* 다른 담당자가 같은 건을 중복으로 보정하지 않도록, 시작하면 누가 언제
+                        시작했는지가 전체 폭 배지로 남고 다시 안 보이게 바뀜(실시간 구독이라 다른
+                        화면에서도 바로 보임). */}
+                    {r.retouch_started_by ? (
+                      <div className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold">
+                        <WandSparkles size={13} /> {r.retouch_started_by}님 보정 중 ({formatTime(r.retouch_started_at)}~)
+                      </div>
+                    ) : (
+                      <button onClick={() => startRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                        <WandSparkles size={13} /> 보정 시작
+                      </button>
+                    )}
+                    {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크
+                        다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
+                        남은 업로드가 2개(보정PSD/인화PSD)뿐이라 전체 폭으로 둬야 그리드에 빈 칸이
+                        안 생김. */}
+                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 원본 다운로드(셀렉)
                     </a>
                     <div className="flex flex-col items-center gap-1">
@@ -984,6 +1015,13 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
+                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <Check size={13} /> 보정 완료
+                    </button>
+                  </>
+                ) : stage.key === 'print' ? (
+                  <>
+                    {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
                     <div className="flex flex-col items-center gap-1">
                       <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -998,8 +1036,8 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                      <Check size={13} /> 보정 완료
+                    <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <Check size={13} /> {stage.label} 완료
                     </button>
                   </>
                 ) : stage.key === 'pickup' ? (
@@ -1198,7 +1236,7 @@ export default function StudioShinguPage() {
             <p className="text-sm text-slate-700 dark:text-neutral-200 whitespace-pre-line">{confirmState.message}</p>
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={() => setConfirmState(null)} className="px-3.5 py-1.5 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 hover:border-slate-400 dark:hover:border-neutral-500 transition">취소</button>
-              <button type="button" onClick={() => { confirmState.onConfirm(); setConfirmState(null); }} className="px-3.5 py-1.5 rounded-md bg-red-500 text-white text-xs font-bold hover:bg-red-400 transition">삭제</button>
+              <button type="button" onClick={() => { confirmState.onConfirm(); setConfirmState(null); }} className={`px-3.5 py-1.5 rounded-md text-white text-xs font-bold transition ${confirmState.danger ? 'bg-red-500 hover:bg-red-400' : 'bg-emerald-500 hover:bg-emerald-400'}`}>{confirmState.confirmLabel}</button>
             </div>
           </div>
         </div>
