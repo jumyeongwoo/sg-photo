@@ -1,29 +1,15 @@
 import { NextResponse } from 'next/server';
-import { describeError, dsmLogin, dsmLogout, dsmCreateShareLink } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
 
-// 헤더의 "NAS 폴더" 버튼이 쓰는 주소. 클릭하면 DSM 로그인 화면을 거치지 않고 바로 RAW
-// 베이스 폴더가 열리게, 서버가 환경변수 계정으로 로그인해서 그 폴더의 공유 링크를 만들고
-// 그쪽으로 리다이렉트함(NAS 계정 정보 자체는 브라우저에 노출되지 않음).
+// 헤더의 "NAS 폴더" 버튼이 쓰는 주소. 공유 링크로 보내면 File Station 전체가 아니라
+// 그 폴더 하나만 보여주는 공유 페이지(sharing/...)로 들어가서 탐색이 불편하다는 피드백으로,
+// 그냥 NAS 로그인 페이지(STUDIO_SHINGU_NAS_URL)를 새 탭으로 열어서 평소처럼 직접
+// 로그인해 들어가게 함.
 export async function GET() {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
-  const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
-  const password = process.env.STUDIO_SHINGU_NAS_PASSWORD;
-  const baseFolder = process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
-  if (!nasUrl || !account || !password || !baseFolder) {
+  if (!nasUrl) {
     return NextResponse.json({ error: 'NAS 연동이 아직 설정되지 않았습니다.' }, { status: 500 });
   }
-
-  let sid: string | null = null;
-  try {
-    sid = await dsmLogin(nasUrl, account, password);
-    const url = await dsmCreateShareLink(nasUrl, sid, baseFolder);
-    return NextResponse.redirect(url);
-  } catch (err) {
-    return NextResponse.json({ error: describeError(err) }, { status: 500 });
-  } finally {
-    if (sid) await dsmLogout(nasUrl, sid);
-  }
+  return NextResponse.redirect(nasUrl);
 }

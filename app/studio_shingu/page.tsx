@@ -611,7 +611,7 @@ export default function StudioShinguPage() {
     if (!stage) return;
     setConfirmState({
       message: `${stage.label} 완료를 취소하고 이전 단계로 되돌리시겠습니까?`,
-      confirmLabel: '되돌리기', danger: false,
+      confirmLabel: '되돌리기', danger: true,
       onConfirm: async () => {
         await supabase.from('studio_shingu_reservations').update({ [stage.atField]: null, [stage.byField]: null }).eq('id', r.id);
         setDetailId(null);
@@ -625,11 +625,18 @@ export default function StudioShinguPage() {
     await supabase.from('studio_shingu_reservations').update({ retouch_started_at: new Date().toISOString(), retouch_started_by: staffName }).eq('id', id);
   };
   // "보정 중" 표시를 다시 눌러서 해제함 — 본인이 시작한 건만 풀 수 있어야 해서(화면에는 본인이
-  // 시작한 건에만 이 버튼이 보이지만) 서버에도 한 번 더 소유자 확인을 함.
-  const stopRetouch = async (id: number) => {
+  // 시작한 건에만 이 버튼이 보이지만) 서버에도 한 번 더 소유자 확인을 함. 실수로 누르는 경우를
+  // 막기 위해 다른 완료/취소류 동작과 동일하게 확인 모달을 거침.
+  const stopRetouch = (id: number) => {
     const target = reservations.find(r => r.id === id);
     if (!target || target.retouch_started_by !== staffName) return;
-    await supabase.from('studio_shingu_reservations').update({ retouch_started_at: null, retouch_started_by: null }).eq('id', id);
+    setConfirmState({
+      message: '보정 상태를 취소하시겠습니까?',
+      confirmLabel: '해제', danger: false,
+      onConfirm: async () => {
+        await supabase.from('studio_shingu_reservations').update({ retouch_started_at: null, retouch_started_by: null }).eq('id', id);
+      },
+    });
   };
 
   const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
@@ -916,8 +923,9 @@ export default function StudioShinguPage() {
                 {`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`}
               </span>
             )}
-            {/* 서버가 환경변수 NAS 계정으로 로그인해서 RAW 베이스 폴더 공유 링크로 바로
-                리다이렉트함 — DSM 로그인 화면 없이 곧장 폴더가 열림. */}
+            {/* 공유 링크로 보내면 File Station 전체가 아니라 폴더 하나만 보여주는 공유 페이지로
+                들어가서 불편하다는 피드백으로, 그냥 NAS 로그인 페이지를 새 탭으로 열어서 평소처럼
+                직접 로그인하게 함(STUDIO_SHINGU_NAS_URL은 서버 환경변수라 /api 라우트를 거쳐서 엶). */}
             <a href="/api/studio_shingu/nas-folder-link" target="_blank" rel="noopener noreferrer" className="h-9 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
               <FolderOpen size={14} /> <span className="hidden sm:inline">NAS 폴더</span>
             </a>
@@ -1135,7 +1143,7 @@ export default function StudioShinguPage() {
                           다른 담당자 화면에는 이 버튼이 안 보이고(위 분기로 빠짐) 작게 보정 중
                           표시만 뜸(실시간 구독이라 바로 반영됨). */}
                       <button onClick={() => stopRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-500/20 transition">
-                        <WandSparkles size={13} /> 보정 중 ({formatTime(r.retouch_started_at)}~) · 눌러서 해제
+                        <WandSparkles size={13} /> 보정 중 ({formatTime(r.retouch_started_at)}~)
                       </button>
                       {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크
                           다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
@@ -1396,9 +1404,26 @@ export default function StudioShinguPage() {
                 <h3 className="font-bold text-sm">{detailReservation.representative_name} 진행 현황</h3>
                 <button type="button" onClick={() => setDetailId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
               </div>
-              {stageStatus(detailReservation)}
+              {/* 검색 결과 목록 같은 좁은 자리에서는 작은 배지로 충분하지만, 이 모달은 한 건만
+                  크게 보여주는 자리라 세로 목록 + 구분선으로 한눈에 읽히게 함. */}
+              <div className="flex flex-col rounded-lg border border-slate-200 dark:border-neutral-700 divide-y divide-slate-100 dark:divide-neutral-700 overflow-hidden">
+                {STAGE_PROGRESS.map(stage => {
+                  const at = detailReservation[stage.atField];
+                  const by = detailReservation[stage.byField];
+                  return (
+                    <div key={stage.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className={`text-sm font-bold ${at ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-neutral-500'}`}>{stage.label}</span>
+                      {at ? (
+                        <span className="text-sm text-slate-600 dark:text-neutral-300">{formatTime(at)} · {by}</span>
+                      ) : (
+                        <span className="text-sm text-slate-400 dark:text-neutral-500">대기</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
               {revertStage && (
-                <button type="button" onClick={() => revertLastStage(detailReservation)} className="flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition">
+                <button type="button" onClick={() => revertLastStage(detailReservation)} className="flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
                   <RotateCcw size={13} /> {revertStage.label} 완료 취소(이전 단계로 보내기)
                 </button>
               )}
