@@ -131,8 +131,9 @@ const reservationDateTimeLabel = (r: Pick<Reservation, 'reservation_datetime' | 
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
 };
 
-// 보정 카드의 "원본 다운로드(셀렉)" 버튼이 여는 주소 — 폴더 공유 링크가 아니라 실제 파일/zip
-// 다운로드(서버가 Content-Disposition으로 내려줌)라 a 태그로 바로 이동시키면 됨.
+// 원본(셀렉)/보정 최종본을 폴더 공유 링크가 아니라 실제 파일/zip로 바로 받는 주소 — 서버가
+// Content-Disposition으로 내려주므로 a 태그로 바로 이동시키면 됨(저장된 링크를 손으로
+// 붙여넣거나 수정할 필요가 없음).
 const rawSelectDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
   const params = new URLSearchParams({
     representative_name: r.representative_name,
@@ -140,6 +141,16 @@ const rawSelectDownloadHref = (r: Pick<Reservation, 'representative_name' | 'pho
     reservation_date: reservationDateFolder(r),
     reservation_label: reservationDateTimeLabel(r),
     kind: 'raw', mode: 'select',
+  });
+  return `/api/studio_shingu/nas-download?${params.toString()}`;
+};
+const finalDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind: 'final', mode: 'select',
   });
   return `/api/studio_shingu/nas-download?${params.toString()}`;
 };
@@ -193,7 +204,7 @@ export default function StudioShinguPage() {
   const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number }>>({});
+  const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number; retouch: number }>>({});
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
@@ -205,6 +216,9 @@ export default function StudioShinguPage() {
   const [historyDate, setHistoryDate] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
+  // 삭제 등 되돌릴 수 없는 작업 전 경고 모달 — 네이티브 confirm() 대신 모든 경고를 이 모달
+  // 하나로 통일(바깥 클릭으로 안 닫히는 것도 다른 모달들과 동일하게).
+  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
 
   useEffect(() => {
     try {
@@ -289,9 +303,12 @@ export default function StudioShinguPage() {
     return result;
   }, [reservations]);
 
-  // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접 세어옴.
+  // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접
+  // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정 탭에서는 보정 대기 목록을 셈(둘 다 같은 API가
+  // 예약당 셀렉/전체/보정 세 가지를 한꺼번에 세어서 돌려줌).
   const refreshPhotoCounts = useCallback(async () => {
-    const items = queues.photo.pending.map(r => ({
+    const pendingList = activeTab === 'retouch' ? queues.retouch.pending : queues.photo.pending;
+    const items = pendingList.map(r => ({
       id: r.id,
       representative_name: r.representative_name,
       phone: r.phone || '',
@@ -308,11 +325,11 @@ export default function StudioShinguPage() {
       const data = await res.json();
       if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
     } catch { /* 실패해도 조용히 무시 — 카운트 표시만 비게 됨 */ }
-  }, [queues.photo.pending]);
+  }, [activeTab, queues.photo.pending, queues.retouch.pending]);
 
-  // 촬영(단체)/촬영(증명) 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
+  // 촬영(단체)/촬영(증명)/보정 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
   useEffect(() => {
-    if (activeTab !== 'photo_group' && activeTab !== 'photo_id') return;
+    if (activeTab !== 'photo_group' && activeTab !== 'photo_id' && activeTab !== 'retouch') return;
     refreshPhotoCounts();
     const id = setInterval(refreshPhotoCounts, 10000);
     return () => clearInterval(id);
@@ -456,10 +473,12 @@ export default function StudioShinguPage() {
   };
 
   // 접수 탭/검색 결과/예약 내역 조회 등 호출하는 곳이 여러 군데라, 여기 하나에만
-  // 확인창을 넣어서 전부 적용되게 함.
-  const deleteReservation = async (id: number) => {
-    if (!window.confirm('이 예약을 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.')) return;
-    await supabase.from('studio_shingu_reservations').delete().eq('id', id);
+  // 확인 모달을 띄워서 전부 적용되게 함.
+  const deleteReservation = (id: number) => {
+    setConfirmState({
+      message: '이 예약을 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.',
+      onConfirm: async () => { await supabase.from('studio_shingu_reservations').delete().eq('id', id); },
+    });
   };
 
   const checkIn = async (id: number) => {
@@ -525,10 +544,10 @@ export default function StudioShinguPage() {
       if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
       if (kind === 'raw') {
         await supabase.from('studio_shingu_reservations').update({ raw_photo_path: data.path, raw_photo_url: data.url }).eq('id', id);
-        refreshPhotoCounts();
       } else {
         await supabase.from('studio_shingu_reservations').update({ final_photo_path: data.path, final_photo_url: data.url }).eq('id', id);
       }
+      refreshPhotoCounts();
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
     } finally {
@@ -537,35 +556,40 @@ export default function StudioShinguPage() {
     }
   };
 
-  // 셀렉/전체 중 고른 쪽에 이미 올라간 파일을 전부 지움(업로드 초기화). 잘못 올렸을 때 다시 시작할 수 있게.
-  const deleteUploadedFiles = async (id: number, mode: 'select' | 'folder') => {
-    const label = mode === 'select' ? '셀렉' : '전체';
-    if (!window.confirm(`${label}로 올라간 파일을 모두 삭제하시겠습니까? NAS에서 영구 삭제되며 되돌릴 수 없습니다.`)) return;
-    const target = reservations.find(r => r.id === id);
-    if (!target) return;
-    const key = `${id}-${mode}`;
-    setDeletingUploadKey(key);
-    setUploadError(null);
-    try {
-      const res = await fetch('/api/studio_shingu/nas-upload', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'raw', mode,
-          representative_name: target.representative_name,
-          phone: target.phone || '',
-          reservation_date: reservationDateFolder(target),
-          reservation_label: reservationDateTimeLabel(target),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '삭제에 실패했습니다.');
-      await refreshPhotoCounts();
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
-    } finally {
-      setDeletingUploadKey(null);
-    }
+  // 셀렉/전체/보정 중 고른 쪽에 이미 올라간 파일을 전부 지움(업로드 초기화). 잘못 올렸을 때
+  // 다시 시작할 수 있게.
+  const deleteUploadedFiles = (id: number, kind: 'raw' | 'final', mode: 'select' | 'folder') => {
+    const label = kind === 'final' ? '보정' : mode === 'select' ? '셀렉' : '전체';
+    setConfirmState({
+      message: `${label}로 올라간 파일을 모두 삭제하시겠습니까? NAS에서 영구 삭제되며 되돌릴 수 없습니다.`,
+      onConfirm: async () => {
+        const target = reservations.find(r => r.id === id);
+        if (!target) return;
+        const key = `${id}-${kind}-${mode}`;
+        setDeletingUploadKey(key);
+        setUploadError(null);
+        try {
+          const res = await fetch('/api/studio_shingu/nas-upload', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              kind, mode,
+              representative_name: target.representative_name,
+              phone: target.phone || '',
+              reservation_date: reservationDateFolder(target),
+              reservation_label: reservationDateTimeLabel(target),
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || '삭제에 실패했습니다.');
+          await refreshPhotoCounts();
+        } catch (err) {
+          setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
+        } finally {
+          setDeletingUploadKey(null);
+        }
+      },
+    });
   };
 
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
@@ -676,6 +700,20 @@ export default function StudioShinguPage() {
       </button>
     );
   };
+
+  // 검색 결과/예약 내역 조회에서는 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이,
+  // NAS에서 바로 원본(셀렉)/보정 최종본을 받는 다운로드 버튼으로 보여줌. 꽉 찬 초록색 버튼으로
+  // 해서 바로 위 stageStatus의 연한 초록 배지(상태 표시용, 클릭 불가)와 헷갈리지 않게 함.
+  const downloadLinksRow = (r: Reservation) => (
+    <div className="flex items-center gap-2 flex-wrap">
+      <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-400 transition">
+        <Download size={12} />원본 다운로드
+      </a>
+      <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-400 transition">
+        <Download size={12} />최종본 다운로드
+      </a>
+    </div>
+  );
 
   // 촬영 구분이 아직 없는 예약은 어느 탭에서도 안 보이면 놓치기 쉬우니 양쪽 탭에 모두 표시.
   const tabCounts: Record<string, number> = {
@@ -860,8 +898,8 @@ export default function StudioShinguPage() {
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         셀렉 {photoCounts[r.id]?.select ?? 0}개
                         {(photoCounts[r.id]?.select ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'select')} disabled={deletingUploadKey === `${r.id}-select`} aria-label="셀렉 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                            {deletingUploadKey === `${r.id}-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'select')} disabled={deletingUploadKey === `${r.id}-raw-select`} aria-label="셀렉 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                            {deletingUploadKey === `${r.id}-raw-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
                           </button>
                         )}
                       </span>
@@ -874,8 +912,8 @@ export default function StudioShinguPage() {
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         전체 {photoCounts[r.id]?.folder ?? 0}개
                         {(photoCounts[r.id]?.folder ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'folder')} disabled={deletingUploadKey === `${r.id}-folder`} aria-label="전체 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                            {deletingUploadKey === `${r.id}-folder` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'folder')} disabled={deletingUploadKey === `${r.id}-raw-folder`} aria-label="전체 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                            {deletingUploadKey === `${r.id}-raw-folder` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
                           </button>
                         )}
                       </span>
@@ -891,10 +929,20 @@ export default function StudioShinguPage() {
                     <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 원본 다운로드(셀렉)
                     </a>
-                    <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
-                      {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                      {uploadingId === r.id ? '업로드 중...' : '파일 업로드(보정)'}
-                    </button>
+                    <div className="flex flex-col items-center gap-1">
+                      <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                        {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                        {uploadingId === r.id ? '업로드 중...' : '파일 업로드(보정)'}
+                      </button>
+                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
+                        보정 {photoCounts[r.id]?.retouch ?? 0}개
+                        {(photoCounts[r.id]?.retouch ?? 0) > 0 && (
+                          <button onClick={() => deleteUploadedFiles(r.id, 'final', 'select')} disabled={deletingUploadKey === `${r.id}-final-select`} aria-label="보정 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                            {deletingUploadKey === `${r.id}-final-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                          </button>
+                        )}
+                      </span>
+                    </div>
                     <button onClick={() => completeStage(r.id, 'retouch')} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <Check size={13} /> 보정 완료
                     </button>
@@ -990,10 +1038,7 @@ export default function StudioShinguPage() {
                       </div>
                     </div>
                     {stageStatus(r)}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {linkField(r, 'raw_photo_url', '원본')}
-                      {linkField(r, 'final_photo_url', '최종본')}
-                    </div>
+                    {downloadLinksRow(r)}
                   </div>
                 ))}
                 {paginationControls(searchPage, searchTotalPages, setSearchPage)}
@@ -1082,15 +1127,24 @@ export default function StudioShinguPage() {
                       </div>
                     </div>
                     {stageStatus(r)}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {linkField(r, 'raw_photo_url', '원본')}
-                      {linkField(r, 'final_photo_url', '최종본')}
-                    </div>
+                    {downloadLinksRow(r)}
                   </div>
                 ))}
                 {paginationControls(historyPage, historyTotalPages, setHistoryPage)}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {confirmState && (
+        <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+            <p className="text-sm text-slate-700 dark:text-neutral-200">{confirmState.message}</p>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setConfirmState(null)} className="px-3.5 py-1.5 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 hover:border-slate-400 dark:hover:border-neutral-500 transition">취소</button>
+              <button type="button" onClick={() => { confirmState.onConfirm(); setConfirmState(null); }} className="px-3.5 py-1.5 rounded-md bg-red-500 text-white text-xs font-bold hover:bg-red-400 transition">삭제</button>
+            </div>
           </div>
         </div>
       )}
