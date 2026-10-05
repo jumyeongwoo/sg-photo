@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
-  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw, FolderOpen,
+  Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw, FolderOpen, Images,
 } from 'lucide-react';
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
@@ -166,6 +166,26 @@ const printDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' 
   });
   return `/api/studio_shingu/nas-download?${params.toString()}`;
 };
+// 인수 탭 "사진 확인" 모달이 쓰는 주소 — 목록 조회(nas-photos)와 한 장씩 보기(nas-photo)로 나뉨.
+const photosListHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+  });
+  return `/api/studio_shingu/nas-photos?${params.toString()}`;
+};
+const photoImgHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, file: string) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    file,
+  });
+  return `/api/studio_shingu/nas-photo?${params.toString()}`;
+};
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
@@ -208,8 +228,6 @@ export default function StudioShinguPage() {
   // 어긋나버림. 접수 단계에서 쓰는 일반 "예약 수정"에서는 그대로 바꿀 수 있어야 해서 안 잠금.
   const [editScheduleLocked, setEditScheduleLocked] = useState(false);
   const [form, setForm] = useState<ReservationForm>(emptyForm);
-  const [linkEditingFor, setLinkEditingFor] = useState<{ id: number; field: 'raw_photo_url' | 'final_photo_url' } | null>(null);
-  const [linkInput, setLinkInput] = useState('');
   const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const selectFileInputRef = useRef<HTMLInputElement>(null);
@@ -221,6 +239,11 @@ export default function StudioShinguPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number; psd: number; print: number; final: number }>>({});
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
+  // 인수 탭 "사진 확인" 모달 — 최종JPG 다운로드 대신 NAS에 올라온 사진을 바로 팝업으로 보여줌.
+  const [photoViewerId, setPhotoViewerId] = useState<number | null>(null);
+  const [photoViewerFiles, setPhotoViewerFiles] = useState<string[] | null>(null);
+  const [photoViewerLoading, setPhotoViewerLoading] = useState(false);
+  const [photoViewerError, setPhotoViewerError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [searchPage, setSearchPage] = useState(1);
@@ -654,16 +677,6 @@ export default function StudioShinguPage() {
     });
   };
 
-  const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
-    setLinkEditingFor({ id, field });
-    setLinkInput(current || '');
-  };
-  const saveLink = async () => {
-    if (!linkEditingFor) return;
-    await supabase.from('studio_shingu_reservations').update({ [linkEditingFor.field]: linkInput.trim() || null }).eq('id', linkEditingFor.id);
-    setLinkEditingFor(null);
-    setLinkInput('');
-  };
 
   const confirmPickup = (id: number) => {
     setConfirmState({
@@ -770,6 +783,30 @@ export default function StudioShinguPage() {
     });
   };
 
+  // 인수 탭 "사진 확인" — 최종JPG를 다운로드하는 대신, NAS에 올라온 사진을 모달에서 바로
+  // 볼 수 있게 함(파일 목록만 먼저 받아오고, 실제 이미지는 각 <img>가 알아서 불러옴).
+  const openPhotoViewer = async (r: Reservation) => {
+    setPhotoViewerId(r.id);
+    setPhotoViewerFiles(null);
+    setPhotoViewerError(null);
+    setPhotoViewerLoading(true);
+    try {
+      const res = await fetch(photosListHref(r));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '사진을 불러오지 못했습니다.');
+      setPhotoViewerFiles(data.files || []);
+    } catch (err) {
+      setPhotoViewerError(err instanceof Error ? err.message : '사진을 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setPhotoViewerLoading(false);
+    }
+  };
+  const closePhotoViewer = () => {
+    setPhotoViewerId(null);
+    setPhotoViewerFiles(null);
+    setPhotoViewerError(null);
+  };
+
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
   if (!staffName) {
     return (
@@ -857,34 +894,6 @@ export default function StudioShinguPage() {
         <span className="text-xs text-slate-500 dark:text-neutral-400 tabular-nums">{page} / {totalPages}</span>
         <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-2.5 py-1 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 disabled:opacity-40 hover:border-emerald-400 transition">다음</button>
       </div>
-    );
-  };
-
-  const linkField = (r: Reservation, field: 'raw_photo_url' | 'final_photo_url', label: string) => {
-    const value = r[field];
-    if (linkEditingFor?.id === r.id && linkEditingFor.field === field) {
-      return (
-        <div className="flex items-center gap-1">
-          <input autoFocus value={linkInput} onChange={e => setLinkInput(e.target.value)} placeholder="NAS 공유 링크 붙여넣기" className={inputClass + " w-48 text-xs py-1.5"} />
-          <button onClick={saveLink} className="text-emerald-500 hover:text-emerald-600 transition"><Check size={16} /></button>
-          <button onClick={() => setLinkEditingFor(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
-        </div>
-      );
-    }
-    if (value) {
-      return (
-        <div className="flex items-center gap-1">
-          <a href={value} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
-            <Download size={12} />{label}
-          </a>
-          <button onClick={() => openLinkEdit(r.id, field, value)} aria-label="링크 수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={12} /></button>
-        </div>
-      );
-    }
-    return (
-      <button onClick={() => openLinkEdit(r.id, field, null)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-dashed border-slate-300 dark:border-neutral-600 text-slate-400 dark:text-neutral-500 text-xs font-bold hover:border-emerald-400 hover:text-emerald-500 transition">
-        <Link2 size={12} />{label} 링크 추가
-      </button>
     );
   };
 
@@ -1131,7 +1140,11 @@ export default function StudioShinguPage() {
 
             const pendingChildren = (r: Reservation) => (
               <>
-                {stage.key === 'pickup' && linkField(r, 'final_photo_url', '최종본')}
+                {stage.key === 'pickup' && (
+                  <button onClick={() => openPhotoViewer(r)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    <Images size={13} /> 사진 확인
+                  </button>
+                )}
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
@@ -1258,7 +1271,7 @@ export default function StudioShinguPage() {
                       <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition shrink-0"><X size={16} /></button>
                     </div>
                   ) : (
-                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <PackageCheck size={13} /> 인수 완료
                     </button>
                   )
@@ -1412,6 +1425,37 @@ export default function StudioShinguPage() {
           </div>
         </div>
       )}
+
+      {photoViewerId !== null && (() => {
+        const viewerReservation = reservations.find(r => r.id === photoViewerId);
+        if (!viewerReservation) return null;
+        return (
+          <div className="fixed inset-0 z-[105] bg-black/60 flex items-center justify-center p-4">
+            <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm">{viewerReservation.representative_name} 사진 확인{photoViewerFiles ? ` (${photoViewerFiles.length})` : ''}</h3>
+                <button type="button" onClick={closePhotoViewer} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+              </div>
+              {photoViewerLoading ? (
+                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">불러오는 중...</p>
+              ) : photoViewerError ? (
+                <p className="text-center text-sm text-red-500 py-10">{photoViewerError}</p>
+              ) : !photoViewerFiles || photoViewerFiles.length === 0 ? (
+                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">아직 올라온 최종JPG가 없습니다.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {photoViewerFiles.map(file => (
+                    <a key={file} href={photoImgHref(viewerReservation, file)} target="_blank" rel="noopener noreferrer" className="block rounded-md overflow-hidden border border-slate-200 dark:border-neutral-700">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- NAS에서 바로 스트리밍해오는 동적 이미지라 next/image 최적화 대상이 아님(로고와 동일한 이유). */}
+                      <img src={photoImgHref(viewerReservation, file)} alt={file} className="w-full aspect-square object-cover" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {detailId !== null && (() => {
         const detailReservation = reservations.find(r => r.id === detailId);
