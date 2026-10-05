@@ -156,6 +156,16 @@ const finalDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' 
   });
   return `/api/studio_shingu/nas-download?${params.toString()}`;
 };
+const printDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind: 'print', mode: 'select',
+  });
+  return `/api/studio_shingu/nas-download?${params.toString()}`;
+};
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
@@ -949,7 +959,7 @@ export default function StudioShinguPage() {
                 들어가서 불편하다는 피드백으로, 그냥 NAS 로그인 페이지를 새 탭으로 열어서 평소처럼
                 직접 로그인하게 함(STUDIO_SHINGU_NAS_URL은 서버 환경변수라 /api 라우트를 거쳐서 엶). */}
             <a href="/api/studio_shingu/nas-folder-link" target="_blank" rel="noopener noreferrer" className="h-9 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
-              <FolderOpen size={14} /> <span className="hidden sm:inline">NAS 폴더</span>
+              <FolderOpen size={14} /> <span className="hidden sm:inline">NAS</span>
             </a>
             <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
@@ -985,7 +995,7 @@ export default function StudioShinguPage() {
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="예약자/전화번호 검색 후 엔터"
+              placeholder="검색"
               className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
             />
           </form>
@@ -1097,7 +1107,7 @@ export default function StudioShinguPage() {
                     <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <LogIn size={13} /> 입장 확인
                     </button>
-                  </>))}
+                  </>, { hideCreatedBy: true }))}
                 </div>
               ))}
             </div>
@@ -1116,7 +1126,7 @@ export default function StudioShinguPage() {
 
             const pendingChildren = (r: Reservation) => (
               <>
-                {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
+                {stage.key === 'pickup' && linkField(r, 'final_photo_url', '최종본')}
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
@@ -1209,8 +1219,15 @@ export default function StudioShinguPage() {
                   )
                 ) : stage.key === 'print' ? (
                   <>
+                    {/* 인화PSD는 보정 담당자가 올린 파일 — 인화 담당자가 실제로 인화하려면
+                        받아야 함(여러 장이면 nas-download가 zip으로 묶어서 내려줌). 업로드
+                        버튼과 나란히 두면 캡션 유무 때문에 높이가 안 맞아 보여서, 각자
+                        전체 폭을 쓰는 줄로 세로로 쌓음. */}
+                    <a href={printDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                      <Download size={13} /> 인화PSD 다운로드
+                    </a>
                     {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
-                    <div className="flex flex-col items-center gap-1">
+                    <div className="col-span-2 flex flex-col items-center gap-1">
                       <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(최종JPG)
