@@ -128,9 +128,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: '예약자 정보가 없어 폴더를 만들 수 없습니다.' }, { status: 400 });
   }
 
-  const baseFolder = kind === 'final' ? process.env.STUDIO_SHINGU_NAS_FINAL_FOLDER : process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
+  // 보정(kind='final')도 촬영 원본과 같은 예약자 폴더 밑에 "보정" 하위 폴더로 들어가므로,
+  // 베이스 폴더는 kind와 상관없이 항상 STUDIO_SHINGU_NAS_RAW_FOLDER 하나만 씀.
+  const baseFolder = process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
   if (!baseFolder) {
-    return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
+    return NextResponse.json({ error: 'NAS 업로드 폴더(STUDIO_SHINGU_NAS_RAW_FOLDER)가 설정되지 않았습니다.' }, { status: 500 });
   }
 
   // 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨.
@@ -196,9 +198,9 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: '예약자 정보가 없어 폴더를 찾을 수 없습니다.' }, { status: 400 });
   }
 
-  const baseFolder = kind === 'final' ? process.env.STUDIO_SHINGU_NAS_FINAL_FOLDER : process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
+  const baseFolder = process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
   if (!baseFolder) {
-    return NextResponse.json({ error: `NAS 업로드 폴더(${kind === 'final' ? 'STUDIO_SHINGU_NAS_FINAL_FOLDER' : 'STUDIO_SHINGU_NAS_RAW_FOLDER'})가 설정되지 않았습니다.` }, { status: 500 });
+    return NextResponse.json({ error: 'NAS 업로드 폴더(STUDIO_SHINGU_NAS_RAW_FOLDER)가 설정되지 않았습니다.' }, { status: 500 });
   }
   const { targetFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
 
