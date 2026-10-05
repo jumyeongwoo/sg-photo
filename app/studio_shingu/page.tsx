@@ -853,7 +853,7 @@ export default function StudioShinguPage() {
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-md hover:bg-sky-400 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(셀렉)
                       </button>
@@ -867,7 +867,7 @@ export default function StudioShinguPage() {
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(전체)
                       </button>
@@ -886,10 +886,10 @@ export default function StudioShinguPage() {
                   </>
                 ) : stage.key === 'retouch' ? (
                   <>
-                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-md hover:bg-sky-400 transition">
+                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition">
                       <Download size={13} /> 원본 다운로드(셀렉)
                     </a>
-                    <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition disabled:opacity-60">
+                    <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                       {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                       {uploadingId === r.id ? '업로드 중...' : '파일 업로드(보정)'}
                     </button>
