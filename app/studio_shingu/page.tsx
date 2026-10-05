@@ -220,7 +220,9 @@ export default function StudioShinguPage() {
   const [historyPage, setHistoryPage] = useState(1);
   // 삭제 등 되돌릴 수 없는 작업 전 경고 모달 — 네이티브 confirm() 대신 모든 경고를 이 모달
   // 하나로 통일(바깥 클릭으로 안 닫히는 것도 다른 모달들과 동일하게).
-  const [confirmState, setConfirmState] = useState<{ message: string; onConfirm: () => void } | null>(null);
+  // danger=true면 삭제류(빨간 버튼), false면 완료/확인류(초록 버튼) — 버튼 문구/색이 실제
+  // 동작과 맞게 매번 지정해서 씀("완료 처리하시겠습니까?"에 빨간 "삭제" 버튼이 뜨던 문제 수정).
+  const [confirmState, setConfirmState] = useState<{ message: string; confirmLabel: string; danger: boolean; onConfirm: () => void } | null>(null);
 
   useEffect(() => {
     try {
@@ -480,6 +482,7 @@ export default function StudioShinguPage() {
   const deleteReservation = (id: number) => {
     setConfirmState({
       message: '이 예약을 삭제하시겠습니까?\n삭제하면 되돌릴 수 없습니다.',
+      confirmLabel: '삭제', danger: true,
       onConfirm: async () => { await supabase.from('studio_shingu_reservations').delete().eq('id', id); },
     });
   };
@@ -488,6 +491,7 @@ export default function StudioShinguPage() {
   const checkIn = (id: number) => {
     setConfirmState({
       message: '입장 확인하시겠습니까?',
+      confirmLabel: '확인', danger: false,
       onConfirm: async () => {
         await supabase.from('studio_shingu_reservations').update({ checked_in_at: new Date().toISOString(), checked_in_by: staffName }).eq('id', id);
       },
@@ -506,6 +510,7 @@ export default function StudioShinguPage() {
   const completeStageWithConfirm = (id: number, stage: StageKey, label: string, extra: Record<string, string | null> = {}) => {
     setConfirmState({
       message: `${label} 완료 처리하시겠습니까?`,
+      confirmLabel: '완료', danger: false,
       onConfirm: () => completeStage(id, stage, extra),
     });
   };
@@ -530,6 +535,7 @@ export default function StudioShinguPage() {
   const confirmPickup = (id: number) => {
     setConfirmState({
       message: '인수 완료 처리하시겠습니까?',
+      confirmLabel: '완료', danger: false,
       onConfirm: async () => {
         await completeStage(id, 'pickup', { pickup_note: pickupNoteInput.trim() || null });
         setPickupNoteFor(null);
@@ -594,6 +600,7 @@ export default function StudioShinguPage() {
     const label = kind === 'psd' ? '보정PSD' : kind === 'print' ? '인화PSD' : kind === 'final' ? '최종JPG' : mode === 'select' ? '셀렉' : '전체';
     setConfirmState({
       message: `${label}로 올라간 파일을 모두 삭제하시겠습니까?\nNAS에서 영구 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제', danger: true,
       onConfirm: async () => {
         const target = reservations.find(r => r.id === id);
         if (!target) return;
@@ -1229,7 +1236,7 @@ export default function StudioShinguPage() {
             <p className="text-sm text-slate-700 dark:text-neutral-200 whitespace-pre-line">{confirmState.message}</p>
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={() => setConfirmState(null)} className="px-3.5 py-1.5 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 hover:border-slate-400 dark:hover:border-neutral-500 transition">취소</button>
-              <button type="button" onClick={() => { confirmState.onConfirm(); setConfirmState(null); }} className="px-3.5 py-1.5 rounded-md bg-red-500 text-white text-xs font-bold hover:bg-red-400 transition">삭제</button>
+              <button type="button" onClick={() => { confirmState.onConfirm(); setConfirmState(null); }} className={`px-3.5 py-1.5 rounded-md text-white text-xs font-bold transition ${confirmState.danger ? 'bg-red-500 hover:bg-red-400' : 'bg-emerald-500 hover:bg-emerald-400'}`}>{confirmState.confirmLabel}</button>
             </div>
           </div>
         </div>
