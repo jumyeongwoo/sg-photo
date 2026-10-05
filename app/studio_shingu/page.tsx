@@ -703,6 +703,23 @@ export default function StudioShinguPage() {
     setUploadMode(mode);
     (mode === 'select' ? selectFileInputRef : folderFileInputRef).current?.click();
   };
+  // Vercel 서버리스 함수(이 라우트가 올라가는 곳)는 요청 본문 크기가 약 4.5MB로 고정 제한돼
+  // 있어서, 사진 여러 장을 한 번에 묶어서 올리면(한 FormData에 다 담아서) 합친 용량이 금방
+  // 그 한도를 넘어버림 — NAS 쪽 문제가 아니라 브라우저가 우리 /api 라우트로 보내는 요청
+  // 자체가 막히는 것(NAS_URL이 DSM 링크든 File Station 링크든 상관없음, NAS까지 가기도
+  // 전에 막힘). 이때 플랫폼이 JSON이 아니라 "Request Entity Too Large" 같은 평문을 돌려줘서
+  // res.json()이 그대로 깨짐(Unexpected token 'R' 에러). 파일마다 따로 요청을 보내서 한
+  // 번에 보내는 용량을 파일 하나 크기로 낮추고, 혹시 응답이 JSON이 아니어도 안전하게
+  // 처리해서 알아볼 수 있는 에러 메시지를 보여줌.
+  const parseUploadResponse = async (res: Response): Promise<{ path?: string; url?: string; error?: string }> => {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -713,22 +730,29 @@ export default function StudioShinguPage() {
     const target = reservations.find(r => r.id === id);
     setUploadingId(id);
     setUploadError(null);
+    let lastResult: { path?: string; url?: string } = {};
     try {
-      const fd = new FormData();
-      files.forEach(f => fd.append('files', f));
-      fd.append('kind', kind);
-      fd.append('mode', mode);
-      fd.append('representative_name', target?.representative_name || '');
-      fd.append('phone', target?.phone || '');
-      fd.append('reservation_date', target ? reservationDateFolder(target) : '');
-      fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
-      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('files', file);
+        fd.append('kind', kind);
+        fd.append('mode', mode);
+        fd.append('representative_name', target?.representative_name || '');
+        fd.append('phone', target?.phone || '');
+        fd.append('reservation_date', target ? reservationDateFolder(target) : '');
+        fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
+        const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
+        const data = await parseUploadResponse(res);
+        if (!res.ok) {
+          const tooLarge = file.size > 4 * 1024 * 1024;
+          throw new Error(data.error || (tooLarge ? `${file.name} 파일이 너무 커서 업로드할 수 없습니다(최대 약 4MB).` : '업로드에 실패했습니다.'));
+        }
+        lastResult = data;
+      }
       if (kind === 'raw') {
-        await supabase.from('studio_shingu_reservations').update({ raw_photo_path: data.path, raw_photo_url: data.url }).eq('id', id);
+        await supabase.from('studio_shingu_reservations').update({ raw_photo_path: lastResult.path, raw_photo_url: lastResult.url }).eq('id', id);
       } else if (kind === 'final') {
-        await supabase.from('studio_shingu_reservations').update({ final_photo_path: data.path, final_photo_url: data.url }).eq('id', id);
+        await supabase.from('studio_shingu_reservations').update({ final_photo_path: lastResult.path, final_photo_url: lastResult.url }).eq('id', id);
       }
       // psd(보정PSD)/print(인화PSD)는 작업용 파일이라 공유 링크가 필요 없어 DB 필드 연결 없이 NAS에만 저장.
       refreshPhotoCounts();
