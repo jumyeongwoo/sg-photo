@@ -781,7 +781,9 @@ export default function StudioShinguPage() {
         {r.created_by && !opts?.hideCreatedBy && <span className="text-xs text-slate-400 dark:text-neutral-500">등록 {r.created_by}</span>}
       </div>
       <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-neutral-300 flex-wrap">
-        <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
+        {/* 현장 접수는 reservation_datetime이 비어있어서(예약 일시가 따로 없음), 접수(등록)
+            시각인 created_at을 대신 보여줌 — "현장"이라고만 뜨면 언제 왔는지 알 수 없음. */}
+        <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? `현장 ${formatDateTime(r.created_at)}` : formatDateTime(r.reservation_datetime)}</span>
         {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
       </div>
       {(formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
@@ -1023,18 +1025,36 @@ export default function StudioShinguPage() {
               </button>
             </div>
           </div>
-        ) : activeTab === 'reception' ? (
+        ) : activeTab === 'reception' ? (() => {
+            const receptionSearchQ = stageSearch.trim();
+            const matchesReceptionSearch = (r: Reservation) => !receptionSearchQ || r.representative_name.includes(receptionSearchQ) || (r.phone || '').includes(receptionSearchQ);
+            const filteredReceptionGroups = receptionGroups
+              .map(group => ({ ...group, items: group.items.filter(matchesReceptionSearch) }))
+              .filter(group => group.items.length > 0);
+            const filteredReceptionCount = filteredReceptionGroups.reduce((n, g) => n + g.items.length, 0);
+            return (
           <div className="flex flex-col gap-6">
-            <div className="flex items-center justify-between min-h-9">
-              <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pendingReception.length})</h2>
-              <button onClick={openAddForm} className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition">
-                <Plus size={15} /> 새 예약 추가
-              </button>
+            <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
+              <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({filteredReceptionCount})</h2>
+              <div className="flex items-center gap-2">
+                <div className="relative w-full max-w-[220px]">
+                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+                  <input
+                    value={stageSearch}
+                    onChange={e => setStageSearch(e.target.value)}
+                    placeholder="대표자명 또는 전화번호 검색"
+                    className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+                  />
+                </div>
+                <button onClick={openAddForm} className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition">
+                  <Plus size={15} /> 새 예약 추가
+                </button>
+              </div>
             </div>
             <div className="flex flex-col gap-5">
-              {receptionGroups.length === 0 ? (
+              {filteredReceptionGroups.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
-              ) : receptionGroups.map(group => (
+              ) : filteredReceptionGroups.map(group => (
                 <div key={group.key} className="flex flex-col gap-2.5">
                   <h3 className="text-xs font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h3>
                   {group.items.map(r => renderRow(r, <>
@@ -1052,7 +1072,8 @@ export default function StudioShinguPage() {
               ))}
             </div>
           </div>
-        ) : (
+            );
+          })() : (
           (() => {
             // 촬영(단체)/촬영(증명)은 화면상의 별도 탭이지만 데이터상으로는 둘 다 'photo' 단계를 가리킴 —
             // 촬영 구분으로 목록만 걸러서 보여줌(구분이 아직 없는 예약은 어느 쪽에도 보이게 함).
