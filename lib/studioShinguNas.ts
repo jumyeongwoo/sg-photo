@@ -99,13 +99,19 @@ export async function dsmListFilePaths(nasUrl: string, sid: string, folder: stri
 
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
 // 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
-// "전체 촬영본" 폴더를 씀. 보정본(kind='final')은 그 아래에 "보정" 폴더를 둠. 업로드/삭제/
-// 다운로드 모두 같은 규칙으로 폴더를 찾아야 해서 공통 함수로 뺌.
-export function resolveTargetFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string, kind: 'raw' | 'final', mode: 'select' | 'folder') {
+// "전체 촬영본" 폴더를 씀. 보정 쪽은 보정PSD(kind='psd')는 "보정", 인화PSD(kind='print')는
+// "인화", 최종JPG(kind='final')는 "최종" 폴더를 씀. 업로드/삭제/다운로드 모두 같은 규칙으로
+// 폴더를 찾아야 해서 공통 함수로 뺌.
+export function resolveTargetFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder') {
   const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
   const shootFolder = `${reservationFolder}/촬영`;
-  const retouchFolder = `${reservationFolder}/보정`;
-  const targetFolder = kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) : retouchFolder;
-  const shareFolder = kind === 'raw' ? shootFolder : retouchFolder;
+  const psdFolder = `${reservationFolder}/보정`;
+  const printFolder = `${reservationFolder}/인화`;
+  const finalFolder = `${reservationFolder}/최종`;
+  const targetFolder =
+    kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) :
+    kind === 'psd' ? psdFolder :
+    kind === 'print' ? printFolder : finalFolder;
+  const shareFolder = kind === 'raw' ? shootFolder : kind === 'psd' ? psdFolder : kind === 'print' ? printFolder : finalFolder;
   return { targetFolder, shareFolder };
 }

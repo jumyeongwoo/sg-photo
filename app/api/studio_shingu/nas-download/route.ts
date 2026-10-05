@@ -43,7 +43,8 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const kind = searchParams.get('kind') === 'final' ? 'final' : 'raw';
+  const kindParam = searchParams.get('kind');
+  const kind = kindParam === 'psd' ? 'psd' : kindParam === 'print' ? 'print' : kindParam === 'final' ? 'final' : 'raw';
   const mode = searchParams.get('mode') === 'folder' ? 'folder' : 'select';
   const representativeName = searchParams.get('representative_name') || '';
   const phone = searchParams.get('phone') || '';

@@ -115,7 +115,8 @@ export async function POST(req: Request) {
 
   const formData = await req.formData();
   const files = formData.getAll('files').filter((f): f is File => f instanceof File);
-  const kind = formData.get('kind') === 'final' ? 'final' : 'raw';
+  const kindRaw = formData.get('kind');
+  const kind = kindRaw === 'psd' ? 'psd' : kindRaw === 'print' ? 'print' : kindRaw === 'final' ? 'final' : 'raw';
   const mode = formData.get('mode') === 'folder' ? 'folder' : 'select';
   const representativeName = String(formData.get('representative_name') || '');
   const phone = String(formData.get('phone') || '');
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: '예약자 정보가 없어 폴더를 만들 수 없습니다.' }, { status: 400 });
   }
 
-  // 보정(kind='final')도 촬영 원본과 같은 예약자 폴더 밑에 "보정" 하위 폴더로 들어가므로,
+  // 보정 쪽(psd/print/final)도 촬영 원본과 같은 예약자 폴더 밑에 하위 폴더로 들어가므로,
   // 베이스 폴더는 kind와 상관없이 항상 STUDIO_SHINGU_NAS_RAW_FOLDER 하나만 씀.
   const baseFolder = process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
   if (!baseFolder) {
@@ -136,12 +137,14 @@ export async function POST(req: Request) {
   }
 
   // 날짜/예약자 폴더는 없으면 자동 생성되고(create_parents), 이미 있으면 그대로 재사용됨.
-  // 셀렉(mode='select')은 "원본_YYYYMMDD_HHMMSS_순번", 전체(mode='folder')는 "순번"만,
-  // 보정본(kind='final')은 "보정" 폴더 안에 "보정_순번"으로 저장.
+  // 셀렉(mode='select')은 "원본_YYYYMMDD_HHMMSS_순번", 전체(mode='folder')는 "순번"만, 보정PSD/
+  // 인화PSD/최종JPG는 각각의 하위 폴더 안에 "보정_순번"/"인화_순번"/"최종_순번"으로 저장.
   const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
   const batchTimestamp = timestampForFilename();
   const destFilenameFor = (seq: string, ext: string) => {
-    if (kind === 'final') return `보정_${seq}${ext}`;
+    if (kind === 'psd') return `보정_${seq}${ext}`;
+    if (kind === 'print') return `인화_${seq}${ext}`;
+    if (kind === 'final') return `최종_${seq}${ext}`;
     if (mode === 'folder') return `${seq}${ext}`;
     return `원본_${batchTimestamp}_${seq}${ext}`;
   };
@@ -188,7 +191,7 @@ export async function DELETE(req: Request) {
     kind?: string; mode?: string; representative_name?: string; phone?: string;
     reservation_date?: string; reservation_label?: string;
   } | null;
-  const kind = body?.kind === 'final' ? 'final' : 'raw';
+  const kind = body?.kind === 'psd' ? 'psd' : body?.kind === 'print' ? 'print' : body?.kind === 'final' ? 'final' : 'raw';
   const mode = body?.mode === 'folder' ? 'folder' : 'select';
   const representativeName = String(body?.representative_name || '');
   const phone = String(body?.phone || '');

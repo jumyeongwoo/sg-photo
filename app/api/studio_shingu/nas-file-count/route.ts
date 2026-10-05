@@ -74,16 +74,18 @@ export async function POST(req: Request) {
   try {
     sid = await dsmLogin(nasUrl, account, password);
     const listApi = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
-    const counts: Record<number, { select: number; folder: number; retouch: number }> = {};
+    const counts: Record<number, { select: number; folder: number; psd: number; print: number; final: number }> = {};
     for (const item of items) {
       const reservationFolder = `${baseFolder}/${item.reservation_date}/${item.reservation_label}_${sanitizeSegment(item.representative_name)}_${sanitizeSegment(item.phone)}`;
       const shootFolder = `${reservationFolder}/촬영`;
-      const [select, folder, retouch] = await Promise.all([
+      const [select, folder, psd, print, final] = await Promise.all([
         dsmCountFiles(nasUrl, sid, shootFolder, listApi),
         dsmCountFiles(nasUrl, sid, `${shootFolder}/전체 촬영본`, listApi),
         dsmCountFiles(nasUrl, sid, `${reservationFolder}/보정`, listApi),
+        dsmCountFiles(nasUrl, sid, `${reservationFolder}/인화`, listApi),
+        dsmCountFiles(nasUrl, sid, `${reservationFolder}/최종`, listApi),
       ]);
-      counts[item.id] = { select, folder, retouch };
+      counts[item.id] = { select, folder, psd, print, final };
     }
     return NextResponse.json({ counts });
   } catch (err) {
