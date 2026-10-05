@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel,
-  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, resolveTargetFolder,
+  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, resolveTargetFolder, filenamePrefixFor,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
@@ -63,7 +63,8 @@ export async function GET(req: Request) {
   let sid: string | null = null;
   try {
     sid = await dsmLogin(nasUrl, account, password);
-    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder);
+    // 보정PSD/인화PSD는 같은 "보정" 폴더를 쓰므로, 접두사로 걸러야 서로 안 섞여서 내려감.
+    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
     if (paths.length === 0) {
       return NextResponse.json({ error: '다운로드할 파일이 없습니다.' }, { status: 404 });
     }
