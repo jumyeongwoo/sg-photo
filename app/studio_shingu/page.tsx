@@ -458,6 +458,43 @@ export default function StudioShinguPage() {
     setSearchQuery('');
   };
 
+  // final_photo_url DB 필드만 보고 "최종JPG 다운로드" 버튼 색을 정하면, 파일이 NAS에서
+  // 지워진 뒤에도 그대로 색이 남아있을 수 있음 — 검색 결과/예약 내역 조회를 열어볼 때마다
+  // NAS에서 실제로 파일이 있는지 직접 세어와서 photoCounts를 채움(downloadLinksRow가 이걸 읽음).
+  useEffect(() => {
+    if (searchResults.length === 0) return;
+    const items = searchResults.map(r => ({
+      id: r.id, representative_name: r.representative_name, phone: r.phone || '',
+      reservation_date: reservationDateFolder(r), reservation_label: reservationDateTimeLabel(r),
+    }));
+    (async () => {
+      try {
+        const res = await fetch('/api/studio_shingu/nas-file-count', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
+        });
+        const data = await res.json();
+        if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
+      } catch { /* 실패해도 조용히 무시 — 회색(미확인)으로 남음 */ }
+    })();
+  }, [searchResults]);
+
+  useEffect(() => {
+    if (!historyModalOpen || historyResults.length === 0) return;
+    const items = historyResults.map(r => ({
+      id: r.id, representative_name: r.representative_name, phone: r.phone || '',
+      reservation_date: reservationDateFolder(r), reservation_label: reservationDateTimeLabel(r),
+    }));
+    (async () => {
+      try {
+        const res = await fetch('/api/studio_shingu/nas-file-count', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
+        });
+        const data = await res.json();
+        if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
+      } catch { /* 실패해도 조용히 무시 — 회색(미확인)으로 남음 */ }
+    })();
+  }, [historyModalOpen, historyResults]);
+
   // 현장 방문이 아닌 예약끼리, 같은 시간에 같은 촬영 구분이 이미 있는지 확인(경고용 — 추가 자체는 막지 않음).
   const reservationTimeConflict = useMemo(() => {
     if (form.is_walk_in || !form.reservation_datetime_input || form.shoot_types.length === 0) return false;
@@ -833,8 +870,13 @@ export default function StudioShinguPage() {
   // 그것만 보여줌 — 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이 NAS에서 바로 받음.
   // 아직 하나도 안 올라갔으면(final_photo_url이 비어있으면) 눌러도 받을 게 없으니 회색으로
   // 비활성 표시만 하고 링크는 안 걺.
+  // final_photo_url은 "한 번이라도 올린 적 있다"는 DB 기록일 뿐이라, 올린 뒤 NAS에서 직접
+  // 지워지거나 다른 경로로 삭제되면 어긋날 수 있음 — 그래서 여기는 DB 필드 대신 NAS에서
+  // 직접 세어온 photoCounts.final(아래 useEffect들이 검색/내역 조회 결과에 대해 채워줌)로
+  // 실시간 존재 여부를 판단함. 아직 세어오지 못했으면(undefined) 섣불리 색을 칠하지 않고
+  // 회색으로 둠.
   const downloadLinksRow = (r: Reservation) => (
-    r.final_photo_url ? (
+    (photoCounts[r.id]?.final ?? 0) > 0 ? (
       <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
         <Download size={12} />최종JPG 다운로드
       </a>
