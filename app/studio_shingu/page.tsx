@@ -36,6 +36,8 @@ type Reservation = {
   photo_done_by: string | null;
   raw_photo_path: string | null;
   raw_photo_url: string | null;
+  retouch_started_at: string | null;
+  retouch_started_by: string | null;
   retouch_done_at: string | null;
   retouch_done_by: string | null;
   final_photo_path: string | null;
@@ -507,6 +509,12 @@ export default function StudioShinguPage() {
     });
   };
 
+  // 누가 보정을 시작했는지 표시해서 다른 담당자가 같은 건을 중복으로 작업하지 않게 함. 완료와
+  // 달리 가볍게 되돌릴 수 있는 표시용 동작이라 확인 모달은 안 거침.
+  const startRetouch = async (id: number) => {
+    await supabase.from('studio_shingu_reservations').update({ retouch_started_at: new Date().toISOString(), retouch_started_by: staffName }).eq('id', id);
+  };
+
   const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
     setLinkEditingFor({ id, field });
     setLinkInput(current || '');
@@ -951,6 +959,18 @@ export default function StudioShinguPage() {
                   </>
                 ) : stage.key === 'retouch' ? (
                   <>
+                    {/* 다른 담당자가 같은 건을 중복으로 보정하지 않도록, 시작하면 누가 언제
+                        시작했는지가 전체 폭 배지로 남고 다시 안 보이게 바뀜(실시간 구독이라 다른
+                        화면에서도 바로 보임). */}
+                    {r.retouch_started_by ? (
+                      <div className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold">
+                        <WandSparkles size={13} /> {r.retouch_started_by}님 보정 중 ({formatTime(r.retouch_started_at)}~)
+                      </div>
+                    ) : (
+                      <button onClick={() => startRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                        <WandSparkles size={13} /> 보정 시작
+                      </button>
+                    )}
                     {/* 다운로드는 "업로드"(sky/amber/violet)와 구분되도록, 앱 전체에서 공유 링크
                         다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤). */}
                     <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
