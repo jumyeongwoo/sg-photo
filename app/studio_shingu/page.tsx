@@ -198,7 +198,6 @@ export default function StudioShinguPage() {
   const [linkInput, setLinkInput] = useState('');
   const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
-  const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
   const selectFileInputRef = useRef<HTMLInputElement>(null);
   const folderFileInputRef = useRef<HTMLInputElement>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
@@ -323,11 +322,11 @@ export default function StudioShinguPage() {
     // 각 단계로 "넘어온 시각"(= 이전 단계 완료 시각, 촬영은 입장 시각) 기준으로 줄을 세움 — 먼저 넘어온 건이 위로.
     const prevDoneAt = (r: Reservation, idx: number): string | null => idx === 0 ? r.checked_in_at : r[`${STAGES[idx - 1].key}_done_at` as const];
     const prevDone = (r: Reservation, idx: number) => !!prevDoneAt(r, idx);
-    const result: Record<StageKey, { pending: Reservation[]; done: Reservation[] }> = {
-      photo: { pending: [], done: [] },
-      retouch: { pending: [], done: [] },
-      print: { pending: [], done: [] },
-      pickup: { pending: [], done: [] },
+    const result: Record<StageKey, { pending: Reservation[] }> = {
+      photo: { pending: [] },
+      retouch: { pending: [] },
+      print: { pending: [] },
+      pickup: { pending: [] },
     };
     STAGES.forEach((stage, idx) => {
       let pending = reservations
@@ -341,7 +340,6 @@ export default function StudioShinguPage() {
         pending = [...pending].sort((a, b) => tier(a) - tier(b));
       }
       result[stage.key].pending = pending;
-      result[stage.key].done = reservations.filter(r => isDone(r, stage.key));
     });
     return result;
   }, [reservations, staffName]);
@@ -1064,8 +1062,6 @@ export default function StudioShinguPage() {
             const searchQ = stageSearch.trim();
             const matchesStageSearch = (r: Reservation) => !searchQ || r.representative_name.includes(searchQ) || (r.phone || '').includes(searchQ);
             const pending = queues[stage.key].pending.filter(matchesPhotoView).filter(matchesStageSearch);
-            const done = queues[stage.key].done.filter(matchesPhotoView).filter(matchesStageSearch);
-            const tabLabel = photoView ? `촬영(${photoView})` : stage.label;
 
             const pendingChildren = (r: Reservation) => (
               <>
@@ -1227,26 +1223,6 @@ export default function StudioShinguPage() {
               </div>
             );
 
-            const doneSection = done.length === 0 ? null : (
-              <>
-                <button onClick={() => setShowDoneLists(s => ({ ...s, [activeTab]: !s[activeTab] }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
-                  {tabLabel} 완료 {done.length}건 {showDoneLists[activeTab] ? '숨기기' : '보기'}
-                </button>
-                {showDoneLists[activeTab] && (
-                  <div className="flex flex-col gap-2.5">
-                    {done.map(r => renderRow(r, <>
-                      {stage.key === 'photo' && linkField(r, 'raw_photo_url', '원본')}
-                      {stage.key === 'retouch' && linkField(r, 'final_photo_url', '최종본')}
-                      <span className="text-xs text-slate-400 dark:text-neutral-500">
-                        {formatTime(r[`${stage.key}_done_at` as const])} · {r[`${stage.key}_done_by` as const]}
-                      </span>
-                      {stage.key === 'pickup' && r.pickup_note && <span className="text-xs text-amber-600 dark:text-amber-400">{r.pickup_note}</span>}
-                    </>, { hideCreatedBy: stage.key === 'photo' }))}
-                  </div>
-                )}
-              </>
-            );
-
             return (
               <div className="flex flex-col gap-6">
                 <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
@@ -1262,7 +1238,6 @@ export default function StudioShinguPage() {
                   </div>
                 </div>
                 {pendingList(pending)}
-                {doneSection}
               </div>
             );
           })()
