@@ -481,8 +481,14 @@ export default function StudioShinguPage() {
     });
   };
 
-  const checkIn = async (id: number) => {
-    await supabase.from('studio_shingu_reservations').update({ checked_in_at: new Date().toISOString(), checked_in_by: staffName }).eq('id', id);
+  // 입장 확인도 실수로 누르는 경우가 있어 다른 완료 처리들과 동일하게 확인 모달을 띄움.
+  const checkIn = (id: number) => {
+    setConfirmState({
+      message: '입장 확인하시겠습니까?',
+      onConfirm: async () => {
+        await supabase.from('studio_shingu_reservations').update({ checked_in_at: new Date().toISOString(), checked_in_by: staffName }).eq('id', id);
+      },
+    });
   };
 
   const completeStage = async (id: number, stage: StageKey, extra: Record<string, string | null> = {}) => {
@@ -491,6 +497,14 @@ export default function StudioShinguPage() {
       [`${stage}_done_by`]: staffName,
       ...extra,
     }).eq('id', id);
+  };
+  // 각 단계 완료 버튼은 completeStage를 바로 부르지 않고 이 확인 모달을 거치게 함(입장 확인과
+  // 동일한 이유).
+  const completeStageWithConfirm = (id: number, stage: StageKey, label: string, extra: Record<string, string | null> = {}) => {
+    setConfirmState({
+      message: `${label} 완료 처리하시겠습니까?`,
+      onConfirm: () => completeStage(id, stage, extra),
+    });
   };
 
   const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
@@ -504,10 +518,15 @@ export default function StudioShinguPage() {
     setLinkInput('');
   };
 
-  const confirmPickup = async (id: number) => {
-    await completeStage(id, 'pickup', { pickup_note: pickupNoteInput.trim() || null });
-    setPickupNoteFor(null);
-    setPickupNoteInput('');
+  const confirmPickup = (id: number) => {
+    setConfirmState({
+      message: '인수 완료 처리하시겠습니까?',
+      onConfirm: async () => {
+        await completeStage(id, 'pickup', { pickup_note: pickupNoteInput.trim() || null });
+        setPickupNoteFor(null);
+        setPickupNoteInput('');
+      },
+    });
   };
 
   // 촬영 원본/보정 쪽 업로드와 "완료" 처리는 분리되어 있음 — 파일은 몇 번에 걸쳐서든 추가로
@@ -926,7 +945,7 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')} className="flex items-center gap-1.5 px-3 py-3.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
                   </>
@@ -979,7 +998,7 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStage(r.id, 'retouch')} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <Check size={13} /> 보정 완료
                     </button>
                   </>
@@ -996,7 +1015,7 @@ export default function StudioShinguPage() {
                     </button>
                   )
                 ) : (
-                  <button onClick={() => completeStage(r.id, stage.key)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                  <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                     <Check size={13} /> {stage.label} 완료
                   </button>
                 )}
