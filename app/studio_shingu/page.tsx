@@ -880,13 +880,15 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-slate-700 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-600 dark:hover:bg-neutral-500 transition">
+                    <button onClick={() => completeStage(r.id, 'photo')} className="flex items-center gap-1.5 px-3 py-3.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
                   </>
                 ) : stage.key === 'retouch' ? (
                   <>
-                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition">
+                    {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크 다운로드에
+                        쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤). */}
+                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 원본 다운로드(셀렉)
                     </a>
                     <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
