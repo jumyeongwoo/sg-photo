@@ -949,7 +949,7 @@ export default function StudioShinguPage() {
                 들어가서 불편하다는 피드백으로, 그냥 NAS 로그인 페이지를 새 탭으로 열어서 평소처럼
                 직접 로그인하게 함(STUDIO_SHINGU_NAS_URL은 서버 환경변수라 /api 라우트를 거쳐서 엶). */}
             <a href="/api/studio_shingu/nas-folder-link" target="_blank" rel="noopener noreferrer" className="h-9 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
-              <FolderOpen size={14} /> <span className="hidden sm:inline">NAS 폴더</span>
+              <FolderOpen size={14} /> <span className="hidden sm:inline">NAS</span>
             </a>
             <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
@@ -985,7 +985,7 @@ export default function StudioShinguPage() {
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="예약자/전화번호 검색 후 엔터"
+              placeholder="검색"
               className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-full pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
             />
           </form>
