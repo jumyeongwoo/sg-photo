@@ -203,6 +203,10 @@ export default function StudioShinguPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  // 진행 현황 모달에서 수정을 열 때는 예약 일시/현장 여부를 못 바꾸게 잠금 — 이미 입장/촬영이
+  // 진행된 뒤라 예약 일시를 바꾸면 NAS 폴더 경로(예약 일시 기준)가 이미 올라간 파일들과
+  // 어긋나버림. 접수 단계에서 쓰는 일반 "예약 수정"에서는 그대로 바꿀 수 있어야 해서 안 잠금.
+  const [editScheduleLocked, setEditScheduleLocked] = useState(false);
   const [form, setForm] = useState<ReservationForm>(emptyForm);
   const [linkEditingFor, setLinkEditingFor] = useState<{ id: number; field: 'raw_photo_url' | 'final_photo_url' } | null>(null);
   const [linkInput, setLinkInput] = useState('');
@@ -514,7 +518,7 @@ export default function StudioShinguPage() {
   }, [reservations, editingId, form.is_walk_in, form.reservation_datetime_input, form.shoot_types]);
 
   const openAddForm = () => { setEditingId(null); setForm(emptyForm); setFormOpen(true); };
-  const openEditForm = (r: Reservation) => {
+  const openEditForm = (r: Reservation, lockSchedule = false) => {
     setEditingId(r.id);
     setForm({
       representative_name: r.representative_name || '',
@@ -525,9 +529,10 @@ export default function StudioShinguPage() {
       frame_counts: Object.fromEntries(FRAME_TYPE_OPTIONS.map(k => [k, r.frame_counts?.[k] ? String(r.frame_counts[k]) : ''])),
       notes: r.notes || '',
     });
+    setEditScheduleLocked(lockSchedule);
     setFormOpen(true);
   };
-  const closeForm = () => { setFormOpen(false); setEditingId(null); setForm(emptyForm); };
+  const closeForm = () => { setFormOpen(false); setEditingId(null); setForm(emptyForm); setEditScheduleLocked(false); };
 
   // 촬영 구분은 하나만 고를 수 있음(다시 누르면 선택 해제).
   const selectShootType = (opt: string) => {
@@ -1417,7 +1422,10 @@ export default function StudioShinguPage() {
             <div className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm">{detailReservation.representative_name} 진행 현황</h3>
-                <button type="button" onClick={() => setDetailId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+                <div className="flex items-center gap-2.5">
+                  <button type="button" onClick={() => { setDetailId(null); openEditForm(detailReservation, true); }} aria-label="예약 수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={16} /></button>
+                  <button type="button" onClick={() => setDetailId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+                </div>
               </div>
               {/* 검색 결과 목록 같은 좁은 자리에서는 작은 배지로 충분하지만, 이 모달은 한 건만
                   크게 보여주는 자리라 세로 목록 + 구분선으로 한눈에 읽히게 함. */}
@@ -1488,6 +1496,7 @@ export default function StudioShinguPage() {
                 <input
                   type="checkbox"
                   checked={form.is_walk_in}
+                  disabled={editScheduleLocked}
                   onChange={e => {
                     const checked = e.target.checked;
                     setForm(f => ({
@@ -1503,11 +1512,14 @@ export default function StudioShinguPage() {
                 type="datetime-local"
                 step={300}
                 value={form.reservation_datetime_input}
-                disabled={form.is_walk_in}
+                disabled={form.is_walk_in || editScheduleLocked}
                 onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
                 className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed ${reservationTimeConflict ? 'border-red-400 dark:border-red-500 focus:border-red-400' : ''}`}
               />
               {reservationTimeConflict && <p className="text-xs text-red-500">이미 해당 시간에 예약이 있습니다.</p>}
+              {/* 진행 현황 모달에서 열었을 때만 잠김 — 이미 올라간 NAS 파일들의 폴더 경로가
+                  예약 일시 기준이라, 진행 중인 건의 일시를 바꾸면 기존 파일과 어긋나버림. */}
+              {editScheduleLocked && <p className="text-xs text-slate-400 dark:text-neutral-500">이미 진행 중인 예약은 일시를 바꿀 수 없습니다.</p>}
             </div>
 
             <div className="flex flex-col gap-2">
