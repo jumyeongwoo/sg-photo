@@ -12,6 +12,7 @@ const THEME_KEY = 'portfolio_theme';
 const STAFF_PASSWORD = 'photo1319';
 
 const SHOOT_TYPE_OPTIONS = ['증명', '단체'];
+const PAGE_SIZE = 5;
 const PRINT_TYPE_OPTIONS = ['4x6', 'A4'];
 const FRAME_TYPE_OPTIONS = ['4x6', 'A4우드', 'A4블랙'];
 const countLabel = (key: string) => key === '4x6' ? '4×6' : key;
@@ -183,12 +184,14 @@ export default function StudioShinguPage() {
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [searchPage, setSearchPage] = useState(1);
   const [stageSearch, setStageSearch] = useState('');
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsDate, setStatsDate] = useState('');
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [historyDate, setHistoryDate] = useState('');
   const [historySearch, setHistorySearch] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
 
   useEffect(() => {
     try {
@@ -356,8 +359,12 @@ export default function StudioShinguPage() {
   const openHistoryModal = () => {
     setHistoryDate(kstDateFormatter.format(new Date()));
     setHistorySearch('');
+    setHistoryPage(1);
     setHistoryModalOpen(true);
   };
+  useEffect(() => { setHistoryPage(1); }, [historyDate, historySearch]);
+  const historyTotalPages = Math.max(1, Math.ceil(historyResults.length / PAGE_SIZE));
+  const historyPaged = historyResults.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE);
 
   // 입력 중에는 검색하지 않고, 엔터(제출)를 눌렀을 때의 검색어로만 결과를 보여줌.
   const searchResults = useMemo(() => {
@@ -365,6 +372,9 @@ export default function StudioShinguPage() {
     if (!q) return [];
     return reservations.filter(r => r.representative_name.includes(q) || (r.phone || '').includes(q));
   }, [reservations, activeSearch]);
+  useEffect(() => { setSearchPage(1); }, [activeSearch]);
+  const searchTotalPages = Math.max(1, Math.ceil(searchResults.length / PAGE_SIZE));
+  const searchPaged = searchResults.slice((searchPage - 1) * PAGE_SIZE, searchPage * PAGE_SIZE);
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setActiveSearch(searchQuery.trim());
@@ -432,7 +442,10 @@ export default function StudioShinguPage() {
     closeForm();
   };
 
+  // 접수 탭/검색 결과/예약 내역 조회 등 호출하는 곳이 여러 군데라, 여기 하나에만
+  // 확인창을 넣어서 전부 적용되게 함.
   const deleteReservation = async (id: number) => {
+    if (!window.confirm('이 예약을 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.')) return;
     await supabase.from('studio_shingu_reservations').delete().eq('id', id);
   };
 
@@ -608,6 +621,18 @@ export default function StudioShinguPage() {
             {s.label} {s.at ? `${formatTime(s.at)}·${s.by}` : '대기'}
           </span>
         ))}
+      </div>
+    );
+  };
+
+  // 검색 결과/예약 내역 조회 모달에서 건수가 많을 때 5개씩 나눠 보여주기 위한 페이지 이동 버튼.
+  const paginationControls = (page: number, totalPages: number, setPage: React.Dispatch<React.SetStateAction<number>>) => {
+    if (totalPages <= 1) return null;
+    return (
+      <div className="flex items-center justify-center gap-3 pt-1">
+        <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-2.5 py-1 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 disabled:opacity-40 hover:border-emerald-400 transition">이전</button>
+        <span className="text-xs text-slate-500 dark:text-neutral-400 tabular-nums">{page} / {totalPages}</span>
+        <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-2.5 py-1 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 disabled:opacity-40 hover:border-emerald-400 transition">다음</button>
       </div>
     );
   };
@@ -924,7 +949,7 @@ export default function StudioShinguPage() {
       </main>
 
       {activeSearch.trim() !== '' && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={closeSearch}>
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4">
           <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">검색 결과 ({searchResults.length})</h3>
@@ -934,7 +959,7 @@ export default function StudioShinguPage() {
               <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">검색 결과가 없습니다.</p>
             ) : (
               <div className="flex flex-col gap-3">
-                {searchResults.map(r => (
+                {searchPaged.map(r => (
                   <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5`}>
                     <div className="flex items-start justify-between gap-2">
                       {reservationInfo(r)}
@@ -950,6 +975,7 @@ export default function StudioShinguPage() {
                     </div>
                   </div>
                 ))}
+                {paginationControls(searchPage, searchTotalPages, setSearchPage)}
               </div>
             )}
           </div>
@@ -957,7 +983,7 @@ export default function StudioShinguPage() {
       )}
 
       {statsModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setStatsModalOpen(false)}>
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4">
           <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">날짜별 통계</h3>
@@ -997,7 +1023,7 @@ export default function StudioShinguPage() {
       )}
 
       {historyModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4" onClick={() => setHistoryModalOpen(false)}>
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4">
           <div onClick={e => e.stopPropagation()} className="w-full max-w-lg max-h-[85vh] overflow-y-auto overflow-x-hidden bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">예약 내역 조회 ({historyResults.length})</h3>
@@ -1025,7 +1051,7 @@ export default function StudioShinguPage() {
               <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">해당 날짜의 예약 내역이 없습니다.</p>
             ) : (
               <div className="flex flex-col gap-3">
-                {historyResults.map(r => (
+                {historyPaged.map(r => (
                   <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5`}>
                     <div className="flex items-start justify-between gap-2">
                       {reservationInfo(r)}
@@ -1041,6 +1067,7 @@ export default function StudioShinguPage() {
                     </div>
                   </div>
                 ))}
+                {paginationControls(historyPage, historyTotalPages, setHistoryPage)}
               </div>
             )}
           </div>
