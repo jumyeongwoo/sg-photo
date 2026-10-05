@@ -657,13 +657,13 @@ export default function StudioShinguPage() {
     </div>
   );
 
-  // 보정 카드처럼 버튼(+개수 캡션)이 여러 개인 경우 한 줄로 쭉 늘어서 보기 불편했음 — 줄바꿈해서
-  // 여러 줄로 정리되게 하고, 모바일(카드가 세로로 쌓일 때)은 가운데, 데스크톱(가로 배치)은
-  // 오른쪽으로 정렬되는 버튼 묶음으로 너비를 제한함.
+  // 보정 카드처럼 버튼(+개수 캡션)이 여러 개인 경우, flex-wrap으로는 버튼마다 너비가 달라서
+  // 캡션이 자기 버튼 밑이 아니라 다른 자리로 밀려 보이는 문제가 있었음 — 2열 그리드로 바꿔서
+  // 각 버튼(+캡션)이 항상 자기 칸 안에 가지런히 정렬되게 함.
   const renderRow = (r: Reservation, children: React.ReactNode) => (
     <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
       {reservationInfo(r)}
-      <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 shrink-0 sm:max-w-xs sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
+      <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-96 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
 
@@ -887,13 +887,13 @@ export default function StudioShinguPage() {
               {pendingReception.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
               ) : pendingReception.map(r => renderRow(r, <>
-                <button onClick={() => openEditForm(r)} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
                   <Pencil size={13} /> 예약 수정
                 </button>
-                <button onClick={() => deleteReservation(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
                   <Trash2 size={13} /> 예약 삭제
                 </button>
-                <button onClick={() => checkIn(r.id)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                   <LogIn size={13} /> 입장 확인
                 </button>
               </>))}
@@ -918,7 +918,7 @@ export default function StudioShinguPage() {
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(셀렉)
                       </button>
@@ -932,7 +932,7 @@ export default function StudioShinguPage() {
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(전체)
                       </button>
@@ -945,7 +945,7 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')} className="flex items-center gap-1.5 px-3 py-3.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <Check size={13} /> 촬영 완료
                     </button>
                   </>
@@ -953,11 +953,11 @@ export default function StudioShinguPage() {
                   <>
                     {/* 다운로드는 "업로드"(sky/amber/violet)와 구분되도록, 앱 전체에서 공유 링크
                         다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤). */}
-                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 원본 다운로드(셀렉)
                     </a>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(보정PSD)
                       </button>
@@ -971,7 +971,7 @@ export default function StudioShinguPage() {
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'print', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'print', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(인화PSD)
                       </button>
@@ -985,7 +985,7 @@ export default function StudioShinguPage() {
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                         파일 업로드(최종JPG)
                       </button>
@@ -998,24 +998,24 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <Check size={13} /> 보정 완료
                     </button>
                   </>
                 ) : stage.key === 'pickup' ? (
                   pickupNoteFor === r.id ? (
-                    <div className="flex items-center gap-1">
-                      <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " w-40 text-xs py-1.5"} />
-                      <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition"><Check size={13} />확인</button>
-                      <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
+                    <div className="col-span-2 flex items-center gap-1">
+                      <input autoFocus value={pickupNoteInput} onChange={e => setPickupNoteInput(e.target.value)} placeholder="비고(선택, 예: 액자만)" className={inputClass + " flex-1 text-xs py-1.5"} />
+                      <button onClick={() => confirmPickup(r.id)} className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition shrink-0"><Check size={13} />확인</button>
+                      <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition shrink-0"><X size={16} /></button>
                     </div>
                   ) : (
-                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <PackageCheck size={13} /> 인수 완료
                     </button>
                   )
                 ) : (
-                  <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                  <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                     <Check size={13} /> {stage.label} 완료
                   </button>
                 )}
