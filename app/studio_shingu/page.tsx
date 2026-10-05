@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
-  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays,
+  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw, FolderOpen,
 } from 'lucide-react';
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
@@ -198,7 +198,6 @@ export default function StudioShinguPage() {
   const [linkInput, setLinkInput] = useState('');
   const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
-  const [showDoneLists, setShowDoneLists] = useState<Record<string, boolean>>({});
   const selectFileInputRef = useRef<HTMLInputElement>(null);
   const folderFileInputRef = useRef<HTMLInputElement>(null);
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
@@ -223,6 +222,8 @@ export default function StudioShinguPage() {
   // danger=true면 삭제류(빨간 버튼), false면 완료/확인류(초록 버튼) — 버튼 문구/색이 실제
   // 동작과 맞게 매번 지정해서 씀("완료 처리하시겠습니까?"에 빨간 "삭제" 버튼이 뜨던 문제 수정).
   const [confirmState, setConfirmState] = useState<{ message: string; confirmLabel: string; danger: boolean; onConfirm: () => void } | null>(null);
+  // 카드(예약자 정보 영역)를 클릭하면 단계별 진행 현황(누가 언제 처리했는지)을 모달로 보여줌.
+  const [detailId, setDetailId] = useState<number | null>(null);
 
   useEffect(() => {
     try {
@@ -287,25 +288,61 @@ export default function StudioShinguPage() {
 
   const pendingReception = useMemo(() => reservations.filter(r => !r.checked_in_at), [reservations]);
 
+  // 예약 및 접수 탭 목록 순서: 현장 접수가 맨 위, 그다음은 예약 시간순으로 1시간 단위 묶음
+  // ("10월 5일 13시" 같은 라벨 + 건수)으로 나눠서 보여줌 — 시간 순서가 가장 중요하다는 요청.
+  const receptionGroups = useMemo(() => {
+    type Group = { key: string; label: string; items: Reservation[] };
+    const walkIns = pendingReception.filter(r => r.is_walk_in);
+    const scheduled = pendingReception.filter(r => !r.is_walk_in);
+
+    const byHour = new Map<string, Reservation[]>();
+    scheduled.forEach(r => {
+      const d = r.reservation_datetime ? new Date(r.reservation_datetime) : null;
+      const key = d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}` : 'unknown';
+      if (!byHour.has(key)) byHour.set(key, []);
+      byHour.get(key)!.push(r);
+    });
+
+    const timeOf = (r: Reservation) => r.reservation_datetime ? new Date(r.reservation_datetime).getTime() : Infinity;
+    const hourGroups: Group[] = Array.from(byHour.entries()).map(([key, items]) => {
+      const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
+      const d = sorted[0].reservation_datetime ? new Date(sorted[0].reservation_datetime) : null;
+      const label = d ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}시` : '시간 미정';
+      return { key, label, items: sorted };
+    }).sort((a, b) => timeOf(a.items[0]) - timeOf(b.items[0]));
+
+    const groups: Group[] = [];
+    if (walkIns.length > 0) groups.push({ key: 'walkin', label: '현장 접수', items: walkIns });
+    groups.push(...hourGroups);
+    return groups;
+  }, [pendingReception]);
+
   const queues = useMemo(() => {
     const isDone = (r: Reservation, key: StageKey) => !!r[`${key}_done_at` as const];
     // 각 단계로 "넘어온 시각"(= 이전 단계 완료 시각, 촬영은 입장 시각) 기준으로 줄을 세움 — 먼저 넘어온 건이 위로.
     const prevDoneAt = (r: Reservation, idx: number): string | null => idx === 0 ? r.checked_in_at : r[`${STAGES[idx - 1].key}_done_at` as const];
     const prevDone = (r: Reservation, idx: number) => !!prevDoneAt(r, idx);
-    const result: Record<StageKey, { pending: Reservation[]; done: Reservation[] }> = {
-      photo: { pending: [], done: [] },
-      retouch: { pending: [], done: [] },
-      print: { pending: [], done: [] },
-      pickup: { pending: [], done: [] },
+    const result: Record<StageKey, { pending: Reservation[] }> = {
+      photo: { pending: [] },
+      retouch: { pending: [] },
+      print: { pending: [] },
+      pickup: { pending: [] },
     };
     STAGES.forEach((stage, idx) => {
-      result[stage.key].pending = reservations
+      let pending = reservations
         .filter(r => prevDone(r, idx) && !isDone(r, stage.key))
         .sort((a, b) => new Date(prevDoneAt(a, idx)!).getTime() - new Date(prevDoneAt(b, idx)!).getTime());
-      result[stage.key].done = reservations.filter(r => isDone(r, stage.key));
+      // 보정 탭은 "본인이 보정 중인 건"이 맨 위, "다른 사람이 보정 중인 건"이 중간, "아직 아무도
+      // 안 시작한 건"이 맨 아래로 오도록 한 번 더 정렬함(각 구간 안에서는 위 시간순이 유지됨 —
+      // JS sort는 안정 정렬이라 tier가 같으면 원래 순서 그대로 둠).
+      if (stage.key === 'retouch') {
+        const tier = (r: Reservation) => r.retouch_started_by === staffName ? 0 : r.retouch_started_by ? 1 : 2;
+        pending = [...pending].sort((a, b) => tier(a) - tier(b));
+      }
+      result[stage.key].pending = pending;
     });
     return result;
-  }, [reservations]);
+  }, [reservations, staffName]);
 
   // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접
   // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정/인화 탭에서는 각각의 대기 목록을 셈(세 탭 모두
@@ -419,6 +456,43 @@ export default function StudioShinguPage() {
     setSearchQuery('');
   };
 
+  // final_photo_url DB 필드만 보고 "최종JPG 다운로드" 버튼 색을 정하면, 파일이 NAS에서
+  // 지워진 뒤에도 그대로 색이 남아있을 수 있음 — 검색 결과/예약 내역 조회를 열어볼 때마다
+  // NAS에서 실제로 파일이 있는지 직접 세어와서 photoCounts를 채움(downloadLinksRow가 이걸 읽음).
+  useEffect(() => {
+    if (searchResults.length === 0) return;
+    const items = searchResults.map(r => ({
+      id: r.id, representative_name: r.representative_name, phone: r.phone || '',
+      reservation_date: reservationDateFolder(r), reservation_label: reservationDateTimeLabel(r),
+    }));
+    (async () => {
+      try {
+        const res = await fetch('/api/studio_shingu/nas-file-count', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
+        });
+        const data = await res.json();
+        if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
+      } catch { /* 실패해도 조용히 무시 — 회색(미확인)으로 남음 */ }
+    })();
+  }, [searchResults]);
+
+  useEffect(() => {
+    if (!historyModalOpen || historyResults.length === 0) return;
+    const items = historyResults.map(r => ({
+      id: r.id, representative_name: r.representative_name, phone: r.phone || '',
+      reservation_date: reservationDateFolder(r), reservation_label: reservationDateTimeLabel(r),
+    }));
+    (async () => {
+      try {
+        const res = await fetch('/api/studio_shingu/nas-file-count', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
+        });
+        const data = await res.json();
+        if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
+      } catch { /* 실패해도 조용히 무시 — 회색(미확인)으로 남음 */ }
+    })();
+  }, [historyModalOpen, historyResults]);
+
   // 현장 방문이 아닌 예약끼리, 같은 시간에 같은 촬영 구분이 이미 있는지 확인(경고용 — 추가 자체는 막지 않음).
   const reservationTimeConflict = useMemo(() => {
     if (form.is_walk_in || !form.reservation_datetime_input || form.shoot_types.length === 0) return false;
@@ -515,10 +589,47 @@ export default function StudioShinguPage() {
     });
   };
 
+  // 카드 클릭 시 보여주는 진행 현황(입장->촬영->보정->인화->인수) 순서 — stageStatus와 "이전
+  // 단계로 되돌리기"가 함께 씀.
+  const STAGE_PROGRESS: { label: string; atField: 'checked_in_at' | 'photo_done_at' | 'retouch_done_at' | 'print_done_at' | 'pickup_done_at'; byField: 'checked_in_by' | 'photo_done_by' | 'retouch_done_by' | 'print_done_by' | 'pickup_done_by' }[] = [
+    { label: '입장', atField: 'checked_in_at', byField: 'checked_in_by' },
+    { label: '촬영', atField: 'photo_done_at', byField: 'photo_done_by' },
+    { label: '보정', atField: 'retouch_done_at', byField: 'retouch_done_by' },
+    { label: '인화', atField: 'print_done_at', byField: 'print_done_by' },
+    { label: '인수', atField: 'pickup_done_at', byField: 'pickup_done_by' },
+  ];
+  // 가장 마지막으로 완료된 단계(= 그 다음 단계는 아직 완료 전인 지점)를 찾음 — "이전 단계로
+  // 보내기"는 이 단계 하나만 취소해서 그 단계의 대기 목록으로 돌려보냄.
+  const lastCompletedStage = (r: Reservation) => {
+    for (let i = STAGE_PROGRESS.length - 1; i >= 0; i--) {
+      if (r[STAGE_PROGRESS[i].atField]) return STAGE_PROGRESS[i];
+    }
+    return null;
+  };
+  const revertLastStage = (r: Reservation) => {
+    const stage = lastCompletedStage(r);
+    if (!stage) return;
+    setConfirmState({
+      message: `${stage.label} 완료를 취소하고 이전 단계로 되돌리시겠습니까?`,
+      confirmLabel: '되돌리기', danger: false,
+      onConfirm: async () => {
+        await supabase.from('studio_shingu_reservations').update({ [stage.atField]: null, [stage.byField]: null }).eq('id', r.id);
+        setDetailId(null);
+      },
+    });
+  };
+
   // 누가 보정을 시작했는지 표시해서 다른 담당자가 같은 건을 중복으로 작업하지 않게 함. 완료와
   // 달리 가볍게 되돌릴 수 있는 표시용 동작이라 확인 모달은 안 거침.
   const startRetouch = async (id: number) => {
     await supabase.from('studio_shingu_reservations').update({ retouch_started_at: new Date().toISOString(), retouch_started_by: staffName }).eq('id', id);
+  };
+  // "보정 중" 표시를 다시 눌러서 해제함 — 본인이 시작한 건만 풀 수 있어야 해서(화면에는 본인이
+  // 시작한 건에만 이 버튼이 보이지만) 서버에도 한 번 더 소유자 확인을 함.
+  const stopRetouch = async (id: number) => {
+    const target = reservations.find(r => r.id === id);
+    if (!target || target.retouch_started_by !== staffName) return;
+    await supabase.from('studio_shingu_reservations').update({ retouch_started_at: null, retouch_started_by: null }).eq('id', id);
   };
 
   const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
@@ -621,6 +732,12 @@ export default function StudioShinguPage() {
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || '삭제에 실패했습니다.');
+          // final_photo_url은 검색 결과/예약 내역 조회의 "최종JPG 다운로드" 버튼이 색을 칠지
+          // 말지 판단하는 값이라, 실제 파일을 지웠으면 이 필드도 같이 비워야 함(안 그러면 파일은
+          // 없는데 버튼만 계속 색이 칠해진 채로 남음).
+          if (kind === 'final') {
+            await supabase.from('studio_shingu_reservations').update({ final_photo_path: null, final_photo_url: null }).eq('id', id);
+          }
           await refreshPhotoCounts();
         } catch (err) {
           setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
@@ -650,17 +767,23 @@ export default function StudioShinguPage() {
   }
 
   // 카드 왼쪽의 예약 정보 블록 — 목록 카드와 검색 모달에서 함께 씀.
-  const reservationInfo = (r: Reservation) => (
-    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+  // 클릭하면 단계별 진행 현황(누가 언제 처리했는지) 모달이 열림 — 목록 카드/검색 결과/예약
+  // 내역 조회 등 이 함수를 쓰는 모든 곳에서 공통으로 동작함. opts.hideCreatedBy는 촬영 탭
+  // 카드에서만 "등록 OOO" 표시를 숨기기 위한 용도(누가 예약했는지는 촬영 단계에서는 굳이
+  // 안 보여도 됨).
+  const reservationInfo = (r: Reservation, opts?: { hideCreatedBy?: boolean }) => (
+    <div onClick={() => setDetailId(r.id)} className="flex-1 min-w-0 flex flex-col gap-1.5 cursor-pointer">
       <div className="flex items-center gap-2 flex-wrap">
         {r.shoot_types.map(t => <span key={t} className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(t)}`}>{t}</span>)}
         <span className="font-bold text-base">{r.representative_name}</span>
         {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
         {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
-        {r.created_by && <span className="text-xs text-slate-400 dark:text-neutral-500">등록 {r.created_by}</span>}
+        {r.created_by && !opts?.hideCreatedBy && <span className="text-xs text-slate-400 dark:text-neutral-500">등록 {r.created_by}</span>}
       </div>
       <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-neutral-300 flex-wrap">
-        <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? '현장' : formatDateTime(r.reservation_datetime)}</span>
+        {/* 현장 접수는 reservation_datetime이 비어있어서(예약 일시가 따로 없음), 접수(등록)
+            시각인 created_at을 대신 보여줌 — "현장"이라고만 뜨면 언제 왔는지 알 수 없음. */}
+        <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? `현장 ${formatDateTime(r.created_at)}` : formatDateTime(r.reservation_datetime)}</span>
         {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
       </div>
       {(formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
@@ -676,9 +799,9 @@ export default function StudioShinguPage() {
   // 보정 카드처럼 버튼(+개수 캡션)이 여러 개인 경우, flex-wrap으로는 버튼마다 너비가 달라서
   // 캡션이 자기 버튼 밑이 아니라 다른 자리로 밀려 보이는 문제가 있었음 — 2열 그리드로 바꿔서
   // 각 버튼(+캡션)이 항상 자기 칸 안에 가지런히 정렬되게 함.
-  const renderRow = (r: Reservation, children: React.ReactNode) => (
+  const renderRow = (r: Reservation, children: React.ReactNode, opts?: { hideCreatedBy?: boolean }) => (
     <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
-      {reservationInfo(r)}
+      {reservationInfo(r, opts)}
       <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-96 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
@@ -747,8 +870,13 @@ export default function StudioShinguPage() {
   // 그것만 보여줌 — 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이 NAS에서 바로 받음.
   // 아직 하나도 안 올라갔으면(final_photo_url이 비어있으면) 눌러도 받을 게 없으니 회색으로
   // 비활성 표시만 하고 링크는 안 걺.
+  // final_photo_url은 "한 번이라도 올린 적 있다"는 DB 기록일 뿐이라, 올린 뒤 NAS에서 직접
+  // 지워지거나 다른 경로로 삭제되면 어긋날 수 있음 — 그래서 여기는 DB 필드 대신 NAS에서
+  // 직접 세어온 photoCounts.final(아래 useEffect들이 검색/내역 조회 결과에 대해 채워줌)로
+  // 실시간 존재 여부를 판단함. 아직 세어오지 못했으면(undefined) 섣불리 색을 칠하지 않고
+  // 회색으로 둠.
   const downloadLinksRow = (r: Reservation) => (
-    r.final_photo_url ? (
+    (photoCounts[r.id]?.final ?? 0) > 0 ? (
       <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
         <Download size={12} />최종JPG 다운로드
       </a>
@@ -784,10 +912,15 @@ export default function StudioShinguPage() {
           </button>
           <div className="flex items-center gap-2">
             {now && (
-              <span className="hidden sm:inline text-xs text-slate-400 dark:text-neutral-500 tabular-nums">
+              <span className="hidden sm:inline text-sm font-semibold text-slate-500 dark:text-neutral-400 tabular-nums">
                 {`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`}
               </span>
             )}
+            {/* 서버가 환경변수 NAS 계정으로 로그인해서 RAW 베이스 폴더 공유 링크로 바로
+                리다이렉트함 — DSM 로그인 화면 없이 곧장 폴더가 열림. */}
+            <a href="/api/studio_shingu/nas-folder-link" target="_blank" rel="noopener noreferrer" className="h-9 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
+              <FolderOpen size={14} /> <span className="hidden sm:inline">NAS 폴더</span>
+            </a>
             <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
@@ -892,31 +1025,55 @@ export default function StudioShinguPage() {
               </button>
             </div>
           </div>
-        ) : activeTab === 'reception' ? (
+        ) : activeTab === 'reception' ? (() => {
+            const receptionSearchQ = stageSearch.trim();
+            const matchesReceptionSearch = (r: Reservation) => !receptionSearchQ || r.representative_name.includes(receptionSearchQ) || (r.phone || '').includes(receptionSearchQ);
+            const filteredReceptionGroups = receptionGroups
+              .map(group => ({ ...group, items: group.items.filter(matchesReceptionSearch) }))
+              .filter(group => group.items.length > 0);
+            const filteredReceptionCount = filteredReceptionGroups.reduce((n, g) => n + g.items.length, 0);
+            return (
           <div className="flex flex-col gap-6">
-            <div className="flex items-center justify-between min-h-9">
-              <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pendingReception.length})</h2>
-              <button onClick={openAddForm} className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition">
-                <Plus size={15} /> 새 예약 추가
-              </button>
+            <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
+              <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({filteredReceptionCount})</h2>
+              <div className="flex items-center gap-2">
+                <div className="relative w-full max-w-[220px]">
+                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+                  <input
+                    value={stageSearch}
+                    onChange={e => setStageSearch(e.target.value)}
+                    placeholder="대표자명 또는 전화번호 검색"
+                    className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition"
+                  />
+                </div>
+                <button onClick={openAddForm} className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition">
+                  <Plus size={15} /> 새 예약 추가
+                </button>
+              </div>
             </div>
-            <div className="flex flex-col gap-2.5">
-              {pendingReception.length === 0 ? (
+            <div className="flex flex-col gap-5">
+              {filteredReceptionGroups.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
-              ) : pendingReception.map(r => renderRow(r, <>
-                <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
-                  <Pencil size={13} /> 예약 수정
-                </button>
-                <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
-                  <Trash2 size={13} /> 예약 삭제
-                </button>
-                <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                  <LogIn size={13} /> 입장 확인
-                </button>
-              </>))}
+              ) : filteredReceptionGroups.map(group => (
+                <div key={group.key} className="flex flex-col gap-2.5">
+                  <h3 className="text-xs font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h3>
+                  {group.items.map(r => renderRow(r, <>
+                    <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                      <Pencil size={13} /> 예약 수정
+                    </button>
+                    <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                      <Trash2 size={13} /> 예약 삭제
+                    </button>
+                    <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <LogIn size={13} /> 입장 확인
+                    </button>
+                  </>))}
+                </div>
+              ))}
             </div>
           </div>
-        ) : (
+            );
+          })() : (
           (() => {
             // 촬영(단체)/촬영(증명)은 화면상의 별도 탭이지만 데이터상으로는 둘 다 'photo' 단계를 가리킴 —
             // 촬영 구분으로 목록만 걸러서 보여줌(구분이 아직 없는 예약은 어느 쪽에도 보이게 함).
@@ -926,8 +1083,6 @@ export default function StudioShinguPage() {
             const searchQ = stageSearch.trim();
             const matchesStageSearch = (r: Reservation) => !searchQ || r.representative_name.includes(searchQ) || (r.phone || '').includes(searchQ);
             const pending = queues[stage.key].pending.filter(matchesPhotoView).filter(matchesStageSearch);
-            const done = queues[stage.key].done.filter(matchesPhotoView).filter(matchesStageSearch);
-            const tabLabel = photoView ? `촬영(${photoView})` : stage.label;
 
             const pendingChildren = (r: Reservation) => (
               <>
@@ -967,58 +1122,61 @@ export default function StudioShinguPage() {
                     </button>
                   </>
                 ) : stage.key === 'retouch' ? (
-                  <>
-                    {/* 다른 담당자가 같은 건을 중복으로 보정하지 않도록, 시작하면 누가 언제
-                        시작했는지가 전체 폭 배지로 남고 다시 안 보이게 바뀜(실시간 구독이라 다른
-                        화면에서도 바로 보임). */}
-                    {r.retouch_started_by ? (
-                      <div className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold">
-                        <WandSparkles size={13} /> {r.retouch_started_by}님 보정 중 ({formatTime(r.retouch_started_at)}~)
-                      </div>
-                    ) : (
-                      <button onClick={() => startRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
-                        <WandSparkles size={13} /> 보정 시작
-                      </button>
-                    )}
-                    {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크
-                        다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
-                        남은 업로드가 2개(보정PSD/인화PSD)뿐이라 전체 폭으로 둬야 그리드에 빈 칸이
-                        안 생김. */}
-                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
-                      <Download size={13} /> 원본 다운로드(셀렉)
-                    </a>
-                    <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
-                        {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        파일 업로드(보정PSD)
-                      </button>
-                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
-                        보정PSD {photoCounts[r.id]?.psd ?? 0}개
-                        {(photoCounts[r.id]?.psd ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'psd', 'select')} disabled={deletingUploadKey === `${r.id}-psd-select`} aria-label="보정PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                            {deletingUploadKey === `${r.id}-psd-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'print', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
-                        {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                        파일 업로드(인화PSD)
-                      </button>
-                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
-                        인화PSD {photoCounts[r.id]?.print ?? 0}개
-                        {(photoCounts[r.id]?.print ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'print', 'select')} disabled={deletingUploadKey === `${r.id}-print-select`} aria-label="인화PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                            {deletingUploadKey === `${r.id}-print-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                      <Check size={13} /> 보정 완료
+                  r.retouch_started_by !== staffName ? (
+                    // 아직 아무도 시작 안 한 건 — 중복 작업 방지를 위해 보정 시작 전에는 다른
+                    // 버튼(다운로드/업로드/완료)을 안 보이게 함. 다른 사람이 이미 시작한 건은
+                    // 이 분기에 오지 않고 pendingList에서 작게 보이는 행으로 따로 그려짐.
+                    <button onClick={() => startRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                      <WandSparkles size={13} /> 보정 시작
                     </button>
-                  </>
+                  ) : (
+                    <>
+                      {/* 본인이 시작한 건이라 한 번 더 누르면 해제(보정 시작 전 상태로 되돌림) —
+                          다른 담당자 화면에는 이 버튼이 안 보이고(위 분기로 빠짐) 작게 보정 중
+                          표시만 뜸(실시간 구독이라 바로 반영됨). */}
+                      <button onClick={() => stopRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-500/20 transition">
+                        <WandSparkles size={13} /> 보정 중 ({formatTime(r.retouch_started_at)}~) · 눌러서 해제
+                      </button>
+                      {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크
+                          다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
+                          남은 업로드가 2개(보정PSD/인화PSD)뿐이라 전체 폭으로 둬야 그리드에 빈 칸이
+                          안 생김. */}
+                      <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                        <Download size={13} /> 원본 다운로드(셀렉)
+                      </a>
+                      <div className="flex flex-col items-center gap-1">
+                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                          {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                          파일 업로드(보정PSD)
+                        </button>
+                        <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
+                          보정PSD {photoCounts[r.id]?.psd ?? 0}개
+                          {(photoCounts[r.id]?.psd ?? 0) > 0 && (
+                            <button onClick={() => deleteUploadedFiles(r.id, 'psd', 'select')} disabled={deletingUploadKey === `${r.id}-psd-select`} aria-label="보정PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                              {deletingUploadKey === `${r.id}-psd-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        <button onClick={() => triggerUpload(r.id, 'print', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                          {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                          파일 업로드(인화PSD)
+                        </button>
+                        <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
+                          인화PSD {photoCounts[r.id]?.print ?? 0}개
+                          {(photoCounts[r.id]?.print ?? 0) > 0 && (
+                            <button onClick={() => deleteUploadedFiles(r.id, 'print', 'select')} disabled={deletingUploadKey === `${r.id}-print-select`} aria-label="인화PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                              {deletingUploadKey === `${r.id}-print-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                      <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                        <Check size={13} /> 보정 완료
+                      </button>
+                    </>
+                  )
                 ) : stage.key === 'print' ? (
                   <>
                     {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
@@ -1060,32 +1218,30 @@ export default function StudioShinguPage() {
               </>
             );
 
+            // 다른 담당자가 이미 보정 중인 건은 본인이 누를 수 있는 버튼이 없으니, 전체 카드
+            // 대신 누가 보정 중인지만 작게 보여주는 행으로 그림(목록에서 덜 눈에 띄게).
+            const retouchOthersRow = (r: Reservation) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 dark:border-neutral-700/60 bg-slate-50 dark:bg-neutral-900/40 px-3.5 py-2 opacity-80">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-bold text-sm truncate">{r.representative_name}</span>
+                  {r.phone && <span className="text-xs text-slate-400 dark:text-neutral-500 tabular-nums shrink-0">{formatPhoneNumber(r.phone)}</span>}
+                </div>
+                <span className="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                  <WandSparkles size={12} /> {r.retouch_started_by}님 보정 중 ({formatTime(r.retouch_started_at)}~)
+                </span>
+              </div>
+            );
+
             const pendingList = (items: Reservation[]) => (
               <div className="flex flex-col gap-2.5">
                 {items.length === 0 ? (
                   <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 항목이 없습니다.</p>
-                ) : items.map(r => renderRow(r, pendingChildren(r)))}
+                ) : items.map(r => (
+                  stage.key === 'retouch' && r.retouch_started_by && r.retouch_started_by !== staffName
+                    ? retouchOthersRow(r)
+                    : renderRow(r, pendingChildren(r), { hideCreatedBy: stage.key === 'photo' })
+                ))}
               </div>
-            );
-
-            const doneSection = done.length === 0 ? null : (
-              <>
-                <button onClick={() => setShowDoneLists(s => ({ ...s, [activeTab]: !s[activeTab] }))} className="text-xs font-bold text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 transition self-start">
-                  {tabLabel} 완료 {done.length}건 {showDoneLists[activeTab] ? '숨기기' : '보기'}
-                </button>
-                {showDoneLists[activeTab] && (
-                  <div className="flex flex-col gap-2.5">
-                    {done.map(r => renderRow(r, <>
-                      {stage.key === 'photo' && linkField(r, 'raw_photo_url', '원본')}
-                      {stage.key === 'retouch' && linkField(r, 'final_photo_url', '최종본')}
-                      <span className="text-xs text-slate-400 dark:text-neutral-500">
-                        {formatTime(r[`${stage.key}_done_at` as const])} · {r[`${stage.key}_done_by` as const]}
-                      </span>
-                      {stage.key === 'pickup' && r.pickup_note && <span className="text-xs text-amber-600 dark:text-amber-400">{r.pickup_note}</span>}
-                    </>))}
-                  </div>
-                )}
-              </>
             );
 
             return (
@@ -1103,7 +1259,6 @@ export default function StudioShinguPage() {
                   </div>
                 </div>
                 {pendingList(pending)}
-                {doneSection}
               </div>
             );
           })()
@@ -1229,6 +1384,28 @@ export default function StudioShinguPage() {
           </div>
         </div>
       )}
+
+      {detailId !== null && (() => {
+        const detailReservation = reservations.find(r => r.id === detailId);
+        if (!detailReservation) return null;
+        const revertStage = lastCompletedStage(detailReservation);
+        return (
+          <div className="fixed inset-0 z-[105] bg-black/60 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm">{detailReservation.representative_name} 진행 현황</h3>
+                <button type="button" onClick={() => setDetailId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+              </div>
+              {stageStatus(detailReservation)}
+              {revertStage && (
+                <button type="button" onClick={() => revertLastStage(detailReservation)} className="flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition">
+                  <RotateCcw size={13} /> {revertStage.label} 완료 취소(이전 단계로 보내기)
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {confirmState && (
         <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4">

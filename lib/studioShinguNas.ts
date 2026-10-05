@@ -68,6 +68,24 @@ export async function dsmLogout(nasUrl: string, sid: string) {
   await fetch(url, { cache: 'no-store' }).catch(() => {});
 }
 
+// 업로드/헤더의 "NAS 폴더" 바로가기가 공통으로 씀 — 폴더의 공유 링크를 만들어서 돌려줌.
+export async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    // method:'POST'인데 body 없이 쿼리 스트링만 보내면 entry.cgi가 파라미터를 전혀 못
+    // 읽어서 code 101(파라미터 없음)로 실패함 — 공식 synology-api 파이썬 패키지 소스를
+    // 보면 Sharing.create는 일반 GET 쿼리 요청이고, path도 따옴표 없는 평범한 문자열임.
+    api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
+    path, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
+  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error, res.status)}, path=${api.path}, version=${api.maxVersion}).`);
+  if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
+  return data.data.links[0].url;
+}
+
 // webapi/entry.cgi로 아무 API나 바로 호출 가능하다고 가정했던 게 잘못이었음 — API마다 실제
 // 등록된 경로/최대 버전이 다를 수 있어, SYNO.API.Info로 먼저 조회해서 그 경로/버전을 써야 함
 // (다른 Synology 클라이언트 라이브러리들도 이렇게 동작함).
@@ -84,7 +102,9 @@ export async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<
 }
 
 // 업로드한 파일을 통째로 삭제(초기화)하거나 다운로드할 때 쓰기 위해, 폴더 안 파일들의 실제 NAS 경로를 모두 가져옴.
-export async function dsmListFilePaths(nasUrl: string, sid: string, folder: string): Promise<string[]> {
+// 보정PSD/인화PSD는 같은 "보정" 폴더를 공유하므로(파일명 접두사로만 구분), filenamePrefix를
+// 주면 그 접두사로 시작하는 파일만 걸러서 돌려줌(안 주면 폴더 안 파일을 전부 돌려줌).
+export async function dsmListFilePaths(nasUrl: string, sid: string, folder: string, filenamePrefix?: string): Promise<string[]> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
   const url = new URL(`/webapi/${api.path}`, nasUrl);
   url.search = new URLSearchParams({
@@ -94,24 +114,34 @@ export async function dsmListFilePaths(nasUrl: string, sid: string, folder: stri
   const res = await fetch(url, { cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
   if (!data.success) return [];
-  return data.data.files.filter(f => !f.isdir).map(f => f.path);
+  const files = data.data.files.filter(f => !f.isdir);
+  const matched = filenamePrefix ? files.filter(f => (f.path.split('/').pop() || '').startsWith(filenamePrefix)) : files;
+  return matched.map(f => f.path);
+}
+
+// 보정PSD(kind='psd')/인화PSD(kind='print')/최종JPG(kind='final')는 전부 파일명 접두사로
+// 구분되는데, 보정PSD/인화PSD는 같은 "보정" 폴더를 공유해서(resolveTargetFolder 참고) 그
+// 안에서 어느 쪽 파일인지 걸러낼 때도 이 접두사를 그대로 씀.
+export function filenamePrefixFor(kind: 'raw' | 'psd' | 'print' | 'final'): string | undefined {
+  if (kind === 'psd') return '보정_';
+  if (kind === 'print') return '인화_';
+  if (kind === 'final') return '최종_';
+  return undefined;
 }
 
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
 // 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
-// "전체 촬영본" 폴더를 씀. 보정 쪽은 보정PSD(kind='psd')는 "보정", 인화PSD(kind='print')는
-// "인화", 최종JPG(kind='final')는 "최종" 폴더를 씀. 업로드/삭제/다운로드 모두 같은 규칙으로
-// 폴더를 찾아야 해서 공통 함수로 뺌.
+// "전체 촬영본" 폴더를 씀. 보정PSD(kind='psd')와 인화PSD(kind='print')는 같은 "보정" 폴더를
+// 쓰되 파일명 접두사(보정_/인화_)로만 구분함. 최종JPG(kind='final')는 보정 폴더보다 한 단계
+// 위, 예약자 폴더(reservationFolder) 바로 아래에 최종_ 파일로 저장함. 업로드/삭제/다운로드
+// 모두 같은 규칙으로 폴더를 찾아야 해서 공통 함수로 뺌.
 export function resolveTargetFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder') {
   const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
   const shootFolder = `${reservationFolder}/촬영`;
-  const psdFolder = `${reservationFolder}/보정`;
-  const printFolder = `${reservationFolder}/인화`;
-  const finalFolder = `${reservationFolder}/최종`;
+  const retouchFolder = `${reservationFolder}/보정`;
   const targetFolder =
     kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) :
-    kind === 'psd' ? psdFolder :
-    kind === 'print' ? printFolder : finalFolder;
-  const shareFolder = kind === 'raw' ? shootFolder : kind === 'psd' ? psdFolder : kind === 'print' ? printFolder : finalFolder;
+    kind === 'psd' || kind === 'print' ? retouchFolder : reservationFolder;
+  const shareFolder = kind === 'raw' ? shootFolder : kind === 'psd' || kind === 'print' ? retouchFolder : reservationFolder;
   return { targetFolder, shareFolder };
 }

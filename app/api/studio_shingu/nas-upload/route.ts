@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel,
-  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, resolveTargetFolder,
+  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, dsmCreateShareLink, resolveTargetFolder, filenamePrefixFor,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
@@ -23,7 +23,9 @@ function timestampForFilename(): string {
 
 // 올릴 폴더에 이미 파일이 몇 개 있는지 세어서, 이번에 올리는 파일들의 번호를 그 다음부터 이어가기
 // 위함. 하위 폴더(예: "전체 촬영본")는 파일이 아니므로 세지 않음. 폴더가 아직 없으면(첫 업로드) 0건으로 봄.
-async function dsmCountFiles(nasUrl: string, sid: string, folder: string): Promise<number> {
+// 보정PSD/인화PSD는 "보정" 폴더를 함께 쓰므로, filenamePrefix를 주면 그 접두사(보정_/인화_)로
+// 시작하는 파일만 세서 번호가 종류별로 따로 1부터 이어지게 함.
+async function dsmCountFiles(nasUrl: string, sid: string, folder: string, filenamePrefix?: string): Promise<number> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
   const url = new URL(`/webapi/${api.path}`, nasUrl);
   url.search = new URLSearchParams({
@@ -31,9 +33,11 @@ async function dsmCountFiles(nasUrl: string, sid: string, folder: string): Promi
     folder_path: folder, _sid: sid,
   }).toString();
   const res = await fetch(url, { cache: 'no-store' });
-  const data = (await res.json()) as SynoResponse<{ files: { isdir: boolean }[] }>;
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
   if (!data.success) return 0; // 폴더가 없거나 비어있으면 0건으로 취급(첫 업로드).
-  return data.data.files.filter(f => !f.isdir).length;
+  const files = data.data.files.filter(f => !f.isdir);
+  if (!filenamePrefix) return files.length;
+  return files.filter(f => (f.path.split('/').pop() || '').startsWith(filenamePrefix)).length;
 }
 
 async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File, destFilename: string, signal?: AbortSignal): Promise<void> {
@@ -88,23 +92,6 @@ async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Pro
   throw new Error('NAS 파일 삭제가 시간 내에 끝나지 않았습니다.');
 }
 
-async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
-  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
-  const url = new URL(`/webapi/${api.path}`, nasUrl);
-  url.search = new URLSearchParams({
-    // method:'POST'인데 body 없이 쿼리 스트링만 보내면 entry.cgi가 파라미터를 전혀 못
-    // 읽어서 code 101(파라미터 없음)로 실패함 — 공식 synology-api 파이썬 패키지 소스를
-    // 보면 Sharing.create는 일반 GET 쿼리 요청이고, path도 따옴표 없는 평범한 문자열임.
-    api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
-    path, _sid: sid,
-  }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
-  const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error, res.status)}, path=${api.path}, version=${api.maxVersion}).`);
-  if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
-  return data.data.links[0].url;
-}
-
 export async function POST(req: Request) {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
   const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
@@ -154,7 +141,7 @@ export async function POST(req: Request) {
   const uploadedPaths: string[] = [];
   try {
     sid = await dsmLogin(nasUrl, account, password);
-    const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder);
+    const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
     for (let i = 0; i < files.length; i++) {
       if (req.signal.aborted) throw new DOMException('업로드가 취소되었습니다.', 'AbortError');
       const file = files[i];
@@ -210,7 +197,8 @@ export async function DELETE(req: Request) {
   let sid: string | null = null;
   try {
     sid = await dsmLogin(nasUrl, account, password);
-    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder);
+    // 보정PSD/인화PSD는 같은 "보정" 폴더를 쓰므로, 접두사로 걸러야 서로 안 건드림.
+    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
     await dsmDeleteFiles(nasUrl, sid, paths);
     return NextResponse.json({ deleted: paths.length });
   } catch (err) {
