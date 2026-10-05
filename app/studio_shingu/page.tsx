@@ -306,10 +306,11 @@ export default function StudioShinguPage() {
   }, [reservations]);
 
   // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접
-  // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정 탭에서는 보정 대기 목록을 셈(둘 다 같은 API가
-  // 예약당 셀렉/전체/보정 세 가지를 한꺼번에 세어서 돌려줌).
+  // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정/인화 탭에서는 각각의 대기 목록을 셈(세 탭 모두
+  // 같은 API가 예약당 셀렉/전체/보정PSD/인화PSD/최종JPG 다섯 가지를 한꺼번에 세어서 돌려줌 —
+  // 최종JPG는 인화 탭에서 올리므로 인화 대기 목록을 셀 때만 최신화됨).
   const refreshPhotoCounts = useCallback(async () => {
-    const pendingList = activeTab === 'retouch' ? queues.retouch.pending : queues.photo.pending;
+    const pendingList = activeTab === 'retouch' ? queues.retouch.pending : activeTab === 'print' ? queues.print.pending : queues.photo.pending;
     const items = pendingList.map(r => ({
       id: r.id,
       representative_name: r.representative_name,
@@ -327,11 +328,11 @@ export default function StudioShinguPage() {
       const data = await res.json();
       if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
     } catch { /* 실패해도 조용히 무시 — 카운트 표시만 비게 됨 */ }
-  }, [activeTab, queues.photo.pending, queues.retouch.pending]);
+  }, [activeTab, queues.photo.pending, queues.retouch.pending, queues.print.pending]);
 
-  // 촬영(단체)/촬영(증명)/보정 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
+  // 촬영(단체)/촬영(증명)/보정/인화 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
   useEffect(() => {
-    if (activeTab !== 'photo_group' && activeTab !== 'photo_id' && activeTab !== 'retouch') return;
+    if (activeTab !== 'photo_group' && activeTab !== 'photo_id' && activeTab !== 'retouch' && activeTab !== 'print') return;
     refreshPhotoCounts();
     const id = setInterval(refreshPhotoCounts, 10000);
     return () => clearInterval(id);
@@ -735,19 +736,20 @@ export default function StudioShinguPage() {
     );
   };
 
-  // 검색 결과/예약 내역 조회에서는 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이,
-  // NAS에서 바로 원본(셀렉)/최종JPG를 받는 다운로드 버튼으로 보여줌. 꽉 찬 색 버튼으로 해서
-  // 바로 위 stageStatus의 연한 초록 배지(상태 표시용, 클릭 불가)와 헷갈리지 않게 하고, 원본/
-  // 최종본 둘도 서로 다른 색으로 구분함.
+  // 검색 결과/예약 내역 조회에서는 결과 한 건이 실무적으로 궁금한 건 최종 결과물(최종JPG)이라
+  // 그것만 보여줌 — 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이 NAS에서 바로 받음.
+  // 아직 하나도 안 올라갔으면(final_photo_url이 비어있으면) 눌러도 받을 게 없으니 회색으로
+  // 비활성 표시만 하고 링크는 안 걺.
   const downloadLinksRow = (r: Reservation) => (
-    <div className="flex items-center gap-2 flex-wrap">
-      <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-teal-600 text-white text-xs font-bold hover:bg-teal-500 transition">
-        <Download size={12} />원본 다운로드
+    r.final_photo_url ? (
+      <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
+        <Download size={12} />최종JPG 다운로드
       </a>
-      <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition">
-        <Download size={12} />최종본 다운로드
-      </a>
-    </div>
+    ) : (
+      <span className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-200 dark:bg-neutral-700 text-slate-400 dark:text-neutral-500 text-xs font-bold w-fit">
+        <Download size={12} />최종JPG 다운로드
+      </span>
+    )
   );
 
   // 촬영 구분이 아직 없는 예약은 어느 탭에서도 안 보이면 놓치기 쉬우니 양쪽 탭에 모두 표시.
@@ -971,9 +973,11 @@ export default function StudioShinguPage() {
                         <WandSparkles size={13} /> 보정 시작
                       </button>
                     )}
-                    {/* 다운로드는 "업로드"(sky/amber/violet)와 구분되도록, 앱 전체에서 공유 링크
-                        다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤). */}
-                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크
+                        다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
+                        남은 업로드가 2개(보정PSD/인화PSD)뿐이라 전체 폭으로 둬야 그리드에 빈 칸이
+                        안 생김. */}
+                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 원본 다운로드(셀렉)
                     </a>
                     <div className="flex flex-col items-center gap-1">
@@ -1004,6 +1008,13 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
+                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <Check size={13} /> 보정 완료
+                    </button>
+                  </>
+                ) : stage.key === 'print' ? (
+                  <>
+                    {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
                     <div className="flex flex-col items-center gap-1">
                       <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                         {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1018,8 +1029,8 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                      <Check size={13} /> 보정 완료
+                    <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <Check size={13} /> {stage.label} 완료
                     </button>
                   </>
                 ) : stage.key === 'pickup' ? (
