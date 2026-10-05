@@ -68,6 +68,24 @@ export async function dsmLogout(nasUrl: string, sid: string) {
   await fetch(url, { cache: 'no-store' }).catch(() => {});
 }
 
+// 업로드/헤더의 "NAS 폴더" 바로가기가 공통으로 씀 — 폴더의 공유 링크를 만들어서 돌려줌.
+export async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    // method:'POST'인데 body 없이 쿼리 스트링만 보내면 entry.cgi가 파라미터를 전혀 못
+    // 읽어서 code 101(파라미터 없음)로 실패함 — 공식 synology-api 파이썬 패키지 소스를
+    // 보면 Sharing.create는 일반 GET 쿼리 요청이고, path도 따옴표 없는 평범한 문자열임.
+    api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
+    path, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
+  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error, res.status)}, path=${api.path}, version=${api.maxVersion}).`);
+  if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
+  return data.data.links[0].url;
+}
+
 // webapi/entry.cgi로 아무 API나 바로 호출 가능하다고 가정했던 게 잘못이었음 — API마다 실제
 // 등록된 경로/최대 버전이 다를 수 있어, SYNO.API.Info로 먼저 조회해서 그 경로/버전을 써야 함
 // (다른 Synology 클라이언트 라이브러리들도 이렇게 동작함).

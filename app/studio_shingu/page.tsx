@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
-  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw,
+  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw, FolderOpen,
 } from 'lucide-react';
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
@@ -870,10 +870,15 @@ export default function StudioShinguPage() {
           </button>
           <div className="flex items-center gap-2">
             {now && (
-              <span className="hidden sm:inline text-xs text-slate-400 dark:text-neutral-500 tabular-nums">
+              <span className="hidden sm:inline text-sm font-semibold text-slate-500 dark:text-neutral-400 tabular-nums">
                 {`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`}
               </span>
             )}
+            {/* 서버가 환경변수 NAS 계정으로 로그인해서 RAW 베이스 폴더 공유 링크로 바로
+                리다이렉트함 — DSM 로그인 화면 없이 곧장 폴더가 열림. */}
+            <a href="/api/studio_shingu/nas-folder-link" target="_blank" rel="noopener noreferrer" className="h-9 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
+              <FolderOpen size={14} /> <span className="hidden sm:inline">NAS 폴더</span>
+            </a>
             <button onClick={changeName} className="h-9 flex items-center px-3 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">{staffName}</button>
             <button onClick={toggleTheme} aria-label="테마 전환" title="테마 전환" className={iconButtonClass}>
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}

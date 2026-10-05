@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel,
-  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, resolveTargetFolder, filenamePrefixFor,
+  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, dsmCreateShareLink, resolveTargetFolder, filenamePrefixFor,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
@@ -90,23 +90,6 @@ async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Pro
     if (statusData.data.finished) return;
   }
   throw new Error('NAS 파일 삭제가 시간 내에 끝나지 않았습니다.');
-}
-
-async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
-  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
-  const url = new URL(`/webapi/${api.path}`, nasUrl);
-  url.search = new URLSearchParams({
-    // method:'POST'인데 body 없이 쿼리 스트링만 보내면 entry.cgi가 파라미터를 전혀 못
-    // 읽어서 code 101(파라미터 없음)로 실패함 — 공식 synology-api 파이썬 패키지 소스를
-    // 보면 Sharing.create는 일반 GET 쿼리 요청이고, path도 따옴표 없는 평범한 문자열임.
-    api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
-    path, _sid: sid,
-  }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
-  const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error, res.status)}, path=${api.path}, version=${api.maxVersion}).`);
-  if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
-  return data.data.links[0].url;
 }
 
 export async function POST(req: Request) {
