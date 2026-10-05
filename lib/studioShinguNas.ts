@@ -129,6 +129,67 @@ export function filenamePrefixFor(kind: 'raw' | 'psd' | 'print' | 'final'): stri
   return undefined;
 }
 
+export function extOf(filename: string): string {
+  const m = /\.[^./\\]+$/.exec(filename);
+  return m ? m[0] : '';
+}
+
+export function timestampForFilename(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00';
+  return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}${get('second')}`;
+}
+
+// 셀렉(mode='select')은 "원본_YYYYMMDD_HHMMSS_순번", 전체(mode='folder')는 "순번"만, 보정PSD/
+// 인화PSD/최종JPG는 각각 "보정_순번"/"인화_순번"/"최종_순번"으로 저장. 작은 파일(멀티파트
+// 직접 업로드)과 큰 파일(Blob 경유 업로드) 두 경로가 똑같은 이름 규칙을 써야 해서 공용으로 뺌.
+export function destFilenameFor(kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', seq: string, ext: string, batchTimestamp: string): string {
+  if (kind === 'psd') return `보정_${seq}${ext}`;
+  if (kind === 'print') return `인화_${seq}${ext}`;
+  if (kind === 'final') return `최종_${seq}${ext}`;
+  if (mode === 'folder') return `${seq}${ext}`;
+  return `원본_${batchTimestamp}_${seq}${ext}`;
+}
+
+// 올릴 폴더에 이미 파일이 몇 개 있는지 세어서, 이번에 올리는 파일의 번호를 그 다음부터 이어가기
+// 위함. 하위 폴더(예: "전체 촬영본")는 파일이 아니므로 세지 않음. 폴더가 아직 없으면(첫 업로드)
+// 0건으로 봄. 보정PSD/인화PSD는 "보정" 폴더를 함께 쓰므로, filenamePrefix를 주면 그 접두사로
+// 시작하는 파일만 세서 번호가 종류별로 따로 1부터 이어지게 함.
+export async function dsmCountFiles(nasUrl: string, sid: string, folder: string, filenamePrefix?: string): Promise<number> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(api.maxVersion), method: 'list',
+    folder_path: folder, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
+  if (!data.success) return 0; // 폴더가 없거나 비어있으면 0건으로 취급(첫 업로드).
+  const files = data.data.files.filter(f => !f.isdir);
+  if (!filenamePrefix) return files.length;
+  return files.filter(f => (f.path.split('/').pop() || '').startsWith(filenamePrefix)).length;
+}
+
+// 파일 하나를 NAS에 올림 — 작은 파일 직접 업로드/Blob 경유 업로드 둘 다 이걸 씀.
+export async function dsmUpload(nasUrl: string, sid: string, folder: string, file: Blob, destFilename: string, signal?: AbortSignal): Promise<void> {
+  const form = new FormData();
+  form.append('api', 'SYNO.FileStation.Upload');
+  form.append('version', '2');
+  form.append('method', 'upload');
+  form.append('path', folder);
+  form.append('create_parents', 'true');
+  form.append('overwrite', 'true');
+  form.append('file', file, destFilename);
+  const url = new URL('/webapi/entry.cgi', nasUrl);
+  url.searchParams.set('_sid', sid);
+  const res = await fetch(url, { method: 'POST', body: form, signal });
+  const data = (await res.json()) as SynoResponse<unknown>;
+  if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(${describeSynoError(data.error)}). 폴더 경로/권한을 확인해주세요.`);
+}
+
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
 // 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
 // "전체 촬영본" 폴더를 씀. 보정PSD(kind='psd')와 인화PSD(kind='print')는 같은 "보정" 폴더를

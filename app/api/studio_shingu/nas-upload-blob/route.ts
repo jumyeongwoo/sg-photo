@@ -1,0 +1,70 @@
+import { NextResponse } from 'next/server';
+import { del } from '@vercel/blob';
+import {
+  describeError, resolveDateFolder, resolveDateTimeLabel,
+  dsmLogin, dsmLogout, dsmCreateShareLink, dsmCountFiles, dsmUpload,
+  resolveTargetFolder, filenamePrefixFor, extOf, timestampForFilename, destFilenameFor,
+} from '@/lib/studioShinguNas';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+// 브라우저가 nas-upload-blob-token으로 받은 권한으로 Vercel Blob에 파일을 직접 올린 뒤,
+// 그 Blob URL만 여기로 보내면: 이 서버가 Blob에서 파일을 내려받아(서버→서버 요청이라
+// Vercel 함수의 "들어오는 요청 본문" 크기 제한과 무관함) NAS에 올리고, 끝나면 임시
+// Blob은 지움. 작은 JSON 요청 하나만 우리 서버리스 함수를 거치므로 RAW 파일처럼 큰
+// 파일도 안전하게 처리됨.
+export async function POST(req: Request) {
+  const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
+  const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
+  const password = process.env.STUDIO_SHINGU_NAS_PASSWORD;
+  if (!nasUrl || !account || !password) {
+    return NextResponse.json({ error: 'NAS 연동이 아직 설정되지 않았습니다. Vercel 환경변수(STUDIO_SHINGU_NAS_URL / STUDIO_SHINGU_NAS_ACCOUNT / STUDIO_SHINGU_NAS_PASSWORD / STUDIO_SHINGU_NAS_RAW_FOLDER)를 먼저 등록해주세요.' }, { status: 500 });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    blob_url?: string; filename?: string; kind?: string; mode?: string;
+    representative_name?: string; phone?: string; reservation_date?: string; reservation_label?: string;
+  } | null;
+  const blobUrl = String(body?.blob_url || '');
+  const filename = String(body?.filename || '');
+  const kind = body?.kind === 'psd' ? 'psd' : body?.kind === 'print' ? 'print' : body?.kind === 'final' ? 'final' : 'raw';
+  const mode = body?.mode === 'folder' ? 'folder' : 'select';
+  const representativeName = String(body?.representative_name || '');
+  const phone = String(body?.phone || '');
+  const reservationDate = resolveDateFolder(String(body?.reservation_date || ''));
+  const reservationLabel = resolveDateTimeLabel(String(body?.reservation_label || ''));
+  if (!blobUrl || !filename) {
+    return NextResponse.json({ error: '업로드된 파일 정보가 없습니다.' }, { status: 400 });
+  }
+  if (!representativeName) {
+    return NextResponse.json({ error: '예약자 정보가 없어 폴더를 만들 수 없습니다.' }, { status: 400 });
+  }
+
+  const baseFolder = process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
+  if (!baseFolder) {
+    return NextResponse.json({ error: 'NAS 업로드 폴더(STUDIO_SHINGU_NAS_RAW_FOLDER)가 설정되지 않았습니다.' }, { status: 500 });
+  }
+  const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
+
+  let sid: string | null = null;
+  try {
+    const blobRes = await fetch(blobUrl);
+    if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
+    const fileBlob = await blobRes.blob();
+
+    sid = await dsmLogin(nasUrl, account, password);
+    const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
+    const seq = String(existingCount + 1).padStart(3, '0');
+    const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename());
+    await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
+    const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
+    return NextResponse.json({ path: targetFolder, url, count: existingCount + 1 });
+  } catch (err) {
+    return NextResponse.json({ error: describeError(err) }, { status: 500 });
+  } finally {
+    if (sid) await dsmLogout(nasUrl, sid);
+    // 지우기 실패해도 조용히 무시 — 임시 Blob이 좀 남아도 NAS 업로드 결과 자체엔 영향 없음.
+    await del(blobUrl).catch(() => {});
+  }
+}

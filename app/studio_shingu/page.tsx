@@ -1,6 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { upload } from '@vercel/blob/client';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
@@ -703,15 +704,9 @@ export default function StudioShinguPage() {
     setUploadMode(mode);
     (mode === 'select' ? selectFileInputRef : folderFileInputRef).current?.click();
   };
-  // Vercel 서버리스 함수(이 라우트가 올라가는 곳)는 요청 본문 크기가 약 4.5MB로 고정 제한돼
-  // 있어서, 사진 여러 장을 한 번에 묶어서 올리면(한 FormData에 다 담아서) 합친 용량이 금방
-  // 그 한도를 넘어버림 — NAS 쪽 문제가 아니라 브라우저가 우리 /api 라우트로 보내는 요청
-  // 자체가 막히는 것(NAS_URL이 DSM 링크든 File Station 링크든 상관없음, NAS까지 가기도
-  // 전에 막힘). 이때 플랫폼이 JSON이 아니라 "Request Entity Too Large" 같은 평문을 돌려줘서
-  // res.json()이 그대로 깨짐(Unexpected token 'R' 에러). 파일마다 따로 요청을 보내서 한
-  // 번에 보내는 용량을 파일 하나 크기로 낮추고, 혹시 응답이 JSON이 아니어도 안전하게
-  // 처리해서 알아볼 수 있는 에러 메시지를 보여줌.
-  const parseUploadResponse = async (res: Response): Promise<{ path?: string; url?: string; error?: string }> => {
+  // 응답이 JSON이 아닐 수도 있는 자리(예: 플랫폼이 평문 에러를 돌려주는 경우)에서 안전하게
+  // 파싱 — res.json()을 바로 호출하면 "Unexpected token..." 으로 그대로 깨져버림.
+  const parseJsonSafe = async (res: Response): Promise<{ path?: string; url?: string; error?: string }> => {
     const text = await res.text();
     try {
       return JSON.parse(text);
@@ -720,6 +715,12 @@ export default function StudioShinguPage() {
     }
   };
 
+  // Vercel 서버리스 함수(우리 /api 라우트)는 요청 본문 크기가 약 4.5MB로 고정 제한돼 있어서,
+  // RAW 카메라 파일처럼 큰 파일은 우리 서버로 직접 보낼 수 없음(NAS 쪽 문제가 아니라 브라우저
+  // -> 우리 서버 구간에서부터 막힘). 그래서 파일을 우리 서버에 보내지 않고 브라우저에서
+  // Vercel Blob에 바로 올린 뒤(이 한도와 무관), Blob URL만 작은 JSON으로 서버에 넘겨서
+  // 서버가 Blob에서 받아 NAS로 중계하게 함(nas-upload-blob). 파일마다 순서대로 처리해서
+  // NAS 쪽 파일 번호(순번)가 꼬이지 않게 함.
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -733,20 +734,25 @@ export default function StudioShinguPage() {
     let lastResult: { path?: string; url?: string } = {};
     try {
       for (const file of files) {
-        const fd = new FormData();
-        fd.append('files', file);
-        fd.append('kind', kind);
-        fd.append('mode', mode);
-        fd.append('representative_name', target?.representative_name || '');
-        fd.append('phone', target?.phone || '');
-        fd.append('reservation_date', target ? reservationDateFolder(target) : '');
-        fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
-        const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
-        const data = await parseUploadResponse(res);
-        if (!res.ok) {
-          const tooLarge = file.size > 4 * 1024 * 1024;
-          throw new Error(data.error || (tooLarge ? `${file.name} 파일이 너무 커서 업로드할 수 없습니다(최대 약 4MB).` : '업로드에 실패했습니다.'));
-        }
+        const blob = await upload(file.name, file, {
+          access: 'public',
+          handleUploadUrl: '/api/studio_shingu/nas-upload-blob-token',
+        });
+        const res = await fetch('/api/studio_shingu/nas-upload-blob', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            blob_url: blob.url,
+            filename: file.name,
+            kind, mode,
+            representative_name: target?.representative_name || '',
+            phone: target?.phone || '',
+            reservation_date: target ? reservationDateFolder(target) : '',
+            reservation_label: target ? reservationDateTimeLabel(target) : '',
+          }),
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) throw new Error(data.error || `${file.name} 업로드에 실패했습니다.`);
         lastResult = data;
       }
       if (kind === 'raw') {
