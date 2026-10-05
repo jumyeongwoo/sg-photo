@@ -146,18 +146,20 @@ async function dsmUpload(nasUrl: string, sid: string, folder: string, file: File
 // 삭제는 비동기 작업임(method='delete'는 즉시 응답하지만 실제로는 아무 일도 안 일어남) —
 // method='start'로 작업을 시작해 taskid를 받고, method='status'로 finished가 될 때까지
 // 확인해야 실제로 지워짐(최대 약 20초, 0.5초 간격 확인).
+//
+// start를 multipart/form-data POST로 보내면 code 115("Not allowed to upload a file")로
+// 실패함 — 실제 파일이 없는데도 entry.cgi가 멀티파트 요청을 업로드로 오인하는 것으로 보임.
+// 공식 synology-api 파이썬 패키지 소스(pip로 내려받아 확인)를 보면 Delete.start/Sharing.create
+// 둘 다 파일을 보내지 않는 일반 쿼리 파라미터 GET 요청으로 호출함 — 그 방식으로 맞춤.
 async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Promise<void> {
   if (paths.length === 0) return;
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Delete');
-  const startForm = new FormData();
-  startForm.append('api', 'SYNO.FileStation.Delete');
-  startForm.append('version', String(api.maxVersion));
-  startForm.append('method', 'start');
-  startForm.append('path', JSON.stringify(paths));
-  startForm.append('accurate_progress', 'true');
   const startUrl = new URL(`/webapi/${api.path}`, nasUrl);
-  startUrl.searchParams.set('_sid', sid);
-  const startRes = await fetch(startUrl, { method: 'POST', body: startForm });
+  startUrl.search = new URLSearchParams({
+    api: 'SYNO.FileStation.Delete', version: String(api.maxVersion), method: 'start',
+    path: JSON.stringify(paths), accurate_progress: 'true', _sid: sid,
+  }).toString();
+  const startRes = await fetch(startUrl, { cache: 'no-store' });
   const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
   if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(${describeSynoError(startData.error, startRes.status)}).`);
   const taskid = startData.data.taskid;
@@ -181,13 +183,13 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
   const url = new URL(`/webapi/${api.path}`, nasUrl);
   url.search = new URLSearchParams({
+    // method:'POST'인데 body 없이 쿼리 스트링만 보내면 entry.cgi가 파라미터를 전혀 못
+    // 읽어서 code 101(파라미터 없음)로 실패함 — 공식 synology-api 파이썬 패키지 소스를
+    // 보면 Sharing.create는 일반 GET 쿼리 요청이고, path도 따옴표 없는 평범한 문자열임.
     api: 'SYNO.FileStation.Sharing', version: String(api.maxVersion), method: 'create',
-    // path는 JSON 배열이 아니라 JSON으로 인코딩된 문자열 하나(따옴표 포함)여야 함 — 일반
-    // 문자열이나 배열로 보내면 code 101(파라미터 없음)로 실패함(실제로 동작하는 다른
-    // 클라이언트 구현에서 확인).
-    path: JSON.stringify(path), _sid: sid,
+    path, _sid: sid,
   }).toString();
-  const res = await fetch(url, { method: 'POST', cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
   if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error, res.status)}, path=${api.path}, version=${api.maxVersion}).`);
   if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
