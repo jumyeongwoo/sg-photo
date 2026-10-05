@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import {
   ClipboardList, Camera, WandSparkles, Printer, PackageCheck,
   Plus, X, Pencil, Trash2, LogIn, Sun, Moon, Phone, Clock, Users,
-  Link2, Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw, FolderOpen,
+  Download, Check, CheckCheck, Upload, LoaderCircle, LayoutGrid, Search, CalendarDays, RotateCcw, FolderOpen, Images,
 } from 'lucide-react';
 
 const STAFF_NAME_KEY = 'studio_shingu_staff_name';
@@ -166,6 +166,26 @@ const printDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' 
   });
   return `/api/studio_shingu/nas-download?${params.toString()}`;
 };
+// 인수 탭 "사진 확인" 모달이 쓰는 주소 — 목록 조회(nas-photos)와 한 장씩 보기(nas-photo)로 나뉨.
+const photosListHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+  });
+  return `/api/studio_shingu/nas-photos?${params.toString()}`;
+};
+const photoImgHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, file: string) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    file,
+  });
+  return `/api/studio_shingu/nas-photo?${params.toString()}`;
+};
 
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
@@ -203,9 +223,11 @@ export default function StudioShinguPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  // 진행 현황 모달에서 수정을 열 때는 예약 일시/현장 여부를 못 바꾸게 잠금 — 이미 입장/촬영이
+  // 진행된 뒤라 예약 일시를 바꾸면 NAS 폴더 경로(예약 일시 기준)가 이미 올라간 파일들과
+  // 어긋나버림. 접수 단계에서 쓰는 일반 "예약 수정"에서는 그대로 바꿀 수 있어야 해서 안 잠금.
+  const [editScheduleLocked, setEditScheduleLocked] = useState(false);
   const [form, setForm] = useState<ReservationForm>(emptyForm);
-  const [linkEditingFor, setLinkEditingFor] = useState<{ id: number; field: 'raw_photo_url' | 'final_photo_url' } | null>(null);
-  const [linkInput, setLinkInput] = useState('');
   const [pickupNoteFor, setPickupNoteFor] = useState<number | null>(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const selectFileInputRef = useRef<HTMLInputElement>(null);
@@ -217,6 +239,11 @@ export default function StudioShinguPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number; psd: number; print: number; final: number }>>({});
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
+  // 인수 탭 "사진 확인" 모달 — 최종JPG 다운로드 대신 NAS에 올라온 사진을 바로 팝업으로 보여줌.
+  const [photoViewerId, setPhotoViewerId] = useState<number | null>(null);
+  const [photoViewerFiles, setPhotoViewerFiles] = useState<string[] | null>(null);
+  const [photoViewerLoading, setPhotoViewerLoading] = useState(false);
+  const [photoViewerError, setPhotoViewerError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [searchPage, setSearchPage] = useState(1);
@@ -514,7 +541,7 @@ export default function StudioShinguPage() {
   }, [reservations, editingId, form.is_walk_in, form.reservation_datetime_input, form.shoot_types]);
 
   const openAddForm = () => { setEditingId(null); setForm(emptyForm); setFormOpen(true); };
-  const openEditForm = (r: Reservation) => {
+  const openEditForm = (r: Reservation, lockSchedule = false) => {
     setEditingId(r.id);
     setForm({
       representative_name: r.representative_name || '',
@@ -525,9 +552,10 @@ export default function StudioShinguPage() {
       frame_counts: Object.fromEntries(FRAME_TYPE_OPTIONS.map(k => [k, r.frame_counts?.[k] ? String(r.frame_counts[k]) : ''])),
       notes: r.notes || '',
     });
+    setEditScheduleLocked(lockSchedule);
     setFormOpen(true);
   };
-  const closeForm = () => { setFormOpen(false); setEditingId(null); setForm(emptyForm); };
+  const closeForm = () => { setFormOpen(false); setEditingId(null); setForm(emptyForm); setEditScheduleLocked(false); };
 
   // 촬영 구분은 하나만 고를 수 있음(다시 누르면 선택 해제).
   const selectShootType = (opt: string) => {
@@ -649,16 +677,6 @@ export default function StudioShinguPage() {
     });
   };
 
-  const openLinkEdit = (id: number, field: 'raw_photo_url' | 'final_photo_url', current: string | null) => {
-    setLinkEditingFor({ id, field });
-    setLinkInput(current || '');
-  };
-  const saveLink = async () => {
-    if (!linkEditingFor) return;
-    await supabase.from('studio_shingu_reservations').update({ [linkEditingFor.field]: linkInput.trim() || null }).eq('id', linkEditingFor.id);
-    setLinkEditingFor(null);
-    setLinkInput('');
-  };
 
   const confirmPickup = (id: number) => {
     setConfirmState({
@@ -685,6 +703,23 @@ export default function StudioShinguPage() {
     setUploadMode(mode);
     (mode === 'select' ? selectFileInputRef : folderFileInputRef).current?.click();
   };
+  // Vercel 서버리스 함수(이 라우트가 올라가는 곳)는 요청 본문 크기가 약 4.5MB로 고정 제한돼
+  // 있어서, 사진 여러 장을 한 번에 묶어서 올리면(한 FormData에 다 담아서) 합친 용량이 금방
+  // 그 한도를 넘어버림 — NAS 쪽 문제가 아니라 브라우저가 우리 /api 라우트로 보내는 요청
+  // 자체가 막히는 것(NAS_URL이 DSM 링크든 File Station 링크든 상관없음, NAS까지 가기도
+  // 전에 막힘). 이때 플랫폼이 JSON이 아니라 "Request Entity Too Large" 같은 평문을 돌려줘서
+  // res.json()이 그대로 깨짐(Unexpected token 'R' 에러). 파일마다 따로 요청을 보내서 한
+  // 번에 보내는 용량을 파일 하나 크기로 낮추고, 혹시 응답이 JSON이 아니어도 안전하게
+  // 처리해서 알아볼 수 있는 에러 메시지를 보여줌.
+  const parseUploadResponse = async (res: Response): Promise<{ path?: string; url?: string; error?: string }> => {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -695,22 +730,29 @@ export default function StudioShinguPage() {
     const target = reservations.find(r => r.id === id);
     setUploadingId(id);
     setUploadError(null);
+    let lastResult: { path?: string; url?: string } = {};
     try {
-      const fd = new FormData();
-      files.forEach(f => fd.append('files', f));
-      fd.append('kind', kind);
-      fd.append('mode', mode);
-      fd.append('representative_name', target?.representative_name || '');
-      fd.append('phone', target?.phone || '');
-      fd.append('reservation_date', target ? reservationDateFolder(target) : '');
-      fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
-      const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '업로드에 실패했습니다.');
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('files', file);
+        fd.append('kind', kind);
+        fd.append('mode', mode);
+        fd.append('representative_name', target?.representative_name || '');
+        fd.append('phone', target?.phone || '');
+        fd.append('reservation_date', target ? reservationDateFolder(target) : '');
+        fd.append('reservation_label', target ? reservationDateTimeLabel(target) : '');
+        const res = await fetch('/api/studio_shingu/nas-upload', { method: 'POST', body: fd });
+        const data = await parseUploadResponse(res);
+        if (!res.ok) {
+          const tooLarge = file.size > 4 * 1024 * 1024;
+          throw new Error(data.error || (tooLarge ? `${file.name} 파일이 너무 커서 업로드할 수 없습니다(최대 약 4MB).` : '업로드에 실패했습니다.'));
+        }
+        lastResult = data;
+      }
       if (kind === 'raw') {
-        await supabase.from('studio_shingu_reservations').update({ raw_photo_path: data.path, raw_photo_url: data.url }).eq('id', id);
+        await supabase.from('studio_shingu_reservations').update({ raw_photo_path: lastResult.path, raw_photo_url: lastResult.url }).eq('id', id);
       } else if (kind === 'final') {
-        await supabase.from('studio_shingu_reservations').update({ final_photo_path: data.path, final_photo_url: data.url }).eq('id', id);
+        await supabase.from('studio_shingu_reservations').update({ final_photo_path: lastResult.path, final_photo_url: lastResult.url }).eq('id', id);
       }
       // psd(보정PSD)/print(인화PSD)는 작업용 파일이라 공유 링크가 필요 없어 DB 필드 연결 없이 NAS에만 저장.
       refreshPhotoCounts();
@@ -763,6 +805,30 @@ export default function StudioShinguPage() {
         }
       },
     });
+  };
+
+  // 인수 탭 "사진 확인" — 최종JPG를 다운로드하는 대신, NAS에 올라온 사진을 모달에서 바로
+  // 볼 수 있게 함(파일 목록만 먼저 받아오고, 실제 이미지는 각 <img>가 알아서 불러옴).
+  const openPhotoViewer = async (r: Reservation) => {
+    setPhotoViewerId(r.id);
+    setPhotoViewerFiles(null);
+    setPhotoViewerError(null);
+    setPhotoViewerLoading(true);
+    try {
+      const res = await fetch(photosListHref(r));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '사진을 불러오지 못했습니다.');
+      setPhotoViewerFiles(data.files || []);
+    } catch (err) {
+      setPhotoViewerError(err instanceof Error ? err.message : '사진을 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setPhotoViewerLoading(false);
+    }
+  };
+  const closePhotoViewer = () => {
+    setPhotoViewerId(null);
+    setPhotoViewerFiles(null);
+    setPhotoViewerError(null);
   };
 
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
@@ -852,34 +918,6 @@ export default function StudioShinguPage() {
         <span className="text-xs text-slate-500 dark:text-neutral-400 tabular-nums">{page} / {totalPages}</span>
         <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-2.5 py-1 rounded-md border border-slate-300 dark:border-neutral-600 text-xs font-bold text-slate-600 dark:text-neutral-300 disabled:opacity-40 hover:border-emerald-400 transition">다음</button>
       </div>
-    );
-  };
-
-  const linkField = (r: Reservation, field: 'raw_photo_url' | 'final_photo_url', label: string) => {
-    const value = r[field];
-    if (linkEditingFor?.id === r.id && linkEditingFor.field === field) {
-      return (
-        <div className="flex items-center gap-1">
-          <input autoFocus value={linkInput} onChange={e => setLinkInput(e.target.value)} placeholder="NAS 공유 링크 붙여넣기" className={inputClass + " w-48 text-xs py-1.5"} />
-          <button onClick={saveLink} className="text-emerald-500 hover:text-emerald-600 transition"><Check size={16} /></button>
-          <button onClick={() => setLinkEditingFor(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
-        </div>
-      );
-    }
-    if (value) {
-      return (
-        <div className="flex items-center gap-1">
-          <a href={value} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
-            <Download size={12} />{label}
-          </a>
-          <button onClick={() => openLinkEdit(r.id, field, value)} aria-label="링크 수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={12} /></button>
-        </div>
-      );
-    }
-    return (
-      <button onClick={() => openLinkEdit(r.id, field, null)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-dashed border-slate-300 dark:border-neutral-600 text-slate-400 dark:text-neutral-500 text-xs font-bold hover:border-emerald-400 hover:text-emerald-500 transition">
-        <Link2 size={12} />{label} 링크 추가
-      </button>
     );
   };
 
@@ -1126,7 +1164,11 @@ export default function StudioShinguPage() {
 
             const pendingChildren = (r: Reservation) => (
               <>
-                {stage.key === 'pickup' && linkField(r, 'final_photo_url', '최종본')}
+                {stage.key === 'pickup' && (
+                  <button onClick={() => openPhotoViewer(r)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    <Images size={13} /> 사진 확인
+                  </button>
+                )}
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
@@ -1253,7 +1295,7 @@ export default function StudioShinguPage() {
                       <button onClick={() => setPickupNoteFor(null)} className="text-slate-400 hover:text-slate-600 transition shrink-0"><X size={16} /></button>
                     </div>
                   ) : (
-                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <button onClick={() => { setPickupNoteFor(r.id); setPickupNoteInput(''); }} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
                       <PackageCheck size={13} /> 인수 완료
                     </button>
                   )
@@ -1408,6 +1450,37 @@ export default function StudioShinguPage() {
         </div>
       )}
 
+      {photoViewerId !== null && (() => {
+        const viewerReservation = reservations.find(r => r.id === photoViewerId);
+        if (!viewerReservation) return null;
+        return (
+          <div className="fixed inset-0 z-[105] bg-black/60 flex items-center justify-center p-4">
+            <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm">{viewerReservation.representative_name} 사진 확인{photoViewerFiles ? ` (${photoViewerFiles.length})` : ''}</h3>
+                <button type="button" onClick={closePhotoViewer} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+              </div>
+              {photoViewerLoading ? (
+                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">불러오는 중...</p>
+              ) : photoViewerError ? (
+                <p className="text-center text-sm text-red-500 py-10">{photoViewerError}</p>
+              ) : !photoViewerFiles || photoViewerFiles.length === 0 ? (
+                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">아직 올라온 최종JPG가 없습니다.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {photoViewerFiles.map(file => (
+                    <a key={file} href={photoImgHref(viewerReservation, file)} target="_blank" rel="noopener noreferrer" className="block rounded-md overflow-hidden border border-slate-200 dark:border-neutral-700">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- NAS에서 바로 스트리밍해오는 동적 이미지라 next/image 최적화 대상이 아님(로고와 동일한 이유). */}
+                      <img src={photoImgHref(viewerReservation, file)} alt={file} className="w-full aspect-square object-cover" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {detailId !== null && (() => {
         const detailReservation = reservations.find(r => r.id === detailId);
         if (!detailReservation) return null;
@@ -1417,7 +1490,10 @@ export default function StudioShinguPage() {
             <div className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm">{detailReservation.representative_name} 진행 현황</h3>
-                <button type="button" onClick={() => setDetailId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+                <div className="flex items-center gap-2.5">
+                  <button type="button" onClick={() => { setDetailId(null); openEditForm(detailReservation, true); }} aria-label="예약 수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={16} /></button>
+                  <button type="button" onClick={() => setDetailId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+                </div>
               </div>
               {/* 검색 결과 목록 같은 좁은 자리에서는 작은 배지로 충분하지만, 이 모달은 한 건만
                   크게 보여주는 자리라 세로 목록 + 구분선으로 한눈에 읽히게 함. */}
@@ -1488,6 +1564,7 @@ export default function StudioShinguPage() {
                 <input
                   type="checkbox"
                   checked={form.is_walk_in}
+                  disabled={editScheduleLocked}
                   onChange={e => {
                     const checked = e.target.checked;
                     setForm(f => ({
@@ -1503,11 +1580,14 @@ export default function StudioShinguPage() {
                 type="datetime-local"
                 step={300}
                 value={form.reservation_datetime_input}
-                disabled={form.is_walk_in}
+                disabled={form.is_walk_in || editScheduleLocked}
                 onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
                 className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed ${reservationTimeConflict ? 'border-red-400 dark:border-red-500 focus:border-red-400' : ''}`}
               />
               {reservationTimeConflict && <p className="text-xs text-red-500">이미 해당 시간에 예약이 있습니다.</p>}
+              {/* 진행 현황 모달에서 열었을 때만 잠김 — 이미 올라간 NAS 파일들의 폴더 경로가
+                  예약 일시 기준이라, 진행 중인 건의 일시를 바꾸면 기존 파일과 어긋나버림. */}
+              {editScheduleLocked && <p className="text-xs text-slate-400 dark:text-neutral-500">이미 진행 중인 예약은 일시를 바꿀 수 없습니다.</p>}
             </div>
 
             <div className="flex flex-col gap-2">
