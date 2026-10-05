@@ -894,6 +894,28 @@ export default function StudioShinguPage() {
     )
   );
 
+  // 검색 결과/예약 내역 조회 카드 — 예약 정보/진행 현황/다운로드가 전부 같은 글자 크기로
+  // 붙어 있어 구분이 잘 안 된다는 피드백으로, 구분선 + 작은 라벨로 섹션을 나눠서 한눈에
+  // 읽히게 함. 두 모달이 똑같은 구조라 공용 함수로 뺌.
+  const resultCard = (r: Reservation, onEdit: () => void, onDelete: () => void) => (
+    <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-3`}>
+      <div className="flex items-start justify-between gap-2">
+        {reservationInfo(r)}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button onClick={onEdit} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
+          <button onClick={onDelete} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-100 dark:border-neutral-700">
+        <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 tracking-wide">진행 현황</span>
+        {stageStatus(r)}
+      </div>
+      <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700">
+        {downloadLinksRow(r)}
+      </div>
+    </div>
+  );
+
   // 촬영 구분이 아직 없는 예약은 어느 탭에서도 안 보이면 놓치기 쉬우니 양쪽 탭에 모두 표시.
   const tabCounts: Record<string, number> = {
     reception: pendingReception.length,
@@ -1284,19 +1306,7 @@ export default function StudioShinguPage() {
               <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">검색 결과가 없습니다.</p>
             ) : (
               <div className="flex flex-col gap-3">
-                {searchPaged.map(r => (
-                  <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5`}>
-                    <div className="flex items-start justify-between gap-2">
-                      {reservationInfo(r)}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button onClick={() => { closeSearch(); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
-                        <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
-                      </div>
-                    </div>
-                    {stageStatus(r)}
-                    {downloadLinksRow(r)}
-                  </div>
-                ))}
+                {searchPaged.map(r => resultCard(r, () => { closeSearch(); openEditForm(r); }, () => deleteReservation(r.id)))}
                 {paginationControls(searchPage, searchTotalPages, setSearchPage)}
               </div>
             )}
@@ -1373,19 +1383,7 @@ export default function StudioShinguPage() {
               <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">해당 날짜의 예약 내역이 없습니다.</p>
             ) : (
               <div className="flex flex-col gap-3">
-                {historyPaged.map(r => (
-                  <div key={r.id} className={`${cardAccentClass(r, 'bg-slate-50 dark:bg-neutral-900')} border border-slate-200 dark:border-neutral-700 rounded-xl p-3.5 flex flex-col gap-2.5`}>
-                    <div className="flex items-start justify-between gap-2">
-                      {reservationInfo(r)}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button onClick={() => { setHistoryModalOpen(false); openEditForm(r); }} aria-label="수정" className="text-slate-400 hover:text-emerald-500 transition"><Pencil size={14} /></button>
-                        <button onClick={() => deleteReservation(r.id)} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
-                      </div>
-                    </div>
-                    {stageStatus(r)}
-                    {downloadLinksRow(r)}
-                  </div>
-                ))}
+                {historyPaged.map(r => resultCard(r, () => { setHistoryModalOpen(false); openEditForm(r); }, () => deleteReservation(r.id)))}
                 {paginationControls(historyPage, historyTotalPages, setHistoryPage)}
               </div>
             )}
