@@ -3,14 +3,15 @@ import { NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-type SynoError = { code: number; errors?: unknown };
+type SynoError = { code: number; [key: string]: unknown };
 type SynoResponse<T> = { success: true; data: T } | { success: false; error: SynoError };
 
-// NAS가 code 숫자 말고 errors 필드로 더 구체적인 사유(예: 어떤 경로 때문에 막혔는지)를
-// 같이 보내주는 경우가 있어서, 있으면 그것까지 에러 메시지에 그대로 남김.
-function describeSynoError(error: SynoError): string {
-  const detail = error.errors !== undefined ? `, detail=${JSON.stringify(error.errors)}` : '';
-  return `code ${error.code}${detail}`;
+// NAS가 code 숫자 말고 추가 필드(어떤 경로/사유 때문에 막혔는지 등)를 같이 보내주는 경우가
+// 있는데, 필드 이름이 뭔지 미리 알 수 없어서(errors일 수도, 다른 이름일 수도 있음) 짐작하지
+// 않고 error 객체 전체를 그대로 보여줌.
+function describeSynoError(error: SynoError, httpStatus?: number): string {
+  const status = httpStatus !== undefined ? `http=${httpStatus}, ` : '';
+  return `${status}code ${error.code}, raw=${JSON.stringify(error)}`;
 }
 
 // fetch() 자체가 실패하면(DNS 실패, 연결 거부, TLS 인증서 오류, 타임아웃 등) Node가
@@ -158,7 +159,7 @@ async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Pro
   startUrl.searchParams.set('_sid', sid);
   const startRes = await fetch(startUrl, { method: 'POST', body: startForm });
   const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
-  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(${describeSynoError(startData.error)}).`);
+  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(${describeSynoError(startData.error, startRes.status)}).`);
   const taskid = startData.data.taskid;
 
   for (let i = 0; i < 40; i++) {
@@ -188,7 +189,7 @@ async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Pr
   }).toString();
   const res = await fetch(url, { method: 'POST', cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ links: { url: string }[] }>;
-  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error)}, path=${api.path}, version=${api.maxVersion}).`);
+  if (!data.success) throw new Error(`NAS 공유 링크 생성에 실패했습니다(${describeSynoError(data.error, res.status)}, path=${api.path}, version=${api.maxVersion}).`);
   if (!data.data.links?.[0]?.url) throw new Error('NAS 공유 링크 생성에 실패했습니다(링크가 비어 있음).');
   return data.data.links[0].url;
 }
