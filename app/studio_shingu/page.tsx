@@ -131,6 +131,19 @@ const reservationDateTimeLabel = (r: Pick<Reservation, 'reservation_datetime' | 
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
 };
 
+// 보정 카드의 "원본 다운로드(셀렉)" 버튼이 여는 주소 — 폴더 공유 링크가 아니라 실제 파일/zip
+// 다운로드(서버가 Content-Disposition으로 내려줌)라 a 태그로 바로 이동시키면 됨.
+const rawSelectDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind: 'raw', mode: 'select',
+  });
+  return `/api/studio_shingu/nas-download?${params.toString()}`;
+};
+
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
 const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400";
@@ -478,10 +491,9 @@ export default function StudioShinguPage() {
     setPickupNoteInput('');
   };
 
-  // 촬영 원본 업로드와 "촬영 완료" 처리는 분리되어 있음 — 파일은 몇 번에 걸쳐서든 추가로 올릴 수
+  // 촬영 원본/보정본 업로드와 "완료" 처리는 분리되어 있음 — 파일은 몇 번에 걸쳐서든 추가로 올릴 수
   // 있고(올릴 때마다 NAS의 기존 파일 수를 세어 그 다음 번호부터 이어붙임), 완료 여부와는 무관함.
   // mode='select'는 파일 여러 개를 직접 고르는 선택창, mode='folder'는 폴더 하나를 통째로 선택.
-  // 보정 최종본(kind='final')은 기존처럼 업로드 성공 시 바로 보정 완료 처리까지 함께 됨.
   const triggerUpload = (id: number, kind: 'raw' | 'final', mode: 'select' | 'folder') => {
     setUploadError(null);
     setUploadTargetId(id);
@@ -515,7 +527,7 @@ export default function StudioShinguPage() {
         await supabase.from('studio_shingu_reservations').update({ raw_photo_path: data.path, raw_photo_url: data.url }).eq('id', id);
         refreshPhotoCounts();
       } else {
-        await completeStage(id, 'retouch', { final_photo_path: data.path, final_photo_url: data.url });
+        await supabase.from('studio_shingu_reservations').update({ final_photo_path: data.path, final_photo_url: data.url }).eq('id', id);
       }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
@@ -837,7 +849,6 @@ export default function StudioShinguPage() {
 
             const pendingChildren = (r: Reservation) => (
               <>
-                {stage.key === 'retouch' && linkField(r, 'raw_photo_url', '원본')}
                 {(stage.key === 'print' || stage.key === 'pickup') && linkField(r, 'final_photo_url', '최종본')}
                 {stage.key === 'photo' ? (
                   <>
@@ -874,10 +885,18 @@ export default function StudioShinguPage() {
                     </button>
                   </>
                 ) : stage.key === 'retouch' ? (
-                  <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-60">
-                    {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                    {uploadingId === r.id ? '업로드 중...' : '보정 완료(보정본 업로드)'}
-                  </button>
+                  <>
+                    <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-md hover:bg-sky-400 transition">
+                      <Download size={13} /> 원본 다운로드(셀렉)
+                    </a>
+                    <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white text-xs font-bold rounded-md hover:bg-amber-400 transition disabled:opacity-60">
+                      {uploadingId === r.id ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                      {uploadingId === r.id ? '업로드 중...' : '파일 업로드(보정)'}
+                    </button>
+                    <button onClick={() => completeStage(r.id, 'retouch')} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      <Check size={13} /> 보정 완료
+                    </button>
+                  </>
                 ) : stage.key === 'pickup' ? (
                   pickupNoteFor === r.id ? (
                     <div className="flex items-center gap-1">

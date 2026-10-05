@@ -1,0 +1,110 @@
+// 스튜디오 신구 NAS(Synology DSM File Station) 연동 공용 헬퍼.
+// 업로드(app/api/studio_shingu/nas-upload)와 다운로드(app/api/studio_shingu/nas-download)
+// 라우트가 똑같이 로그인/폴더 경로 규칙/에러 포맷을 써야 해서 여기로 뺐음.
+
+export type SynoError = { code: number; [key: string]: unknown };
+export type SynoResponse<T> = { success: true; data: T } | { success: false; error: SynoError };
+
+// NAS가 code 숫자 말고 추가 필드(어떤 경로/사유 때문에 막혔는지 등)를 같이 보내주는 경우가
+// 있는데, 필드 이름이 뭔지 미리 알 수 없어서(errors일 수도, 다른 이름일 수도 있음) 짐작하지
+// 않고 error 객체 전체를 그대로 보여줌.
+export function describeSynoError(error: SynoError, httpStatus?: number): string {
+  const status = httpStatus !== undefined ? `http=${httpStatus}, ` : '';
+  return `${status}code ${error.code}, raw=${JSON.stringify(error)}`;
+}
+
+// fetch() 자체가 실패하면(DNS 실패, 연결 거부, TLS 인증서 오류, 타임아웃 등) Node가
+// 그냥 "fetch failed"만 던지고 실제 원인은 err.cause에 숨겨둠 — 사용자가 원인을 알 수
+// 있도록 cause까지 메시지에 포함시킴(우리가 직접 던진 에러에는 cause가 없어 그대로 노출됨).
+export function describeError(err: unknown): string {
+  if (err instanceof Error) {
+    const cause = (err as Error & { cause?: unknown }).cause;
+    const causeText = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : undefined;
+    return causeText ? `${err.message}: ${causeText}` : err.message;
+  }
+  return 'NAS 연동 중 알 수 없는 오류가 발생했습니다.';
+}
+
+export function sanitizeSegment(value: string): string {
+  const cleaned = value.trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '');
+  return cleaned || '미상';
+}
+
+const kstDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+// 클라이언트가 보낸 예약일(YYYY-MM-DD)을 쓰되, 형식이 이상하면(비정상 입력 방지 포함) 오늘 날짜(KST)로 대체.
+export function resolveDateFolder(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : kstDateFormatter.format(new Date());
+}
+
+function nowDateTimeLabel(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00';
+  return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
+}
+
+// 클라이언트가 보낸 예약 일시 라벨(YYYYMMDD_HHmm)을 쓰되, 형식이 이상하면 현재 시각(KST)으로 대체.
+export function resolveDateTimeLabel(value: string): string {
+  return /^\d{8}_\d{4}$/.test(value) ? value : nowDateTimeLabel();
+}
+
+export async function dsmLogin(nasUrl: string, account: string, password: string): Promise<string> {
+  const url = new URL('/webapi/auth.cgi', nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.API.Auth', version: '6', method: 'login',
+    account, passwd: password, session: 'FileStation', format: 'sid',
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ sid: string }>;
+  if (!data.success) throw new Error(`NAS 로그인에 실패했습니다(${describeSynoError(data.error)}). 계정 정보를 확인해주세요.`);
+  return data.data.sid;
+}
+
+export async function dsmLogout(nasUrl: string, sid: string) {
+  const url = new URL('/webapi/auth.cgi', nasUrl);
+  url.search = new URLSearchParams({ api: 'SYNO.API.Auth', version: '6', method: 'logout', session: 'FileStation', _sid: sid }).toString();
+  await fetch(url, { cache: 'no-store' }).catch(() => {});
+}
+
+// webapi/entry.cgi로 아무 API나 바로 호출 가능하다고 가정했던 게 잘못이었음 — API마다 실제
+// 등록된 경로/최대 버전이 다를 수 있어, SYNO.API.Info로 먼저 조회해서 그 경로/버전을 써야 함
+// (다른 Synology 클라이언트 라이브러리들도 이렇게 동작함).
+export async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<{ path: string; maxVersion: number }> {
+  const url = new URL('/webapi/query.cgi', nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.API.Info', version: '1', method: 'query', query: apiName,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as { success: boolean; data?: Record<string, { path: string; maxVersion: number }> };
+  const info = data.data?.[apiName];
+  if (!data.success || !info) throw new Error(`NAS API 정보 조회에 실패했습니다(${apiName}).`);
+  return { path: info.path, maxVersion: info.maxVersion };
+}
+
+// 업로드한 파일을 통째로 삭제(초기화)하거나 다운로드할 때 쓰기 위해, 폴더 안 파일들의 실제 NAS 경로를 모두 가져옴.
+export async function dsmListFilePaths(nasUrl: string, sid: string, folder: string): Promise<string[]> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(api.maxVersion), method: 'list',
+    folder_path: folder, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
+  if (!data.success) return [];
+  return data.data.files.filter(f => !f.isdir).map(f => f.path);
+}
+
+// 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
+// 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
+// "전체 촬영본" 폴더를 씀. 보정 최종본(kind='final')은 예약자 폴더를 그대로 씀. 업로드/삭제/
+// 다운로드 모두 같은 규칙으로 폴더를 찾아야 해서 공통 함수로 뺌.
+export function resolveTargetFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string, kind: 'raw' | 'final', mode: 'select' | 'folder') {
+  const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
+  const shootFolder = `${reservationFolder}/촬영`;
+  const targetFolder = kind === 'raw' ? (mode === 'folder' ? `${shootFolder}/전체 촬영본` : shootFolder) : reservationFolder;
+  const shareFolder = kind === 'raw' ? shootFolder : reservationFolder;
+  return { targetFolder, shareFolder };
+}
