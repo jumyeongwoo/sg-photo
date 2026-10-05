@@ -68,6 +68,45 @@ export async function dsmLogout(nasUrl: string, sid: string) {
   await fetch(url, { cache: 'no-store' }).catch(() => {});
 }
 
+// 요청마다 매번 새로 로그인하면("사진 확인" 모달이 사진 여러 장을 거의 동시에 불러올 때나
+// 여러 장을 연달아 업로드할 때) NAS 로그인 왕복이 쌓여서 느려짐 — 워밍업된 서버리스
+// 인스턴스 안에서는 세션을 잠깐 재사용해서 그 오버헤드를 줄임. 다른 인스턴스로 떨어지면
+// (캐시 미스) 그냥 새로 로그인하면 되니 실패해도 안전함.
+let cachedSession: { nasUrl: string; account: string; sid: string; expiresAt: number } | null = null;
+const SESSION_TTL_MS = 4 * 60 * 1000;
+
+function cachedSid(nasUrl: string, account: string): string | null {
+  if (cachedSession && cachedSession.nasUrl === nasUrl && cachedSession.account === account && cachedSession.expiresAt > Date.now()) {
+    return cachedSession.sid;
+  }
+  return null;
+}
+
+async function dsmLoginCached(nasUrl: string, account: string, password: string): Promise<string> {
+  const hit = cachedSid(nasUrl, account);
+  if (hit) return hit;
+  const sid = await dsmLogin(nasUrl, account, password);
+  cachedSession = { nasUrl, account, sid, expiresAt: Date.now() + SESSION_TTL_MS };
+  return sid;
+}
+
+// 캐시된 세션으로 fn을 실행하다가 실패하면(세션이 NAS 쪽에서 먼저 끊긴 경우 등) 캐시를
+// 지우고 한 번 더 새로 로그인해서 재시도함 — 방금 새로 로그인한 세션인데도 실패했으면
+// 재시도해봐야 의미가 없으므로 그 경우엔 바로 던짐. 로그아웃은 일부러 안 함(다음 요청이
+// 이 세션을 이어 써야 하므로) — 세션은 TTL이 지나면 자연히 버려짐.
+export async function withNasSession<T>(nasUrl: string, account: string, password: string, fn: (sid: string) => Promise<T>): Promise<T> {
+  const wasCached = !!cachedSid(nasUrl, account);
+  const sid = await dsmLoginCached(nasUrl, account, password);
+  try {
+    return await fn(sid);
+  } catch (err) {
+    if (!wasCached) throw err;
+    cachedSession = null;
+    const freshSid = await dsmLoginCached(nasUrl, account, password);
+    return await fn(freshSid);
+  }
+}
+
 // 업로드/헤더의 "NAS 폴더" 바로가기가 공통으로 씀 — 폴더의 공유 링크를 만들어서 돌려줌.
 export async function dsmCreateShareLink(nasUrl: string, sid: string, path: string): Promise<string> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Sharing');
@@ -143,14 +182,14 @@ export function timestampForFilename(): string {
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}${get('second')}`;
 }
 
-// 셀렉(mode='select')은 "원본_YYYYMMDD_HHMMSS_순번", 전체(mode='folder')는 "순번"만, 보정PSD/
-// 인화PSD/최종JPG는 각각 "보정_순번"/"인화_순번"/"최종_순번"으로 저장. 작은 파일(멀티파트
-// 직접 업로드)과 큰 파일(Blob 경유 업로드) 두 경로가 똑같은 이름 규칙을 써야 해서 공용으로 뺌.
+// 언제 올라온 파일인지 파일명만 보고 바로 알 수 있어야 해서, 모든 종류가 "라벨_YYYYMMDD_
+// HHMMSS_순번" 형식을 씀(예: 원본_20261005_155505_001). 작은 파일(멀티파트 직접 업로드)과
+// 큰 파일(Blob 경유 업로드) 두 경로가 똑같은 이름 규칙을 써야 해서 공용으로 뺌.
 export function destFilenameFor(kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', seq: string, ext: string, batchTimestamp: string): string {
-  if (kind === 'psd') return `보정_${seq}${ext}`;
-  if (kind === 'print') return `인화_${seq}${ext}`;
-  if (kind === 'final') return `최종_${seq}${ext}`;
-  if (mode === 'folder') return `${seq}${ext}`;
+  if (kind === 'psd') return `보정_${batchTimestamp}_${seq}${ext}`;
+  if (kind === 'print') return `인화_${batchTimestamp}_${seq}${ext}`;
+  if (kind === 'final') return `최종_${batchTimestamp}_${seq}${ext}`;
+  if (mode === 'folder') return `${batchTimestamp}_${seq}${ext}`;
   return `원본_${batchTimestamp}_${seq}${ext}`;
 }
 

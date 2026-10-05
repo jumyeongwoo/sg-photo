@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { del } from '@vercel/blob';
 import {
   describeError, resolveDateFolder, resolveDateTimeLabel,
-  dsmLogin, dsmLogout, dsmCreateShareLink, dsmCountFiles, dsmUpload,
+  dsmCreateShareLink, dsmCountFiles, dsmUpload, withNasSession,
   resolveTargetFolder, filenamePrefixFor, extOf, timestampForFilename, destFilenameFor,
 } from '@/lib/studioShinguNas';
 
@@ -47,23 +47,23 @@ export async function POST(req: Request) {
   }
   const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
 
-  let sid: string | null = null;
   try {
     const blobRes = await fetch(blobUrl);
     if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
     const fileBlob = await blobRes.blob();
 
-    sid = await dsmLogin(nasUrl, account, password);
-    const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
-    const seq = String(existingCount + 1).padStart(3, '0');
-    const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename());
-    await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
-    const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
-    return NextResponse.json({ path: targetFolder, url, count: existingCount + 1 });
+    const result = await withNasSession(nasUrl, account, password, async (sid) => {
+      const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
+      const seq = String(existingCount + 1).padStart(3, '0');
+      const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename());
+      await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
+      const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
+      return { url, count: existingCount + 1 };
+    });
+    return NextResponse.json({ path: targetFolder, url: result.url, count: result.count });
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {
-    if (sid) await dsmLogout(nasUrl, sid);
     // 지우기 실패해도 조용히 무시 — 임시 Blob이 좀 남아도 NAS 업로드 결과 자체엔 영향 없음.
     await del(blobUrl).catch(() => {});
   }
