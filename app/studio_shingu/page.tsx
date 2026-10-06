@@ -15,8 +15,8 @@ const STAFF_PASSWORD = 'photo1319';
 const SHOOT_TYPE_OPTIONS = ['증명', '단체'];
 const PAGE_SIZE = 5;
 const PRINT_TYPE_OPTIONS = ['4x6', 'A4'];
-const FRAME_TYPE_OPTIONS = ['4x6', 'A4우드', 'A4블랙'];
-const countLabel = (key: string) => key === '4x6' ? '4×6' : key;
+const FRAME_TYPE_OPTIONS = ['4x6월넛', 'A4블랙', 'A4브라운'];
+const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
 
 type Reservation = {
   id: number;
@@ -1643,7 +1643,7 @@ export default function StudioShinguPage() {
               <div className="flex flex-col gap-1.5">
                 {FRAME_TYPE_OPTIONS.map(opt => (
                   <div key={opt} className="flex items-center gap-2">
-                    <span className="text-sm text-slate-600 dark:text-neutral-300 w-20 shrink-0">{countLabel(opt)}</span>
+                    <span className="text-sm text-slate-600 dark:text-neutral-300 w-24 shrink-0">{countLabel(opt)}</span>
                     <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
                   </div>
                 ))}

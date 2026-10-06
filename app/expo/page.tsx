@@ -26,7 +26,7 @@ const formatDateTime = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
 };
-const countLabel = (key: string) => key === '4x6' ? '4×6' : key;
+const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
 
