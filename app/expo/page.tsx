@@ -2,7 +2,7 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import {
   LogIn, Camera, WandSparkles, Printer, PackageCheck,
-  Search, Check, Download, Images, LoaderCircle,
+  Search, Check, Download, Images, LoaderCircle, Users,
 } from 'lucide-react';
 
 // 방문자용 예약 조회 사이트 — 스태프용 /studio_shingu와 달리 로그인/비밀번호 없이 누구나
@@ -26,6 +26,9 @@ const formatDateTime = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
 };
+const countLabel = (key: string) => key === '4x6' ? '4×6' : key;
+const formatCounts = (counts: Record<string, number>) =>
+  Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
 
 type Stages = {
   checked_in_at: string | null;
@@ -42,6 +45,8 @@ type LookupResult = {
   shoot_types: string[];
   is_walk_in: boolean;
   reservation_datetime: string | null;
+  print_counts: Record<string, number>;
+  frame_counts: Record<string, number>;
   stages: Stages;
   reservation_date: string;
   reservation_label: string;
@@ -123,17 +128,6 @@ export default function ExpoPage() {
     return () => { cancelled = true; };
   }, [result]);
 
-  const photoImgHref = (file: string) => {
-    if (!result) return '';
-    const params = new URLSearchParams({
-      representative_name: result.representative_name,
-      phone: result.phone,
-      reservation_date: result.reservation_date,
-      reservation_label: result.reservation_label,
-      file,
-    });
-    return `/api/studio_shingu/nas-photo?${params.toString()}`;
-  };
   const downloadAllHref = () => {
     if (!result) return '';
     const params = new URLSearchParams({
@@ -200,11 +194,24 @@ export default function ExpoPage() {
                   </div>
                   <button type="button" onClick={reset} className="shrink-0 text-xs font-bold text-slate-400 hover:text-slate-600 transition">다시 조회</button>
                 </div>
-                <p className="text-sm text-slate-500 -mt-4">
-                  {result.is_walk_in
-                    ? (result.stages.checked_in_at ? `현장 접수 · ${formatDateTime(result.stages.checked_in_at)}` : '현장 접수')
-                    : formatDateTime(result.reservation_datetime)}
-                </p>
+                <div className="flex items-center gap-2 -mt-4">
+                  <p className="text-sm text-slate-500">
+                    {result.is_walk_in
+                      ? (result.stages.checked_in_at ? `현장 접수 · ${formatDateTime(result.stages.checked_in_at)}` : '현장 접수')
+                      : formatDateTime(result.reservation_datetime)}
+                  </p>
+                  {result.headcount && (
+                    <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                      <Users size={11} />{result.headcount}명
+                    </span>
+                  )}
+                </div>
+                {(formatCounts(result.print_counts) || formatCounts(result.frame_counts)) && (
+                  <div className="flex flex-col gap-0.5 -mt-4 text-xs text-slate-500">
+                    {formatCounts(result.print_counts) && <span><span className="font-bold">인화</span> {formatCounts(result.print_counts)}</span>}
+                    {formatCounts(result.frame_counts) && <span><span className="font-bold">액자</span> {formatCounts(result.frame_counts)}</span>}
+                  </div>
+                )}
 
                 {/* 단계 표시(택배 조회 같은 느낌) */}
                 <div className="flex items-center">
@@ -246,30 +253,21 @@ export default function ExpoPage() {
               </div>
 
               {result.stages.print_done_at && (
-                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-sm flex items-center gap-1.5"><Images size={15} /> 완성된 사진</h3>
-                    {photoFiles && photoFiles.length > 0 && (
-                      <a href={downloadAllHref()} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                        <Download size={13} /> 전체 다운로드
-                      </a>
-                    )}
-                  </div>
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col items-center gap-4 text-center">
+                  <h3 className="font-bold text-sm flex items-center gap-1.5 text-slate-700"><Images size={15} /> 완성된 사진</h3>
                   {photoLoading ? (
-                    <p className="text-center text-sm text-slate-400 py-8 flex items-center justify-center gap-1.5"><LoaderCircle size={14} className="animate-spin" />불러오는 중...</p>
+                    <p className="text-sm text-slate-400 py-2 flex items-center justify-center gap-1.5"><LoaderCircle size={14} className="animate-spin" />불러오는 중...</p>
                   ) : photoError ? (
-                    <p className="text-center text-sm text-red-500 py-8">{photoError}</p>
+                    <p className="text-sm text-red-500 py-2">{photoError}</p>
                   ) : !photoFiles || photoFiles.length === 0 ? (
-                    <p className="text-center text-sm text-slate-400 py-8">아직 올라온 사진이 없습니다. 잠시 후 다시 확인해주세요.</p>
+                    <p className="text-sm text-slate-400 py-2">아직 올라온 사진이 없습니다. 잠시 후 다시 확인해주세요.</p>
                   ) : (
-                    <div className="grid grid-cols-3 gap-2">
-                      {photoFiles.map(file => (
-                        <a key={file} href={photoImgHref(file)} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-slate-200 hover:opacity-90 transition">
-                          {/* eslint-disable-next-line @next/next/no-img-element -- NAS에서 바로 스트리밍해오는 동적 이미지라 next/image 최적화 대상이 아님. */}
-                          <img src={photoImgHref(file)} alt={file} className="w-full aspect-square object-cover" />
-                        </a>
-                      ))}
-                    </div>
+                    <>
+                      <p className="text-xl font-extrabold text-emerald-600">완성된 사진 {photoFiles.length}장</p>
+                      <a href={downloadAllHref()} className="flex items-center justify-center gap-1.5 w-full py-3.5 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-400 transition">
+                        <Download size={16} /> 전체 다운로드
+                      </a>
+                    </>
                   )}
                 </div>
               )}
