@@ -24,7 +24,7 @@ const formatTime = (iso: string | null) => {
 const formatDateTime = (iso: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
 };
 
 type Stages = {
