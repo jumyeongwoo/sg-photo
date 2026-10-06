@@ -50,6 +50,28 @@ export function resolveDateTimeLabel(value: string): string {
   return /^\d{8}_\d{4}$/.test(value) ? value : nowDateTimeLabel();
 }
 
+const kstDateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+});
+
+// 예약 레코드 자체(예약 일시 또는 현장 접수면 입장 시각)로부터 NAS 폴더 경로에 쓰는 날짜/라벨을
+// 직접 계산함 — app/studio_shingu/page.tsx에 있는 클라이언트용 버전과 로직이 동일해야 함(둘 다
+// 업로드 때 쓴 것과 같은 폴더를 가리켜야 하므로). public-lookup처럼 클라이언트가 이 값을 직접
+// 보내지 않고 서버가 예약 레코드만 보고 계산해야 하는 자리에서 씀.
+export function reservationSourceDate(r: { reservation_datetime: string | null; checked_in_at: string | null }): Date {
+  const source = r.reservation_datetime || r.checked_in_at;
+  return source ? new Date(source) : new Date();
+}
+export function reservationDateFolder(r: { reservation_datetime: string | null; checked_in_at: string | null }): string {
+  return kstDateFormatter.format(reservationSourceDate(r));
+}
+export function reservationDateTimeLabel(r: { reservation_datetime: string | null; checked_in_at: string | null }): string {
+  const parts = kstDateTimeFormatter.formatToParts(reservationSourceDate(r));
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00';
+  return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
+}
+
 export async function dsmLogin(nasUrl: string, account: string, password: string): Promise<string> {
   const url = new URL('/webapi/auth.cgi', nasUrl);
   url.search = new URLSearchParams({
