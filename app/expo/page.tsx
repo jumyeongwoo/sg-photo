@@ -152,7 +152,7 @@ export default function ExpoPage() {
         <div className="w-full max-w-md">
           <div className="flex flex-col items-center gap-2 mb-6">
             {/* eslint-disable-next-line @next/next/no-img-element -- 정적 로고, 내부 스태프 페이지와 동일하게 처리 */}
-            <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="h-10 w-auto" />
+            <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="h-10 w-auto invert" />
             <p className="text-sm text-slate-500">예약하신 대표자명과 전화번호로 촬영 진행 상황을 확인하세요</p>
           </div>
 
@@ -178,7 +178,7 @@ export default function ExpoPage() {
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-base text-slate-900 outline-none focus:border-emerald-400 focus:bg-white transition"
                 />
               </div>
-              {error && <p className="text-sm text-red-500 whitespace-pre-line">{error}</p>}
+              {error && <p className="text-sm text-red-500 text-center whitespace-pre-line">{error}</p>}
               <button
                 type="submit"
                 disabled={loading || !nameInput.trim() || !phoneInput.trim()}

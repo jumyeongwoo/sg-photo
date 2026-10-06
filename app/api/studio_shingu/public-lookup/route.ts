@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   // 전화번호 저장 형식이 들쑥날쑥할 수 있어(하이픈 유무 등) 숫자만 비교.
   const matches = ((data || []) as Row[]).filter(r => (r.phone || '').replace(/\D/g, '') === phoneDigits);
   if (matches.length === 0) {
-    return NextResponse.json({ error: '일치하는 예약을 찾을 수 없습니다. 대표자명과 전화번호를 다시 확인해주세요.' }, { status: 404 });
+    return NextResponse.json({ error: '일치하는 예약을 찾을 수 없습니다.\n대표자명과 전화번호를 다시 확인해주세요.' }, { status: 404 });
   }
   // 동명이인 등으로 여러 건이 걸리면, 아직 진행 중인 건을 우선 보여주고 없으면 가장 최근 건.
   const match = matches.find(r => !r.pickup_done_at)
