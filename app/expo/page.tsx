@@ -1,0 +1,280 @@
+"use client";
+import React, { Fragment, useEffect, useState } from 'react';
+import {
+  LogIn, Camera, WandSparkles, Printer, PackageCheck,
+  Search, Check, Download, Images, LoaderCircle,
+} from 'lucide-react';
+
+// 방문자용 예약 조회 사이트 — 스태프용 /studio_shingu와 달리 로그인/비밀번호 없이 누구나
+// 들어올 수 있음. 대표자명 + 전화번호가 둘 다 맞아야 조회되므로(이름만으로는 안 됨) 그
+// 조합을 아는 본인만 자기 예약을 볼 수 있음. 담당자가 누구인지는 보여주지 않음.
+
+const formatPhoneNumber = (value: string) => {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length < 4) return digits;
+  if (digits.length < 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  if (digits.length < 11) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
+};
+const formatTime = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+const formatDateTime = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
+};
+
+type Stages = {
+  checked_in_at: string | null;
+  photo_done_at: string | null;
+  retouch_done_at: string | null;
+  print_done_at: string | null;
+  pickup_done_at: string | null;
+};
+type LookupResult = {
+  representative_name: string;
+  phone: string;
+  department: string | null;
+  headcount: string | null;
+  shoot_types: string[];
+  is_walk_in: boolean;
+  reservation_datetime: string | null;
+  stages: Stages;
+  reservation_date: string;
+  reservation_label: string;
+};
+
+const STAGE_DEFS: { key: keyof Stages; label: string; icon: typeof LogIn }[] = [
+  { key: 'checked_in_at', label: '입장', icon: LogIn },
+  { key: 'photo_done_at', label: '촬영', icon: Camera },
+  { key: 'retouch_done_at', label: '보정', icon: WandSparkles },
+  { key: 'print_done_at', label: '인화', icon: Printer },
+  { key: 'pickup_done_at', label: '인수', icon: PackageCheck },
+];
+
+export default function ExpoPage() {
+  const [nameInput, setNameInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<LookupResult | null>(null);
+
+  const [photoFiles, setPhotoFiles] = useState<string[] | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const submitSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameInput.trim() || !phoneInput.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/studio_shingu/public-lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ representative_name: nameInput.trim(), phone: phoneInput }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '조회에 실패했습니다.');
+      setResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '조회 중 네트워크 오류가 발생했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const reset = () => {
+    setResult(null);
+    setError(null);
+    setPhotoFiles(null);
+    setPhotoError(null);
+    setNameInput('');
+    setPhoneInput('');
+  };
+
+  // 인화 단계까지 진행된 건만(= 인수 대기 이상) 사진이 올라와 있을 수 있으므로 그때만 조회.
+  useEffect(() => {
+    if (!result || !result.stages.print_done_at) return;
+    let cancelled = false;
+    setPhotoLoading(true);
+    setPhotoError(null);
+    const params = new URLSearchParams({
+      representative_name: result.representative_name,
+      phone: result.phone,
+      reservation_date: result.reservation_date,
+      reservation_label: result.reservation_label,
+    });
+    fetch(`/api/studio_shingu/nas-photos?${params.toString()}`)
+      .then(async res => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || '사진을 불러오지 못했습니다.');
+        if (!cancelled) setPhotoFiles(data.files || []);
+      })
+      .catch(err => {
+        if (!cancelled) setPhotoError(err instanceof Error ? err.message : '사진을 불러오는 중 오류가 발생했습니다.');
+      })
+      .finally(() => {
+        if (!cancelled) setPhotoLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [result]);
+
+  const photoImgHref = (file: string) => {
+    if (!result) return '';
+    const params = new URLSearchParams({
+      representative_name: result.representative_name,
+      phone: result.phone,
+      reservation_date: result.reservation_date,
+      reservation_label: result.reservation_label,
+      file,
+    });
+    return `/api/studio_shingu/nas-photo?${params.toString()}`;
+  };
+  const downloadAllHref = () => {
+    if (!result) return '';
+    const params = new URLSearchParams({
+      representative_name: result.representative_name,
+      phone: result.phone,
+      reservation_date: result.reservation_date,
+      reservation_label: result.reservation_label,
+      kind: 'final', mode: 'select',
+    });
+    return `/api/studio_shingu/nas-download?${params.toString()}`;
+  };
+
+  return (
+    <div className="min-h-dvh bg-gradient-to-b from-emerald-50 via-white to-white font-sans">
+      <div className="min-h-dvh flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
+          <div className="flex flex-col items-center gap-2 mb-6">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 정적 로고, 내부 스태프 페이지와 동일하게 처리 */}
+            <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="h-10 w-auto" />
+            <p className="text-sm text-slate-500">예약하신 대표자명과 전화번호로 촬영 진행 상황을 확인하세요</p>
+          </div>
+
+          {!result ? (
+            <form onSubmit={submitSearch} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-slate-500">대표자명</label>
+                <input
+                  autoFocus
+                  value={nameInput}
+                  onChange={e => setNameInput(e.target.value)}
+                  placeholder="예약하신 대표자 이름"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-base text-slate-900 outline-none focus:border-emerald-400 focus:bg-white transition"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-slate-500">전화번호</label>
+                <input
+                  value={phoneInput}
+                  onChange={e => setPhoneInput(formatPhoneNumber(e.target.value))}
+                  inputMode="numeric"
+                  placeholder="010-0000-0000"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-base text-slate-900 outline-none focus:border-emerald-400 focus:bg-white transition"
+                />
+              </div>
+              {error && <p className="text-sm text-red-500 whitespace-pre-line">{error}</p>}
+              <button
+                type="submit"
+                disabled={loading || !nameInput.trim() || !phoneInput.trim()}
+                className="flex items-center justify-center gap-2 w-full py-3.5 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-400 transition disabled:opacity-50"
+              >
+                {loading ? <LoaderCircle size={18} className="animate-spin" /> : <Search size={18} />}
+                내 예약 조회하기
+              </button>
+            </form>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-6">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    {result.shoot_types.map(t => (
+                      <span key={t} className="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">{t}</span>
+                    ))}
+                    <span className="font-bold text-lg truncate">{result.representative_name}님</span>
+                  </div>
+                  <button type="button" onClick={reset} className="shrink-0 text-xs font-bold text-slate-400 hover:text-slate-600 transition">다시 조회</button>
+                </div>
+                <p className="text-sm text-slate-500 -mt-4">
+                  {result.is_walk_in ? '현장 접수' : formatDateTime(result.reservation_datetime)}
+                </p>
+
+                {/* 단계 표시(택배 조회 같은 느낌) */}
+                <div className="flex items-center">
+                  {STAGE_DEFS.map((stage, i) => {
+                    const done = !!result.stages[stage.key];
+                    const prevDone = i === 0 || !!result.stages[STAGE_DEFS[i - 1].key];
+                    const isCurrent = !done && prevDone;
+                    const Icon = stage.icon;
+                    return (
+                      <Fragment key={stage.key}>
+                        {i > 0 && <div className={`flex-1 h-0.5 ${prevDone ? 'bg-emerald-400' : 'bg-slate-200'}`} />}
+                        <div className="flex flex-col items-center gap-1.5 shrink-0">
+                          <div className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
+                            done ? 'bg-emerald-500 text-white'
+                              : isCurrent ? 'bg-white text-emerald-600 border-2 border-emerald-500'
+                                : 'bg-slate-100 text-slate-400 border border-slate-200'
+                          }`}>
+                            {done ? <Check size={16} /> : <Icon size={15} />}
+                          </div>
+                          <span className={`text-[11px] font-bold ${done || isCurrent ? 'text-emerald-600' : 'text-slate-400'}`}>{stage.label}</span>
+                        </div>
+                      </Fragment>
+                    );
+                  })}
+                </div>
+
+                {/* 단계별 상세 시각 */}
+                <div className="flex flex-col rounded-xl border border-slate-100 divide-y divide-slate-100 overflow-hidden">
+                  {STAGE_DEFS.map(stage => {
+                    const at = result.stages[stage.key];
+                    return (
+                      <div key={stage.key} className="flex items-center justify-between px-4 py-2.5">
+                        <span className={`text-sm font-bold ${at ? 'text-emerald-600' : 'text-slate-400'}`}>{stage.label}</span>
+                        <span className="text-sm text-slate-500 tabular-nums">{at ? formatTime(at) : '대기 중'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {result.stages.print_done_at && (
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-sm flex items-center gap-1.5"><Images size={15} /> 완성된 사진</h3>
+                    {photoFiles && photoFiles.length > 0 && (
+                      <a href={downloadAllHref()} className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                        <Download size={13} /> 전체 다운로드
+                      </a>
+                    )}
+                  </div>
+                  {photoLoading ? (
+                    <p className="text-center text-sm text-slate-400 py-8 flex items-center justify-center gap-1.5"><LoaderCircle size={14} className="animate-spin" />불러오는 중...</p>
+                  ) : photoError ? (
+                    <p className="text-center text-sm text-red-500 py-8">{photoError}</p>
+                  ) : !photoFiles || photoFiles.length === 0 ? (
+                    <p className="text-center text-sm text-slate-400 py-8">아직 올라온 사진이 없습니다. 잠시 후 다시 확인해주세요.</p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2">
+                      {photoFiles.map(file => (
+                        <a key={file} href={photoImgHref(file)} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-slate-200 hover:opacity-90 transition">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- NAS에서 바로 스트리밍해오는 동적 이미지라 next/image 최적화 대상이 아님. */}
+                          <img src={photoImgHref(file)} alt={file} className="w-full aspect-square object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
