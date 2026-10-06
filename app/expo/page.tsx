@@ -24,7 +24,7 @@ const formatTime = (iso: string | null) => {
 const formatDateTime = (iso: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
 };
 
 type Stages = {
@@ -147,7 +147,7 @@ export default function ExpoPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-emerald-50 via-white to-white font-sans">
+    <div className="min-h-dvh bg-gradient-to-b from-emerald-50 via-white to-white font-sans text-slate-900">
       <div className="min-h-dvh flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
           <div className="flex flex-col items-center gap-2 mb-6">
@@ -201,7 +201,9 @@ export default function ExpoPage() {
                   <button type="button" onClick={reset} className="shrink-0 text-xs font-bold text-slate-400 hover:text-slate-600 transition">다시 조회</button>
                 </div>
                 <p className="text-sm text-slate-500 -mt-4">
-                  {result.is_walk_in ? '현장 접수' : formatDateTime(result.reservation_datetime)}
+                  {result.is_walk_in
+                    ? (result.stages.checked_in_at ? `현장 접수 · ${formatDateTime(result.stages.checked_in_at)}` : '현장 접수')
+                    : formatDateTime(result.reservation_datetime)}
                 </p>
 
                 {/* 단계 표시(택배 조회 같은 느낌) */}
