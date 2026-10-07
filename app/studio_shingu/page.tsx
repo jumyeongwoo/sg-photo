@@ -997,29 +997,40 @@ export default function StudioShinguPage() {
   // 폭과 무관하게 항목명 바로 옆에 숫자가 붙도록 gap만 주고 늘어나지 않게 함. 인화/액자
   // 두 블록도 grid-cols-2로 50%씩 나누면 내용이 짧아도 반 칸을 억지로 차지해 그만큼
   // 서로 멀어져 보였음 — flex로 바꿔 내용 너비만큼만 차지하고 가깝게 붙게 함.
+  // 각 카테고리 안의 항목들은 grid-cols-[max-content_max-content]로 묶어서, 항목명 길이가
+  // 서로 달라도(4×6/A4 등) 숫자가 한 줄로 정렬되게 함(고정 폭이 아니라 내용 기준이라
+  // 항목명이 길어져도 자동으로 맞춰짐).
   const countsBlock = (r: Reservation) => (
     <div className="flex items-start gap-4">
       <div className="flex flex-col gap-0.5">
         <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">인화</span>
         {Object.entries(r.print_counts).filter(([, v]) => v > 0).length === 0 ? (
           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
-        ) : Object.entries(r.print_counts).filter(([, v]) => v > 0).map(([k, v]) => (
-          <div key={k} className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
-            <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{v}</span>
+        ) : (
+          <div className="grid grid-cols-[max-content_max-content] gap-x-1.5 gap-y-0.5 text-xs">
+            {Object.entries(r.print_counts).filter(([, v]) => v > 0).map(([k, v]) => (
+              <React.Fragment key={k}>
+                <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
+                <span className="font-bold tabular-nums text-right text-indigo-600 dark:text-indigo-400">{v}</span>
+              </React.Fragment>
+            ))}
           </div>
-        ))}
+        )}
       </div>
       <div className="flex flex-col gap-0.5">
         <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">액자</span>
         {Object.entries(r.frame_counts).filter(([, v]) => v > 0).length === 0 ? (
           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
-        ) : Object.entries(r.frame_counts).filter(([, v]) => v > 0).map(([k, v]) => (
-          <div key={k} className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
-            <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{v}</span>
+        ) : (
+          <div className="grid grid-cols-[max-content_max-content] gap-x-1.5 gap-y-0.5 text-xs">
+            {Object.entries(r.frame_counts).filter(([, v]) => v > 0).map(([k, v]) => (
+              <React.Fragment key={k}>
+                <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
+                <span className="font-bold tabular-nums text-right text-rose-600 dark:text-rose-400">{v}</span>
+              </React.Fragment>
+            ))}
           </div>
-        ))}
+        )}
       </div>
     </div>
   );
@@ -1041,7 +1052,7 @@ export default function StudioShinguPage() {
           전화번호 바로 아래, 데스크탑(가로 배치)에서는 전화번호 바로 옆에 붙어버려 헷갈리기
           쉬워서 구분선+여백을 평소보다 넉넉하게 둠. */}
       {hasCounts(r) && (
-        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 sm:pt-0 sm:border-t-0 sm:border-l sm:pl-5 sm:flex-1 sm:min-w-0">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 sm:pt-0 sm:border-t-0 sm:border-l sm:pl-10 sm:flex-1 sm:min-w-0">
           {countsBlock(r)}
         </div>
       )}
