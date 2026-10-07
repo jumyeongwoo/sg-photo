@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { resolveTargetFolder, filenamePrefixFor } from '@/lib/studioShinguNas';
+import { resolveTargetFolder, filenamePrefixFor, printCategoryFromFilename } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -52,6 +52,33 @@ async function dsmCountFiles(nasUrl: string, sid: string, folder: string, listAp
   return files.filter(f => (f.path.split('/').pop() || '').startsWith(filenamePrefix)).length;
 }
 
+// 인화PSD/최종JPG는 구분(4x6/A4/여권신분증 등)별 진행 현황을 보여줘야 해서, 개수만이
+// 아니라 파일명 목록 자체가 필요함 — printCategoryFromFilename으로 구분을 역추출함.
+async function dsmListFilenames(nasUrl: string, sid: string, folder: string, listApi: { path: string; maxVersion: number }, filenamePrefix: string): Promise<string[]> {
+  const url = new URL(`/webapi/${listApi.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(listApi.maxVersion), method: 'list',
+    folder_path: folder, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
+  if (!data.success) return [];
+  return data.data.files
+    .filter(f => !f.isdir)
+    .map(f => f.path.split('/').pop() || '')
+    .filter(name => name.startsWith(filenamePrefix));
+}
+
+function tallyByCategory(filenames: string[], prefix: string): Record<string, number> {
+  const tally: Record<string, number> = {};
+  for (const name of filenames) {
+    const category = printCategoryFromFilename(name, prefix);
+    if (!category) continue;
+    tally[category] = (tally[category] || 0) + 1;
+  }
+  return tally;
+}
+
 type Item = { id: number; representative_name: string; phone: string; reservation_date: string; reservation_label: string };
 
 // DB에 파일 개수를 따로 저장해두지 않고(NAS와 어긋날 수 있어서) 화면에 보여줄 때마다 NAS에서
@@ -73,7 +100,10 @@ export async function POST(req: Request) {
   try {
     sid = await dsmLogin(nasUrl, account, password);
     const listApi = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
-    const counts: Record<number, { select: number; folder: number; psd: number; print: number; final: number }> = {};
+    const counts: Record<number, {
+      select: number; folder: number; psd: number; print: number; final: number;
+      printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
+    }> = {};
     for (const item of items) {
       const args = [item.reservation_date, item.reservation_label, item.representative_name, item.phone] as const;
       const selectFolder = resolveTargetFolder(baseFolder, ...args, 'raw', 'select').targetFolder;
@@ -81,14 +111,23 @@ export async function POST(req: Request) {
       const psdFolder = resolveTargetFolder(baseFolder, ...args, 'psd', 'select').targetFolder;
       const printFolder = resolveTargetFolder(baseFolder, ...args, 'print', 'select').targetFolder;
       const finalFolder = resolveTargetFolder(baseFolder, ...args, 'final', 'select').targetFolder;
-      const [select, folder, psd, print, final] = await Promise.all([
+      // print/final은 filenamePrefixFor가 항상 값을 주는 kind라 ?? ''는 타입을 맞추기 위한 것뿐.
+      const printPrefix = filenamePrefixFor('print') ?? '';
+      const finalPrefix = filenamePrefixFor('final') ?? '';
+      const [select, folder, psd, printFiles, finalFiles] = await Promise.all([
         dsmCountFiles(nasUrl, sid, selectFolder, listApi),
         dsmCountFiles(nasUrl, sid, folderFolder, listApi),
         dsmCountFiles(nasUrl, sid, psdFolder, listApi, filenamePrefixFor('psd')),
-        dsmCountFiles(nasUrl, sid, printFolder, listApi, filenamePrefixFor('print')),
-        dsmCountFiles(nasUrl, sid, finalFolder, listApi, filenamePrefixFor('final')),
+        dsmListFilenames(nasUrl, sid, printFolder, listApi, printPrefix),
+        dsmListFilenames(nasUrl, sid, finalFolder, listApi, finalPrefix),
       ]);
-      counts[item.id] = { select, folder, psd, print, final };
+      counts[item.id] = {
+        select, folder, psd,
+        print: printFiles.length,
+        final: finalFiles.length,
+        printByCategory: tallyByCategory(printFiles, printPrefix),
+        finalByCategory: tallyByCategory(finalFiles, finalPrefix),
+      };
     }
     return NextResponse.json({ counts });
   } catch (err) {

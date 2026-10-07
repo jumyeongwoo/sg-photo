@@ -17,6 +17,12 @@ const PAGE_SIZE = 5;
 const PRINT_TYPE_OPTIONS = ['4x6', 'A4', '여권/신분증'];
 const FRAME_TYPE_OPTIONS = ['4x6(월넛)', 'A4(블랙)', 'A4(브라운)'];
 const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
+// lib/studioShinguNas.ts의 sanitizeSegment와 동일한 규칙 — 인화 구분(예: '여권/신분증')이
+// 파일명에 섞여 들어갈 때의 형태('여권신분증')와 맞춰봐야 카운트를 구분별로 매칭할 수 있음.
+const sanitizeForFilename = (value: string): string => {
+  const cleaned = value.trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '');
+  return cleaned || '미상';
+};
 
 type Reservation = {
   id: number;
@@ -92,20 +98,16 @@ const toDatetimeLocalValue = (iso: string) => {
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
 // 증명/단체 배지가 같은 색이라 헷갈린다는 피드백으로 구분 색 지정 — 카드 배경에도 은은한 그라데이션으로 반영.
-const SHOOT_TYPE_STYLES: Record<string, { badge: string; card: string; button: string }> = {
+const SHOOT_TYPE_STYLES: Record<string, { card: string; button: string }> = {
   '단체': {
-    badge: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400',
     card: 'bg-gradient-to-r from-blue-50 to-white dark:from-blue-500/10 dark:to-neutral-800',
     button: 'bg-gradient-to-r from-blue-500 to-blue-400 text-white shadow-sm shadow-blue-500/30',
   },
   '증명': {
-    badge: 'bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400',
     card: 'bg-gradient-to-r from-violet-50 to-white dark:from-violet-500/10 dark:to-neutral-800',
     button: 'bg-gradient-to-r from-violet-500 to-violet-400 text-white shadow-sm shadow-violet-500/30',
   },
 };
-const shootTypeBadgeClass = (type: string) =>
-  SHOOT_TYPE_STYLES[type]?.badge || 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
 const cardAccentClass = (r: Pick<Reservation, 'shoot_types'>, fallback: string) =>
   SHOOT_TYPE_STYLES[r.shoot_types[0]]?.card || fallback;
 const shootTypeButtonClass = (type: string) =>
@@ -238,14 +240,18 @@ export default function StudioShinguPage() {
   const [uploadTargetId, setUploadTargetId] = useState<number | null>(null);
   const [uploadKind, setUploadKind] = useState<'raw' | 'psd' | 'print' | 'final'>('raw');
   const [uploadMode, setUploadMode] = useState<'select' | 'folder'>('select');
-  // 인화PSD는 올리기 전에 인화 구분(4x6/A4/여권/신분증)을 먼저 고르게 해서 파일명에 섞어 넣음.
+  // 인화PSD/최종JPG는 올리기 전에 인화 구분(4x6/A4/여권/신분증)을 먼저 고르게 해서 파일명에
+  // 섞어 넣음 — 같은 선택 모달을 두 kind 모두에 재사용(kind로 어느 쪽인지 구분).
   const [uploadCategory, setUploadCategory] = useState<string | null>(null);
-  const [printCategoryPickerId, setPrintCategoryPickerId] = useState<number | null>(null);
+  const [categoryPickerTarget, setCategoryPickerTarget] = useState<{ id: number; kind: 'print' | 'final' } | null>(null);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   // 업로드 중인 버튼 배경을 이 값(0~100)만큼 채워서 진행률을 보여줌.
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [photoCounts, setPhotoCounts] = useState<Record<number, { select: number; folder: number; psd: number; print: number; final: number }>>({});
+  const [photoCounts, setPhotoCounts] = useState<Record<number, {
+    select: number; folder: number; psd: number; print: number; final: number;
+    printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
+  }>>({});
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
   // 인수 탭 "사진 확인" 모달 — 최종JPG 다운로드 대신 NAS에 올라온 사진을 바로 팝업으로 보여줌.
   const [photoViewerId, setPhotoViewerId] = useState<number | null>(null);
@@ -676,16 +682,37 @@ export default function StudioShinguPage() {
       message: `${stage.label} 완료를 취소하고 이전 단계로 되돌리시겠습니까?`,
       confirmLabel: '되돌리기', danger: true,
       onConfirm: async () => {
-        await supabase.from('studio_shingu_reservations').update({ [stage.atField]: null, [stage.byField]: null }).eq('id', r.id);
+        const update: Record<string, string | null> = { [stage.atField]: null, [stage.byField]: null };
+        // 보정 완료를 취소하면 "누가 보정 중이었는지"도 같이 풀어줘서, 되돌아간 건이 원래
+        // 담당자에게 그대로 재배정된 것처럼 보이지 않고 미지정 상태로 돌아가 아무나 다시
+        // "보정 시작"을 누를 수 있게 함.
+        if (stage.atField === 'retouch_done_at') {
+          update.retouch_started_at = null;
+          update.retouch_started_by = null;
+        }
+        await supabase.from('studio_shingu_reservations').update(update).eq('id', r.id);
         setDetailId(null);
       },
     });
   };
 
-  // 누가 보정을 시작했는지 표시해서 다른 담당자가 같은 건을 중복으로 작업하지 않게 함. 완료와
-  // 달리 가볍게 되돌릴 수 있는 표시용 동작이라 확인 모달은 안 거침.
+  // 누가 보정을 시작했는지 표시해서 다른 담당자가 같은 건을 중복으로 작업하지 않게 함.
   const startRetouch = async (id: number) => {
     await supabase.from('studio_shingu_reservations').update({ retouch_started_at: new Date().toISOString(), retouch_started_by: staffName }).eq('id', id);
+  };
+  // 이미 내가 보정 중인 다른 건이 있는 상태에서 또 "보정 시작"을 누르면, 여러 건을 동시에
+  // 붙잡고 있다가 깜빡 잊는 걸 막기 위해 한 번 더 확인시킴. 보정 중인 게 없으면 바로 시작.
+  const startRetouchWithConfirm = (r: Reservation) => {
+    const alreadyInProgress = reservations.some(other => other.id !== r.id && other.retouch_started_by === staffName && !other.retouch_done_at);
+    if (!alreadyInProgress) {
+      startRetouch(r.id);
+      return;
+    }
+    setConfirmState({
+      message: '이미 보정 중인 건이 있습니다.\n이 건도 보정을 시작하시겠습니까?',
+      confirmLabel: '시작', danger: false,
+      onConfirm: () => startRetouch(r.id),
+    });
   };
   // "보정 중" 표시를 다시 눌러서 해제함 — 본인이 시작한 건만 풀 수 있어야 해서(화면에는 본인이
   // 시작한 건에만 이 버튼이 보이지만) 서버에도 한 번 더 소유자 확인을 함. 실수로 누르는 경우를
@@ -846,6 +873,57 @@ export default function StudioShinguPage() {
     });
   };
 
+  // 인화PSD/최종JPG의 인화 구분별 업로드 현황 — nas-file-count가 파일명에서 역추출해서
+  // 돌려준 printByCategory/finalByCategory를 읽음(구분 미지정인 과거 파일은 빠짐).
+  const categoryCounts = (id: number, kind: 'print' | 'final'): Record<string, number> =>
+    (kind === 'print' ? photoCounts[id]?.printByCategory : photoCounts[id]?.finalByCategory) ?? {};
+  const completedCategoryCount = (id: number, kind: 'print' | 'final') => {
+    const counts = categoryCounts(id, kind);
+    return PRINT_TYPE_OPTIONS.filter(opt => (counts[sanitizeForFilename(opt)] ?? 0) > 0).length;
+  };
+  const categoriesComplete = (id: number, kind: 'print' | 'final') => {
+    const counts = categoryCounts(id, kind);
+    return PRINT_TYPE_OPTIONS.every(opt => (counts[sanitizeForFilename(opt)] ?? 0) > 0);
+  };
+
+  // 인화PSD/최종JPG는 구분별로 따로 지워야 해서(한 카테고리만 다시 올리고 싶을 때), 위
+  // deleteUploadedFiles(전체 삭제)와 별도로 둠 — final이라도 구분 하나만 지우는 거라
+  // final_photo_path/url(인수 단계가 보는 값)은 건드리지 않음.
+  const deleteCategoryFiles = (id: number, kind: 'print' | 'final', category: string) => {
+    const label = kind === 'print' ? '인화PSD' : '최종JPG';
+    setConfirmState({
+      message: `${countLabel(category)} ${label} 파일을 모두 삭제하시겠습니까?\nNAS에서 영구 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제', danger: true,
+      onConfirm: async () => {
+        const target = reservations.find(r => r.id === id);
+        if (!target) return;
+        const key = `${id}-${kind}-select-${sanitizeForFilename(category)}`;
+        setDeletingUploadKey(key);
+        setUploadError(null);
+        try {
+          const res = await fetch('/api/studio_shingu/nas-upload', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              kind, mode: 'select', category,
+              representative_name: target.representative_name,
+              phone: target.phone || '',
+              reservation_date: reservationDateFolder(target),
+              reservation_label: reservationDateTimeLabel(target),
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || '삭제에 실패했습니다.');
+          await refreshPhotoCounts();
+        } catch (err) {
+          setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
+        } finally {
+          setDeletingUploadKey(null);
+        }
+      },
+    });
+  };
+
   // 인수 탭 "사진 확인" — 최종JPG를 다운로드하는 대신, NAS에 올라온 사진을 모달에서 바로
   // 볼 수 있게 함(파일 목록만 먼저 받아오고, 실제 이미지는 각 <img>가 알아서 불러옴).
   const openPhotoViewer = async (r: Reservation) => {
@@ -894,7 +972,7 @@ export default function StudioShinguPage() {
   const reservationInfo = (r: Reservation) => (
     <div onClick={() => setDetailId(r.id)} className="flex-1 min-w-0 flex flex-col gap-1.5 cursor-pointer">
       <div className="flex items-center gap-2 flex-wrap">
-        {r.shoot_types.map(t => <span key={t} className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(t)}`}>{t}</span>)}
+        {r.shoot_types.map(t => <span key={t} className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${shootTypeButtonClass(t)}`}>{t}</span>)}
         <span className="font-bold text-base">{r.representative_name}</span>
         {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
         {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
@@ -905,21 +983,39 @@ export default function StudioShinguPage() {
         <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? `현장 ${formatDateTime(r.created_at)}` : formatDateTime(r.reservation_datetime)}</span>
         {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
       </div>
-      {(formatCounts(r.print_counts) || formatCounts(r.frame_counts)) && (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {formatCounts(r.print_counts) && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-400">
-              인화 {formatCounts(r.print_counts)}
-            </span>
-          )}
-          {formatCounts(r.frame_counts) && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400">
-              액자 {formatCounts(r.frame_counts)}
-            </span>
-          )}
-        </div>
-      )}
       {r.notes && <p className="text-xs text-slate-500 dark:text-neutral-400"><span className="font-bold">비고</span> {r.notes}</p>}
+    </div>
+  );
+
+  // 인화/액자 구분별 수량 — reservationInfo에 같이 두면 이름 몇 글자 때문에 카드가
+  // 세로로 길어지므로 따로 뺌. 목록 카드(renderRow)에서는 정보란과 버튼 사이에 비는
+  // 공간을 채우는 가운데 열로, 검색 결과/예약 내역 카드(resultCard)에서는 구분선으로
+  // 나눈 별도 섹션으로 보여줌.
+  const hasCounts = (r: Reservation) => !!(formatCounts(r.print_counts) || formatCounts(r.frame_counts));
+  const countsBlock = (r: Reservation) => (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">인화</span>
+        {Object.entries(r.print_counts).filter(([, v]) => v > 0).length === 0 ? (
+          <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
+        ) : Object.entries(r.print_counts).filter(([, v]) => v > 0).map(([k, v]) => (
+          <div key={k} className="flex items-center justify-between text-xs">
+            <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
+            <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{v}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">액자</span>
+        {Object.entries(r.frame_counts).filter(([, v]) => v > 0).length === 0 ? (
+          <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
+        ) : Object.entries(r.frame_counts).filter(([, v]) => v > 0).map(([k, v]) => (
+          <div key={k} className="flex items-center justify-between text-xs">
+            <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
+            <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{v}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 
@@ -934,7 +1030,10 @@ export default function StudioShinguPage() {
   // 각 버튼(+캡션)이 항상 자기 칸 안에 가지런히 정렬되게 함.
   const renderRow = (r: Reservation, children: React.ReactNode, opts?: { ringClass?: string }) => (
     <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 ${opts?.ringClass || ''} rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
-      {reservationInfo(r)}
+      <div className="sm:basis-56 sm:shrink sm:grow-0 min-w-0">{reservationInfo(r)}</div>
+      {/* 이름이 보통 몇 글자뿐이라 정보란과 버튼 사이에 비는 공간이 생기는데, 인화/액자
+          수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). */}
+      {hasCounts(r) && <div className="sm:flex-1 sm:min-w-0">{countsBlock(r)}</div>}
       <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-96 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
@@ -1004,6 +1103,11 @@ export default function StudioShinguPage() {
           <button onClick={onDelete} aria-label="삭제" className="text-slate-400 hover:text-red-500 transition"><Trash2 size={14} /></button>
         </div>
       </div>
+      {hasCounts(r) && (
+        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700">
+          {countsBlock(r)}
+        </div>
+      )}
       <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-100 dark:border-neutral-700">
         <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 tracking-wide">진행 현황</span>
         {stageStatus(r)}
@@ -1255,7 +1359,13 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    {/* 단체 촬영은 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음 —
+                        증명은 셀렉 과정이 따로 없어서 해당 없음. */}
+                    <button
+                      onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')}
+                      disabled={r.shoot_types[0] === '단체' && (photoCounts[r.id]?.select ?? 0) === 0}
+                      className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
                       <Check size={13} /> 촬영 완료
                     </button>
                   </>
@@ -1264,7 +1374,7 @@ export default function StudioShinguPage() {
                     // 아직 아무도 시작 안 한 건 — 중복 작업 방지를 위해 보정 시작 전에는 다른
                     // 버튼(다운로드/업로드/완료)을 안 보이게 함. 다른 사람이 이미 시작한 건은
                     // 이 분기에 오지 않고 pendingList에서 작게 보이는 행으로 따로 그려짐.
-                    <button onClick={() => startRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                    <button onClick={() => startRetouchWithConfirm(r)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
                       <WandSparkles size={13} /> 보정 시작
                     </button>
                   ) : (
@@ -1300,23 +1410,24 @@ export default function StudioShinguPage() {
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => setPrintCategoryPickerId(r.id)} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                        <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'print' })} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                           {uploadFill(uploadingId === r.id && uploadKind === 'print')}
                           <span className="relative z-10 flex items-center gap-1.5">
                             {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                             파일 업로드(인화PSD)
                           </span>
                         </button>
-                        <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
-                          인화PSD {photoCounts[r.id]?.print ?? 0}개
-                          {(photoCounts[r.id]?.print ?? 0) > 0 && (
-                            <button onClick={() => deleteUploadedFiles(r.id, 'print', 'select')} disabled={deletingUploadKey === `${r.id}-print-select`} aria-label="인화PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                              {deletingUploadKey === `${r.id}-print-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                            </button>
-                          )}
+                        <span className="text-[11px] text-slate-400 dark:text-neutral-500">
+                          인화구분 {completedCategoryCount(r.id, 'print')}/{PRINT_TYPE_OPTIONS.length} 완료
                         </span>
                       </div>
-                      <button onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                      {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 하나 이상씩 다 올려야만
+                          누를 수 있게 막음 — 인화 담당자가 넘겨받았을 때 구분이 비어있는 걸 방지. */}
+                      <button
+                        onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')}
+                        disabled={!categoriesComplete(r.id, 'print')}
+                        className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
                         <Check size={13} /> 보정 완료
                       </button>
                     </>
@@ -1332,23 +1443,24 @@ export default function StudioShinguPage() {
                     </a>
                     {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
                     <div className="col-span-2 flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'final', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
+                      <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                         {uploadFill(uploadingId === r.id && uploadKind === 'final')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
                           파일 업로드(최종JPG)
                         </span>
                       </button>
-                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
-                        최종JPG {photoCounts[r.id]?.final ?? 0}개
-                        {(photoCounts[r.id]?.final ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'final', 'select')} disabled={deletingUploadKey === `${r.id}-final-select`} aria-label="최종JPG 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                            {deletingUploadKey === `${r.id}-final-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                          </button>
-                        )}
+                      <span className="text-[11px] text-slate-400 dark:text-neutral-500">
+                        인화구분 {completedCategoryCount(r.id, 'final')}/{PRINT_TYPE_OPTIONS.length} 완료
                       </span>
                     </div>
-                    <button onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    {/* 인화 완료도 보정 완료와 같은 이유로 인화 구분마다 최종JPG가 하나 이상씩
+                        다 올라와야만 누를 수 있게 막음. */}
+                    <button
+                      onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)}
+                      disabled={!categoriesComplete(r.id, 'final')}
+                      className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
                       <Check size={13} /> {stage.label} 완료
                     </button>
                   </>
@@ -1369,6 +1481,7 @@ export default function StudioShinguPage() {
             const retouchOthersRow = (r: Reservation) => (
               <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 dark:border-neutral-700/60 bg-slate-50 dark:bg-neutral-900/40 px-3.5 py-2 opacity-80">
                 <div className="flex items-center gap-2 min-w-0">
+                  {r.shoot_types.map(t => <span key={t} className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${shootTypeButtonClass(t)}`}>{t}</span>)}
                   <span className="font-bold text-sm truncate">{r.representative_name}</span>
                   {r.phone && <span className="text-xs text-slate-400 dark:text-neutral-500 tabular-nums shrink-0">{formatPhoneNumber(r.phone)}</span>}
                 </div>
@@ -1660,30 +1773,61 @@ export default function StudioShinguPage() {
         </div>
       )}
 
-      {/* 인화PSD는 올리기 전에 어느 인화 구분(4x6/A4/여권/신분증)인지 먼저 골라야, 파일명에
-          그 구분을 섞어 넣어 나중에 파일명만 보고도 구분할 수 있음(destFilenameFor 참고). */}
-      {printCategoryPickerId !== null && (
-        <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4" onClick={() => setPrintCategoryPickerId(null)}>
+      {/* 인화PSD/최종JPG는 올리기 전에 어느 인화 구분(4x6/A4/여권/신분증)인지 먼저 골라야,
+          파일명에 그 구분을 섞어 넣어 나중에 파일명만 보고도 구분할 수 있음(destFilenameFor
+          참고). 한 번에 한 구분씩만 올리는 게 아니라 이어서 여러 구분을 올릴 수 있어야 해서,
+          구분 버튼을 눌러도 모달이 안 닫히고 "닫기"를 눌러야만 닫힘(인화 구분 선택 창 자체가
+          업로드 진행 현황 패널 역할도 함). */}
+      {categoryPickerTarget && (
+        <div className="fixed inset-0 z-[108] bg-black/60 flex items-center justify-center p-4" onClick={() => setCategoryPickerTarget(null)}>
           <div onClick={e => e.stopPropagation()} className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-3">
             <h3 className="font-bold text-sm">인화 구분 선택</h3>
-            <p className="text-xs text-slate-500 dark:text-neutral-400">업로드할 인화PSD의 인화 구분을 선택해주세요.</p>
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
+              업로드할 {categoryPickerTarget.kind === 'print' ? '인화PSD' : '최종JPG'}의 인화 구분을 선택해주세요. 구분을 이어서 여러 번 올릴 수 있습니다.
+            </p>
             <div className="flex flex-col gap-1.5">
-              {PRINT_TYPE_OPTIONS.map(opt => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => {
-                    const id = printCategoryPickerId;
-                    setPrintCategoryPickerId(null);
-                    if (id !== null) triggerUpload(id, 'print', 'select', opt);
-                  }}
-                  className="px-3 py-2.5 rounded-lg text-sm font-bold text-left bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition"
-                >
-                  {countLabel(opt)}
-                </button>
-              ))}
+              {PRINT_TYPE_OPTIONS.map(opt => {
+                const { id, kind } = categoryPickerTarget;
+                const sanitized = sanitizeForFilename(opt);
+                const count = categoryCounts(id, kind)[sanitized] ?? 0;
+                const done = count > 0;
+                const isUploadingThis = uploadingId === id && uploadKind === kind && uploadCategory === opt;
+                const deleteKey = `${id}-${kind}-select-${sanitized}`;
+                return (
+                  <div
+                    key={opt}
+                    className={`relative overflow-hidden flex items-center gap-2 rounded-lg border px-3 py-2.5 transition ${
+                      done
+                        ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/40'
+                        : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700'
+                    }`}
+                  >
+                    {uploadFill(isUploadingThis)}
+                    <button
+                      type="button"
+                      onClick={() => triggerUpload(id, kind, 'select', opt)}
+                      disabled={uploadingId === id}
+                      className={`relative z-10 flex-1 flex items-center gap-1.5 text-left text-sm font-bold disabled:opacity-60 ${done ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
+                    >
+                      {isUploadingThis ? <LoaderCircle size={14} className="animate-spin" /> : done ? <Check size={14} /> : <Upload size={14} />}
+                      {countLabel(opt)}{done && ` · ${count}개`}
+                    </button>
+                    {done && (
+                      <button
+                        type="button"
+                        onClick={() => deleteCategoryFiles(id, kind, opt)}
+                        disabled={deletingUploadKey === deleteKey}
+                        aria-label={`${countLabel(opt)} 파일 삭제`}
+                        className="relative z-10 text-slate-400 hover:text-red-500 transition disabled:opacity-50"
+                      >
+                        {deletingUploadKey === deleteKey ? <LoaderCircle size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <button type="button" onClick={() => setPrintCategoryPickerId(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition self-end">취소</button>
+            <button type="button" onClick={() => setCategoryPickerTarget(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition self-end">닫기</button>
           </div>
         </div>
       )}
@@ -1696,8 +1840,8 @@ export default function StudioShinguPage() {
               <button type="button" onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2">
+              <div className="flex flex-col gap-4 md:pr-6">
                 <div className="flex flex-col gap-2">
                   <label className="flex flex-col gap-1">
                     <span className={sectionLabelClass}>대표자 이름 *</span>
@@ -1771,37 +1915,39 @@ export default function StudioShinguPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-2">
-                  <p className={sectionLabelClass}>인화 구분(수량)</p>
-                  <div className="flex flex-col gap-1.5">
-                    {PRINT_TYPE_OPTIONS.map(opt => (
-                      <div key={opt} className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 dark:text-neutral-400 w-20 shrink-0">{countLabel(opt)}</span>
-                        <input type="number" min="0" value={form.print_counts[opt]} onChange={e => setCountValue('print_counts', opt, e.target.value)} className={inputClass} />
-                      </div>
-                    ))}
+              <div className="flex flex-col gap-4 md:pl-6 md:border-l md:border-slate-200 dark:md:border-neutral-700">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-2">
+                    <p className={sectionLabelClass}>인화 구분(수량)</p>
+                    <div className="flex flex-col gap-1.5">
+                      {PRINT_TYPE_OPTIONS.map(opt => (
+                        <div key={opt} className="flex items-center gap-2">
+                          <span className="text-xs text-slate-500 dark:text-neutral-400 w-20 shrink-0">{countLabel(opt)}</span>
+                          <input type="number" min="0" value={form.print_counts[opt]} onChange={e => setCountValue('print_counts', opt, e.target.value)} className={inputClass} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <p className={sectionLabelClass}>액자 구분(수량)</p>
+                    <div className="flex flex-col gap-1.5">
+                      {FRAME_TYPE_OPTIONS.map(opt => (
+                        <div key={opt} className="flex items-center gap-2">
+                          <span className="text-xs text-slate-500 dark:text-neutral-400 w-20 shrink-0">{countLabel(opt)}</span>
+                          <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2">
-                  <p className={sectionLabelClass}>액자 구분(수량)</p>
-                  <div className="flex flex-col gap-1.5">
-                    {FRAME_TYPE_OPTIONS.map(opt => (
-                      <div key={opt} className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 dark:text-neutral-400 w-20 shrink-0">{countLabel(opt)}</span>
-                        <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <label className="flex flex-col gap-1">
+                  <span className={sectionLabelClass}>비고</span>
+                  <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={4} className={inputClass + " resize-none"} />
+                </label>
               </div>
             </div>
-
-            <label className="flex flex-col gap-1">
-              <span className={sectionLabelClass}>비고</span>
-              <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={4} className={inputClass + " resize-none"} />
-            </label>
 
             <button type="submit" disabled={!form.representative_name.trim()} className="py-2.5 bg-emerald-500 text-white text-sm font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40">
               {editingId !== null ? '저장' : '추가'}
