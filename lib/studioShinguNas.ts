@@ -207,9 +207,11 @@ export function timestampForFilename(): string {
 // 언제 올라온 파일인지 파일명만 보고 바로 알 수 있어야 해서, 모든 종류가 "라벨_YYYYMMDD_
 // HHMMSS_순번" 형식을 씀(예: 원본_20261005_155505_001). 작은 파일(멀티파트 직접 업로드)과
 // 큰 파일(Blob 경유 업로드) 두 경로가 똑같은 이름 규칙을 써야 해서 공용으로 뺌.
-export function destFilenameFor(kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', seq: string, ext: string, batchTimestamp: string): string {
+export function destFilenameFor(kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', seq: string, ext: string, batchTimestamp: string, category?: string): string {
   if (kind === 'psd') return `보정_${batchTimestamp}_${seq}${ext}`;
-  if (kind === 'print') return `인화_${batchTimestamp}_${seq}${ext}`;
+  // 인화PSD는 올리기 전에 고른 인화 구분(4x6/A4/여권/신분증)을 파일명에 끼워 넣어서,
+  // 나중에 파일명만 보고도 어느 구분인지 바로 알 수 있게 함(예: 인화_A4_20261007_143000_001.psd).
+  if (kind === 'print') return `인화_${category ? `${category}_` : ''}${batchTimestamp}_${seq}${ext}`;
   if (kind === 'final') return `최종_${batchTimestamp}_${seq}${ext}`;
   if (mode === 'folder') return `${batchTimestamp}_${seq}${ext}`;
   return `원본_${batchTimestamp}_${seq}${ext}`;
