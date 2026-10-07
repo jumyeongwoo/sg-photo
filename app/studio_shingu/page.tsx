@@ -994,15 +994,14 @@ export default function StudioShinguPage() {
   const hasCounts = (r: Reservation) => !!(formatCounts(r.print_counts) || formatCounts(r.frame_counts));
   // 항목명과 숫자를 justify-between으로 양 끝에 띄우면, 이 블록이 놓이는 칸 너비에 따라
   // 둘 사이 간격이 멀어져서(특히 목록 카드의 가변폭 가운데 칸) 옆 칸 값과 헷갈릴 수 있었음 —
-  // 폭과 무관하게 항목명 바로 옆에 숫자가 붙도록 gap만 주고 늘어나지 않게 함. 인화/액자
-  // 두 블록도 grid-cols-2로 50%씩 나누면 내용이 짧아도 반 칸을 억지로 차지해 그만큼
-  // 서로 멀어져 보였음 — flex로 바꿔 내용 너비만큼만 차지하고 가깝게 붙게 함.
+  // 폭과 무관하게 항목명 바로 옆에 숫자가 붙도록 gap만 주고 늘어나지 않게 함. 인화 블록은
+  // 고정 폭(w-28)을 줘서, 인화 구분명 길이(예: "A4" vs "여권/신분증")에 따라 액자 블록이
+  // 시작하는 위치가 카드마다 들쭉날쭉해지지 않고 항상 같은 자리에서 시작하게 함.
   // 각 카테고리 안의 항목들은 grid-cols-[max-content_max-content]로 묶어서, 항목명 길이가
-  // 서로 달라도(4×6/A4 등) 숫자가 한 줄로 정렬되게 함(고정 폭이 아니라 내용 기준이라
-  // 항목명이 길어져도 자동으로 맞춰짐).
+  // 서로 달라도(4×6/A4 등) 숫자가 한 줄로 정렬되게 함.
   const countsBlock = (r: Reservation) => (
-    <div className="flex items-start gap-6">
-      <div className="flex flex-col gap-0.5">
+    <div className="flex items-start gap-4">
+      <div className="w-28 shrink-0 flex flex-col gap-0.5">
         <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">인화</span>
         {Object.entries(r.print_counts).filter(([, v]) => v > 0).length === 0 ? (
           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
