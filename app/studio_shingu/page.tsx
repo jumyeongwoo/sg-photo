@@ -459,6 +459,20 @@ export default function StudioShinguPage() {
     };
     return { total: onDate.length, group: byType('단체'), id: byType('증명') };
   }, [reservations, statsDate]);
+
+  // 선택한 날짜를 포함해 최근 14일간의 날짜별 전체 예약 건수(막대그래프용). 막대를 누르면
+  // 그 날짜로 바로 이동할 수 있어서 날짜 선택기를 여러 번 왔다갔다 할 필요가 없음.
+  const TREND_DAYS = 14;
+  const trendData = useMemo(() => {
+    if (!statsDate) return [];
+    const end = new Date(`${statsDate}T00:00:00+09:00`).getTime();
+    return Array.from({ length: TREND_DAYS }, (_, i) => {
+      const date = kstDateFormatter.format(new Date(end - (TREND_DAYS - 1 - i) * 86400000));
+      return { date, count: reservations.filter(r => reservationDateFolder(r) === date).length };
+    });
+  }, [reservations, statsDate]);
+  const trendMax = Math.max(1, ...trendData.map(d => d.count));
+
   const openStatsModal = () => {
     setStatsDate(kstDateFormatter.format(new Date()));
     setStatsModalOpen(true);
@@ -1417,12 +1431,40 @@ export default function StudioShinguPage() {
 
       {statsModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-start sm:items-center justify-center p-4">
-          <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4 mt-10 sm:mt-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">날짜별 통계</h3>
               <button type="button" onClick={() => setStatsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
             <input type="date" value={statsDate} onChange={e => setStatsDate(e.target.value)} style={{ colorScheme: theme }} className={inputClass} />
+
+            {/* 최근 14일 예약 추이 — 막대를 누르면 그 날짜 통계로 바로 이동. */}
+            <div className="flex flex-col gap-2">
+              <p className={sectionLabelClass}>최근 14일 추이</p>
+              <div className="flex items-end gap-1 h-20 px-1">
+                {trendData.map(d => {
+                  const selected = d.date === statsDate;
+                  const heightPct = Math.max((d.count / trendMax) * 100, d.count > 0 ? 8 : 3);
+                  return (
+                    <button
+                      key={d.date}
+                      type="button"
+                      onClick={() => setStatsDate(d.date)}
+                      className="flex-1 min-w-0 flex flex-col items-center gap-1 group"
+                      aria-label={`${d.date} 예약 ${d.count}건`}
+                    >
+                      <span className={`text-[9px] font-bold tabular-nums ${selected ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400 dark:text-neutral-500'}`}>{d.count || ''}</span>
+                      <span
+                        style={{ height: `${heightPct}%` }}
+                        className={`w-full rounded-t transition ${selected ? 'bg-sky-500' : 'bg-sky-200 dark:bg-sky-500/25 group-hover:bg-sky-300 dark:group-hover:bg-sky-500/40'}`}
+                      />
+                      <span className={`text-[9px] tabular-nums ${selected ? 'text-sky-600 dark:text-sky-400 font-bold' : 'text-slate-400 dark:text-neutral-500'}`}>{d.date.slice(8)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {dateStats && (
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2.5 p-3 rounded-lg bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20">
@@ -1438,14 +1480,34 @@ export default function StudioShinguPage() {
                   { label: '단체', data: dateStats.group },
                   { label: '증명', data: dateStats.id },
                 ].map(group => (
-                  <div key={group.label} className="p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 flex flex-col gap-2">
+                  <div key={group.label} className="p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(group.label)}`}>{group.label}</span>
                       <span className="text-xs text-slate-400 dark:text-neutral-500">예약 {group.data.count}건</span>
                     </div>
-                    <div className="flex flex-col gap-1 text-xs text-slate-600 dark:text-neutral-300">
-                      <span><span className="font-bold">인화</span> {formatCounts(group.data.printCounts) || '없음'}</span>
-                      <span><span className="font-bold">액자</span> {formatCounts(group.data.frameCounts) || '없음'}</span>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">인화</span>
+                        {Object.entries(group.data.printCounts).filter(([, v]) => v > 0).length === 0 ? (
+                          <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
+                        ) : Object.entries(group.data.printCounts).filter(([, v]) => v > 0).map(([k, v]) => (
+                          <div key={k} className="flex items-center justify-between text-xs">
+                            <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
+                            <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{v}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">액자</span>
+                        {Object.entries(group.data.frameCounts).filter(([, v]) => v > 0).length === 0 ? (
+                          <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
+                        ) : Object.entries(group.data.frameCounts).filter(([, v]) => v > 0).map(([k, v]) => (
+                          <div key={k} className="flex items-center justify-between text-xs">
+                            <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
+                            <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{v}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}
