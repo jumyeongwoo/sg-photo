@@ -1001,7 +1001,7 @@ export default function StudioShinguPage() {
   // 서로 달라도(4×6/A4 등) 숫자가 한 줄로 정렬되게 함(고정 폭이 아니라 내용 기준이라
   // 항목명이 길어져도 자동으로 맞춰짐).
   const countsBlock = (r: Reservation) => (
-    <div className="flex items-start gap-4">
+    <div className="flex items-start gap-6">
       <div className="flex flex-col gap-0.5">
         <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">인화</span>
         {Object.entries(r.print_counts).filter(([, v]) => v > 0).length === 0 ? (
@@ -1046,7 +1046,10 @@ export default function StudioShinguPage() {
   // 각 버튼(+캡션)이 항상 자기 칸 안에 가지런히 정렬되게 함.
   const renderRow = (r: Reservation, children: React.ReactNode, opts?: { ringClass?: string }) => (
     <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 ${opts?.ringClass || ''} rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
-      <div className="sm:basis-56 sm:shrink sm:grow-0 min-w-0">{reservationInfo(r)}</div>
+      {/* 현장 접수는 "현장 10/7 21:46"처럼 접두어가 붙어 글자 수가 늘어나는데, 이게 전화번호와
+          나란히 한 줄에 못 들어갈 만큼 칸이 좁으면 flex-wrap 때문에 전화번호만 다음 줄로 떨어져
+          보임 — basis를 넉넉히 줘서 현장 접수 건도 한 줄에 들어가게 함. */}
+      <div className="sm:basis-72 sm:shrink sm:grow-0 min-w-0">{reservationInfo(r)}</div>
       {/* 이름이 보통 몇 글자뿐이라 정보란과 버튼 사이에 비는 공간이 생기는데, 인화/액자
           수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). 모바일(세로 배치)에서는
           전화번호 바로 아래, 데스크탑(가로 배치)에서는 전화번호 바로 옆에 붙어버려 헷갈리기
@@ -1056,7 +1059,10 @@ export default function StudioShinguPage() {
           {countsBlock(r)}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-96 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
+      {/* 버튼 칸 너비(w-96)가 고정폭이라, 구분선(border-l) 위치는 이 너비로 결정됨 —
+          인화/액자 글자와 구분선 사이가 너무 붙어 보여서 버튼 칸을 살짝 줄여 구분선을
+          오른쪽으로 밀어줌. */}
+      <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-80 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
 
@@ -1806,6 +1812,7 @@ export default function StudioShinguPage() {
             <h3 className="font-bold text-sm">인화 구분 선택</h3>
             <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
               업로드할 {categoryPickerTarget.kind === 'print' ? '인화PSD' : '최종JPG'}의 인화 구분을 선택해주세요.
+              <br />
               구분을 이어서 여러 번 올릴 수 있습니다.
             </p>
             <div className="flex flex-col gap-2">
