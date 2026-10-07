@@ -994,9 +994,11 @@ export default function StudioShinguPage() {
   const hasCounts = (r: Reservation) => !!(formatCounts(r.print_counts) || formatCounts(r.frame_counts));
   // 항목명과 숫자를 justify-between으로 양 끝에 띄우면, 이 블록이 놓이는 칸 너비에 따라
   // 둘 사이 간격이 멀어져서(특히 목록 카드의 가변폭 가운데 칸) 옆 칸 값과 헷갈릴 수 있었음 —
-  // 폭과 무관하게 항목명 바로 옆에 숫자가 붙도록 gap만 주고 늘어나지 않게 함.
+  // 폭과 무관하게 항목명 바로 옆에 숫자가 붙도록 gap만 주고 늘어나지 않게 함. 인화/액자
+  // 두 블록도 grid-cols-2로 50%씩 나누면 내용이 짧아도 반 칸을 억지로 차지해 그만큼
+  // 서로 멀어져 보였음 — flex로 바꿔 내용 너비만큼만 차지하고 가깝게 붙게 함.
   const countsBlock = (r: Reservation) => (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="flex items-start gap-4">
       <div className="flex flex-col gap-0.5">
         <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">인화</span>
         {Object.entries(r.print_counts).filter(([, v]) => v > 0).length === 0 ? (
@@ -1036,9 +1038,10 @@ export default function StudioShinguPage() {
       <div className="sm:basis-56 sm:shrink sm:grow-0 min-w-0">{reservationInfo(r)}</div>
       {/* 이름이 보통 몇 글자뿐이라 정보란과 버튼 사이에 비는 공간이 생기는데, 인화/액자
           수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). 모바일(세로 배치)에서는
-          전화번호 바로 아래 붙어버려 헷갈리기 쉬워서 구분선+여백을 둠. */}
+          전화번호 바로 아래, 데스크탑(가로 배치)에서는 전화번호 바로 옆에 붙어버려 헷갈리기
+          쉬워서 구분선+여백을 평소보다 넉넉하게 둠. */}
       {hasCounts(r) && (
-        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 sm:pt-0 sm:border-t-0 sm:border-l sm:pl-3 sm:flex-1 sm:min-w-0">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 sm:pt-0 sm:border-t-0 sm:border-l sm:pl-5 sm:flex-1 sm:min-w-0">
           {countsBlock(r)}
         </div>
       )}
