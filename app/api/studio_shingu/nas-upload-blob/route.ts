@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
       const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
       const seq = String(existingCount + 1).padStart(3, '0');
-      const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), category);
+      const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), representativeName, category);
       await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
       return { url, count: existingCount + 1 };
