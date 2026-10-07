@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { del } from '@vercel/blob';
 import {
-  describeError, resolveDateFolder, resolveDateTimeLabel,
+  describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
   dsmCreateShareLink, dsmCountFiles, dsmUpload, withNasSession,
   resolveTargetFolder, filenamePrefixFor, extOf, timestampForFilename, destFilenameFor,
 } from '@/lib/studioShinguNas';
@@ -23,13 +23,15 @@ export async function POST(req: Request) {
   }
 
   const body = (await req.json().catch(() => null)) as {
-    blob_url?: string; filename?: string; kind?: string; mode?: string;
+    blob_url?: string; filename?: string; kind?: string; mode?: string; category?: string;
     representative_name?: string; phone?: string; reservation_date?: string; reservation_label?: string;
   } | null;
   const blobUrl = String(body?.blob_url || '');
   const filename = String(body?.filename || '');
   const kind = body?.kind === 'psd' ? 'psd' : body?.kind === 'print' ? 'print' : body?.kind === 'final' ? 'final' : 'raw';
   const mode = body?.mode === 'folder' ? 'folder' : 'select';
+  // 인화PSD에만 쓰는 인화 구분(4x6/A4/여권/신분증) — 파일명에 섞여 들어가므로 경로 조작 방지용으로 정제.
+  const category = kind === 'print' && body?.category ? sanitizeSegment(body.category) : undefined;
   const representativeName = String(body?.representative_name || '');
   const phone = String(body?.phone || '');
   const reservationDate = resolveDateFolder(String(body?.reservation_date || ''));
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
       const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
       const seq = String(existingCount + 1).padStart(3, '0');
-      const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename());
+      const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), category);
       await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
       return { url, count: existingCount + 1 };
