@@ -280,9 +280,13 @@ export default function ExpoPage() {
                     ))}
                     <span className="font-bold text-lg truncate">{result.representative_name}님</span>
                   </div>
+                  {/* 아이콘만 있는 버튼과 텍스트만 있는 버튼을 나란히 두면 높이/무게감이 안
+                      맞아 보여서, 새로고침도 처음으로와 같은 text-xs font-bold 기준으로
+                      아이콘+글자를 함께 둠. */}
                   <div className="flex items-center gap-3 shrink-0">
-                    <button type="button" onClick={refreshResult} disabled={refreshing} aria-label="새로고침" className="text-slate-400 hover:text-emerald-600 transition disabled:opacity-50">
-                      <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+                    <button type="button" onClick={refreshResult} disabled={refreshing} className="flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-emerald-600 transition disabled:opacity-50">
+                      <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
+                      새로고침
                     </button>
                     <button type="button" onClick={reset} className="text-xs font-bold text-slate-400 hover:text-slate-600 transition">처음으로</button>
                   </div>
