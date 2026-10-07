@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel,
   dsmQueryApiInfo, resolveTargetFolder, filenamePrefixFor, withNasSession,
+  readFinalPhotoCache, writeFinalPhotoCache,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
@@ -52,7 +53,10 @@ export async function GET(req: Request) {
   const path = `${targetFolder}/${file}`;
 
   try {
-    const buffer = await withNasSession(nasUrl, account, password, async (sid) => {
+    // 최근 3일 이내에 같은 사진을 조회한 적이 있으면 NAS 대신 Blob 캐시에서 바로 내려줌
+    // (방문자/스태프가 같은 사진을 반복 조회할 때 느린 NAS 왕복을 매번 반복하지 않게 함).
+    const cached = await readFinalPhotoCache(path);
+    const buffer = cached ?? await withNasSession(nasUrl, account, password, async (sid) => {
       const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Download');
       const url = new URL(`/webapi/${api.path}`, nasUrl);
       url.search = new URLSearchParams({
@@ -68,6 +72,7 @@ export async function GET(req: Request) {
       }
       return res.arrayBuffer();
     });
+    if (!cached) await writeFinalPhotoCache(path, buffer, imageContentTypeFor(file));
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': imageContentTypeFor(file),

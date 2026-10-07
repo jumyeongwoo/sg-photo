@@ -2,6 +2,8 @@
 // 업로드(app/api/studio_shingu/nas-upload)와 다운로드(app/api/studio_shingu/nas-download)
 // 라우트가 똑같이 로그인/폴더 경로 규칙/에러 포맷을 써야 해서 여기로 뺐음.
 
+import { head, put, list, del } from '@vercel/blob';
+
 export type SynoError = { code: number; [key: string]: unknown };
 export type SynoResponse<T> = { success: true; data: T } | { success: false; error: SynoError };
 
@@ -268,4 +270,55 @@ export function resolveTargetFolder(baseFolder: string, reservationDate: string,
     kind === 'psd' || kind === 'print' ? retouchFolder : reservationFolder;
   const shareFolder = kind === 'raw' ? shootFolder : kind === 'psd' || kind === 'print' ? retouchFolder : reservationFolder;
   return { targetFolder, shareFolder };
+}
+
+// 최종JPG(인화 완료본)는 방문자가 /expo에서, 스태프가 "사진 확인"에서 같은 사진을 반복
+// 조회하는 경우가 많아, NAS(가정/사무실 회선이라 느림)를 매번 다시 거치지 않도록 Vercel
+// Blob에 캐시해둠. RAW/PSD 등 다른 종류는 한 번 올리면 그 후로는 거의 다시 안 받아보는
+// 파일이라 캐싱 대상이 아니고 용량만 두 배로 먹으므로 여기 넣지 않음.
+const FINAL_PHOTO_CACHE_PREFIX = 'final-photo-cache/';
+export const FINAL_PHOTO_CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 최근 3일치만
+
+function finalPhotoCacheKey(nasPath: string): string {
+  return `${FINAL_PHOTO_CACHE_PREFIX}${nasPath.replace(/^\/+/, '')}`;
+}
+
+// 캐시에 있고 3일 이내면 그 내용을 돌려주고, 없거나 오래됐으면 null(= NAS에서 새로 받아오라는 뜻).
+export async function readFinalPhotoCache(nasPath: string): Promise<ArrayBuffer | null> {
+  try {
+    const info = await head(finalPhotoCacheKey(nasPath));
+    if (Date.now() - info.uploadedAt.getTime() > FINAL_PHOTO_CACHE_TTL_MS) return null;
+    const res = await fetch(info.url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return await res.arrayBuffer();
+  } catch {
+    return null; // 캐시가 아직 없는 경우(BlobNotFoundError) 등 — 조용히 미스 처리.
+  }
+}
+
+// NAS에서 방금 받아온 내용을 캐시에 적어둠(이미 있던 캐시는 덮어씀 — allowOverwrite).
+// 캐시 쓰기가 실패해도 사용자에게 보여줄 사진은 이미 받은 뒤라 조용히 무시.
+export async function writeFinalPhotoCache(nasPath: string, buffer: ArrayBuffer, contentType: string): Promise<void> {
+  await put(finalPhotoCacheKey(nasPath), Buffer.from(buffer), {
+    access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType,
+  }).catch(() => {});
+}
+
+// 3일 지난 캐시를 실제로 지워서 용량이 계속 쌓이지 않게 함 — 캐시는 읽을 때 날짜만 확인하고
+// 안 지우므로(다시 안 보는 사진은 영영 안 지워짐), 하루 한 번 크론(vercel.json)이 이걸 불러야 함.
+export async function cleanupFinalPhotoCache(): Promise<{ checked: number; deleted: number }> {
+  let checked = 0;
+  let deleted = 0;
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix: FINAL_PHOTO_CACHE_PREFIX, cursor, limit: 1000 });
+    checked += page.blobs.length;
+    const stale = page.blobs.filter(b => Date.now() - b.uploadedAt.getTime() > FINAL_PHOTO_CACHE_TTL_MS);
+    if (stale.length > 0) {
+      await del(stale.map(b => b.url));
+      deleted += stale.length;
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  return { checked, deleted };
 }
