@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
-  type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel,
+  type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
   dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, resolveTargetFolder, filenamePrefixFor,
 } from '@/lib/studioShinguNas';
 
@@ -58,11 +58,14 @@ export async function DELETE(req: Request) {
   }
 
   const body = (await req.json().catch(() => null)) as {
-    kind?: string; mode?: string; representative_name?: string; phone?: string;
+    kind?: string; mode?: string; category?: string; representative_name?: string; phone?: string;
     reservation_date?: string; reservation_label?: string;
   } | null;
   const kind = body?.kind === 'psd' ? 'psd' : body?.kind === 'print' ? 'print' : body?.kind === 'final' ? 'final' : 'raw';
   const mode = body?.mode === 'folder' ? 'folder' : 'select';
+  // 인화 구분별로 삭제할 때만 씀(예: 인화PSD/최종JPG의 "A4" 구분만 지우기) — 안 주면 그
+  // kind의 파일을 전부 지움(기존 동작 그대로).
+  const category = (kind === 'print' || kind === 'final') && body?.category ? sanitizeSegment(body.category) : undefined;
   const representativeName = String(body?.representative_name || '');
   const phone = String(body?.phone || '');
   const reservationDate = resolveDateFolder(String(body?.reservation_date || ''));
@@ -81,7 +84,12 @@ export async function DELETE(req: Request) {
   try {
     sid = await dsmLogin(nasUrl, account, password);
     // 보정PSD/인화PSD는 같은 "보정" 폴더를 쓰므로, 접두사로 걸러야 서로 안 건드림.
-    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
+    const prefix = filenamePrefixFor(kind);
+    let paths = await dsmListFilePaths(nasUrl, sid, targetFolder, prefix);
+    if (category && prefix) {
+      const categoryPrefix = `${prefix}${category}_`;
+      paths = paths.filter(p => (p.split('/').pop() || '').startsWith(categoryPrefix));
+    }
     await dsmDeleteFiles(nasUrl, sid, paths);
     return NextResponse.json({ deleted: paths.length });
   } catch (err) {

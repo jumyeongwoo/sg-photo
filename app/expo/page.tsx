@@ -2,7 +2,7 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import {
   LogIn, Camera, WandSparkles, Printer, PackageCheck,
-  Search, Check, Download, Images, LoaderCircle, Users,
+  Search, Check, Download, Images, LoaderCircle, Users, RefreshCw,
 } from 'lucide-react';
 
 // 방문자용 예약 조회 사이트 — 스태프용 /studio_shingu와 달리 로그인/비밀번호 없이 누구나
@@ -47,6 +47,7 @@ type Candidate = {
   created_at: string;
 };
 type LookupResult = {
+  id: number;
   representative_name: string;
   phone: string;
   department: string | null;
@@ -76,6 +77,7 @@ export default function ExpoPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [photoFiles, setPhotoFiles] = useState<string[] | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
@@ -134,6 +136,28 @@ export default function ExpoPage() {
     setPhotoError(null);
     setNameInput('');
     setPhoneInput('');
+  };
+
+  // 조회 화면을 보고 있는 동안 진행 상황이 바뀔 수 있어서, 처음부터 다시 검색하지 않고도
+  // 같은 예약 건(id)을 그대로 다시 불러올 수 있게 함.
+  const refreshResult = async () => {
+    if (!result) return;
+    setRefreshing(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/studio_shingu/public-lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ representative_name: result.representative_name, phone: result.phone, reservation_id: result.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '새로고침에 실패했습니다.');
+      setResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '새로고침 중 오류가 발생했습니다.');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // 인화 단계까지 진행된 건만(= 인수 대기 이상) 사진이 올라와 있을 수 있으므로 그때만 조회.
@@ -220,7 +244,7 @@ export default function ExpoPage() {
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm">일치하는 예약이 여러 건 있어요</h3>
-                <button type="button" onClick={reset} className="text-xs font-bold text-slate-400 hover:text-slate-600 transition">다시 조회</button>
+                <button type="button" onClick={reset} className="text-xs font-bold text-slate-400 hover:text-slate-600 transition">처음으로</button>
               </div>
               <p className="text-xs text-slate-500 -mt-2">본인 예약을 골라주세요.</p>
               <div className="flex flex-col gap-2">
@@ -256,7 +280,12 @@ export default function ExpoPage() {
                     ))}
                     <span className="font-bold text-lg truncate">{result.representative_name}님</span>
                   </div>
-                  <button type="button" onClick={reset} className="shrink-0 text-xs font-bold text-slate-400 hover:text-slate-600 transition">다시 조회</button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button type="button" onClick={refreshResult} disabled={refreshing} aria-label="새로고침" className="text-slate-400 hover:text-emerald-600 transition disabled:opacity-50">
+                      <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+                    </button>
+                    <button type="button" onClick={reset} className="text-xs font-bold text-slate-400 hover:text-slate-600 transition">처음으로</button>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 -mt-4">
                   <p className="text-sm text-slate-500">
@@ -316,25 +345,27 @@ export default function ExpoPage() {
                 </div>
               </div>
 
-              {result.stages.print_done_at && (
-                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col items-center gap-4 text-center">
-                  <h3 className="font-bold text-sm flex items-center gap-1.5 text-slate-700"><Images size={15} /> 완성된 사진</h3>
-                  {photoLoading ? (
-                    <p className="text-sm text-slate-400 py-2 flex items-center justify-center gap-1.5"><LoaderCircle size={14} className="animate-spin" />불러오는 중...</p>
-                  ) : photoError ? (
-                    <p className="text-sm text-red-500 py-2">{photoError}</p>
-                  ) : !photoFiles || photoFiles.length === 0 ? (
-                    <p className="text-sm text-slate-400 py-2">아직 올라온 사진이 없습니다. 잠시 후 다시 확인해주세요.</p>
-                  ) : (
-                    <>
-                      <p className="text-xl font-extrabold text-emerald-600">완성된 사진 {photoFiles.length}장</p>
-                      <a href={downloadAllHref()} className="flex items-center justify-center gap-1.5 w-full py-3.5 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-400 transition">
-                        <Download size={16} /> 전체 다운로드
-                      </a>
-                    </>
-                  )}
-                </div>
-              )}
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col items-center gap-4 text-center">
+                <h3 className="font-bold text-sm flex items-center gap-1.5 text-slate-700"><Images size={15} /> 완성된 사진</h3>
+                {!result.stages.print_done_at ? (
+                  <p className="text-sm text-slate-400 py-2">
+                    아직 {STAGE_DEFS.find(s => !result.stages[s.key])?.label} 진행 중입니다.
+                  </p>
+                ) : photoLoading ? (
+                  <p className="text-sm text-slate-400 py-2 flex items-center justify-center gap-1.5"><LoaderCircle size={14} className="animate-spin" />불러오는 중...</p>
+                ) : photoError ? (
+                  <p className="text-sm text-red-500 py-2">{photoError}</p>
+                ) : !photoFiles || photoFiles.length === 0 ? (
+                  <p className="text-sm text-slate-400 py-2">아직 올라온 사진이 없습니다. 잠시 후 다시 확인해주세요.</p>
+                ) : (
+                  <>
+                    <p className="text-xl font-extrabold text-emerald-600">완성된 사진 {photoFiles.length}장</p>
+                    <a href={downloadAllHref()} className="flex items-center justify-center gap-1.5 w-full py-3.5 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-400 transition">
+                      <Download size={16} /> 전체 다운로드
+                    </a>
+                  </>
+                )}
+              </div>
             </div>
           ) : null}
         </div>

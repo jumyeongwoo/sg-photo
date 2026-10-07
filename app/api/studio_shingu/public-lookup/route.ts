@@ -75,6 +75,7 @@ export async function POST(req: Request) {
     || matches.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
 
   return NextResponse.json({
+    id: match.id,
     representative_name: match.representative_name,
     // NAS 폴더명은 업로드 당시 저장된 phone 문자열(하이픈 포함 등)을 그대로 써서 만들어졌기
     // 때문에, 사진 조회/다운로드 호출에는 방문자가 입력한 값이 아니라 이 값을 그대로 써야 함.
