@@ -992,6 +992,9 @@ export default function StudioShinguPage() {
   // 공간을 채우는 가운데 열로, 검색 결과/예약 내역 카드(resultCard)에서는 구분선으로
   // 나눈 별도 섹션으로 보여줌.
   const hasCounts = (r: Reservation) => !!(formatCounts(r.print_counts) || formatCounts(r.frame_counts));
+  // 항목명과 숫자를 justify-between으로 양 끝에 띄우면, 이 블록이 놓이는 칸 너비에 따라
+  // 둘 사이 간격이 멀어져서(특히 목록 카드의 가변폭 가운데 칸) 옆 칸 값과 헷갈릴 수 있었음 —
+  // 폭과 무관하게 항목명 바로 옆에 숫자가 붙도록 gap만 주고 늘어나지 않게 함.
   const countsBlock = (r: Reservation) => (
     <div className="grid grid-cols-2 gap-3">
       <div className="flex flex-col gap-0.5">
@@ -999,7 +1002,7 @@ export default function StudioShinguPage() {
         {Object.entries(r.print_counts).filter(([, v]) => v > 0).length === 0 ? (
           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
         ) : Object.entries(r.print_counts).filter(([, v]) => v > 0).map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between text-xs">
+          <div key={k} className="flex items-center gap-1.5 text-xs">
             <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
             <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{v}</span>
           </div>
@@ -1010,7 +1013,7 @@ export default function StudioShinguPage() {
         {Object.entries(r.frame_counts).filter(([, v]) => v > 0).length === 0 ? (
           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
         ) : Object.entries(r.frame_counts).filter(([, v]) => v > 0).map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between text-xs">
+          <div key={k} className="flex items-center gap-1.5 text-xs">
             <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
             <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{v}</span>
           </div>
@@ -1032,8 +1035,13 @@ export default function StudioShinguPage() {
     <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 ${opts?.ringClass || ''} rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
       <div className="sm:basis-56 sm:shrink sm:grow-0 min-w-0">{reservationInfo(r)}</div>
       {/* 이름이 보통 몇 글자뿐이라 정보란과 버튼 사이에 비는 공간이 생기는데, 인화/액자
-          수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). */}
-      {hasCounts(r) && <div className="sm:flex-1 sm:min-w-0">{countsBlock(r)}</div>}
+          수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). 모바일(세로 배치)에서는
+          전화번호 바로 아래 붙어버려 헷갈리기 쉬워서 구분선+여백을 둠. */}
+      {hasCounts(r) && (
+        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 sm:pt-0 sm:border-t-0 sm:border-l sm:pl-3 sm:flex-1 sm:min-w-0">
+          {countsBlock(r)}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-96 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
@@ -1418,7 +1426,7 @@ export default function StudioShinguPage() {
                           </span>
                         </button>
                         <span className="text-[11px] text-slate-400 dark:text-neutral-500">
-                          인화구분 {completedCategoryCount(r.id, 'print')}/{PRINT_TYPE_OPTIONS.length} 완료
+                          {completedCategoryCount(r.id, 'print')}/{PRINT_TYPE_OPTIONS.length} 완료
                         </span>
                       </div>
                       {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 하나 이상씩 다 올려야만
@@ -1451,7 +1459,7 @@ export default function StudioShinguPage() {
                         </span>
                       </button>
                       <span className="text-[11px] text-slate-400 dark:text-neutral-500">
-                        인화구분 {completedCategoryCount(r.id, 'final')}/{PRINT_TYPE_OPTIONS.length} 완료
+                        {completedCategoryCount(r.id, 'final')}/{PRINT_TYPE_OPTIONS.length} 완료
                       </span>
                     </div>
                     {/* 인화 완료도 보정 완료와 같은 이유로 인화 구분마다 최종JPG가 하나 이상씩
@@ -1625,7 +1633,7 @@ export default function StudioShinguPage() {
                         {Object.entries(group.data.printCounts).filter(([, v]) => v > 0).length === 0 ? (
                           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
                         ) : Object.entries(group.data.printCounts).filter(([, v]) => v > 0).map(([k, v]) => (
-                          <div key={k} className="flex items-center justify-between text-xs">
+                          <div key={k} className="flex items-center gap-1.5 text-xs">
                             <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
                             <span className="font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{v}</span>
                           </div>
@@ -1636,7 +1644,7 @@ export default function StudioShinguPage() {
                         {Object.entries(group.data.frameCounts).filter(([, v]) => v > 0).length === 0 ? (
                           <span className="text-xs text-slate-400 dark:text-neutral-500">없음</span>
                         ) : Object.entries(group.data.frameCounts).filter(([, v]) => v > 0).map(([k, v]) => (
-                          <div key={k} className="flex items-center justify-between text-xs">
+                          <div key={k} className="flex items-center gap-1.5 text-xs">
                             <span className="text-slate-600 dark:text-neutral-300">{countLabel(k)}</span>
                             <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{v}</span>
                           </div>
