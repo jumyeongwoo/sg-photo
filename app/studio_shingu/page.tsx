@@ -14,7 +14,7 @@ const STAFF_PASSWORD = 'photo1319';
 
 const SHOOT_TYPE_OPTIONS = ['증명', '단체'];
 const PAGE_SIZE = 5;
-const PRINT_TYPE_OPTIONS = ['4x6', 'A4', '여권', '신분증'];
+const PRINT_TYPE_OPTIONS = ['4x6', 'A4', '여권/신분증'];
 const FRAME_TYPE_OPTIONS = ['4x6(월넛)', 'A4(블랙)', 'A4(브라운)'];
 const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
 
@@ -460,17 +460,20 @@ export default function StudioShinguPage() {
     return { total: onDate.length, group: byType('단체'), id: byType('증명') };
   }, [reservations, statsDate]);
 
-  // 선택한 날짜를 포함해 최근 14일간의 날짜별 전체 예약 건수(막대그래프용). 막대를 누르면
-  // 그 날짜로 바로 이동할 수 있어서 날짜 선택기를 여러 번 왔다갔다 할 필요가 없음.
+  // 예약이 있는 날짜만(빈 날짜는 건너뜀) 최근 순으로 최대 14일치 전체 예약 건수(막대그래프용).
+  // 막대를 누르면 그 날짜로 바로 이동할 수 있어서 날짜 선택기를 여러 번 왔다갔다 할 필요가 없음.
   const TREND_DAYS = 14;
   const trendData = useMemo(() => {
-    if (!statsDate) return [];
-    const end = new Date(`${statsDate}T00:00:00+09:00`).getTime();
-    return Array.from({ length: TREND_DAYS }, (_, i) => {
-      const date = kstDateFormatter.format(new Date(end - (TREND_DAYS - 1 - i) * 86400000));
-      return { date, count: reservations.filter(r => reservationDateFolder(r) === date).length };
+    const counts = new Map<string, number>();
+    reservations.forEach(r => {
+      const date = reservationDateFolder(r);
+      counts.set(date, (counts.get(date) || 0) + 1);
     });
-  }, [reservations, statsDate]);
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-TREND_DAYS)
+      .map(([date, count]) => ({ date, count }));
+  }, [reservations]);
   const trendMax = Math.max(1, ...trendData.map(d => d.count));
 
   const openStatsModal = () => {
@@ -1375,10 +1378,10 @@ export default function StudioShinguPage() {
               </div>
             );
 
-            const pendingList = (items: Reservation[]) => (
+            const pendingList = (items: Reservation[], emptyMessage = '대기 중인 항목이 없습니다.') => (
               <div className="flex flex-col gap-2.5">
                 {items.length === 0 ? (
-                  <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 항목이 없습니다.</p>
+                  <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-8">{emptyMessage}</p>
                 ) : items.map(r => (
                   stage.key === 'retouch' && r.retouch_started_by && r.retouch_started_by !== staffName
                     ? retouchOthersRow(r)
@@ -1389,10 +1392,17 @@ export default function StudioShinguPage() {
               </div>
             );
 
+            // 보정 탭은 "이미 시작된 건"과 "아직 안 시작한 건"이 의미가 완전히 달라서(하나는
+            // 진행 중, 하나는 진짜 대기), 같이 "대기 중"으로 뭉뚱그리지 않고 구역을 나눠서 보여줌.
+            const retouchInProgress = stage.key === 'retouch' ? pending.filter(r => r.retouch_started_by) : [];
+            const retouchNotStarted = stage.key === 'retouch' ? pending.filter(r => !r.retouch_started_by) : pending;
+
             return (
               <div className="flex flex-col gap-6">
                 <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
-                  <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({pending.length})</h2>
+                  <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">
+                    {stage.key === 'retouch' ? `보정 중 (${retouchInProgress.length}) · 대기 중 (${retouchNotStarted.length})` : `대기 중 (${pending.length})`}
+                  </h2>
                   <div className="relative w-full max-w-[220px]">
                     <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
                     <input
@@ -1403,7 +1413,18 @@ export default function StudioShinguPage() {
                     />
                   </div>
                 </div>
-                {pendingList(pending)}
+                {stage.key === 'retouch' ? (
+                  <div className="flex flex-col gap-6">
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-xs font-bold text-amber-600 dark:text-amber-400">보정 중 ({retouchInProgress.length})</h3>
+                      {pendingList(retouchInProgress, '보정 중인 건이 없습니다.')}
+                    </div>
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-xs font-bold text-slate-400 dark:text-neutral-500">대기 중 ({retouchNotStarted.length})</h3>
+                      {pendingList(retouchNotStarted, '대기 중인 건이 없습니다.')}
+                    </div>
+                  </div>
+                ) : pendingList(pending)}
               </div>
             );
           })()
@@ -1440,7 +1461,7 @@ export default function StudioShinguPage() {
 
             {/* 최근 14일 예약 추이 — 막대를 누르면 그 날짜 통계로 바로 이동. */}
             <div className="flex flex-col gap-2">
-              <p className={sectionLabelClass}>최근 14일 추이</p>
+              <p className={sectionLabelClass}>예약 있었던 날 추이(최근 {TREND_DAYS}일)</p>
               <div className="flex items-end gap-1 h-20 px-1">
                 {trendData.map(d => {
                   const selected = d.date === statsDate;
@@ -1458,7 +1479,7 @@ export default function StudioShinguPage() {
                         style={{ height: `${heightPct}%` }}
                         className={`w-full rounded-t transition ${selected ? 'bg-sky-500' : 'bg-sky-200 dark:bg-sky-500/25 group-hover:bg-sky-300 dark:group-hover:bg-sky-500/40'}`}
                       />
-                      <span className={`text-[9px] tabular-nums ${selected ? 'text-sky-600 dark:text-sky-400 font-bold' : 'text-slate-400 dark:text-neutral-500'}`}>{d.date.slice(8)}</span>
+                      <span className={`text-[9px] tabular-nums ${selected ? 'text-sky-600 dark:text-sky-400 font-bold' : 'text-slate-400 dark:text-neutral-500'}`}>{d.date.slice(5).replace('-', '/')}</span>
                     </button>
                   );
                 })}
@@ -1480,9 +1501,9 @@ export default function StudioShinguPage() {
                   { label: '단체', data: dateStats.group },
                   { label: '증명', data: dateStats.id },
                 ].map(group => (
-                  <div key={group.label} className="p-3 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 flex flex-col gap-3">
+                  <div key={group.label} className={`p-3 rounded-lg border border-slate-200 dark:border-neutral-700 flex flex-col gap-3 ${cardAccentClass({ shoot_types: [group.label] }, 'bg-slate-50 dark:bg-neutral-900')}`}>
                     <div className="flex items-center justify-between">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${shootTypeBadgeClass(group.label)}`}>{group.label}</span>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${shootTypeButtonClass(group.label)}`}>{group.label}</span>
                       <span className="text-xs text-slate-400 dark:text-neutral-500">예약 {group.data.count}건</span>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -1669,104 +1690,110 @@ export default function StudioShinguPage() {
 
       {formOpen && (
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4">
-          <form onSubmit={submitForm} onClick={e => e.stopPropagation()} className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+          <form onSubmit={submitForm} onClick={e => e.stopPropagation()} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm">{editingId !== null ? '예약 수정' : '새 예약 추가'}</h3>
               <button type="button" onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <label className="flex flex-col gap-1">
-                <span className={sectionLabelClass}>대표자 이름 *</span>
-                <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} required className={inputClass} />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className={sectionLabelClass}>전화번호</span>
-                <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: formatPhoneNumber(e.target.value) }))} inputMode="numeric" className={inputClass} />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className={sectionLabelClass}>전체 인원</span>
-                <input type="number" min="0" value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} className={inputClass} />
-              </label>
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className={sectionLabelClass}>대표자 이름 *</span>
+                    <input value={form.representative_name} onChange={e => setForm(f => ({ ...f, representative_name: e.target.value }))} required className={inputClass} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className={sectionLabelClass}>전화번호</span>
+                    <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: formatPhoneNumber(e.target.value) }))} inputMode="numeric" className={inputClass} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className={sectionLabelClass}>전체 인원</span>
+                    <input type="number" min="0" value={form.headcount} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} className={inputClass} />
+                  </label>
+                </div>
 
-            <div className="flex flex-col gap-2">
-              <p className={sectionLabelClass}>예약 시간</p>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.is_walk_in}
-                  disabled={editScheduleLocked}
-                  onChange={e => {
-                    const checked = e.target.checked;
-                    setForm(f => ({
-                      ...f,
-                      is_walk_in: checked,
-                      reservation_datetime_input: checked ? toDatetimeLocalValue(new Date().toISOString()) : f.reservation_datetime_input,
-                    }));
-                  }}
-                />
-                현장 방문(사전 예약 없음)
-              </label>
-              <input
-                type="datetime-local"
-                step={300}
-                value={form.reservation_datetime_input}
-                disabled={form.is_walk_in || editScheduleLocked}
-                onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
-                className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed ${reservationTimeConflict ? 'border-red-400 dark:border-red-500 focus:border-red-400' : ''}`}
-              />
-              {reservationTimeConflict && <p className="text-xs text-red-500">이미 해당 시간에 예약이 있습니다.</p>}
-              {/* 진행 현황 모달에서 열었을 때만 잠김 — 이미 올라간 NAS 파일들의 폴더 경로가
-                  예약 일시 기준이라, 진행 중인 건의 일시를 바꾸면 기존 파일과 어긋나버림. */}
-              {editScheduleLocked && <p className="text-xs text-slate-400 dark:text-neutral-500">이미 진행 중인 예약은 일시를 바꿀 수 없습니다.</p>}
-            </div>
+                <div className="flex flex-col gap-2">
+                  <p className={sectionLabelClass}>예약 시간</p>
+                  <button
+                    type="button"
+                    disabled={editScheduleLocked}
+                    onClick={() => {
+                      const checked = !form.is_walk_in;
+                      setForm(f => ({
+                        ...f,
+                        is_walk_in: checked,
+                        reservation_datetime_input: checked ? toDatetimeLocalValue(new Date().toISOString()) : f.reservation_datetime_input,
+                      }));
+                    }}
+                    className="flex items-center gap-2.5 w-fit disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span className={`relative inline-flex items-center h-6 w-11 shrink-0 rounded-full transition ${form.is_walk_in ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-neutral-600'}`}>
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${form.is_walk_in ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </span>
+                    <span className="text-sm text-slate-700 dark:text-neutral-200">현장 방문(사전 예약 없음)</span>
+                  </button>
+                  <input
+                    type="datetime-local"
+                    step={300}
+                    value={form.reservation_datetime_input}
+                    disabled={form.is_walk_in || editScheduleLocked}
+                    onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
+                    className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed ${reservationTimeConflict ? 'border-red-400 dark:border-red-500 focus:border-red-400' : ''}`}
+                  />
+                  {reservationTimeConflict && <p className="text-xs text-red-500">이미 해당 시간에 예약이 있습니다.</p>}
+                  {/* 진행 현황 모달에서 열었을 때만 잠김 — 이미 올라간 NAS 파일들의 폴더 경로가
+                      예약 일시 기준이라, 진행 중인 건의 일시를 바꾸면 기존 파일과 어긋나버림. */}
+                  {editScheduleLocked && <p className="text-xs text-slate-400 dark:text-neutral-500">이미 진행 중인 예약은 일시를 바꿀 수 없습니다.</p>}
+                </div>
 
-            <div className="flex flex-col gap-2">
-              <p className={sectionLabelClass}>촬영 구분</p>
-              <div className="flex gap-2">
-                {SHOOT_TYPE_OPTIONS.map(opt => {
-                  const selected = form.shoot_types[0] === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => selectShootType(opt)}
-                      className={`flex-1 py-2 rounded-lg text-sm font-bold border transition ${
-                        selected
-                          ? `${shootTypeButtonClass(opt)} border-transparent`
-                          : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-400 dark:text-neutral-500 hover:border-slate-300 dark:hover:border-neutral-600'
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="flex flex-col gap-2">
-                <p className={sectionLabelClass}>인화 구분(수량)</p>
-                <div className="flex flex-col gap-1.5">
-                  {PRINT_TYPE_OPTIONS.map(opt => (
-                    <div key={opt} className="flex flex-col gap-1">
-                      <span className="text-xs text-slate-500 dark:text-neutral-400">{countLabel(opt)}</span>
-                      <input type="number" min="0" value={form.print_counts[opt]} onChange={e => setCountValue('print_counts', opt, e.target.value)} className={inputClass} />
-                    </div>
-                  ))}
+                <div className="flex flex-col gap-2">
+                  <p className={sectionLabelClass}>촬영 구분</p>
+                  <div className="flex gap-2">
+                    {SHOOT_TYPE_OPTIONS.map(opt => {
+                      const selected = form.shoot_types[0] === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => selectShootType(opt)}
+                          className={`flex-1 py-2 rounded-lg text-sm font-bold border transition ${
+                            selected
+                              ? `${shootTypeButtonClass(opt)} border-transparent`
+                              : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700 text-slate-400 dark:text-neutral-500 hover:border-slate-300 dark:hover:border-neutral-600'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
-                <p className={sectionLabelClass}>액자 구분(수량)</p>
-                <div className="flex flex-col gap-1.5">
-                  {FRAME_TYPE_OPTIONS.map(opt => (
-                    <div key={opt} className="flex flex-col gap-1">
-                      <span className="text-xs text-slate-500 dark:text-neutral-400">{countLabel(opt)}</span>
-                      <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
-                    </div>
-                  ))}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col gap-2">
+                  <p className={sectionLabelClass}>인화 구분(수량)</p>
+                  <div className="flex flex-col gap-1.5">
+                    {PRINT_TYPE_OPTIONS.map(opt => (
+                      <div key={opt} className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500 dark:text-neutral-400 w-20 shrink-0">{countLabel(opt)}</span>
+                        <input type="number" min="0" value={form.print_counts[opt]} onChange={e => setCountValue('print_counts', opt, e.target.value)} className={inputClass} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <p className={sectionLabelClass}>액자 구분(수량)</p>
+                  <div className="flex flex-col gap-1.5">
+                    {FRAME_TYPE_OPTIONS.map(opt => (
+                      <div key={opt} className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500 dark:text-neutral-400 w-20 shrink-0">{countLabel(opt)}</span>
+                        <input type="number" min="0" value={form.frame_counts[opt]} onChange={e => setCountValue('frame_counts', opt, e.target.value)} className={inputClass} />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
