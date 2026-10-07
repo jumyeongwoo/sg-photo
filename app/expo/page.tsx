@@ -37,6 +37,15 @@ type Stages = {
   print_done_at: string | null;
   pickup_done_at: string | null;
 };
+// 같은 이름+전화번호로 예약이 여러 건 걸렸을 때 고를 수 있게 보여주는 간단한 요약 —
+// 전체 정보(LookupResult)와 달리 어느 건인지 구분할 정도의 최소 정보만 담음.
+type Candidate = {
+  id: number;
+  shoot_types: string[];
+  is_walk_in: boolean;
+  reservation_datetime: string | null;
+  created_at: string;
+};
 type LookupResult = {
   representative_name: string;
   phone: string;
@@ -66,6 +75,7 @@ export default function ExpoPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[] | null>(null);
 
   const [photoFiles, setPhotoFiles] = useState<string[] | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
@@ -84,6 +94,30 @@ export default function ExpoPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || '조회에 실패했습니다.');
+      // 같은 이름+전화번호로 예약이 여러 건이면 바로 결과를 보여주는 대신 먼저 골라달라고 함.
+      if (data.multiple) setCandidates(data.candidates);
+      else setResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '조회 중 네트워크 오류가 발생했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 후보 목록에서 하나를 고르면, 이번엔 그 id까지 같이 보내서 전체 정보를 받아옴(이름+전화번호
+  // 조합은 여전히 다시 보내서 서버 쪽 조회 조건이 그대로 유지되게 함).
+  const selectCandidate = async (id: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/studio_shingu/public-lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ representative_name: nameInput.trim(), phone: phoneInput, reservation_id: id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '조회에 실패했습니다.');
+      setCandidates(null);
       setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : '조회 중 네트워크 오류가 발생했습니다.');
@@ -94,6 +128,7 @@ export default function ExpoPage() {
 
   const reset = () => {
     setResult(null);
+    setCandidates(null);
     setError(null);
     setPhotoFiles(null);
     setPhotoError(null);
@@ -149,7 +184,7 @@ export default function ExpoPage() {
             <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="w-48 h-auto invert" />
           </div>
 
-          {!result ? (
+          {!result && !candidates ? (
             <form onSubmit={submitSearch} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-slate-500">대표자명</label>
@@ -181,7 +216,37 @@ export default function ExpoPage() {
                 내 예약 조회하기
               </button>
             </form>
-          ) : (
+          ) : candidates ? (
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm">일치하는 예약이 여러 건 있어요</h3>
+                <button type="button" onClick={reset} className="text-xs font-bold text-slate-400 hover:text-slate-600 transition">다시 조회</button>
+              </div>
+              <p className="text-xs text-slate-500 -mt-2">본인 예약을 골라주세요.</p>
+              <div className="flex flex-col gap-2">
+                {candidates.map(c => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => selectCandidate(c.id)}
+                    className="flex items-center justify-between gap-2 px-4 py-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 transition text-left disabled:opacity-50"
+                  >
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                      {c.shoot_types.map(t => (
+                        <span key={t} className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700">{t}</span>
+                      ))}
+                      <span className="text-sm text-slate-600">
+                        {c.is_walk_in ? `현장 접수 · ${formatDateTime(c.created_at)}` : formatDateTime(c.reservation_datetime)}
+                      </span>
+                    </div>
+                    {loading ? <LoaderCircle size={15} className="animate-spin text-slate-400 shrink-0" /> : null}
+                  </button>
+                ))}
+              </div>
+              {error && <p className="text-sm text-red-500 text-center whitespace-pre-line">{error}</p>}
+            </div>
+          ) : result ? (
             <div className="flex flex-col gap-4">
               <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-6">
                 <div className="flex items-start justify-between gap-2">
@@ -271,7 +336,7 @@ export default function ExpoPage() {
                 </div>
               )}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
