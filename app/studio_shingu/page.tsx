@@ -1802,12 +1802,13 @@ export default function StudioShinguPage() {
           업로드 진행 현황 패널 역할도 함). */}
       {categoryPickerTarget && (
         <div className="fixed inset-0 z-[108] bg-black/60 flex items-center justify-center p-4" onClick={() => setCategoryPickerTarget(null)}>
-          <div onClick={e => e.stopPropagation()} className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-3">
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-6 flex flex-col gap-4">
             <h3 className="font-bold text-sm">인화 구분 선택</h3>
-            <p className="text-xs text-slate-500 dark:text-neutral-400">
-              업로드할 {categoryPickerTarget.kind === 'print' ? '인화PSD' : '최종JPG'}의 인화 구분을 선택해주세요. 구분을 이어서 여러 번 올릴 수 있습니다.
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
+              업로드할 {categoryPickerTarget.kind === 'print' ? '인화PSD' : '최종JPG'}의 인화 구분을 선택해주세요.
+              구분을 이어서 여러 번 올릴 수 있습니다.
             </p>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               {PRINT_TYPE_OPTIONS.map(opt => {
                 const { id, kind } = categoryPickerTarget;
                 const sanitized = sanitizeForFilename(opt);
@@ -1818,7 +1819,7 @@ export default function StudioShinguPage() {
                 return (
                   <div
                     key={opt}
-                    className={`relative overflow-hidden flex items-center gap-2 rounded-lg border px-3 py-2.5 transition ${
+                    className={`relative overflow-hidden flex items-center gap-2 rounded-lg border px-4 py-3 transition ${
                       done
                         ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/40'
                         : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700'
