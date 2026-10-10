@@ -20,7 +20,7 @@ const ADMIN_MENUS = [
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
   { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
   { name: "감사 준비 현황", href: "/admin/audit", icon: ShieldCheck },
-  { name: "포트폴리오 사이트 보기", href: "/portfolio", icon: Globe, external: true },
+  { name: "포트폴리오", href: "/portfolio", icon: Globe, external: true },
   { name: "출석인정허가원", href: `/public/absence_form?dept=${encodeURIComponent('사진영상콘텐츠과')}`, icon: FileText, external: true },
 ];
 
