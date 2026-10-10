@@ -5,7 +5,9 @@ import { supabase } from '@/lib/supabase';
 import { urlBase64ToUint8Array } from '@/lib/push';
 
 // 알림을 설정해놨는데도 안 온다는 학생들이 가끔 있어서(브라우저/기기가 바뀌었거나 구독이
-// 깨진 경우로 추정) 본인이 직접 기존 구독을 전부 지우고 새로 등록할 수 있게 하는 버튼.
+// 깨진 경우로 추정) 본인이 직접 기존 구독을 지우고 새로 등록할 수 있게 하는 버튼. "이
+// 기기"의 구독만 지우고 새로 등록함 — 같은 학생이 다른 기기/브라우저(예: 폰 웹앱 +
+// PC 브라우저)에도 등록해둔 알림은 건드리지 않음.
 // 학생/관리자 페이지 전환 버튼 바로 앞자리에 둬서, 전환 버튼이 없는 일반 학생도(관리자 권한
 // 없는 경우) 같은 자리에서 이 버튼만 보이게 함.
 export default function ResetPushNotificationButton() {
@@ -47,13 +49,27 @@ export default function ResetPushNotificationButton() {
         .single();
       if (!userData?.student_id) { showToast('사용자 정보를 찾을 수 없습니다.', 'error'); return; }
 
-      // 1) 이 기기에 남아있는 구독을 해제
+      // 1) 이 기기에 남아있는 구독을 해제(재구독 전에 해제해야 브라우저가 기존 구독을
+      //    그대로 돌려주지 않고 진짜 새 구독을 만들어줌). endpoint는 unsubscribe() 이후에는
+      //    못 읽을 수 있어 미리 저장해둠.
       const registration = await navigator.serviceWorker.register('/sw.js');
       const existingSub = await registration.pushManager.getSubscription();
+      const oldEndpoint = existingSub?.endpoint ?? null;
       if (existingSub) await existingSub.unsubscribe();
 
-      // 2) DB에 쌓여있던 내 기존 구독을 전부 삭제(깨졌거나 오래된 구독 정리)
-      await supabase.from('push_subscriptions').delete().eq('student_id', userData.student_id);
+      // 2) DB에서도 "이 기기"의 기존 구독만 지움 — student_id로 통째로 지우면 같은 학생이
+      //    다른 기기/브라우저에도 등록해둔 알림까지 같이 끊겨버려서, endpoint로 이 기기
+      //    것만 찾아서 지움(다른 기기는 안 건드림).
+      if (oldEndpoint) {
+        const { data: existingRows } = await supabase
+          .from('push_subscriptions')
+          .select('id, subscription')
+          .eq('student_id', userData.student_id);
+        const staleRow = existingRows?.find((row) => row.subscription?.endpoint === oldEndpoint);
+        if (staleRow) {
+          await supabase.from('push_subscriptions').delete().eq('id', staleRow.id);
+        }
+      }
 
       // 3) 새 구독을 등록(권한은 위에서 이미 확보됨)
       const newSub = await registration.pushManager.subscribe({
