@@ -25,6 +25,18 @@ export default function ResetPushNotificationButton() {
     }
     setIsResetting(true);
     try {
+      // 권한 요청을 제일 먼저, 다른 비동기 작업(세션 조회/DB 접근 등) 전에 호출함 — iOS
+      // Safari 등 일부 모바일 브라우저는 버튼 클릭 직후(사용자 제스처로 인정되는 짧은
+      // 시간) 호출된 requestPermission()만 실제 허용 팝업을 띄워주고, 그 사이에 네트워크
+      // 요청이 여러 번 끼면(세션/DB 조회 등으로 시간이 지나버리면) 팝업이 아예 안 뜨고
+      // 조용히 넘어가버림 — 그 상태에서 기존 구독을 지워버리면 재등록도 안 되고 알림도
+      // 완전히 끊기는 문제가 있었음.
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        showToast('알림 권한이 거부되었습니다. 브라우저 설정에서 알림 권한을 허용해주세요.', 'error');
+        return;
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { showToast('로그인이 필요합니다.', 'error'); return; }
 
@@ -43,12 +55,7 @@ export default function ResetPushNotificationButton() {
       // 2) DB에 쌓여있던 내 기존 구독을 전부 삭제(깨졌거나 오래된 구독 정리)
       await supabase.from('push_subscriptions').delete().eq('student_id', userData.student_id);
 
-      // 3) 알림 권한을 다시 요청하고 새 구독을 등록
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        showToast('알림 권한이 거부되었습니다.', 'error');
-        return;
-      }
+      // 3) 새 구독을 등록(권한은 위에서 이미 확보됨)
       const newSub = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
