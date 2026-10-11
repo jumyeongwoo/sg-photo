@@ -907,14 +907,26 @@ export default function StudioShinguPage() {
   // 돌려준 printByCategory/finalByCategory를 읽음(구분 미지정인 과거 파일은 빠짐).
   const categoryCounts = (id: number, kind: 'print' | 'final'): Record<string, number> =>
     (kind === 'print' ? photoCounts[id]?.printByCategory : photoCounts[id]?.finalByCategory) ?? {};
+  // 접수 때 입력한 print_counts(구분별 주문 수량)에서 실제로 주문된(0보다 큰) 구분만
+  // 골라서 돌려줌 — 셋 다 주문 안 하고 비워둔 예약이면(과거 데이터 등) 기존처럼 3개
+  // 전부를 요구함(완전히 게이팅이 풀려버리는 걸 방지).
+  const requiredPrintCategories = (id: number): string[] => {
+    const r = reservations.find(x => x.id === id);
+    const required = PRINT_TYPE_OPTIONS.filter(opt => (r?.print_counts?.[opt] ?? 0) > 0);
+    return required.length > 0 ? required : PRINT_TYPE_OPTIONS;
+  };
   const completedCategoryCount = (id: number, kind: 'print' | 'final') => {
     const counts = categoryCounts(id, kind);
-    return PRINT_TYPE_OPTIONS.filter(opt => (counts[sanitizeForFilename(opt)] ?? 0) > 0).length;
+    return requiredPrintCategories(id).filter(opt => (counts[sanitizeForFilename(opt)] ?? 0) > 0).length;
   };
   const categoriesComplete = (id: number, kind: 'print' | 'final') => {
     const counts = categoryCounts(id, kind);
-    return PRINT_TYPE_OPTIONS.every(opt => (counts[sanitizeForFilename(opt)] ?? 0) > 0);
+    return requiredPrintCategories(id).every(opt => (counts[sanitizeForFilename(opt)] ?? 0) > 0);
   };
+  // 인화 구분 선택 모달을 여는 버튼은, 그 안의 구분들 중 하나라도 삭제 중이면 같이 막아야
+  // 삭제와 업로드가 동시에 NAS에 걸리는 걸 방지할 수 있음.
+  const isDeletingCategoryFor = (id: number, kind: 'print' | 'final') =>
+    !!deletingUploadKey?.startsWith(`${id}-${kind}-select-`);
 
   // 인화PSD/최종JPG는 구분별로 따로 지워야 해서(한 카테고리만 다시 올리고 싶을 때), 위
   // deleteUploadedFiles(전체 삭제)와 별도로 둠 — final이라도 구분 하나만 지우는 거라
@@ -1383,7 +1395,7 @@ export default function StudioShinguPage() {
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-select`} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
                         {uploadFill(uploadingId === r.id && uploadMode === 'select')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1393,14 +1405,14 @@ export default function StudioShinguPage() {
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         셀렉 {photoCounts[r.id]?.select ?? 0}개
                         {(photoCounts[r.id]?.select ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'select')} disabled={deletingUploadKey === `${r.id}-raw-select`} aria-label="셀렉 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'select')} disabled={deletingUploadKey === `${r.id}-raw-select` || uploadingId === r.id} aria-label="셀렉 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
                             {deletingUploadKey === `${r.id}-raw-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
                           </button>
                         )}
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-folder`} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                         {uploadFill(uploadingId === r.id && uploadMode === 'folder')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1410,17 +1422,21 @@ export default function StudioShinguPage() {
                       <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                         전체 {photoCounts[r.id]?.folder ?? 0}개
                         {(photoCounts[r.id]?.folder ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'folder')} disabled={deletingUploadKey === `${r.id}-raw-folder`} aria-label="전체 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'folder')} disabled={deletingUploadKey === `${r.id}-raw-folder` || uploadingId === r.id} aria-label="전체 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
                             {deletingUploadKey === `${r.id}-raw-folder` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
                           </button>
                         )}
                       </span>
                     </div>
-                    {/* 단체 촬영은 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음 —
-                        증명은 셀렉 과정이 따로 없어서 해당 없음. */}
+                    {/* 단체 촬영은 셀렉(select)을, 증명은 셀렉 과정이 따로 없어서 전체(folder)를
+                        하나도 안 올리면 완료를 못 누르게 막음. */}
                     <button
                       onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')}
-                      disabled={r.shoot_types[0] === '단체' && (photoCounts[r.id]?.select ?? 0) === 0}
+                      disabled={
+                        r.shoot_types[0] === '단체'
+                          ? (photoCounts[r.id]?.select ?? 0) === 0
+                          : (photoCounts[r.id]?.folder ?? 0) === 0
+                      }
                       className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Check size={13} /> 촬영 완료
@@ -1450,32 +1466,32 @@ export default function StudioShinguPage() {
                         <Download size={13} /> 원본 다운로드(셀렉)
                       </a>
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-psd-select`} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
                           {uploadFill(uploadingId === r.id && uploadKind === 'psd')}
                           <span className="relative z-10 flex items-center gap-1.5">
                             {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                            파일 업로드(보정PSD)
+                            <span>파일 업로드<br />(보정PSD)</span>
                           </span>
                         </button>
                         <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
                           보정PSD {photoCounts[r.id]?.psd ?? 0}개
                           {(photoCounts[r.id]?.psd ?? 0) > 0 && (
-                            <button onClick={() => deleteUploadedFiles(r.id, 'psd', 'select')} disabled={deletingUploadKey === `${r.id}-psd-select`} aria-label="보정PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
+                            <button onClick={() => deleteUploadedFiles(r.id, 'psd', 'select')} disabled={deletingUploadKey === `${r.id}-psd-select` || uploadingId === r.id} aria-label="보정PSD 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
                               {deletingUploadKey === `${r.id}-psd-select` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
                             </button>
                           )}
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'print' })} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                        <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'print' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'print')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
                           {uploadFill(uploadingId === r.id && uploadKind === 'print')}
                           <span className="relative z-10 flex items-center gap-1.5">
                             {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                            파일 업로드(인화PSD)
+                            <span>파일 업로드<br />(인화PSD)</span>
                           </span>
                         </button>
                         <span className="text-[11px] text-slate-400 dark:text-neutral-500">
-                          {completedCategoryCount(r.id, 'print')}/{PRINT_TYPE_OPTIONS.length} 완료
+                          {completedCategoryCount(r.id, 'print')}/{requiredPrintCategories(r.id).length} 완료
                         </span>
                       </div>
                       {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 하나 이상씩 다 올려야만
@@ -1500,7 +1516,7 @@ export default function StudioShinguPage() {
                     </a>
                     {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
                     <div className="col-span-2 flex flex-col items-center gap-1">
-                      <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
+                      <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'final')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                         {uploadFill(uploadingId === r.id && uploadKind === 'final')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1508,7 +1524,7 @@ export default function StudioShinguPage() {
                         </span>
                       </button>
                       <span className="text-[11px] text-slate-400 dark:text-neutral-500">
-                        {completedCategoryCount(r.id, 'final')}/{PRINT_TYPE_OPTIONS.length} 완료
+                        {completedCategoryCount(r.id, 'final')}/{requiredPrintCategories(r.id).length} 완료
                       </span>
                     </div>
                     {/* 인화 완료도 보정 완료와 같은 이유로 인화 구분마다 최종JPG가 하나 이상씩
@@ -1861,7 +1877,7 @@ export default function StudioShinguPage() {
               구분을 이어서 여러 번 올릴 수 있습니다.
             </p>
             <div className="flex flex-col gap-2">
-              {PRINT_TYPE_OPTIONS.map(opt => {
+              {requiredPrintCategories(categoryPickerTarget.id).map(opt => {
                 const { id, kind } = categoryPickerTarget;
                 const sanitized = sanitizeForFilename(opt);
                 const count = categoryCounts(id, kind)[sanitized] ?? 0;
@@ -1881,7 +1897,7 @@ export default function StudioShinguPage() {
                     <button
                       type="button"
                       onClick={() => triggerUpload(id, kind, 'select', opt)}
-                      disabled={uploadingId === id}
+                      disabled={uploadingId === id || deletingUploadKey === deleteKey}
                       className={`relative z-10 flex-1 flex items-center gap-1.5 text-left text-sm font-bold disabled:opacity-60 ${done ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
                     >
                       {isUploadingThis ? <LoaderCircle size={14} className="animate-spin" /> : done ? <Check size={14} /> : <Upload size={14} />}
@@ -1891,7 +1907,7 @@ export default function StudioShinguPage() {
                       <button
                         type="button"
                         onClick={() => deleteCategoryFiles(id, kind, opt)}
-                        disabled={deletingUploadKey === deleteKey}
+                        disabled={deletingUploadKey === deleteKey || uploadingId === id}
                         aria-label={`${countLabel(opt)} 파일 삭제`}
                         className="relative z-10 text-slate-400 hover:text-red-500 transition disabled:opacity-50"
                       >
