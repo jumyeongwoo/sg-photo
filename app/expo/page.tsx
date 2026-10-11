@@ -26,6 +26,13 @@ const formatDateTime = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
 };
+// 단계별 완료 시각은 날짜가 바뀐 뒤에도 보일 수 있어서, 월/일만으로는 헷갈릴 수 있음 —
+// 연도까지 포함해서 보여줌.
+const formatDateTimeWithYear = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
+};
 const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
 const formatCounts = (counts: Record<string, number>) =>
   Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
@@ -342,7 +349,7 @@ export default function ExpoPage() {
                     return (
                       <div key={stage.key} className="flex items-center justify-between px-4 py-2.5">
                         <span className={`text-sm font-bold ${at ? 'text-emerald-600' : 'text-slate-400'}`}>{stage.label}</span>
-                        <span className="text-sm text-slate-500 tabular-nums">{at ? formatTime(at) : '대기 중'}</span>
+                        <span className="text-sm text-slate-500 tabular-nums">{at ? formatDateTimeWithYear(at) : '대기 중'}</span>
                       </div>
                     );
                   })}

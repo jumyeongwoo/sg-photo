@@ -89,6 +89,13 @@ const formatDateTime = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()} ${formatTime(iso)}`;
 };
+// 각 과정(입장/촬영/보정/인화/인수) 완료 시각은 날짜가 바뀐 뒤에도 보일 수 있어서,
+// 월/일만으로는 헷갈릴 수 있음 — 연도까지 포함해서 보여줌.
+const formatDateTimeWithYear = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${formatTime(iso)}`;
+};
 // <input type="datetime-local">은 타임존 없는 "로컬" 문자열을 쓰므로, ISO(UTC) <-> 로컬 입력값 간 변환이 필요함.
 const toDatetimeLocalValue = (iso: string) => {
   const d = new Date(iso);
@@ -1120,7 +1127,7 @@ export default function StudioShinguPage() {
       <div className="flex items-center gap-1.5 flex-wrap">
         {steps.map(s => (
           <span key={s.label} className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${s.at ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-neutral-700 text-slate-400 dark:text-neutral-500'}`}>
-            {s.label} {s.at ? `${formatTime(s.at)}·${s.by}` : '대기'}
+            {s.label} {s.at ? `${formatDateTimeWithYear(s.at)}·${s.by}` : '대기'}
           </span>
         ))}
       </div>
@@ -1816,7 +1823,7 @@ export default function StudioShinguPage() {
                     <div key={stage.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <span className={`text-sm font-bold ${at ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-neutral-500'}`}>{stage.label}</span>
                       {at ? (
-                        <span className="text-sm text-slate-600 dark:text-neutral-300">{formatTime(at)} · {by}</span>
+                        <span className="text-sm text-slate-600 dark:text-neutral-300">{formatDateTimeWithYear(at)} · {by}</span>
                       ) : (
                         <span className="text-sm text-slate-400 dark:text-neutral-500">대기</span>
                       )}
