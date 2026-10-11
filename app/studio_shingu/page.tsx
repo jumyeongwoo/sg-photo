@@ -1818,6 +1818,22 @@ export default function StudioShinguPage() {
         );
       })()}
 
+      {/* 파일 업로드 중에는 화면 전체를 덮는 오버레이로 진행률을 크게 보여줌 — 버튼 안의
+          작은 진행률 채우기만으로는 업로드 중인지 눈에 잘 안 띈다는 피드백으로 추가함.
+          다른 모달보다도 위(z-150)에 떠서, 업로드 중엔 다른 조작을 못 하게 막음. */}
+      {uploadingId !== null && (
+        <div className="fixed inset-0 z-[150] bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-6 flex flex-col items-center gap-4">
+            <LoaderCircle size={28} className="animate-spin text-emerald-500" />
+            <p className="text-sm font-bold text-slate-700 dark:text-neutral-200">파일 업로드 중입니다</p>
+            <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-neutral-700 overflow-hidden">
+              <div className="h-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${uploadProgress}%` }} />
+            </div>
+            <span className="text-xs font-bold tabular-nums text-slate-500 dark:text-neutral-400">{uploadProgress}%</span>
+          </div>
+        </div>
+      )}
+
       {confirmState && (
         <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
