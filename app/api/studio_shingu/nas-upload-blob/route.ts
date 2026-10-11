@@ -25,9 +25,15 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as {
     blob_url?: string; filename?: string; kind?: string; mode?: string; category?: string;
     representative_name?: string; phone?: string; reservation_date?: string; reservation_label?: string;
+    seq?: string;
   } | null;
   const blobUrl = String(body?.blob_url || '');
   const filename = String(body?.filename || '');
+  // 여러 장을 한꺼번에 병렬로 올릴 때, 매번 "지금 몇 장 있나" 세어서 번호를 매기면 두 요청이
+  // 동시에 같은 번호를 매겨버릴 수 있음(경쟁 조건) — 그래서 클라이언트가 업로드 시작 전에
+  // nas-upload-count로 시작 번호를 미리 받아와 파일마다 겹치지 않는 번호를 계산해 넘겨주면
+  // 그 번호를 그대로 씀. 안 주면(예: 다른 호출부가 아직 없는 경우) 기존처럼 그때그때 세서 매김.
+  const explicitSeq = body?.seq && /^\d+$/.test(body.seq) ? body.seq : null;
   const kind = body?.kind === 'psd' ? 'psd' : body?.kind === 'print' ? 'print' : body?.kind === 'final' ? 'final' : 'raw';
   const mode = body?.mode === 'folder' ? 'folder' : 'select';
   // 인화PSD/최종JPG에만 쓰는 인화 구분(4x6/A4/여권신분증 등) — 파일명에 섞여 들어가므로 경로 조작 방지용으로 정제.
@@ -55,12 +61,12 @@ export async function POST(req: Request) {
     const fileBlob = await blobRes.blob();
 
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
-      const existingCount = await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
-      const seq = String(existingCount + 1).padStart(3, '0');
+      const seqNumber = explicitSeq ? Number(explicitSeq) : (await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind))) + 1;
+      const seq = String(seqNumber).padStart(3, '0');
       const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), representativeName, category);
       await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
-      return { url, count: existingCount + 1 };
+      return { url, count: seqNumber };
     });
     return NextResponse.json({ path: targetFolder, url: result.url, count: result.count });
   } catch (err) {
