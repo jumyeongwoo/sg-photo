@@ -96,6 +96,13 @@ const formatDateTimeWithYear = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${formatTime(iso)}`;
 };
+// 업로드 오버레이의 경과/예상 남은 시간 표시용 — 초 단위를 "N분 M초"(1분 미만이면 "M초")로 바꿔줌.
+const formatDuration = (totalSec: number) => {
+  const sec = Math.max(0, Math.round(totalSec));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}분 ${s}초` : `${s}초`;
+};
 // <input type="datetime-local">은 타임존 없는 "로컬" 문자열을 쓰므로, ISO(UTC) <-> 로컬 입력값 간 변환이 필요함.
 const toDatetimeLocalValue = (iso: string) => {
   const d = new Date(iso);
@@ -253,8 +260,20 @@ export default function StudioShinguPage() {
   const [categoryPickerTarget, setCategoryPickerTarget] = useState<{ id: number; kind: 'print' | 'final' } | null>(null);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  // 업로드 중인 버튼 배경을 이 값(0~100)만큼 채워서 진행률을 보여줌.
+  // 업로드 중인 버튼 배경을 이 값(0~100)만큼 채워서 진행률을 보여줌. 브라우저->Blob
+  // 전송과 서버->NAS 중계라는 서로 다른 두 단계를 하나의 값으로 보여줘야 해서, 앞 단계는
+  // 0~50%, 뒤 단계는 50~100%로 나눠 채움(안 그러면 50% 근처에서 한번 꽉 찼다가 다시
+  // 차오르는 것처럼 보임).
   const [uploadProgress, setUploadProgress] = useState(0);
+  // 전체 화면 업로드 오버레이에 보여줄 단계 설명과, 그 단계에서 지금까지 끝난 파일 수 —
+  // 단계가 바뀌면(Blob 전송 -> NAS 저장) 파일 수 카운터도 0부터 다시 셈.
+  const [uploadStageLabel, setUploadStageLabel] = useState('');
+  const [uploadFileDone, setUploadFileDone] = useState(0);
+  const [uploadFileTotal, setUploadFileTotal] = useState(0);
+  // 업로드 시작 시각(경과/예상 남은 시간 계산용) — 렌더와 무관해서 ref로 들고, 화면에
+  // 보여줄 경과 초만 1초 간격으로 state에 반영함.
+  const uploadStartedAtRef = useRef<number | null>(null);
+  const [uploadElapsedSec, setUploadElapsedSec] = useState(0);
   const [photoCounts, setPhotoCounts] = useState<Record<number, {
     select: number; folder: number; psd: number; print: number; final: number;
     printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
@@ -282,6 +301,17 @@ export default function StudioShinguPage() {
   const [confirmState, setConfirmState] = useState<{ message: string; confirmLabel: string; danger: boolean; onConfirm: () => void } | null>(null);
   // 카드(예약자 정보 영역)를 클릭하면 단계별 진행 현황(누가 언제 처리했는지)을 모달로 보여줌.
   const [detailId, setDetailId] = useState<number | null>(null);
+
+  // 업로드 오버레이의 경과 시간 표시 — 업로드 중일 때만 1초마다 갱신.
+  useEffect(() => {
+    if (uploadingId === null) return;
+    const timer = setInterval(() => {
+      if (uploadStartedAtRef.current !== null) {
+        setUploadElapsedSec(Math.floor((Date.now() - uploadStartedAtRef.current) / 1000));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [uploadingId]);
 
   useEffect(() => {
     try {
@@ -787,10 +817,19 @@ export default function StudioShinguPage() {
     setUploadingId(id);
     setUploadError(null);
     setUploadProgress(0);
+    setUploadStageLabel('서버로 전송 중');
+    setUploadFileDone(0);
+    setUploadFileTotal(files.length);
+    setUploadElapsedSec(0);
+    uploadStartedAtRef.current = Date.now();
     const fileProgress = new Array(files.length).fill(0);
+    // 1단계(브라우저 -> Blob)는 0~50%, 2단계(서버 -> NAS)는 50~100%로 나눠 채움 — 하나의
+    // 0~100 값을 두 단계가 각자 처음부터 다시 계산하면, 1단계가 99%에서 끝나고 2단계가
+    // 낮은 값부터 다시 시작하면서 한번 꽉 찼다가 빠졌다 다시 차는 것처럼 보이는 문제가 있었음.
     const applyProgress = () => {
       const sum = fileProgress.reduce((a, b) => a + b, 0);
-      setUploadProgress(Math.min(99, Math.round((sum / files.length) * 100)));
+      setUploadProgress(Math.min(50, Math.round((sum / files.length) * 50)));
+      setUploadFileDone(fileProgress.filter(p => p >= 1).length);
     };
     const countBody = JSON.stringify({
       kind, mode,
@@ -821,6 +860,10 @@ export default function StudioShinguPage() {
       const baseCount = Number((countData as { count?: number }).count) || 0;
 
       // 2) NAS 중계는 번호가 이미 겹치지 않게 정해져 있으므로, 몇 개씩 묶어 병렬로 처리.
+      //    1단계가 끝났으니 50%로 맞추고, 파일 수 카운터도 이 단계 기준으로 0부터 다시 셈.
+      setUploadProgress(50);
+      setUploadStageLabel('NAS에 저장 중');
+      setUploadFileDone(0);
       const results: { path?: string; url?: string }[] = new Array(files.length);
       let completedCount = 0;
       for (let start = 0; start < files.length; start += NAS_UPLOAD_CONCURRENCY) {
@@ -846,7 +889,8 @@ export default function StudioShinguPage() {
           if (!res.ok) throw new Error(data.error || `${file.name} 업로드에 실패했습니다.`);
           results[i] = data;
           completedCount += 1;
-          setUploadProgress(Math.round((completedCount / files.length) * 100));
+          setUploadFileDone(completedCount);
+          setUploadProgress(50 + Math.round((completedCount / files.length) * 50));
         }));
       }
       const lastResult = results[files.length - 1] || {};
@@ -864,6 +908,11 @@ export default function StudioShinguPage() {
       setUploadTargetId(null);
       setUploadCategory(null);
       setUploadProgress(0);
+      setUploadStageLabel('');
+      setUploadFileDone(0);
+      setUploadFileTotal(0);
+      setUploadElapsedSec(0);
+      uploadStartedAtRef.current = null;
     }
   };
 
@@ -1844,18 +1893,35 @@ export default function StudioShinguPage() {
       {/* 파일 업로드 중에는 화면 전체를 덮는 오버레이로 진행률을 크게 보여줌 — 버튼 안의
           작은 진행률 채우기만으로는 업로드 중인지 눈에 잘 안 띈다는 피드백으로 추가함.
           다른 모달보다도 위(z-150)에 떠서, 업로드 중엔 다른 조작을 못 하게 막음. */}
-      {uploadingId !== null && (
-        <div className="fixed inset-0 z-[150] bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-6 flex flex-col items-center gap-4">
-            <LoaderCircle size={28} className="animate-spin text-emerald-500" />
-            <p className="text-sm font-bold text-slate-700 dark:text-neutral-200">파일 업로드 중입니다</p>
-            <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-neutral-700 overflow-hidden">
-              <div className="h-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${uploadProgress}%` }} />
+      {uploadingId !== null && (() => {
+        // 업로드 시작 직후(진행률이 거의 없을 때)는 경과/진행률 비율로 남은 시간을 추정하면
+        // 터무니없이 크게 나올 수 있어서, 어느 정도 진행된 뒤부터만 추정치를 보여줌.
+        const remainingSec = uploadProgress >= 5
+          ? Math.max(0, Math.round((uploadElapsedSec * (100 - uploadProgress)) / uploadProgress))
+          : null;
+        return (
+          <div className="fixed inset-0 z-[150] bg-black/60 flex items-center justify-center p-4">
+            <div className="w-full max-w-xs bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-6 flex flex-col items-center gap-3">
+              <LoaderCircle size={28} className="animate-spin text-emerald-500" />
+              <p className="text-sm font-bold text-slate-700 dark:text-neutral-200">파일 업로드 중입니다</p>
+              {uploadStageLabel && (
+                <p className="-mt-2 text-[11px] text-slate-400 dark:text-neutral-500">
+                  {uploadStageLabel}
+                  {uploadFileTotal > 0 && ` · ${uploadFileDone}/${uploadFileTotal}개`}
+                </p>
+              )}
+              <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-neutral-700 overflow-hidden">
+                <div className="h-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <span className="text-xs font-bold tabular-nums text-slate-500 dark:text-neutral-400">{uploadProgress}%</span>
+              <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-neutral-500 tabular-nums">
+                <span>경과 {formatDuration(uploadElapsedSec)}</span>
+                {remainingSec !== null && <span>약 {formatDuration(remainingSec)} 남음</span>}
+              </div>
             </div>
-            <span className="text-xs font-bold tabular-nums text-slate-500 dark:text-neutral-400">{uploadProgress}%</span>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {confirmState && (
         <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4">
