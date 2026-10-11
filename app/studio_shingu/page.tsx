@@ -270,10 +270,17 @@ export default function StudioShinguPage() {
   const [uploadStageLabel, setUploadStageLabel] = useState('');
   const [uploadFileDone, setUploadFileDone] = useState(0);
   const [uploadFileTotal, setUploadFileTotal] = useState(0);
-  // 업로드 시작 시각(경과/예상 남은 시간 계산용) — 렌더와 무관해서 ref로 들고, 화면에
-  // 보여줄 경과 초만 1초 간격으로 state에 반영함.
+  // 업로드 시작 시각(경과 시간 표시용) — 렌더와 무관해서 ref로 들고, 화면에 보여줄 경과
+  // 초만 1초 간격으로 state에 반영함.
   const uploadStartedAtRef = useRef<number | null>(null);
   const [uploadElapsedSec, setUploadElapsedSec] = useState(0);
+  // 예상 남은 시간은 "전체 경과시간 ÷ 전체 진행률"로 계산하면 안 됨 — Blob 전송과 NAS
+  // 중계는 속도가 완전히 다른데(예: Blob은 금방 끝나고 NAS가 오래 걸림), 단계가 바뀌는
+  // 순간 진행률이 50%로 점프하면서 "경과시간 = 남은시간"이 되어버려 그 뒤로도 그냥
+  // 경과시간을 따라 올라가는 것처럼 보이는 문제가 있었음. 그래서 현재 단계가 시작된
+  // 시각과, 그 단계 안에서의 진행률만으로 남은 시간을 계산함(단계가 바뀌면 기준도 리셋).
+  const uploadPhaseStartedAtRef = useRef<number | null>(null);
+  const [uploadPhase, setUploadPhase] = useState<'blob' | 'nas' | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, {
     select: number; folder: number; psd: number; print: number; final: number;
     printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
@@ -822,6 +829,8 @@ export default function StudioShinguPage() {
     setUploadFileTotal(files.length);
     setUploadElapsedSec(0);
     uploadStartedAtRef.current = Date.now();
+    setUploadPhase('blob');
+    uploadPhaseStartedAtRef.current = Date.now();
     const fileProgress = new Array(files.length).fill(0);
     // 1단계(브라우저 -> Blob)는 0~50%, 2단계(서버 -> NAS)는 50~100%로 나눠 채움 — 하나의
     // 0~100 값을 두 단계가 각자 처음부터 다시 계산하면, 1단계가 99%에서 끝나고 2단계가
@@ -860,10 +869,13 @@ export default function StudioShinguPage() {
       const baseCount = Number((countData as { count?: number }).count) || 0;
 
       // 2) NAS 중계는 번호가 이미 겹치지 않게 정해져 있으므로, 몇 개씩 묶어 병렬로 처리.
-      //    1단계가 끝났으니 50%로 맞추고, 파일 수 카운터도 이 단계 기준으로 0부터 다시 셈.
+      //    1단계가 끝났으니 50%로 맞추고, 파일 수 카운터와 "현재 단계 시작 시각"도 이
+      //    단계 기준으로 리셋함(예상 남은 시간이 Blob 단계 속도에 끌려가지 않도록).
       setUploadProgress(50);
       setUploadStageLabel('NAS에 저장 중');
       setUploadFileDone(0);
+      setUploadPhase('nas');
+      uploadPhaseStartedAtRef.current = Date.now();
       const results: { path?: string; url?: string }[] = new Array(files.length);
       let completedCount = 0;
       for (let start = 0; start < files.length; start += NAS_UPLOAD_CONCURRENCY) {
@@ -913,6 +925,8 @@ export default function StudioShinguPage() {
       setUploadFileTotal(0);
       setUploadElapsedSec(0);
       uploadStartedAtRef.current = null;
+      setUploadPhase(null);
+      uploadPhaseStartedAtRef.current = null;
     }
   };
 
@@ -1894,10 +1908,21 @@ export default function StudioShinguPage() {
           작은 진행률 채우기만으로는 업로드 중인지 눈에 잘 안 띈다는 피드백으로 추가함.
           다른 모달보다도 위(z-150)에 떠서, 업로드 중엔 다른 조작을 못 하게 막음. */}
       {uploadingId !== null && (() => {
-        // 업로드 시작 직후(진행률이 거의 없을 때)는 경과/진행률 비율로 남은 시간을 추정하면
-        // 터무니없이 크게 나올 수 있어서, 어느 정도 진행된 뒤부터만 추정치를 보여줌.
-        const remainingSec = uploadProgress >= 5
-          ? Math.max(0, Math.round((uploadElapsedSec * (100 - uploadProgress)) / uploadProgress))
+        // 예상 남은 시간은 "전체 경과시간 ÷ 전체 진행률"로 계산하면 안 됨 — Blob 전송과
+        // NAS 중계는 속도가 완전히 다른데, 단계가 바뀌는 순간 진행률이 50%로 점프하면서
+        // (경과시간 ÷ 50%)가 그대로 "남은 시간"이 되어버려 그 뒤로도 경과시간을 거의
+        // 그대로 따라가는 것처럼 보였음. 그래서 현재 단계가 시작된 시각과 그 단계 안에서의
+        // 진행률만으로 계산함(단계가 바뀌면 둘 다 리셋되므로 앞 단계 속도에 안 끌려감).
+        const phaseProgressFraction = uploadPhase === 'blob' ? uploadProgress / 50
+          : uploadPhase === 'nas' ? (uploadProgress - 50) / 50
+            : 0;
+        const phaseElapsedSec = uploadPhaseStartedAtRef.current !== null
+          ? (Date.now() - uploadPhaseStartedAtRef.current) / 1000
+          : uploadElapsedSec;
+        // 단계가 막 시작했을 땐(그 단계 안에서 진행률이 거의 없을 때) 추정치가 터무니없이
+        // 크게 나올 수 있어서, 어느 정도 진행된 뒤부터만 보여줌.
+        const remainingSec = phaseProgressFraction >= 0.05
+          ? Math.max(0, Math.round((phaseElapsedSec * (1 - phaseProgressFraction)) / phaseProgressFraction))
           : null;
         return (
           <div className="fixed inset-0 z-[150] bg-black/60 flex items-center justify-center p-4">
