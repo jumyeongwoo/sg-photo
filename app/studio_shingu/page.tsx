@@ -756,12 +756,18 @@ export default function StudioShinguPage() {
     }
   };
 
+  // 동시에 NAS로 보낼 최대 개수 — 번호 매기기는 미리 계산해서 보내므로 충돌 걱정은 없지만,
+  // 너무 많이 한꺼번에 쏘면 작은 사무실 NAS에 부담이 될 수 있어 적당히 묶어서 보냄.
+  const NAS_UPLOAD_CONCURRENCY = 4;
+
   // Vercel 서버리스 함수(우리 /api 라우트)는 요청 본문 크기가 약 4.5MB로 고정 제한돼 있어서,
   // RAW 카메라 파일처럼 큰 파일은 우리 서버로 직접 보낼 수 없음(NAS 쪽 문제가 아니라 브라우저
   // -> 우리 서버 구간에서부터 막힘). 그래서 파일을 우리 서버에 보내지 않고 브라우저에서
   // Vercel Blob에 바로 올린 뒤(이 한도와 무관), Blob URL만 작은 JSON으로 서버에 넘겨서
-  // 서버가 Blob에서 받아 NAS로 중계하게 함(nas-upload-blob). 파일마다 순서대로 처리해서
-  // NAS 쪽 파일 번호(순번)가 꼬이지 않게 함.
+  // 서버가 Blob에서 받아 NAS로 중계하게 함(nas-upload-blob). 파일명 번호(순번)는 매번 다시
+  // 세면 여러 요청이 동시에 같은 번호를 매길 수 있어서(경쟁 조건), 시작 전에 nas-upload-count로
+  // 현재 개수를 한 번만 받아와 파일마다 겹치지 않는 번호를 미리 계산해 넘겨줌 — 그래서 NAS
+  // 중계도 순서대로가 아니라 몇 개씩 묶어 병렬로 보낼 수 있음.
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -779,40 +785,64 @@ export default function StudioShinguPage() {
       const sum = fileProgress.reduce((a, b) => a + b, 0);
       setUploadProgress(Math.min(99, Math.round((sum / files.length) * 100)));
     };
-    let lastResult: { path?: string; url?: string } = {};
+    const countBody = JSON.stringify({
+      kind, mode,
+      representative_name: target?.representative_name || '',
+      phone: target?.phone || '',
+      reservation_date: target ? reservationDateFolder(target) : '',
+      reservation_label: target ? reservationDateTimeLabel(target) : '',
+    });
     try {
-      // 1) Blob 업로드는 파일끼리 서로 독립적이라(NAS 파일 번호와 무관) 한꺼번에 올려서
-      //    네트워크 구간이 겹치게 함 — 한 장씩 순서대로 올리는 것보다 체감 속도가 빠름.
-      const blobs = await Promise.all(files.map((file, i) => upload(file.name, file, {
-        access: 'public',
-        handleUploadUrl: '/api/studio_shingu/nas-upload-blob-token',
-        onUploadProgress: ({ percentage }) => {
-          fileProgress[i] = percentage / 100;
-          applyProgress();
-        },
-      })));
-      // 2) NAS로 올리는 건 파일 번호(순번)가 꼬이지 않도록 순서대로 하나씩 처리.
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const res = await fetch('/api/studio_shingu/nas-upload-blob', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            blob_url: blobs[i].url,
-            filename: file.name,
-            kind, mode,
-            category: category || undefined,
-            representative_name: target?.representative_name || '',
-            phone: target?.phone || '',
-            reservation_date: target ? reservationDateFolder(target) : '',
-            reservation_label: target ? reservationDateTimeLabel(target) : '',
+      // 1) Blob 업로드(파일끼리 서로 독립적이라 한꺼번에 올림)와, NAS 쪽 시작 번호 조회를
+      //    동시에 진행함 — 어차피 서로 무관한 작업이라 기다릴 이유가 없음.
+      const [blobs, countData] = await Promise.all([
+        Promise.all(files.map((file, i) => upload(file.name, file, {
+          access: 'public',
+          handleUploadUrl: '/api/studio_shingu/nas-upload-blob-token',
+          onUploadProgress: ({ percentage }) => {
+            fileProgress[i] = percentage / 100;
+            applyProgress();
+          },
+        }))),
+        fetch('/api/studio_shingu/nas-upload-count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: countBody })
+          .then(async (res) => {
+            const data = await parseJsonSafe(res);
+            if (!res.ok) throw new Error(data.error || '업로드 시작 번호 조회에 실패했습니다.');
+            return data;
           }),
-        });
-        const data = await parseJsonSafe(res);
-        if (!res.ok) throw new Error(data.error || `${file.name} 업로드에 실패했습니다.`);
-        lastResult = data;
-        setUploadProgress(Math.round(((i + 1) / files.length) * 100));
+      ]);
+      const baseCount = Number((countData as { count?: number }).count) || 0;
+
+      // 2) NAS 중계는 번호가 이미 겹치지 않게 정해져 있으므로, 몇 개씩 묶어 병렬로 처리.
+      const results: { path?: string; url?: string }[] = new Array(files.length);
+      let completedCount = 0;
+      for (let start = 0; start < files.length; start += NAS_UPLOAD_CONCURRENCY) {
+        const chunk = files.slice(start, start + NAS_UPLOAD_CONCURRENCY);
+        await Promise.all(chunk.map(async (file, offset) => {
+          const i = start + offset;
+          const seq = String(baseCount + 1 + i).padStart(3, '0');
+          const res = await fetch('/api/studio_shingu/nas-upload-blob', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              blob_url: blobs[i].url,
+              filename: file.name,
+              kind, mode, seq,
+              category: category || undefined,
+              representative_name: target?.representative_name || '',
+              phone: target?.phone || '',
+              reservation_date: target ? reservationDateFolder(target) : '',
+              reservation_label: target ? reservationDateTimeLabel(target) : '',
+            }),
+          });
+          const data = await parseJsonSafe(res);
+          if (!res.ok) throw new Error(data.error || `${file.name} 업로드에 실패했습니다.`);
+          results[i] = data;
+          completedCount += 1;
+          setUploadProgress(Math.round((completedCount / files.length) * 100));
+        }));
       }
+      const lastResult = results[files.length - 1] || {};
       if (kind === 'raw') {
         await supabase.from('studio_shingu_reservations').update({ raw_photo_path: lastResult.path, raw_photo_url: lastResult.url }).eq('id', id);
       } else if (kind === 'final') {
