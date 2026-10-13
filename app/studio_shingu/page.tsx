@@ -297,8 +297,6 @@ export default function StudioShinguPage() {
   const [stageSearch, setStageSearch] = useState('');
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsDate, setStatsDate] = useState('');
-  // 예약 및 접수 탭 맨 위 스케줄러에서 보여줄 날짜 — 기본은 오늘(KST).
-  const [scheduleDate, setScheduleDate] = useState(() => kstDateFormatter.format(new Date()));
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [historyDate, setHistoryDate] = useState('');
   const [historySearch, setHistorySearch] = useState('');
@@ -387,73 +385,39 @@ export default function StudioShinguPage() {
 
   // 예약 및 접수 탭 목록 순서: 현장 접수가 맨 위, 그다음은 예약 시간순으로 1시간 단위 묶음
   // ("10월 5일 13시" 같은 라벨 + 건수)으로 나눠서 보여줌 — 시간 순서가 가장 중요하다는 요청.
-  const receptionGroups = useMemo(() => {
+  // 스케줄 보기와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때 같은 건을
+  // 두 군데서 찾아야 해서 불편하다는 피드백으로, 증명/단체를 좌우 두 칸으로만 나누고
+  // 보기와 처리를 다시 한 곳으로 합침(카드에 기존 처리 버튼을 그대로 둠).
+  const receptionGroupsByType = useMemo(() => {
     type Group = { key: string; label: string; items: Reservation[] };
-    const walkIns = pendingReception.filter(r => r.is_walk_in);
-    const scheduled = pendingReception.filter(r => !r.is_walk_in);
-
-    const byHour = new Map<string, Reservation[]>();
-    scheduled.forEach(r => {
-      const d = r.reservation_datetime ? new Date(r.reservation_datetime) : null;
-      const key = d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}` : 'unknown';
-      if (!byHour.has(key)) byHour.set(key, []);
-      byHour.get(key)!.push(r);
-    });
-
-    const timeOf = (r: Reservation) => r.reservation_datetime ? new Date(r.reservation_datetime).getTime() : Infinity;
-    const hourGroups: Group[] = Array.from(byHour.entries()).map(([key, items]) => {
-      const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
-      const d = sorted[0].reservation_datetime ? new Date(sorted[0].reservation_datetime) : null;
-      const label = d ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}시` : '시간 미정';
-      return { key, label, items: sorted };
-    }).sort((a, b) => timeOf(a.items[0]) - timeOf(b.items[0]));
-
-    const groups: Group[] = [];
-    if (walkIns.length > 0) groups.push({ key: 'walkin', label: '현장 접수', items: walkIns });
-    groups.push(...hourGroups);
-    return groups;
-  }, [pendingReception]);
-
-  // 예약 및 접수 탭 맨 위 스케줄 — 10분 단위 빈 칸을 촘촘히 그리던 방식은 가독성이
-  // 떨어진다는 피드백으로, 기존 "대기 중" 목록과 같은 카드 형식 + 시간대(시 단위) 묶음으로
-  // 되돌리되 증명/단체를 좌우 두 칸으로 나눠서 보여줌. 체크인 여부와 무관하게 선택한 날짜의
-  // 전체 예약을 다 보여줌(체크인된 건은 카드가 흐려짐). 현장 접수는 정해진 예약 시간이
-  // 없어서, 접수(등록)된 시각(created_at) 기준으로 "현장 접수" 묶음에 넣음(다른 곳에서
-  // "현장 접수" 라벨에 쓰는 시각과 동일).
-  const scheduleColumns = useMemo(() => {
-    type Entry = { r: Reservation; checkedIn: boolean; isWalkIn: boolean; time: string };
-    type Group = { key: string; label: string; items: Entry[] };
-    const onDate = reservations.filter(r => reservationDateFolder(r) === scheduleDate);
-
-    const buildColumn = (type: string): Group[] => {
-      const list = onDate.filter(r => r.shoot_types[0] === type);
+    const buildFor = (type: string): Group[] => {
+      const list = pendingReception.filter(r => r.shoot_types[0] === type);
       const walkIns = list.filter(r => r.is_walk_in);
-      const scheduled = list.filter(r => !r.is_walk_in && r.reservation_datetime);
+      const scheduled = list.filter(r => !r.is_walk_in);
 
-      const toEntry = (r: Reservation): Entry => ({
-        r, checkedIn: !!r.checked_in_at, isWalkIn: r.is_walk_in,
-        time: (r.is_walk_in ? r.created_at : r.reservation_datetime) || '',
-      });
-      const sortByTime = (list: Entry[]) => [...list].sort((a, b) => a.time.localeCompare(b.time));
-
-      const byHour = new Map<number, Entry[]>();
+      const byHour = new Map<string, Reservation[]>();
       scheduled.forEach(r => {
-        const hour = new Date(r.reservation_datetime as string).getHours();
-        if (!byHour.has(hour)) byHour.set(hour, []);
-        byHour.get(hour)!.push(toEntry(r));
+        const d = r.reservation_datetime ? new Date(r.reservation_datetime) : null;
+        const key = d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}` : 'unknown';
+        if (!byHour.has(key)) byHour.set(key, []);
+        byHour.get(key)!.push(r);
       });
-      const hourGroups: Group[] = Array.from(byHour.entries())
-        .sort(([a], [b]) => a - b)
-        .map(([hour, items]) => ({ key: `h${hour}`, label: `${String(hour).padStart(2, '0')}시`, items: sortByTime(items) }));
+
+      const timeOf = (r: Reservation) => r.reservation_datetime ? new Date(r.reservation_datetime).getTime() : Infinity;
+      const hourGroups: Group[] = Array.from(byHour.entries()).map(([key, items]) => {
+        const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
+        const d = sorted[0].reservation_datetime ? new Date(sorted[0].reservation_datetime) : null;
+        const label = d ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}시` : '시간 미정';
+        return { key, label, items: sorted };
+      }).sort((a, b) => timeOf(a.items[0]) - timeOf(b.items[0]));
 
       const groups: Group[] = [];
-      if (walkIns.length > 0) groups.push({ key: 'walkin', label: '현장 접수', items: sortByTime(walkIns.map(toEntry)) });
+      if (walkIns.length > 0) groups.push({ key: 'walkin', label: '현장 접수', items: walkIns });
       groups.push(...hourGroups);
       return groups;
     };
-
-    return { id: buildColumn('증명'), group: buildColumn('단체') };
-  }, [reservations, scheduleDate]);
+    return { id: buildFor('증명'), group: buildFor('단체') };
+  }, [pendingReception]);
 
   const queues = useMemo(() => {
     const isDone = (r: Reservation, key: StageKey) => !!r[`${key}_done_at` as const];
@@ -1442,76 +1406,18 @@ export default function StudioShinguPage() {
         ) : activeTab === 'reception' ? (() => {
             const receptionSearchQ = stageSearch.trim();
             const matchesReceptionSearch = (r: Reservation) => !receptionSearchQ || r.representative_name.includes(receptionSearchQ) || (r.phone || '').includes(receptionSearchQ);
-            const filteredReceptionGroups = receptionGroups
+            const filterGroups = (groups: { key: string; label: string; items: Reservation[] }[]) => groups
               .map(group => ({ ...group, items: group.items.filter(matchesReceptionSearch) }))
               .filter(group => group.items.length > 0);
-            const filteredReceptionCount = filteredReceptionGroups.reduce((n, g) => n + g.items.length, 0);
-            const scheduleIdCount = scheduleColumns.id.reduce((n, g) => n + g.items.length, 0);
-            const scheduleGroupCount = scheduleColumns.group.reduce((n, g) => n + g.items.length, 0);
+            const idGroups = filterGroups(receptionGroupsByType.id);
+            const groupGroups = filterGroups(receptionGroupsByType.group);
+            const filteredReceptionCount = idGroups.reduce((n, g) => n + g.items.length, 0) + groupGroups.reduce((n, g) => n + g.items.length, 0);
+            const columns = [
+              { type: '증명' as const, groups: idGroups },
+              { type: '단체' as const, groups: groupGroups },
+            ];
             return (
           <div className="flex flex-col gap-6">
-            {/* 시간대별 스케줄 — "대기 중" 목록은 체크인 전 건만 줄 세워 보여주지만, 이건
-                체크인 여부와 무관하게 선택한 날짜의 전체 예약(현장 접수는 접수된 시각 기준)을
-                시간대(시 단위)로 묶어서 보여줌. 증명/단체를 좌우 두 칸으로 나눔. 기존 카드와
-                같은 색 구분(cardAccentClass)을 그대로 써서 한눈에 구분되게 함. */}
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">스케줄</h2>
-                <div className="flex items-center gap-2.5">
-                  <span className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs font-bold ${shootTypeButtonClass('증명')}`}>
-                    <span className="flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-white/25 text-[11px] tabular-nums">{scheduleIdCount}</span>
-                    증명
-                  </span>
-                  <span className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs font-bold ${shootTypeButtonClass('단체')}`}>
-                    <span className="flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-white/25 text-[11px] tabular-nums">{scheduleGroupCount}</span>
-                    단체
-                  </span>
-                  <label className="flex items-center gap-1.5 bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md pl-2.5 pr-1 py-1 focus-within:border-emerald-400 transition">
-                    <CalendarDays size={13} className="text-slate-400 dark:text-neutral-500" />
-                    <input type="date" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)} style={{ colorScheme: theme }} className="bg-transparent text-sm text-slate-900 dark:text-neutral-100 outline-none" />
-                  </label>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {([
-                  { type: '증명' as const, groups: scheduleColumns.id },
-                  { type: '단체' as const, groups: scheduleColumns.group },
-                ]).map(col => (
-                  <div key={col.type} className="flex flex-col gap-3 rounded-lg border border-slate-200 dark:border-neutral-700 p-3">
-                    <h3 className={`text-xs font-bold ${col.type === '증명' ? 'text-violet-600 dark:text-violet-400' : 'text-blue-600 dark:text-blue-400'}`}>{col.type}</h3>
-                    {col.groups.length === 0 ? (
-                      <p className="text-center text-xs text-slate-400 dark:text-neutral-600 py-6">예약이 없습니다.</p>
-                    ) : col.groups.map(group => (
-                      <div key={group.key} className="flex flex-col gap-1.5">
-                        <h4 className="text-[11px] font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h4>
-                        <div className="flex flex-col gap-1.5">
-                          {group.items.map(entry => (
-                            <button
-                              key={entry.r.id}
-                              type="button"
-                              onClick={() => openEditForm(entry.r)}
-                              className={`${cardAccentClass(entry.r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-2 flex items-center gap-2.5 text-left transition hover:border-emerald-300 dark:hover:border-emerald-500/40 ${entry.checkedIn ? 'opacity-55' : ''}`}
-                            >
-                              <span className="shrink-0 flex flex-col items-center w-11">
-                                <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-neutral-200">{formatTime(entry.time)}</span>
-                                {entry.isWalkIn && <span className="text-[9px] font-bold text-slate-400 dark:text-neutral-500">현장</span>}
-                              </span>
-                              <span className="min-w-0 flex-1 flex items-center gap-1.5">
-                                <span className="font-bold text-sm truncate">{entry.r.representative_name}</span>
-                                {entry.r.headcount && <span className="shrink-0 text-xs text-slate-500 dark:text-neutral-400">{entry.r.headcount}명</span>}
-                              </span>
-                              {entry.r.phone && <span className="shrink-0 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">{formatPhoneNumber(entry.r.phone)}</span>}
-                              {entry.checkedIn && <Check size={13} className="shrink-0 text-emerald-500" />}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-
             <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
               <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">대기 중 ({filteredReceptionCount})</h2>
               <div className="flex items-center gap-2">
@@ -1529,23 +1435,33 @@ export default function StudioShinguPage() {
                 </button>
               </div>
             </div>
-            <div className="flex flex-col gap-5">
-              {filteredReceptionGroups.length === 0 ? (
-                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-12">대기 중인 예약이 없습니다.</p>
-              ) : filteredReceptionGroups.map(group => (
-                <div key={group.key} className="flex flex-col gap-2.5">
-                  <h3 className="text-xs font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h3>
-                  {group.items.map(r => renderRow(r, <>
-                    <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
-                      <Pencil size={13} /> 예약 수정
-                    </button>
-                    <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
-                      <Trash2 size={13} /> 예약 삭제
-                    </button>
-                    <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                      <LogIn size={13} /> 입장 확인
-                    </button>
-                  </>))}
+            {/* 보기(시간대/구분)와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때
+                같은 건을 두 군데서 찾아야 해서 불편하다는 피드백으로, 한 목록 안에서
+                증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {columns.map(col => (
+                <div key={col.type} className="flex flex-col gap-5">
+                  <h3 className={`text-xs font-bold ${col.type === '증명' ? 'text-violet-600 dark:text-violet-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                    {col.type} ({col.groups.reduce((n, g) => n + g.items.length, 0)})
+                  </h3>
+                  {col.groups.length === 0 ? (
+                    <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-8">대기 중인 예약이 없습니다.</p>
+                  ) : col.groups.map(group => (
+                    <div key={group.key} className="flex flex-col gap-2.5">
+                      <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h4>
+                      {group.items.map(r => renderRow(r, <>
+                        <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                          <Pencil size={13} /> 예약 수정
+                        </button>
+                        <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                          <Trash2 size={13} /> 예약 삭제
+                        </button>
+                        <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                          <LogIn size={13} /> 입장 확인
+                        </button>
+                      </>))}
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
