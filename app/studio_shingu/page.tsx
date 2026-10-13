@@ -388,33 +388,53 @@ export default function StudioShinguPage() {
   // 스케줄 보기와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때 같은 건을
   // 두 군데서 찾아야 해서 불편하다는 피드백으로, 증명/단체를 좌우 두 칸으로만 나누고
   // 보기와 처리를 다시 한 곳으로 합침(카드에 기존 처리 버튼을 그대로 둠).
+  // 예약 사이에 시간이 비면 10분 단위로 "11:30 비어있음" 같은 칸을 끼워 넣어서(같은 날짜
+  // 안에서, 실제 예약과 예약 사이만 — 영업시간 전체를 가정하지 않음) 시간이 비는 구간이
+  // 카드 목록 안에서 바로 보이게 함.
+  const RECEPTION_GAP_SLOT_MINUTES = 10;
+  type ReceptionEntry =
+    | { kind: 'reservation'; key: string; r: Reservation }
+    | { kind: 'gap'; key: string; label: string };
   const receptionGroupsByType = useMemo(() => {
-    type Group = { key: string; label: string; items: Reservation[] };
-    const buildFor = (type: string): Group[] => {
+    type DateGroup = { key: string; label: string; entries: ReceptionEntry[] };
+    const buildFor = (type: string): { walkIns: Reservation[]; dateGroups: DateGroup[] } => {
       const list = pendingReception.filter(r => r.shoot_types[0] === type);
       const walkIns = list.filter(r => r.is_walk_in);
-      const scheduled = list.filter(r => !r.is_walk_in);
+      const scheduled = list.filter(r => !r.is_walk_in && r.reservation_datetime);
 
-      const byHour = new Map<string, Reservation[]>();
+      const timeOf = (r: Reservation) => new Date(r.reservation_datetime as string).getTime();
+      const byDate = new Map<string, Reservation[]>();
       scheduled.forEach(r => {
-        const d = r.reservation_datetime ? new Date(r.reservation_datetime) : null;
-        const key = d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}` : 'unknown';
-        if (!byHour.has(key)) byHour.set(key, []);
-        byHour.get(key)!.push(r);
+        const d = new Date(r.reservation_datetime as string);
+        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        if (!byDate.has(key)) byDate.set(key, []);
+        byDate.get(key)!.push(r);
       });
 
-      const timeOf = (r: Reservation) => r.reservation_datetime ? new Date(r.reservation_datetime).getTime() : Infinity;
-      const hourGroups: Group[] = Array.from(byHour.entries()).map(([key, items]) => {
-        const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
-        const d = sorted[0].reservation_datetime ? new Date(sorted[0].reservation_datetime) : null;
-        const label = d ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}시` : '시간 미정';
-        return { key, label, items: sorted };
-      }).sort((a, b) => timeOf(a.items[0]) - timeOf(b.items[0]));
+      const slotMs = RECEPTION_GAP_SLOT_MINUTES * 60000;
+      const dateGroups: DateGroup[] = Array.from(byDate.entries())
+        .sort(([, a], [, b]) => Math.min(...a.map(timeOf)) - Math.min(...b.map(timeOf)))
+        .map(([key, items]) => {
+          const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
+          const d0 = new Date(sorted[0].reservation_datetime as string);
+          const label = `${d0.getMonth() + 1}월 ${d0.getDate()}일`;
+          const entries: ReceptionEntry[] = [];
+          sorted.forEach((r, i) => {
+            entries.push({ kind: 'reservation', key: `r${r.id}`, r });
+            const next = sorted[i + 1];
+            if (!next) return;
+            const rTime = timeOf(r);
+            const nextTime = timeOf(next);
+            const firstSlot = Math.floor(rTime / slotMs) * slotMs + slotMs;
+            for (let t = firstSlot; t < nextTime; t += slotMs) {
+              const gd = new Date(t);
+              entries.push({ kind: 'gap', key: `g${t}`, label: `${String(gd.getHours()).padStart(2, '0')}:${String(gd.getMinutes()).padStart(2, '0')}` });
+            }
+          });
+          return { key, label, entries };
+        });
 
-      const groups: Group[] = [];
-      if (walkIns.length > 0) groups.push({ key: 'walkin', label: '현장 접수', items: walkIns });
-      groups.push(...hourGroups);
-      return groups;
+      return { walkIns, dateGroups };
     };
     return { id: buildFor('증명'), group: buildFor('단체') };
   }, [pendingReception]);
@@ -1101,13 +1121,24 @@ export default function StudioShinguPage() {
         {r.department && <span className="text-xs text-slate-400 dark:text-neutral-500">{r.department}</span>}
         {r.headcount && <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-700 px-1.5 py-0.5 rounded"><Users size={11} />{r.headcount}명</span>}
       </div>
-      <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-neutral-300 flex-wrap">
+      <div className="flex items-center gap-4 flex-wrap">
         {/* 현장 접수는 reservation_datetime이 비어있어서(예약 일시가 따로 없음), 접수(등록)
-            시각인 created_at을 대신 보여줌 — "현장"이라고만 뜨면 언제 왔는지 알 수 없음. */}
-        <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 dark:text-neutral-500" />{r.is_walk_in ? `현장 ${formatDateTime(r.created_at)}` : formatDateTime(r.reservation_datetime)}</span>
-        {r.phone && <span className="flex items-center gap-1 font-medium tabular-nums"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
+            시각인 created_at을 대신 보여줌 — "현장"이라고만 뜨면 언제 왔는지 알 수 없음.
+            예약 및 접수에서는 시간이 가장 중요한 정보라는 피드백으로, 전화번호보다 크고
+            굵게 보여줌. */}
+        <span className="flex items-center gap-1.5 text-base font-extrabold tabular-nums text-slate-800 dark:text-neutral-100">
+          <Clock size={15} className="text-slate-400 dark:text-neutral-500" />
+          {r.is_walk_in ? `현장 ${formatDateTime(r.created_at)}` : formatDateTime(r.reservation_datetime)}
+        </span>
+        {r.phone && <span className="flex items-center gap-1 text-sm font-medium tabular-nums text-slate-600 dark:text-neutral-300"><Phone size={13} className="text-slate-400 dark:text-neutral-500" />{formatPhoneNumber(r.phone)}</span>}
       </div>
-      {r.notes && <p className="text-xs text-slate-500 dark:text-neutral-400"><span className="font-bold">비고</span> {r.notes}</p>}
+      {/* 비고가 있는 카드만 한 줄 더 길어지면 목록을 훑어볼 때 카드 높이가 들쭉날쭉해
+          보인다는 피드백으로, 비고가 없어도 자리는 항상 띄워 두고(줄 높이만 차지, 안
+          보임) 내용이 있을 때만 보이게 함 — 모든 카드 높이가 비고 유무와 무관하게
+          같아짐. 길어도 카드가 늘어나지 않도록 한 줄로 자름. */}
+      <p className={`text-xs text-slate-500 dark:text-neutral-400 truncate ${r.notes ? '' : 'invisible'}`}>
+        <span className="font-bold">비고</span> {r.notes || ' '}
+      </p>
     </div>
   );
 
@@ -1416,16 +1447,56 @@ export default function StudioShinguPage() {
         ) : activeTab === 'reception' ? (() => {
             const receptionSearchQ = stageSearch.trim();
             const matchesReceptionSearch = (r: Reservation) => !receptionSearchQ || r.representative_name.includes(receptionSearchQ) || (r.phone || '').includes(receptionSearchQ);
-            const filterGroups = (groups: { key: string; label: string; items: Reservation[] }[]) => groups
-              .map(group => ({ ...group, items: group.items.filter(matchesReceptionSearch) }))
-              .filter(group => group.items.length > 0);
-            const idGroups = filterGroups(receptionGroupsByType.id);
-            const groupGroups = filterGroups(receptionGroupsByType.group);
-            const filteredReceptionCount = idGroups.reduce((n, g) => n + g.items.length, 0) + groupGroups.reduce((n, g) => n + g.items.length, 0);
+            // 검색 중에는 "지금 몇 시가 비어있나" 스케줄 보기가 아니라 특정 건 찾기가 목적이라,
+            // 빈 시간 칸은 다 빼고 매칭되는 카드만 날짜별로 묶어서 보여줌.
+            const filterForSearch = (data: { walkIns: Reservation[]; dateGroups: { key: string; label: string; entries: ReceptionEntry[] }[] }) => {
+              if (!receptionSearchQ) return data;
+              return {
+                walkIns: data.walkIns.filter(matchesReceptionSearch),
+                dateGroups: data.dateGroups
+                  .map(g => ({ ...g, entries: g.entries.filter((e): e is Extract<ReceptionEntry, { kind: 'reservation' }> => e.kind === 'reservation' && matchesReceptionSearch(e.r)) }))
+                  .filter(g => g.entries.length > 0),
+              };
+            };
+            const idData = filterForSearch(receptionGroupsByType.id);
+            const groupData = filterForSearch(receptionGroupsByType.group);
+            const countOf = (data: typeof idData) => data.walkIns.length + data.dateGroups.reduce((n, g) => n + g.entries.filter(e => e.kind === 'reservation').length, 0);
+            const filteredReceptionCount = countOf(idData) + countOf(groupData);
             const columns = [
-              { type: '증명' as const, groups: idGroups },
-              { type: '단체' as const, groups: groupGroups },
+              { type: '증명' as const, data: idData },
+              { type: '단체' as const, data: groupData },
             ];
+            const receptionActions = (r: Reservation) => (
+              <>
+                <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
+                  <Pencil size={13} /> 예약 수정
+                </button>
+                <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
+                  <Trash2 size={13} /> 예약 삭제
+                </button>
+                <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                  <LogIn size={13} /> 입장 확인
+                </button>
+              </>
+            );
+            // 타임라인 한 줄(예약 카드 또는 빈 시간 칸) — 왼쪽에 점을 찍어서 바깥의 세로선과
+            // 이어지게 함. 예약 카드는 기존 renderRow 그대로 써서 처리 버튼이 그대로 남아있음.
+            const timelineEntry = (entry: ReceptionEntry) => entry.kind === 'reservation' ? (
+              <div key={entry.key} className="flex items-start gap-2.5">
+                <div className="w-7 shrink-0 flex justify-center pt-4">
+                  <span className={`w-2.5 h-2.5 rounded-full border-2 border-white dark:border-neutral-900 ${entry.r.shoot_types[0] === '단체' ? 'bg-blue-400' : 'bg-violet-400'}`} />
+                </div>
+                <div className="flex-1 min-w-0">{renderRow(entry.r, receptionActions(entry.r))}</div>
+              </div>
+            ) : (
+              <div key={entry.key} className="flex items-center gap-2.5">
+                <div className="w-7 shrink-0 flex justify-center"><span className="w-2 h-2 rounded-full bg-amber-400" /></div>
+                <div className="flex-1 min-w-0 flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5">
+                  <Clock size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="text-xs font-extrabold text-amber-700 dark:text-amber-400">{entry.label} 비어있음</span>
+                </div>
+              </div>
+            );
             return (
           <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between gap-3 min-h-9 flex-wrap">
@@ -1447,31 +1518,40 @@ export default function StudioShinguPage() {
             </div>
             {/* 보기(시간대/구분)와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때
                 같은 건을 두 군데서 찾아야 해서 불편하다는 피드백으로, 한 목록 안에서
-                증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. */}
+                증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. 날짜 구분 안에서는
+                왼쪽 세로선 + 점으로 시간 흐름을 보여주고, 예약 사이가 비면 10분 단위
+                "비어있음" 칸을 끼워 넣어서 빈 시간도 바로 보이게 함. */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {columns.map(col => (
                 <div key={col.type} className="flex flex-col gap-5 @container">
                   <h3 className={`text-xs font-bold ${col.type === '증명' ? 'text-violet-600 dark:text-violet-400' : 'text-blue-600 dark:text-blue-400'}`}>
-                    {col.type} ({col.groups.reduce((n, g) => n + g.items.length, 0)})
+                    {col.type} ({countOf(col.data)})
                   </h3>
-                  {col.groups.length === 0 ? (
+                  {col.data.walkIns.length === 0 && col.data.dateGroups.length === 0 ? (
                     <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-8">대기 중인 예약이 없습니다.</p>
-                  ) : col.groups.map(group => (
-                    <div key={group.key} className="flex flex-col gap-2.5">
-                      <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h4>
-                      {group.items.map(r => renderRow(r, <>
-                        <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
-                          <Pencil size={13} /> 예약 수정
-                        </button>
-                        <button onClick={() => deleteReservation(r.id)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-400 transition">
-                          <Trash2 size={13} /> 예약 삭제
-                        </button>
-                        <button onClick={() => checkIn(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                          <LogIn size={13} /> 입장 확인
-                        </button>
-                      </>))}
-                    </div>
-                  ))}
+                  ) : (
+                    <>
+                      {col.data.walkIns.length > 0 && (
+                        <div className="flex flex-col gap-2.5">
+                          <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">현장 접수 ({col.data.walkIns.length}건)</h4>
+                          {col.data.walkIns.map(r => renderRow(r, receptionActions(r)))}
+                        </div>
+                      )}
+                      {col.data.dateGroups.map(group => (
+                        <div key={group.key} className="flex flex-col gap-2.5">
+                          <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">
+                            {group.label} ({group.entries.filter(e => e.kind === 'reservation').length}건)
+                          </h4>
+                          <div className="relative">
+                            <div className="absolute left-[13px] top-1 bottom-1 w-0.5 bg-slate-200 dark:bg-neutral-700" />
+                            <div className="relative flex flex-col gap-2.5">
+                              {group.entries.map(timelineEntry)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
               ))}
             </div>
