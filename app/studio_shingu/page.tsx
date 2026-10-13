@@ -1493,7 +1493,7 @@ export default function StudioShinguPage() {
                 <div className="w-7 shrink-0 flex justify-center"><span className="w-2 h-2 rounded-full bg-amber-400" /></div>
                 <div className="flex-1 min-w-0 flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5">
                   <Clock size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="text-xs font-extrabold text-amber-700 dark:text-amber-400">{entry.label} 비어있음</span>
+                  <span className="text-xs font-extrabold text-amber-700 dark:text-amber-400">{entry.label} 예약가능</span>
                 </div>
               </div>
             );
@@ -1611,12 +1611,11 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    {/* 단체 촬영은 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음 —
-                        증명은 셀렉 과정이 따로 없고, 전체(folder) 업로드도 필수가 아니라서
-                        (나중에 올려도 됨) 게이팅하지 않음. */}
+                    {/* 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음(단체/증명 공통) —
+                        전체(folder) 업로드는 나중에 올려도 되므로 게이팅하지 않음. */}
                     <button
                       onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')}
-                      disabled={r.shoot_types[0] === '단체' && (photoCounts[r.id]?.select ?? 0) === 0}
+                      disabled={(photoCounts[r.id]?.select ?? 0) === 0}
                       className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Check size={13} /> 촬영 완료
@@ -2160,7 +2159,6 @@ export default function StudioShinguPage() {
                   <p className={sectionLabelClass}>예약 시간</p>
                   <button
                     type="button"
-                    disabled={editScheduleLocked}
                     onClick={() => {
                       const checked = !form.is_walk_in;
                       setForm(f => ({
@@ -2180,14 +2178,15 @@ export default function StudioShinguPage() {
                     type="datetime-local"
                     step={300}
                     value={form.reservation_datetime_input}
-                    disabled={form.is_walk_in || editScheduleLocked}
+                    disabled={form.is_walk_in}
                     onChange={e => setForm(f => ({ ...f, reservation_datetime_input: e.target.value }))}
                     className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed ${reservationTimeConflict ? 'border-red-400 dark:border-red-500 focus:border-red-400' : ''}`}
                   />
                   {reservationTimeConflict && <p className="text-xs text-red-500">이미 해당 시간에 예약이 있습니다.</p>}
-                  {/* 진행 현황 모달에서 열었을 때만 잠김 — 이미 올라간 NAS 파일들의 폴더 경로가
-                      예약 일시 기준이라, 진행 중인 건의 일시를 바꾸면 기존 파일과 어긋나버림. */}
-                  {editScheduleLocked && <p className="text-xs text-slate-400 dark:text-neutral-500">이미 진행 중인 예약은 일시를 바꿀 수 없습니다.</p>}
+                  {/* 진행 현황 모달에서 열었을 때만 표시 — 바꾸는 건 막지 않되, 이미 올라간
+                      NAS 파일들의 폴더 경로가 예약 일시 기준이라 바꾸면 기존 파일 위치와
+                      어긋날 수 있다는 것만 알려줌. */}
+                  {editScheduleLocked && <p className="text-xs text-amber-600 dark:text-amber-400">이미 진행 중인 예약이에요 — 일시를 바꾸면 이미 올라간 파일 위치와 어긋날 수 있어요.</p>}
                 </div>
 
                 <div className="flex flex-col gap-2">
