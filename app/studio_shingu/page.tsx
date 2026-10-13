@@ -14,10 +14,6 @@ const STAFF_PASSWORD = 'photo1319';
 
 const SHOOT_TYPE_OPTIONS = ['증명', '단체'];
 const PAGE_SIZE = 5;
-// 예약 및 접수 탭 맨 위 스케줄러 — 하루 전체(00시~24시)를 10분 단위 칸으로 나눠서 보여줌.
-const SCHEDULE_START_HOUR = 0;
-const SCHEDULE_END_HOUR = 24;
-const SCHEDULE_SLOT_MINUTES = 10;
 const PRINT_TYPE_OPTIONS = ['4x6', 'A4', '여권/신분증'];
 const FRAME_TYPE_OPTIONS = ['4x6(월넛)', 'A4(블랙)', 'A4(브라운)'];
 const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
@@ -418,55 +414,45 @@ export default function StudioShinguPage() {
     return groups;
   }, [pendingReception]);
 
-  // 예약 및 접수 탭 맨 위에 "진짜 스케줄러"처럼 그날 하루(00시~24시)를 10분 단위 칸으로
-  // 보여주기 위한 데이터 — 선택한 날짜의 예약을 증명/단체 두 칸으로 나눠 해당 시각 칸에
-  // 꽂아 넣음. 체크인 여부와 무관하게 그날 전체 예약을 다 보여줘야 "빈 시간/찬 시간"이
-  // 한눈에 보이는 진짜 스케줄표가 됨. 현장 접수는 정해진 예약 시간이 없어서, 접수(등록)된
-  // 시각(created_at) 기준으로 꽂음(다른 곳에서 "현장 접수" 라벨에 쓰는 시각과 동일).
-  // 지난 시간인데 아무 예약도 없는 칸은 화면이 길어지지 않도록 걸러내되, 각 시간대의 맨
-  // 처음 보이는 칸에는 시각 라벨을 달아 몇 시 구간인지는 계속 알 수 있게 함.
-  const schedule = useMemo(() => {
-    type Entry = { r: Reservation; checkedIn: boolean; isWalkIn: boolean };
-    type Row = { key: string; hour: number; minute: number; idEntries: Entry[]; groupEntries: Entry[] };
-    const rows: Row[] = [];
-    for (let h = SCHEDULE_START_HOUR; h < SCHEDULE_END_HOUR; h++) {
-      for (let m = 0; m < 60; m += SCHEDULE_SLOT_MINUTES) {
-        rows.push({ key: `${h}-${m}`, hour: h, minute: m, idEntries: [], groupEntries: [] });
-      }
-    }
-    const rowIndex = new Map(rows.map((row, i) => [row.key, i]));
-    reservations
-      .filter(r => (r.is_walk_in ? r.created_at : r.reservation_datetime) && reservationDateFolder(r) === scheduleDate)
-      .forEach(r => {
-        const d = new Date((r.is_walk_in ? r.created_at : r.reservation_datetime) as string);
-        const hour = d.getHours();
-        const minute = Math.floor(d.getMinutes() / SCHEDULE_SLOT_MINUTES) * SCHEDULE_SLOT_MINUTES;
-        const entry: Entry = { r, checkedIn: !!r.checked_in_at, isWalkIn: r.is_walk_in };
-        const idx = rowIndex.get(`${hour}-${minute}`);
-        if (idx === undefined) return;
-        if (r.shoot_types[0] === '단체') rows[idx].groupEntries.push(entry);
-        else rows[idx].idEntries.push(entry);
-      });
-    const entryTimeOf = (e: Entry) => (e.isWalkIn ? e.r.created_at : e.r.reservation_datetime) || '';
-    const sortEntries = (list: Entry[]) => list.sort((a, b) => entryTimeOf(a).localeCompare(entryTimeOf(b)));
-    rows.forEach(row => { sortEntries(row.idEntries); sortEntries(row.groupEntries); });
+  // 예약 및 접수 탭 맨 위 스케줄 — 10분 단위 빈 칸을 촘촘히 그리던 방식은 가독성이
+  // 떨어진다는 피드백으로, 기존 "대기 중" 목록과 같은 카드 형식 + 시간대(시 단위) 묶음으로
+  // 되돌리되 증명/단체를 좌우 두 칸으로 나눠서 보여줌. 체크인 여부와 무관하게 선택한 날짜의
+  // 전체 예약을 다 보여줌(체크인된 건은 카드가 흐려짐). 현장 접수는 정해진 예약 시간이
+  // 없어서, 접수(등록)된 시각(created_at) 기준으로 "현장 접수" 묶음에 넣음(다른 곳에서
+  // "현장 접수" 라벨에 쓰는 시각과 동일).
+  const scheduleColumns = useMemo(() => {
+    type Entry = { r: Reservation; checkedIn: boolean; isWalkIn: boolean; time: string };
+    type Group = { key: string; label: string; items: Entry[] };
+    const onDate = reservations.filter(r => reservationDateFolder(r) === scheduleDate);
 
-    const now = new Date();
-    const visibleRows = rows.filter(row => {
-      if (row.idEntries.length > 0 || row.groupEntries.length > 0) return true;
-      const slotDate = new Date(scheduleDate);
-      slotDate.setHours(row.hour, row.minute, 0, 0);
-      return slotDate.getTime() >= now.getTime();
-    });
-    // 걸러내는 과정에서 어떤 시간대의 정각(:00) 칸이 빠질 수 있어서, 화면에 남은 칸 중
-    // 그 시간대의 첫 칸에 라벨을 달아줌.
-    let lastLabeledHour = -1;
-    const labeledRows = visibleRows.map(row => {
-      const showLabel = row.hour !== lastLabeledHour;
-      if (showLabel) lastLabeledHour = row.hour;
-      return { ...row, showLabel };
-    });
-    return { rows: labeledRows };
+    const buildColumn = (type: string): Group[] => {
+      const list = onDate.filter(r => r.shoot_types[0] === type);
+      const walkIns = list.filter(r => r.is_walk_in);
+      const scheduled = list.filter(r => !r.is_walk_in && r.reservation_datetime);
+
+      const toEntry = (r: Reservation): Entry => ({
+        r, checkedIn: !!r.checked_in_at, isWalkIn: r.is_walk_in,
+        time: (r.is_walk_in ? r.created_at : r.reservation_datetime) || '',
+      });
+      const sortByTime = (list: Entry[]) => [...list].sort((a, b) => a.time.localeCompare(b.time));
+
+      const byHour = new Map<number, Entry[]>();
+      scheduled.forEach(r => {
+        const hour = new Date(r.reservation_datetime as string).getHours();
+        if (!byHour.has(hour)) byHour.set(hour, []);
+        byHour.get(hour)!.push(toEntry(r));
+      });
+      const hourGroups: Group[] = Array.from(byHour.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([hour, items]) => ({ key: `h${hour}`, label: `${String(hour).padStart(2, '0')}시`, items: sortByTime(items) }));
+
+      const groups: Group[] = [];
+      if (walkIns.length > 0) groups.push({ key: 'walkin', label: '현장 접수', items: sortByTime(walkIns.map(toEntry)) });
+      groups.push(...hourGroups);
+      return groups;
+    };
+
+    return { id: buildColumn('증명'), group: buildColumn('단체') };
   }, [reservations, scheduleDate]);
 
   const queues = useMemo(() => {
@@ -1460,15 +1446,14 @@ export default function StudioShinguPage() {
               .map(group => ({ ...group, items: group.items.filter(matchesReceptionSearch) }))
               .filter(group => group.items.length > 0);
             const filteredReceptionCount = filteredReceptionGroups.reduce((n, g) => n + g.items.length, 0);
-            const scheduleIdCount = schedule.rows.reduce((n, row) => n + row.idEntries.length, 0);
-            const scheduleGroupCount = schedule.rows.reduce((n, row) => n + row.groupEntries.length, 0);
+            const scheduleIdCount = scheduleColumns.id.reduce((n, g) => n + g.items.length, 0);
+            const scheduleGroupCount = scheduleColumns.group.reduce((n, g) => n + g.items.length, 0);
             return (
           <div className="flex flex-col gap-6">
-            {/* 시간대별 스케줄러 — "대기 중" 목록은 체크인 전 건만 줄 세워 보여주지만, 이건
-                체크인 여부와 무관하게 그날 전체 예약(현장 접수는 접수된 시각 기준)을 10분
-                단위 칸에 꽂아 넣어서 하루 일정을 한눈에(빈 시간/찬 시간까지) 볼 수 있게 함.
-                지난 시간인데 빈 칸은 화면이 길어지지 않도록 자동으로 걸러짐(scheduleDate 계산
-                쪽 주석 참고). */}
+            {/* 시간대별 스케줄 — "대기 중" 목록은 체크인 전 건만 줄 세워 보여주지만, 이건
+                체크인 여부와 무관하게 선택한 날짜의 전체 예약(현장 접수는 접수된 시각 기준)을
+                시간대(시 단위)로 묶어서 보여줌. 증명/단체를 좌우 두 칸으로 나눔. 기존 카드와
+                같은 색 구분(cardAccentClass)을 그대로 써서 한눈에 구분되게 함. */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <h2 className="text-sm font-bold text-slate-500 dark:text-neutral-400">스케줄</h2>
@@ -1487,42 +1472,43 @@ export default function StudioShinguPage() {
                   </label>
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-200 dark:border-neutral-700 overflow-hidden">
-                <div className="grid grid-cols-[48px_1fr_1fr] bg-slate-50 dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-700">
-                  <div />
-                  <div className="py-1.5 text-center text-[11px] font-bold text-violet-600 dark:text-violet-400 border-l border-slate-200 dark:border-neutral-700">증명</div>
-                  <div className="py-1.5 text-center text-[11px] font-bold text-blue-600 dark:text-blue-400 border-l border-slate-200 dark:border-neutral-700">단체</div>
-                </div>
-                {schedule.rows.length === 0 ? (
-                  <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">표시할 시간이 없습니다(오늘 남은 시간에 예약이 없음).</p>
-                ) : schedule.rows.map(row => {
-                  const renderEntry = (entry: { r: Reservation; checkedIn: boolean; isWalkIn: boolean }, type: '증명' | '단체') => (
-                    <button
-                      key={entry.r.id}
-                      type="button"
-                      onClick={() => openEditForm(entry.r)}
-                      className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold truncate text-left transition ${shootTypeButtonClass(type)} ${entry.checkedIn ? 'opacity-45' : ''}`}
-                    >
-                      <span className="tabular-nums shrink-0">{formatTime(entry.isWalkIn ? entry.r.created_at : entry.r.reservation_datetime)}</span>
-                      <span className="truncate">{entry.r.representative_name}</span>
-                      {entry.isWalkIn && <span className="shrink-0 text-[9px] font-bold bg-white/25 rounded px-1">현장</span>}
-                      {entry.checkedIn && <Check size={11} className="shrink-0" />}
-                    </button>
-                  );
-                  return (
-                    <div key={row.key} className={`grid grid-cols-[48px_1fr_1fr] ${row.showLabel ? 'border-t border-slate-200 dark:border-neutral-700' : 'border-t border-slate-50 dark:border-neutral-800/60'}`}>
-                      <div className="text-[10px] text-slate-400 dark:text-neutral-500 text-right pr-1.5 py-1 tabular-nums">
-                        {row.showLabel ? `${String(row.hour).padStart(2, '0')}:00` : ''}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {([
+                  { type: '증명' as const, groups: scheduleColumns.id },
+                  { type: '단체' as const, groups: scheduleColumns.group },
+                ]).map(col => (
+                  <div key={col.type} className="flex flex-col gap-3 rounded-lg border border-slate-200 dark:border-neutral-700 p-3">
+                    <h3 className={`text-xs font-bold ${col.type === '증명' ? 'text-violet-600 dark:text-violet-400' : 'text-blue-600 dark:text-blue-400'}`}>{col.type}</h3>
+                    {col.groups.length === 0 ? (
+                      <p className="text-center text-xs text-slate-400 dark:text-neutral-600 py-6">예약이 없습니다.</p>
+                    ) : col.groups.map(group => (
+                      <div key={group.key} className="flex flex-col gap-1.5">
+                        <h4 className="text-[11px] font-bold text-slate-400 dark:text-neutral-500">{group.label} ({group.items.length}건)</h4>
+                        <div className="flex flex-col gap-1.5">
+                          {group.items.map(entry => (
+                            <button
+                              key={entry.r.id}
+                              type="button"
+                              onClick={() => openEditForm(entry.r)}
+                              className={`${cardAccentClass(entry.r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-2 flex items-center gap-2.5 text-left transition hover:border-emerald-300 dark:hover:border-emerald-500/40 ${entry.checkedIn ? 'opacity-55' : ''}`}
+                            >
+                              <span className="shrink-0 flex flex-col items-center w-11">
+                                <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-neutral-200">{formatTime(entry.time)}</span>
+                                {entry.isWalkIn && <span className="text-[9px] font-bold text-slate-400 dark:text-neutral-500">현장</span>}
+                              </span>
+                              <span className="min-w-0 flex-1 flex items-center gap-1.5">
+                                <span className="font-bold text-sm truncate">{entry.r.representative_name}</span>
+                                {entry.r.headcount && <span className="shrink-0 text-xs text-slate-500 dark:text-neutral-400">{entry.r.headcount}명</span>}
+                              </span>
+                              {entry.r.phone && <span className="shrink-0 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">{formatPhoneNumber(entry.r.phone)}</span>}
+                              {entry.checkedIn && <Check size={13} className="shrink-0 text-emerald-500" />}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex flex-col gap-0.5 min-h-[24px] px-1 py-0.5 border-l border-slate-100 dark:border-neutral-800">
-                        {row.idEntries.map(entry => renderEntry(entry, '증명'))}
-                      </div>
-                      <div className="flex flex-col gap-0.5 min-h-[24px] px-1 py-0.5 border-l border-slate-100 dark:border-neutral-800">
-                        {row.groupEntries.map(entry => renderEntry(entry, '단체'))}
-                      </div>
-                    </div>
-                  );
-                })}
+                    ))}
+                  </div>
+                ))}
               </div>
             </div>
 
