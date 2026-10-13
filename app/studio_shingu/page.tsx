@@ -613,12 +613,17 @@ export default function StudioShinguPage() {
   }, [historyModalOpen, historyResults]);
 
   // 현장 방문이 아닌 예약끼리, 같은 시간에 같은 촬영 구분이 이미 있는지 확인(경고용 — 추가 자체는 막지 않음).
+  // 문자열 그대로 비교(===)하면 절대 안 걸림 — Supabase가 돌려주는 timestamptz 값은
+  // "...+00:00"(오프셋 표기)인데, new Date(...).toISOString()은 항상 "...Z"로 끝나서
+  // 같은 시각이어도 문자열이 달라 매번 false가 됨. 실제 시각(getTime())으로 비교해야 함.
   const reservationTimeConflict = useMemo(() => {
     if (form.is_walk_in || !form.reservation_datetime_input || form.shoot_types.length === 0) return false;
-    const targetIso = new Date(form.reservation_datetime_input).toISOString();
+    const targetTime = new Date(form.reservation_datetime_input).getTime();
+    if (Number.isNaN(targetTime)) return false;
     return reservations.some(r =>
-      r.id !== editingId && !r.is_walk_in && r.reservation_datetime === targetIso &&
-      r.shoot_types.some(t => form.shoot_types.includes(t))
+      r.id !== editingId && !r.is_walk_in && r.reservation_datetime &&
+      new Date(r.reservation_datetime).getTime() === targetTime &&
+      (r.shoot_types || []).some(t => form.shoot_types.includes(t))
     );
   }, [reservations, editingId, form.is_walk_in, form.reservation_datetime_input, form.shoot_types]);
 
@@ -1162,25 +1167,30 @@ export default function StudioShinguPage() {
   // 보정 카드처럼 버튼(+개수 캡션)이 여러 개인 경우, flex-wrap으로는 버튼마다 너비가 달라서
   // 캡션이 자기 버튼 밑이 아니라 다른 자리로 밀려 보이는 문제가 있었음 — 2열 그리드로 바꿔서
   // 각 버튼(+캡션)이 항상 자기 칸 안에 가지런히 정렬되게 함.
+  // 가로 배치(정보/인화·액자/버튼이 한 줄)로 바뀌는 기준을 뷰포트 너비(sm:)가 아니라 이
+  // 카드가 실제로 놓이는 칸의 너비(컨테이너 쿼리, @container)로 바꿈 — 예약 및 접수 탭의
+  // 증명/단체 2단 레이아웃처럼 카드가 뷰포트 절반 정도의 좁은 칸에 들어가면, 뷰포트 기준
+  // sm: 이상에서 무조건 가로로 펼치려다 고정폭(basis-72 + w-80 등 합 600px+)을 다 못
+  // 담아 버튼/정보가 칸 밖으로 삐져나오는 문제가 있었음.
   const renderRow = (r: Reservation, children: React.ReactNode, opts?: { ringClass?: string }) => (
-    <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 ${opts?.ringClass || ''} rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
+    <div key={r.id} className={`${cardAccentClass(r, 'bg-white dark:bg-neutral-800')} border border-slate-200 dark:border-neutral-700 ${opts?.ringClass || ''} rounded-xl p-4 flex flex-col @3xl:flex-row @3xl:items-center gap-3`}>
       {/* 현장 접수는 "현장 10/7 21:46"처럼 접두어가 붙어 글자 수가 늘어나는데, 이게 전화번호와
           나란히 한 줄에 못 들어갈 만큼 칸이 좁으면 flex-wrap 때문에 전화번호만 다음 줄로 떨어져
           보임 — basis를 넉넉히 줘서 현장 접수 건도 한 줄에 들어가게 함. */}
-      <div className="sm:basis-72 sm:shrink sm:grow-0 min-w-0">{reservationInfo(r)}</div>
+      <div className="@3xl:basis-72 @3xl:shrink @3xl:grow-0 min-w-0">{reservationInfo(r)}</div>
       {/* 이름이 보통 몇 글자뿐이라 정보란과 버튼 사이에 비는 공간이 생기는데, 인화/액자
-          수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). 모바일(세로 배치)에서는
-          전화번호 바로 아래, 데스크탑(가로 배치)에서는 전화번호 바로 옆에 붙어버려 헷갈리기
+          수량이 있으면 그 자리를 채워서 보여줌(없으면 그냥 빈 채로 둠). 세로 배치(좁은 칸)에서는
+          전화번호 바로 아래, 가로 배치(넓은 칸)에서는 전화번호 바로 옆에 붙어버려 헷갈리기
           쉬워서 구분선+여백을 평소보다 넉넉하게 둠. */}
       {hasCounts(r) && (
-        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 sm:pt-0 sm:border-t-0 sm:border-l sm:pl-10 sm:flex-1 sm:min-w-0">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-neutral-700 @3xl:pt-0 @3xl:border-t-0 @3xl:border-l @3xl:pl-10 @3xl:flex-1 @3xl:min-w-0">
           {countsBlock(r)}
         </div>
       )}
-      {/* 버튼 칸 너비(w-96)가 고정폭이라, 구분선(border-l) 위치는 이 너비로 결정됨 —
+      {/* 버튼 칸 너비(w-80)가 고정폭이라, 구분선(border-l) 위치는 이 너비로 결정됨 —
           인화/액자 글자와 구분선 사이가 너무 붙어 보여서 버튼 칸을 살짝 줄여 구분선을
           오른쪽으로 밀어줌. */}
-      <div className="grid grid-cols-2 gap-2 shrink-0 w-full sm:w-80 sm:pl-3 sm:border-l border-slate-100 dark:border-neutral-700">{children}</div>
+      <div className="grid grid-cols-2 gap-2 shrink-0 w-full @3xl:w-80 @3xl:pl-3 @3xl:border-l border-slate-100 dark:border-neutral-700">{children}</div>
     </div>
   );
 
@@ -1440,7 +1450,7 @@ export default function StudioShinguPage() {
                 증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {columns.map(col => (
-                <div key={col.type} className="flex flex-col gap-5">
+                <div key={col.type} className="flex flex-col gap-5 @container">
                   <h3 className={`text-xs font-bold ${col.type === '증명' ? 'text-violet-600 dark:text-violet-400' : 'text-blue-600 dark:text-blue-400'}`}>
                     {col.type} ({col.groups.reduce((n, g) => n + g.items.length, 0)})
                   </h3>
@@ -1521,15 +1531,12 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    {/* 단체 촬영은 셀렉(select)을, 증명은 셀렉 과정이 따로 없어서 전체(folder)를
-                        하나도 안 올리면 완료를 못 누르게 막음. */}
+                    {/* 단체 촬영은 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음 —
+                        증명은 셀렉 과정이 따로 없고, 전체(folder) 업로드도 필수가 아니라서
+                        (나중에 올려도 됨) 게이팅하지 않음. */}
                     <button
                       onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')}
-                      disabled={
-                        r.shoot_types[0] === '단체'
-                          ? (photoCounts[r.id]?.select ?? 0) === 0
-                          : (photoCounts[r.id]?.folder ?? 0) === 0
-                      }
+                      disabled={r.shoot_types[0] === '단체' && (photoCounts[r.id]?.select ?? 0) === 0}
                       className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Check size={13} /> 촬영 완료
@@ -1658,7 +1665,7 @@ export default function StudioShinguPage() {
             );
 
             const pendingList = (items: Reservation[], emptyMessage = '대기 중인 항목이 없습니다.') => (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-2.5 @container">
                 {items.length === 0 ? (
                   <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-8">{emptyMessage}</p>
                 ) : items.map(r => (
