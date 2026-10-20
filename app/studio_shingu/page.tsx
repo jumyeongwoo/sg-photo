@@ -1003,13 +1003,20 @@ export default function StudioShinguPage() {
   };
   // 업로드 버튼 위에 파일을 드래그&드롭하면 파일 선택창을 거치지 않고 바로 올라가게 함.
   // key는 버튼마다 달라야 하는 용도(드래그 중 하이라이트 표시)로만 쓰고, 실제 업로드 대상은
-  // startUpload에 인자로 바로 넘김.
+  // startUpload에 인자로 바로 넘김. Safari(macOS)는 dragenter에서도 preventDefault를 안 하면
+  // 드롭을 거부하고, <button> 자체보다 감싸는 <div>에 올렸을 때 더 안정적으로 동작해서
+  // 드래그 영역은 버튼을 감싸는 바깥 div에 둠(className의 하이라이트는 버튼 쪽에 그대로 표시).
   const uploadDragHandlers = (id: number, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', category?: string) => {
     const key = `${id}-${kind}-${mode}-${category ?? ''}`;
     return {
       isDragOver: dragUploadKey === key,
+      onDragEnter: (e: React.DragEvent) => {
+        e.preventDefault();
+        if (uploadingId === null) setDragUploadKey(key);
+      },
       onDragOver: (e: React.DragEvent) => {
         e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
         if (uploadingId === null) setDragUploadKey(key);
       },
       onDragLeave: () => setDragUploadKey(prev => (prev === key ? null : prev)),
@@ -1686,8 +1693,8 @@ export default function StudioShinguPage() {
                 )}
                 {stage.key === 'photo' ? (
                   <>
-                    <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} onDragOver={rawSelectDrag.onDragOver} onDragLeave={rawSelectDrag.onDragLeave} onDrop={rawSelectDrag.onDrop} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${rawSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
+                    <div className="flex flex-col items-center gap-1" onDragEnter={rawSelectDrag.onDragEnter} onDragOver={rawSelectDrag.onDragOver} onDragLeave={rawSelectDrag.onDragLeave} onDrop={rawSelectDrag.onDrop}>
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${rawSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
                         {uploadFill(uploadingId === r.id && uploadMode === 'select')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1703,8 +1710,8 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} onDragOver={rawFolderDrag.onDragOver} onDragLeave={rawFolderDrag.onDragLeave} onDrop={rawFolderDrag.onDrop} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-folder`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60 ${rawFolderDrag.isDragOver ? 'ring-2 ring-amber-300' : ''}`}>
+                    <div className="flex flex-col items-center gap-1" onDragEnter={rawFolderDrag.onDragEnter} onDragOver={rawFolderDrag.onDragOver} onDragLeave={rawFolderDrag.onDragLeave} onDrop={rawFolderDrag.onDrop}>
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-folder`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60 ${rawFolderDrag.isDragOver ? 'ring-2 ring-amber-300' : ''}`}>
                         {uploadFill(uploadingId === r.id && uploadMode === 'folder')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1753,8 +1760,8 @@ export default function StudioShinguPage() {
                       <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                         <Download size={13} /> 원본 다운로드(셀렉)
                       </a>
-                      <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} onDragOver={psdSelectDrag.onDragOver} onDragLeave={psdSelectDrag.onDragLeave} onDrop={psdSelectDrag.onDrop} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-psd-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${psdSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
+                      <div className="flex flex-col items-center gap-1" onDragEnter={psdSelectDrag.onDragEnter} onDragOver={psdSelectDrag.onDragOver} onDragLeave={psdSelectDrag.onDragLeave} onDrop={psdSelectDrag.onDrop}>
+                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-psd-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${psdSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
                           {uploadFill(uploadingId === r.id && uploadKind === 'psd')}
                           <span className="relative z-10 flex items-center gap-1.5">
                             {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -2205,6 +2212,7 @@ export default function StudioShinguPage() {
                 return (
                   <div
                     key={opt}
+                    onDragEnter={categoryDrag.onDragEnter}
                     onDragOver={categoryDrag.onDragOver}
                     onDragLeave={categoryDrag.onDragLeave}
                     onDrop={categoryDrag.onDrop}
