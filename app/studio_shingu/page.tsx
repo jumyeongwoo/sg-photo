@@ -295,6 +295,7 @@ export default function StudioShinguPage() {
   const [activeSearch, setActiveSearch] = useState('');
   const [searchPage, setSearchPage] = useState(1);
   const [stageSearch, setStageSearch] = useState('');
+  const [receptionDateKey, setReceptionDateKey] = useState<string | null>(null);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsDate, setStatsDate] = useState('');
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -389,34 +390,45 @@ export default function StudioShinguPage() {
   // 두 군데서 찾아야 해서 불편하다는 피드백으로, 증명/단체를 좌우 두 칸으로만 나누고
   // 보기와 처리를 다시 한 곳으로 합침(카드에 기존 처리 버튼을 그대로 둠).
   // 날짜별로 묶고, 그 안에서는 시간대가 바뀔 때마다 "N시" 중제목을 끼워 넣어서
-  // 긴 목록도 한눈에 훑을 수 있게 함.
+  // 한눈에 훑을 수 있게 함. 날짜가 쌓이면 한 화면에 다 보이는 게 오히려 길어져서
+  // 날짜 탭으로 하루씩만 보여줌(현장 접수는 접수된 날짜 기준으로 묶임).
   type ReceptionEntry =
     | { kind: 'reservation'; key: string; r: Reservation }
     | { kind: 'hour'; key: string; label: string };
+  type ReceptionDateGroup = { key: string; label: string; walkIns: Reservation[]; entries: ReceptionEntry[] };
+  const dateKeyOf = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  };
+  const dateKeyTime = (key: string) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m, d).getTime();
+  };
   const receptionGroupsByType = useMemo(() => {
-    type DateGroup = { key: string; label: string; entries: ReceptionEntry[] };
-    const today = new Date();
-    const buildFor = (type: string): { walkIns: Reservation[]; dateGroups: DateGroup[] } => {
+    const todayKey = dateKeyOf(new Date().toISOString());
+    const buildFor = (type: string): ReceptionDateGroup[] => {
       const list = pendingReception.filter(r => r.shoot_types[0] === type);
-      const walkIns = list.filter(r => r.is_walk_in);
-      const scheduled = list.filter(r => !r.is_walk_in && r.reservation_datetime);
-
-      const timeOf = (r: Reservation) => new Date(r.reservation_datetime as string).getTime();
-      const byDate = new Map<string, Reservation[]>();
-      scheduled.forEach(r => {
-        const d = new Date(r.reservation_datetime as string);
-        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-        if (!byDate.has(key)) byDate.set(key, []);
-        byDate.get(key)!.push(r);
+      const byDate = new Map<string, { walkIns: Reservation[]; scheduled: Reservation[] }>();
+      const ensure = (key: string) => {
+        if (!byDate.has(key)) byDate.set(key, { walkIns: [], scheduled: [] });
+        return byDate.get(key)!;
+      };
+      ensure(todayKey);
+      list.forEach(r => {
+        if (r.is_walk_in) {
+          ensure(dateKeyOf(r.created_at)).walkIns.push(r);
+        } else if (r.reservation_datetime) {
+          ensure(dateKeyOf(r.reservation_datetime)).scheduled.push(r);
+        }
       });
 
-      const dateGroups: DateGroup[] = Array.from(byDate.entries())
-        .sort(([, a], [, b]) => Math.min(...a.map(timeOf)) - Math.min(...b.map(timeOf)))
-        .map(([key, items]) => {
-          const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
-          const d0 = new Date(sorted[0].reservation_datetime as string);
-          const isToday = d0.getFullYear() === today.getFullYear() && d0.getMonth() === today.getMonth() && d0.getDate() === today.getDate();
-          const label = isToday ? '오늘' : `${d0.getMonth() + 1}월 ${d0.getDate()}일`;
+      const timeOf = (r: Reservation) => new Date(r.reservation_datetime as string).getTime();
+      return Array.from(byDate.entries())
+        .sort(([a], [b]) => dateKeyTime(a) - dateKeyTime(b))
+        .map(([key, { walkIns, scheduled }]) => {
+          const sorted = [...scheduled].sort((a, b) => timeOf(a) - timeOf(b));
+          const [, m, d] = key.split('-').map(Number);
+          const label = key === todayKey ? '오늘' : `${m + 1}월 ${d}일`;
           const entries: ReceptionEntry[] = [];
           let lastHour: number | null = null;
           sorted.forEach(r => {
@@ -427,10 +439,8 @@ export default function StudioShinguPage() {
             }
             entries.push({ kind: 'reservation', key: `r${r.id}`, r });
           });
-          return { key, label, entries };
+          return { key, label, walkIns, entries };
         });
-
-      return { walkIns, dateGroups };
     };
     return { id: buildFor('증명'), group: buildFor('단체') };
   }, [pendingReception]);
@@ -1302,8 +1312,9 @@ export default function StudioShinguPage() {
   );
 
   // 촬영 구분이 아직 없는 예약은 어느 탭에서도 안 보이면 놓치기 쉬우니 양쪽 탭에 모두 표시.
+  // 예약 및 접수 탭 옆 숫자는 전체 대기 건수가 아니라 오늘 처리할 건수(현장 접수 + 오늘 예약)만 셈.
   const tabCounts: Record<string, number> = {
-    reception: pendingReception.length,
+    reception: pendingReception.filter(r => r.is_walk_in || (r.reservation_datetime && dateKeyOf(r.reservation_datetime) === dateKeyOf(new Date().toISOString()))).length,
     photo_group: queues.photo.pending.filter(r => r.shoot_types[0] === '단체' || !r.shoot_types[0]).length,
     photo_id: queues.photo.pending.filter(r => r.shoot_types[0] === '증명' || !r.shoot_types[0]).length,
     retouch: queues.retouch.pending.length,
@@ -1443,25 +1454,42 @@ export default function StudioShinguPage() {
         ) : activeTab === 'reception' ? (() => {
             const receptionSearchQ = stageSearch.trim();
             const matchesReceptionSearch = (r: Reservation) => !receptionSearchQ || r.representative_name.includes(receptionSearchQ) || (r.phone || '').includes(receptionSearchQ);
-            // 검색 중에는 "지금 몇 시가 비어있나" 스케줄 보기가 아니라 특정 건 찾기가 목적이라,
-            // 빈 시간 칸은 다 빼고 매칭되는 카드만 날짜별로 묶어서 보여줌.
-            const filterForSearch = (data: { walkIns: Reservation[]; dateGroups: { key: string; label: string; entries: ReceptionEntry[] }[] }) => {
-              if (!receptionSearchQ) return data;
-              return {
-                walkIns: data.walkIns.filter(matchesReceptionSearch),
-                dateGroups: data.dateGroups
-                  .map(g => ({ ...g, entries: g.entries.filter((e): e is Extract<ReceptionEntry, { kind: 'reservation' }> => e.kind === 'reservation' && matchesReceptionSearch(e.r)) }))
-                  .filter(g => g.entries.length > 0),
-              };
-            };
-            const idData = filterForSearch(receptionGroupsByType.id);
-            const groupData = filterForSearch(receptionGroupsByType.group);
-            const countOf = (data: typeof idData) => data.walkIns.length + data.dateGroups.reduce((n, g) => n + g.entries.filter(e => e.kind === 'reservation').length, 0);
-            const filteredReceptionCount = countOf(idData) + countOf(groupData);
-            const columns = [
-              { type: '증명' as const, data: idData },
-              { type: '단체' as const, data: groupData },
-            ];
+            const countOfGroup = (g: ReceptionDateGroup) => g.walkIns.length + g.entries.filter(e => e.kind === 'reservation').length;
+            const countOfGroups = (gs: ReceptionDateGroup[]) => gs.reduce((n, g) => n + countOfGroup(g), 0);
+            const emptyGroup: ReceptionDateGroup = { key: '', label: '', walkIns: [], entries: [] };
+            const groupFor = (data: ReceptionDateGroup[], key: string | null) => (key ? data.find(g => g.key === key) ?? emptyGroup : emptyGroup);
+
+            // 날짜별 탭 목록 — 증명/단체 중 하나라도 그 날짜에 건이 있으면 탭으로 보여줌(오늘은 항상 있음).
+            const dateTabs = (() => {
+              const map = new Map<string, string>();
+              [...receptionGroupsByType.id, ...receptionGroupsByType.group].forEach(g => { if (!map.has(g.key)) map.set(g.key, g.label); });
+              return Array.from(map.entries()).sort(([a], [b]) => dateKeyTime(a) - dateKeyTime(b)).map(([key, label]) => ({ key, label }));
+            })();
+            const todayTabKey = dateTabs.find(t => t.label === '오늘')?.key ?? null;
+            const effectiveDateKey = receptionDateKey && dateTabs.some(t => t.key === receptionDateKey)
+              ? receptionDateKey
+              : (todayTabKey ?? dateTabs[0]?.key ?? null);
+
+            // 검색 중에는 "지금 몇 시가 비어있나" 날짜 탭이 아니라 특정 건 찾기가 목적이라,
+            // 탭은 무시하고 전체 날짜에서 매칭되는 카드만 날짜별로 묶어서 보여줌.
+            const searchGroupsOf = (data: ReceptionDateGroup[]) => data
+              .map(g => ({
+                ...g,
+                walkIns: g.walkIns.filter(matchesReceptionSearch),
+                entries: g.entries.filter((e): e is Extract<ReceptionEntry, { kind: 'reservation' }> => e.kind === 'reservation' && matchesReceptionSearch(e.r)),
+              }))
+              .filter(g => g.walkIns.length > 0 || g.entries.length > 0);
+
+            const columns = receptionSearchQ
+              ? [
+                  { type: '증명' as const, groups: searchGroupsOf(receptionGroupsByType.id), showDateHeader: true },
+                  { type: '단체' as const, groups: searchGroupsOf(receptionGroupsByType.group), showDateHeader: true },
+                ]
+              : [
+                  { type: '증명' as const, groups: [groupFor(receptionGroupsByType.id, effectiveDateKey)], showDateHeader: false },
+                  { type: '단체' as const, groups: [groupFor(receptionGroupsByType.group, effectiveDateKey)], showDateHeader: false },
+                ];
+            const filteredReceptionCount = columns.reduce((n, col) => n + countOfGroups(col.groups), 0);
             const receptionActions = (r: Reservation) => (
               <>
                 <button onClick={() => openEditForm(r)} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-slate-600 dark:bg-neutral-600 text-white text-xs font-bold rounded-md hover:bg-slate-500 dark:hover:bg-neutral-500 transition">
@@ -1511,39 +1539,60 @@ export default function StudioShinguPage() {
             </div>
             {/* 보기(시간대/구분)와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때
                 같은 건을 두 군데서 찾아야 해서 불편하다는 피드백으로, 한 목록 안에서
-                증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. 날짜 구분 안에서는
+                증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. 날짜가 쌓이면
+                한 화면에 다 보여주는 게 오히려 길어진다는 피드백으로, 날짜 탭을 눌러
+                하루씩만 보여줌(검색 중에는 탭 대신 전체 날짜에서 찾음). 날짜 안에서는
                 왼쪽 세로선 + 점으로 시간 흐름을 보여주고, 시간대가 바뀔 때마다 "N시"
-                중제목을 끼워 넣어서 긴 목록도 훑어보기 쉽게 함. */}
+                중제목을 끼워 넣어서 훑어보기 쉽게 함. */}
+            {!receptionSearchQ && dateTabs.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {dateTabs.map(tab => {
+                  const count = countOfGroups([groupFor(receptionGroupsByType.id, tab.key), groupFor(receptionGroupsByType.group, tab.key)]);
+                  const active = tab.key === effectiveDateKey;
+                  return (
+                    <button
+                      key={tab.key}
+                      onClick={() => setReceptionDateKey(tab.key)}
+                      className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${active ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400 hover:bg-slate-200 dark:hover:bg-neutral-700'}`}
+                    >
+                      {tab.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {columns.map(col => (
                 <div key={col.type} className="flex flex-col gap-5 @container">
                   <h3 className={`text-xs font-bold ${col.type === '증명' ? 'text-violet-600 dark:text-violet-400' : 'text-blue-600 dark:text-blue-400'}`}>
-                    {col.type} ({countOf(col.data)})
+                    {col.type} ({countOfGroups(col.groups)})
                   </h3>
-                  {col.data.walkIns.length === 0 && col.data.dateGroups.length === 0 ? (
+                  {col.groups.every(g => g.walkIns.length === 0 && g.entries.length === 0) ? (
                     <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-8">대기 중인 예약이 없습니다.</p>
                   ) : (
-                    <>
-                      {col.data.walkIns.length > 0 && (
-                        <div className="flex flex-col gap-2.5">
-                          <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">현장 접수 ({col.data.walkIns.length}건)</h4>
-                          {col.data.walkIns.map(r => renderRow(r, receptionActions(r)))}
-                        </div>
-                      )}
-                      {col.data.dateGroups.map(group => (
-                        <div key={group.key} className="flex flex-col gap-2.5">
+                    col.groups.map(group => (
+                      <div key={group.key} className="flex flex-col gap-2.5">
+                        {col.showDateHeader && (
                           <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">
-                            {group.label} ({group.entries.filter(e => e.kind === 'reservation').length}건)
+                            {group.label} ({countOfGroup(group)}건)
                           </h4>
+                        )}
+                        {group.walkIns.length > 0 && (
+                          <div className="flex flex-col gap-2.5">
+                            <h4 className="text-xs font-bold text-slate-400 dark:text-neutral-500">현장 접수 ({group.walkIns.length}건)</h4>
+                            {group.walkIns.map(r => renderRow(r, receptionActions(r)))}
+                          </div>
+                        )}
+                        {group.entries.length > 0 && (
                           <div className="relative">
                             <div className="absolute left-[13px] top-1 bottom-1 w-0.5 bg-slate-200 dark:bg-neutral-700" />
                             <div className="relative flex flex-col gap-2.5">
                               {group.entries.map(timelineEntry)}
                             </div>
                           </div>
-                        </div>
-                      ))}
-                    </>
+                        )}
+                      </div>
+                    ))
                   )}
                 </div>
               ))}
