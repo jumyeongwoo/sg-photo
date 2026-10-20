@@ -388,15 +388,14 @@ export default function StudioShinguPage() {
   // 스케줄 보기와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때 같은 건을
   // 두 군데서 찾아야 해서 불편하다는 피드백으로, 증명/단체를 좌우 두 칸으로만 나누고
   // 보기와 처리를 다시 한 곳으로 합침(카드에 기존 처리 버튼을 그대로 둠).
-  // 예약 사이에 시간이 비면 10분 단위로 "11:30 비어있음" 같은 칸을 끼워 넣어서(같은 날짜
-  // 안에서, 실제 예약과 예약 사이만 — 영업시간 전체를 가정하지 않음) 시간이 비는 구간이
-  // 카드 목록 안에서 바로 보이게 함.
-  const RECEPTION_GAP_SLOT_MINUTES = 10;
+  // 날짜별로 묶고, 그 안에서는 시간대가 바뀔 때마다 "N시" 중제목을 끼워 넣어서
+  // 긴 목록도 한눈에 훑을 수 있게 함.
   type ReceptionEntry =
     | { kind: 'reservation'; key: string; r: Reservation }
-    | { kind: 'gap'; key: string; label: string };
+    | { kind: 'hour'; key: string; label: string };
   const receptionGroupsByType = useMemo(() => {
     type DateGroup = { key: string; label: string; entries: ReceptionEntry[] };
+    const today = new Date();
     const buildFor = (type: string): { walkIns: Reservation[]; dateGroups: DateGroup[] } => {
       const list = pendingReception.filter(r => r.shoot_types[0] === type);
       const walkIns = list.filter(r => r.is_walk_in);
@@ -411,25 +410,22 @@ export default function StudioShinguPage() {
         byDate.get(key)!.push(r);
       });
 
-      const slotMs = RECEPTION_GAP_SLOT_MINUTES * 60000;
       const dateGroups: DateGroup[] = Array.from(byDate.entries())
         .sort(([, a], [, b]) => Math.min(...a.map(timeOf)) - Math.min(...b.map(timeOf)))
         .map(([key, items]) => {
           const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b));
           const d0 = new Date(sorted[0].reservation_datetime as string);
-          const label = `${d0.getMonth() + 1}월 ${d0.getDate()}일`;
+          const isToday = d0.getFullYear() === today.getFullYear() && d0.getMonth() === today.getMonth() && d0.getDate() === today.getDate();
+          const label = isToday ? '오늘' : `${d0.getMonth() + 1}월 ${d0.getDate()}일`;
           const entries: ReceptionEntry[] = [];
-          sorted.forEach((r, i) => {
-            entries.push({ kind: 'reservation', key: `r${r.id}`, r });
-            const next = sorted[i + 1];
-            if (!next) return;
-            const rTime = timeOf(r);
-            const nextTime = timeOf(next);
-            const firstSlot = Math.floor(rTime / slotMs) * slotMs + slotMs;
-            for (let t = firstSlot; t < nextTime; t += slotMs) {
-              const gd = new Date(t);
-              entries.push({ kind: 'gap', key: `g${t}`, label: `${String(gd.getHours()).padStart(2, '0')}:${String(gd.getMinutes()).padStart(2, '0')}` });
+          let lastHour: number | null = null;
+          sorted.forEach(r => {
+            const hour = new Date(r.reservation_datetime as string).getHours();
+            if (hour !== lastHour) {
+              entries.push({ kind: 'hour', key: `h${key}-${hour}`, label: `${hour}시` });
+              lastHour = hour;
             }
+            entries.push({ kind: 'reservation', key: `r${r.id}`, r });
           });
           return { key, label, entries };
         });
@@ -1479,8 +1475,9 @@ export default function StudioShinguPage() {
                 </button>
               </>
             );
-            // 타임라인 한 줄(예약 카드 또는 빈 시간 칸) — 왼쪽에 점을 찍어서 바깥의 세로선과
-            // 이어지게 함. 예약 카드는 기존 renderRow 그대로 써서 처리 버튼이 그대로 남아있음.
+            // 타임라인 한 줄(예약 카드 또는 시간대 중제목) — 왼쪽에 점을 찍어서 바깥의
+            // 세로선과 이어지게 함. 예약 카드는 기존 renderRow 그대로 써서 처리 버튼이
+            // 그대로 남아있음.
             const timelineEntry = (entry: ReceptionEntry) => entry.kind === 'reservation' ? (
               <div key={entry.key} className="flex items-start gap-2.5">
                 <div className="w-7 shrink-0 flex justify-center pt-4">
@@ -1489,12 +1486,8 @@ export default function StudioShinguPage() {
                 <div className="flex-1 min-w-0">{renderRow(entry.r, receptionActions(entry.r))}</div>
               </div>
             ) : (
-              <div key={entry.key} className="flex items-center gap-2.5">
-                <div className="w-7 shrink-0 flex justify-center"><span className="w-2 h-2 rounded-full bg-amber-400" /></div>
-                <div className="flex-1 min-w-0 flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5">
-                  <Clock size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="text-xs font-extrabold text-amber-700 dark:text-amber-400">{entry.label} 예약가능</span>
-                </div>
+              <div key={entry.key} className="pl-7 pt-1.5 first:pt-0">
+                <span className="text-xs font-bold text-slate-400 dark:text-neutral-500">{entry.label}</span>
               </div>
             );
             return (
@@ -1519,8 +1512,8 @@ export default function StudioShinguPage() {
             {/* 보기(시간대/구분)와 처리(수정/삭제/입장확인)가 따로 있으면 예약이 쌓였을 때
                 같은 건을 두 군데서 찾아야 해서 불편하다는 피드백으로, 한 목록 안에서
                 증명/단체만 좌우로 나누고 각 카드에 처리 버튼을 그대로 둠. 날짜 구분 안에서는
-                왼쪽 세로선 + 점으로 시간 흐름을 보여주고, 예약 사이가 비면 10분 단위
-                "비어있음" 칸을 끼워 넣어서 빈 시간도 바로 보이게 함. */}
+                왼쪽 세로선 + 점으로 시간 흐름을 보여주고, 시간대가 바뀔 때마다 "N시"
+                중제목을 끼워 넣어서 긴 목록도 훑어보기 쉽게 함. */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {columns.map(col => (
                 <div key={col.type} className="flex flex-col gap-5 @container">
