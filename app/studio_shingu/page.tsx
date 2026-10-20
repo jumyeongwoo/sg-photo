@@ -96,6 +96,22 @@ const formatDateTimeWithYear = (iso: string | null) => {
   const d = new Date(iso);
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${formatTime(iso)}`;
 };
+// 예약 및 접수 탭의 날짜별 묶음에서 쓰는 날짜 키 유틸 — 오늘보다 지난 날짜는
+// RECEPTION_PAST_KEY로 묶어서 "지난 예약" 탭 하나로 보여주고 항상 맨 마지막에 둠.
+const RECEPTION_PAST_KEY = 'past';
+const dateKeyOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+const dateKeyTime = (key: string) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m, d).getTime();
+};
+const compareReceptionDateKeys = (a: string, b: string) => {
+  if (a === RECEPTION_PAST_KEY) return b === RECEPTION_PAST_KEY ? 0 : 1;
+  if (b === RECEPTION_PAST_KEY) return -1;
+  return dateKeyTime(a) - dateKeyTime(b);
+};
 // 업로드 오버레이의 경과/예상 남은 시간 표시용 — 초 단위를 "N분 M초"(1분 미만이면 "M초")로 바꿔줌.
 const formatDuration = (totalSec: number) => {
   const sec = Math.max(0, Math.round(totalSec));
@@ -391,21 +407,19 @@ export default function StudioShinguPage() {
   // 보기와 처리를 다시 한 곳으로 합침(카드에 기존 처리 버튼을 그대로 둠).
   // 날짜별로 묶고, 그 안에서는 시간대가 바뀔 때마다 "N시" 중제목을 끼워 넣어서
   // 한눈에 훑을 수 있게 함. 날짜가 쌓이면 한 화면에 다 보이는 게 오히려 길어져서
-  // 날짜 탭으로 하루씩만 보여줌(현장 접수는 접수된 날짜 기준으로 묶임).
+  // 날짜 탭으로 하루씩만 보여줌(현장 접수는 접수된 날짜 기준으로 묶임). 오늘보다
+  // 지난 날짜는 각각 탭으로 나누지 않고 "지난 예약" 하나로 모아서 맨 마지막 탭에 표시.
   type ReceptionEntry =
     | { kind: 'reservation'; key: string; r: Reservation }
     | { kind: 'hour'; key: string; label: string };
   type ReceptionDateGroup = { key: string; label: string; walkIns: Reservation[]; entries: ReceptionEntry[] };
-  const dateKeyOf = (iso: string) => {
-    const d = new Date(iso);
-    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-  };
-  const dateKeyTime = (key: string) => {
-    const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m, d).getTime();
-  };
   const receptionGroupsByType = useMemo(() => {
     const todayKey = dateKeyOf(new Date().toISOString());
+    const todayTime = dateKeyTime(todayKey);
+    const bucketKeyFor = (iso: string) => {
+      const key = dateKeyOf(iso);
+      return dateKeyTime(key) < todayTime ? RECEPTION_PAST_KEY : key;
+    };
     const buildFor = (type: string): ReceptionDateGroup[] => {
       const list = pendingReception.filter(r => r.shoot_types[0] === type);
       const byDate = new Map<string, { walkIns: Reservation[]; scheduled: Reservation[] }>();
@@ -416,29 +430,40 @@ export default function StudioShinguPage() {
       ensure(todayKey);
       list.forEach(r => {
         if (r.is_walk_in) {
-          ensure(dateKeyOf(r.created_at)).walkIns.push(r);
+          ensure(bucketKeyFor(r.created_at)).walkIns.push(r);
         } else if (r.reservation_datetime) {
-          ensure(dateKeyOf(r.reservation_datetime)).scheduled.push(r);
+          ensure(bucketKeyFor(r.reservation_datetime)).scheduled.push(r);
         }
       });
 
       const timeOf = (r: Reservation) => new Date(r.reservation_datetime as string).getTime();
       return Array.from(byDate.entries())
-        .sort(([a], [b]) => dateKeyTime(a) - dateKeyTime(b))
+        .sort(([a], [b]) => compareReceptionDateKeys(a, b))
         .map(([key, { walkIns, scheduled }]) => {
           const sorted = [...scheduled].sort((a, b) => timeOf(a) - timeOf(b));
-          const [, m, d] = key.split('-').map(Number);
-          const label = key === todayKey ? '오늘' : `${m + 1}월 ${d}일`;
+          const isPast = key === RECEPTION_PAST_KEY;
+          let label: string;
+          if (isPast) label = '지난 예약';
+          else if (key === todayKey) label = '오늘';
+          else {
+            const [, m, d] = key.split('-').map(Number);
+            label = `${m + 1}월 ${d}일`;
+          }
           const entries: ReceptionEntry[] = [];
-          let lastHour: number | null = null;
-          sorted.forEach(r => {
-            const hour = new Date(r.reservation_datetime as string).getHours();
-            if (hour !== lastHour) {
-              entries.push({ kind: 'hour', key: `h${key}-${hour}`, label: `${hour}시` });
-              lastHour = hour;
-            }
-            entries.push({ kind: 'reservation', key: `r${r.id}`, r });
-          });
+          if (isPast) {
+            // 여러 날짜가 섞여 있어서 "N시" 중제목은 의미가 없음 — 카드 자체에 날짜가 찍히므로 시간순으로만 나열.
+            sorted.forEach(r => entries.push({ kind: 'reservation', key: `r${r.id}`, r }));
+          } else {
+            let lastHour: number | null = null;
+            sorted.forEach(r => {
+              const hour = new Date(r.reservation_datetime as string).getHours();
+              if (hour !== lastHour) {
+                entries.push({ kind: 'hour', key: `h${key}-${hour}`, label: `${hour}시` });
+                lastHour = hour;
+              }
+              entries.push({ kind: 'reservation', key: `r${r.id}`, r });
+            });
+          }
           return { key, label, walkIns, entries };
         });
     };
@@ -1463,7 +1488,7 @@ export default function StudioShinguPage() {
             const dateTabs = (() => {
               const map = new Map<string, string>();
               [...receptionGroupsByType.id, ...receptionGroupsByType.group].forEach(g => { if (!map.has(g.key)) map.set(g.key, g.label); });
-              return Array.from(map.entries()).sort(([a], [b]) => dateKeyTime(a) - dateKeyTime(b)).map(([key, label]) => ({ key, label }));
+              return Array.from(map.entries()).sort(([a], [b]) => compareReceptionDateKeys(a, b)).map(([key, label]) => ({ key, label }));
             })();
             const todayTabKey = dateTabs.find(t => t.label === '오늘')?.key ?? null;
             const effectiveDateKey = receptionDateKey && dateTabs.some(t => t.key === receptionDateKey)
