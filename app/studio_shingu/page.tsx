@@ -276,6 +276,9 @@ export default function StudioShinguPage() {
   const [categoryPickerTarget, setCategoryPickerTarget] = useState<{ id: number; kind: 'print' | 'final' } | null>(null);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // 업로드 버튼 위로 파일을 드래그 중일 때 어느 버튼인지(아래 uploadDragHandlers의 key)
+  // 표시만 하려고 둠 — 실제 업로드 대상 식별은 startUpload에 바로 넘기는 인자로 함.
+  const [dragUploadKey, setDragUploadKey] = useState<string | null>(null);
   // 업로드 중인 버튼 배경을 이 값(0~100)만큼 채워서 진행률을 보여줌. 브라우저->Blob
   // 전송과 서버->NAS 중계라는 서로 다른 두 단계를 하나의 값으로 보여줘야 해서, 앞 단계는
   // 0~50%, 뒤 단계는 50~100%로 나눠 채움(안 그러면 50% 근처에서 한번 꽉 찼다가 다시
@@ -875,15 +878,15 @@ export default function StudioShinguPage() {
   // 세면 여러 요청이 동시에 같은 번호를 매길 수 있어서(경쟁 조건), 시작 전에 nas-upload-count로
   // 현재 개수를 한 번만 받아와 파일마다 겹치지 않는 번호를 미리 계산해 넘겨줌 — 그래서 NAS
   // 중계도 순서대로가 아니라 몇 개씩 묶어 병렬로 보낼 수 있음.
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (files.length === 0 || uploadTargetId === null) return;
-    const id = uploadTargetId;
-    const kind = uploadKind;
-    const mode = uploadMode;
-    const category = uploadCategory;
+  // 파일 선택창(handleFileChange)과 버튼에 직접 드래그해서 놓는 경우(uploadDragHandlers) 둘 다
+  // 결국 "이 예약의 이 종류/모드/구분에 이 파일들을 올린다"로 귀결되므로 로직을 여기로 모음.
+  const startUpload = async (id: number, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', category: string | null, files: File[]) => {
+    if (files.length === 0) return;
     const target = reservations.find(r => r.id === id);
+    setUploadTargetId(id);
+    setUploadKind(kind);
+    setUploadMode(mode);
+    setUploadCategory(category);
     setUploadingId(id);
     setUploadError(null);
     setUploadProgress(0);
@@ -991,6 +994,33 @@ export default function StudioShinguPage() {
       setUploadPhase(null);
       uploadPhaseStartedAtRef.current = null;
     }
+  };
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (uploadTargetId === null) return;
+    await startUpload(uploadTargetId, uploadKind, uploadMode, uploadCategory, files);
+  };
+  // 업로드 버튼 위에 파일을 드래그&드롭하면 파일 선택창을 거치지 않고 바로 올라가게 함.
+  // key는 버튼마다 달라야 하는 용도(드래그 중 하이라이트 표시)로만 쓰고, 실제 업로드 대상은
+  // startUpload에 인자로 바로 넘김.
+  const uploadDragHandlers = (id: number, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', category?: string) => {
+    const key = `${id}-${kind}-${mode}-${category ?? ''}`;
+    return {
+      isDragOver: dragUploadKey === key,
+      onDragOver: (e: React.DragEvent) => {
+        e.preventDefault();
+        if (uploadingId === null) setDragUploadKey(key);
+      },
+      onDragLeave: () => setDragUploadKey(prev => (prev === key ? null : prev)),
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        setDragUploadKey(null);
+        if (uploadingId !== null) return;
+        const files = Array.from(e.dataTransfer.files || []);
+        startUpload(id, kind, mode, category ?? null, files);
+      },
+    };
   };
 
   // 셀렉/전체/보정PSD/인화PSD/최종JPG 중 고른 쪽에 이미 올라간 파일을 전부 지움(업로드 초기화).
@@ -1348,7 +1378,14 @@ export default function StudioShinguPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors">
+    // 업로드 버튼이 아닌 곳에 파일을 놓치고 떨어뜨리면 브라우저가 그 파일을 새 탭으로
+    // 열어버리는 기본 동작이 있어서, 페이지 전체에서 기본 동작만 막아둠(실제 업로드는
+    // 각 버튼의 onDrop에서 처리).
+    <div
+      className="min-h-dvh bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 font-sans transition-colors"
+      onDragOver={e => e.preventDefault()}
+      onDrop={e => e.preventDefault()}
+    >
       {/* accept="image/*"였을 때 RAW 파일(CR2/NEF/ARW 등)이 브라우저에 이미지로 인식되지 않아 선택조차 안 됐음 — 모든 파일 허용으로 변경. */}
       <input ref={selectFileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
       {/* 전에는 폴더째로 고르는 방식(webkitdirectory)이었는데, 폴더 선택창은 안의 파일 목록이 안 보여서 뭘 고르는지 확인하기 어려웠음 — 셀렉과 동일하게 여러 파일을 직접 골라서 보고 선택하는 방식으로 변경. */}
@@ -1635,7 +1672,12 @@ export default function StudioShinguPage() {
             const matchesStageSearch = (r: Reservation) => !searchQ || r.representative_name.includes(searchQ) || (r.phone || '').includes(searchQ);
             const pending = queues[stage.key].pending.filter(matchesPhotoView).filter(matchesStageSearch);
 
-            const pendingChildren = (r: Reservation) => (
+            const pendingChildren = (r: Reservation) => {
+              // 파일 선택 버튼에 직접 드래그&드롭으로도 올릴 수 있게 함(종류/모드별로 하나씩).
+              const rawSelectDrag = uploadDragHandlers(r.id, 'raw', 'select');
+              const rawFolderDrag = uploadDragHandlers(r.id, 'raw', 'folder');
+              const psdSelectDrag = uploadDragHandlers(r.id, 'psd', 'select');
+              return (
               <>
                 {stage.key === 'pickup' && (
                   <button onClick={() => openPhotoViewer(r)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
@@ -1645,7 +1687,7 @@ export default function StudioShinguPage() {
                 {stage.key === 'photo' ? (
                   <>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-select`} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'select')} onDragOver={rawSelectDrag.onDragOver} onDragLeave={rawSelectDrag.onDragLeave} onDrop={rawSelectDrag.onDrop} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${rawSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
                         {uploadFill(uploadingId === r.id && uploadMode === 'select')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadMode === 'select' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1662,7 +1704,7 @@ export default function StudioShinguPage() {
                       </span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-folder`} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
+                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} onDragOver={rawFolderDrag.onDragOver} onDragLeave={rawFolderDrag.onDragLeave} onDrop={rawFolderDrag.onDrop} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-folder`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60 ${rawFolderDrag.isDragOver ? 'ring-2 ring-amber-300' : ''}`}>
                         {uploadFill(uploadingId === r.id && uploadMode === 'folder')}
                         <span className="relative z-10 flex items-center gap-1.5">
                           {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1712,7 +1754,7 @@ export default function StudioShinguPage() {
                         <Download size={13} /> 원본 다운로드(셀렉)
                       </a>
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-psd-select`} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60">
+                        <button onClick={() => triggerUpload(r.id, 'psd', 'select')} onDragOver={psdSelectDrag.onDragOver} onDragLeave={psdSelectDrag.onDragLeave} onDrop={psdSelectDrag.onDrop} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-psd-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${psdSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
                           {uploadFill(uploadingId === r.id && uploadKind === 'psd')}
                           <span className="relative z-10 flex items-center gap-1.5">
                             {uploadingId === r.id && uploadKind === 'psd' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
@@ -1793,7 +1835,8 @@ export default function StudioShinguPage() {
                   </button>
                 )}
               </>
-            );
+              );
+            };
 
             // 다른 담당자가 이미 보정 중인 건은 본인이 누를 수 있는 버튼이 없으니, 전체 카드
             // 대신 누가 보정 중인지만 작게 보여주는 행으로 그림(목록에서 덜 눈에 띄게).
@@ -2158,14 +2201,18 @@ export default function StudioShinguPage() {
                 const done = count > 0;
                 const isUploadingThis = uploadingId === id && uploadKind === kind && uploadCategory === opt;
                 const deleteKey = `${id}-${kind}-select-${sanitized}`;
+                const categoryDrag = uploadDragHandlers(id, kind, 'select', opt);
                 return (
                   <div
                     key={opt}
+                    onDragOver={categoryDrag.onDragOver}
+                    onDragLeave={categoryDrag.onDragLeave}
+                    onDrop={categoryDrag.onDrop}
                     className={`relative overflow-hidden flex items-center gap-2 rounded-lg border px-4 py-3 transition ${
                       done
                         ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/40'
                         : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700'
-                    }`}
+                    } ${categoryDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}
                   >
                     {uploadFill(isUploadingThis)}
                     <button
