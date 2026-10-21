@@ -416,3 +416,27 @@ export async function cleanupFinalPhotoCache(): Promise<{ checked: number; delet
   } while (cursor);
   return { checked, deleted };
 }
+
+// nas-upload-blob-token/nas-upload-blob이 NAS 중계용으로 임시로 올리는 파일은 보통 중계가
+// 끝나자마자(nas-upload-blob의 finally) 곧바로 지워짐 — 그런데 중간에 함수가 죽으면(예:
+// 메모리 부족으로 강제 종료) 그 finally가 아예 실행되지 못해 Blob에 그대로 남음. 이런
+// 건 final-photo-cache/ 접두사가 없는 블롭 전부가 후보라 거기서 final-photo-cache/만 뺀
+// 나머지 중 한 시간 넘게 남아있는 것만 지움(정상 진행 중인 업로드는 보통 몇 분 안에 끝남).
+const ORPHANED_UPLOAD_TTL_MS = 60 * 60 * 1000; // 1시간
+export async function cleanupOrphanedUploadBlobs(): Promise<{ checked: number; deleted: number }> {
+  let checked = 0;
+  let deleted = 0;
+  let cursor: string | undefined;
+  do {
+    const page = await list({ cursor, limit: 1000 });
+    const candidates = page.blobs.filter(b => !b.pathname.startsWith(FINAL_PHOTO_CACHE_PREFIX));
+    checked += candidates.length;
+    const stale = candidates.filter(b => Date.now() - b.uploadedAt.getTime() > ORPHANED_UPLOAD_TTL_MS);
+    if (stale.length > 0) {
+      await del(stale.map(b => b.url));
+      deleted += stale.length;
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  return { checked, deleted };
+}
