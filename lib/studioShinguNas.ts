@@ -598,16 +598,17 @@ function finalPhotoCacheKey(nasPath: string): string {
   return `${FINAL_PHOTO_CACHE_PREFIX}${nasPath.replace(/^\/+/, '')}`;
 }
 
-// 캐시에 있고 3일 이내면 그 내용을 돌려주고, 없거나 오래됐으면 null(= NAS에서 새로 받아오라는 뜻).
-export async function readFinalPhotoCache(nasPath: string): Promise<ArrayBuffer | null> {
+// 캐시에 있고 3일 이내면 그 Blob URL만 돌려줌(바이트는 안 받음) — 호출하는 쪽이 이 URL로
+// 클라이언트를 바로 리다이렉트시키면, 캐시 적중분은 우리 Vercel 함수를 거치지 않고 Blob에서
+// 직접 받아가게 되어 Fast Origin Transfer 사용량이 안 쌓임(반복 조회가 훨씬 많아서 효과가 큼).
+// 없거나 오래됐으면 null.
+export async function finalPhotoCacheUrl(nasPath: string): Promise<string | null> {
   try {
     const info = await head(finalPhotoCacheKey(nasPath));
     if (Date.now() - info.uploadedAt.getTime() > FINAL_PHOTO_CACHE_TTL_MS) return null;
-    const res = await fetch(info.url, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return await res.arrayBuffer();
+    return info.url;
   } catch {
-    return null; // 캐시가 아직 없는 경우(BlobNotFoundError) 등 — 조용히 미스 처리.
+    return null;
   }
 }
 
