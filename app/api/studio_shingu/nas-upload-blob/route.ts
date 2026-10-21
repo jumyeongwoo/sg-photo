@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { del, head } from '@vercel/blob';
 import {
   describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
-  dsmCreateShareLink, dsmCountFiles, dsmUpload, withNasSession,
+  dsmCreateShareLink, dsmCountFiles, dsmUploadFromBlobWithRetry, withNasSession,
   resolveTargetFolder, filenamePrefixFor, extOf, timestampForFilename, destFilenameFor,
 } from '@/lib/studioShinguNas';
 
@@ -69,22 +69,21 @@ export async function POST(req: Request) {
     const blobInfo = await head(blobUrl);
     const fileSize = blobInfo.size;
 
-    const blobRes = await fetch(blobUrl);
-    if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
-    // 응답 전체를 메모리에 올리지 않고(.blob()은 큰 파일에서 메모리 부족으로 죽음),
-    // 받는 바이트를 그대로 NAS로 흘려보냄.
-    if (!blobRes.body) throw new Error('임시 저장소 응답에 내용이 없습니다.');
-
+    // 파일 스트림은 nas-upload-blob-token으로 Blob에 올린 결과를 Blob URL로만 갖고 있다가,
+    // dsmUploadFromBlobWithRetry 안에서 시도마다 새로 fetch(blobUrl)해서 씀 — 한 번 읽으면
+    // 재사용 불가능한 스트림을 미리 열어두면 재시도가 아예 불가능해지므로(응답 본문이 이미
+    // 소비된 뒤라서), 여기서는 fetch하지 않고 Blob URL과 크기만 넘김.
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
       const seqNumber = explicitSeq ? Number(explicitSeq) : (await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind))) + 1;
       const seq = String(seqNumber).padStart(3, '0');
       const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), representativeName, category);
-      await dsmUpload(nasUrl, sid, targetFolder, { stream: blobRes.body!, size: fileSize }, destFilename);
+      await dsmUploadFromBlobWithRetry(nasUrl, sid, targetFolder, blobUrl, fileSize, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
       return { url, count: seqNumber };
     });
     return NextResponse.json({ path: targetFolder, url: result.url, count: result.count });
   } catch (err) {
+    console.error('[nas-upload-blob]', describeError(err));
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   } finally {
     // 지우기 실패해도 조용히 무시 — 임시 Blob이 좀 남아도 NAS 업로드 결과 자체엔 영향 없음.
