@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       const seqNumber = explicitSeq ? Number(explicitSeq) : (await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind))) + 1;
       const seq = String(seqNumber).padStart(3, '0');
       const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), representativeName, category);
-      await dsmRelayFromBlobViaDownloadStation(nasUrl, sid, targetFolder, blobUrl, destFilename);
+      await dsmRelayFromBlobViaDownloadStation(nasUrl, sid, account, password, targetFolder, blobUrl, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
       return { url, count: seqNumber };
     });
