@@ -194,7 +194,27 @@ export default function ExpoPage() {
     return () => { cancelled = true; };
   }, [result]);
 
-  const downloadAllHref = () => {
+  // destFilenameFor(lib/studioShinguNas.ts)가 최종JPG 파일명에 끼워 넣는 인화 구분(예:
+  // 최종_4x6_홍길동_20261007_143000_001.jpg)을 거꾸로 뽑아냄 — printCategoryFromFilename과
+  // 같은 규칙(접두사 뒤 첫 구간이 날짜(8자리 숫자)면 구분 없이 올라간 옛 파일로 봄). 이
+  // 페이지는 클라이언트 컴포넌트라 서버 전용 코드가 섞인 lib/studioShinguNas를 그대로
+  // import하지 않고 이 규칙만 그대로 복사해서 씀.
+  const FINAL_PREFIX = '최종_';
+  const parseFinalCategory = (filename: string): string => {
+    const rest = filename.startsWith(FINAL_PREFIX) ? filename.slice(FINAL_PREFIX.length) : filename;
+    const firstSegment = rest.split('_')[0];
+    return /^\d{8}$/.test(firstSegment) ? '' : firstSegment;
+  };
+  const categoryLabel = (c: string) => c === '여권신분증' ? '여권/신분증' : c ? countLabel(c) : '구분 없음';
+  const photoCategoryGroups = (() => {
+    const groups = new Map<string, string[]>();
+    for (const file of photoFiles || []) {
+      const category = parseFinalCategory(file);
+      groups.set(category, [...(groups.get(category) || []), file]);
+    }
+    return Array.from(groups.entries()).map(([category, files]) => ({ category, files }));
+  })();
+  const downloadCategoryHref = (category: string) => {
     if (!result) return '';
     const params = new URLSearchParams({
       representative_name: result.representative_name,
@@ -203,6 +223,10 @@ export default function ExpoPage() {
       reservation_label: result.reservation_label,
       kind: 'final', mode: 'select',
     });
+    // 빈 문자열(구분 없이 올라간 옛 파일)도 명시적으로 넘겨야 서버가 "필터 없음"이 아니라
+    // "구분이 비어있는 파일만" 필터링함 — nas-download는 category 파라미터 자체가 없을 때만
+    // 필터링을 건너뜀.
+    params.set('category', category);
     return `/api/studio_shingu/nas-download?${params.toString()}`;
   };
 
@@ -370,10 +394,18 @@ export default function ExpoPage() {
                   <p className="text-sm text-slate-400 py-2">아직 올라온 사진이 없습니다. 잠시 후 다시 확인해주세요.</p>
                 ) : (
                   <>
-                    <p className="text-xl font-extrabold text-emerald-600">완성된 사진 {photoFiles.length}장</p>
-                    <a href={downloadAllHref()} className="flex items-center justify-center gap-1.5 w-full py-3.5 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-400 transition">
-                      <Download size={16} /> 전체 다운로드
-                    </a>
+                    {/* 인화 구분(4x6/A4/여권신분증 등)별로 따로 받을 수 있게 — 전체를 한 번에
+                        받는 버튼은 필요 없다는 피드백으로 없앰. */}
+                    <div className="w-full flex flex-col gap-2">
+                      {photoCategoryGroups.map(({ category, files }) => (
+                        <a key={category || '__none__'} href={downloadCategoryHref(category)} className="flex items-center justify-between gap-2 w-full py-3.5 px-5 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-400 transition">
+                          <span>{categoryLabel(category)}</span>
+                          <span className="flex items-center gap-1.5">
+                            <Download size={16} /> {files.length}장
+                          </span>
+                        </a>
+                      ))}
+                    </div>
                   </>
                 )}
               </div>

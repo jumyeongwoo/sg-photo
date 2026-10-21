@@ -5,6 +5,7 @@ import {
   dsmCreateShareLink, dsmCountFiles, dsmRelayFromBlobViaDownloadStation, withNasSession,
   resolveTargetFolder, filenamePrefixFor, extOf, timestampForFilename, destFilenameFor,
 } from '@/lib/studioShinguNas';
+import { supabase } from '@/lib/supabase';
 
 export const runtime = 'nodejs';
 // 실제 파일 전송은 NAS가 Blob URL에서 직접 받아오고(Download Station) 이 함수는 그
@@ -28,10 +29,15 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as {
     blob_url?: string; filename?: string; kind?: string; mode?: string; category?: string;
     representative_name?: string; phone?: string; reservation_date?: string; reservation_label?: string;
-    seq?: string;
+    seq?: string; queue_id?: number;
   } | null;
   const blobUrl = String(body?.blob_url || '');
   const filename = String(body?.filename || '');
+  // 클라이언트가 nas-upload-queue-join/status로 대기열 자리를 받은 뒤에만 넘어오는 id —
+  // 실제 중계가 끝나면(성공/실패 모두) 그 대기열 행을 지우고 걸린 시간을 평균 처리 시간에
+  // 반영해서, 다음 사람들 예상 대기시간 계산에 쓰이게 함.
+  const queueId = Number.isFinite(Number(body?.queue_id)) ? Number(body?.queue_id) : null;
+  const relayStartedAt = Date.now();
   // 여러 장을 한꺼번에 병렬로 올릴 때, 매번 "지금 몇 장 있나" 세어서 번호를 매기면 두 요청이
   // 동시에 같은 번호를 매겨버릴 수 있음(경쟁 조건) — 그래서 클라이언트가 업로드 시작 전에
   // nas-upload-count로 시작 번호를 미리 받아와 파일마다 겹치지 않는 번호를 계산해 넘겨주면
@@ -76,5 +82,8 @@ export async function POST(req: Request) {
   } finally {
     // 지우기 실패해도 조용히 무시 — 임시 Blob이 좀 남아도 NAS 업로드 결과 자체엔 영향 없음.
     await del(blobUrl).catch(() => {});
+    if (queueId !== null) {
+      await supabase.rpc('studio_shingu_release_upload_slot', { p_id: queueId, p_duration_ms: Date.now() - relayStartedAt }).then(() => {}, () => {});
+    }
   }
 }
