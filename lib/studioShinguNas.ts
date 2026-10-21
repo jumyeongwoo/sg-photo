@@ -182,6 +182,21 @@ export async function dsmListFilePaths(nasUrl: string, sid: string, folder: stri
   return matched.map(f => f.path);
 }
 
+// 폴더 바로 아래의 하위 폴더(파일 제외) 경로만 가져옴 — 예: baseFolder 아래 날짜 폴더들,
+// 날짜 폴더 아래 예약자 폴더들을 훑어서 실제 NAS 폴더 구조를 점검할 때 씀.
+export async function dsmListSubfolderPaths(nasUrl: string, sid: string, folder: string): Promise<string[]> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(api.maxVersion), method: 'list',
+    folder_path: folder, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
+  if (!data.success) return [];
+  return data.data.files.filter(f => f.isdir).map(f => f.path);
+}
+
 // 예약자명/전화번호/예약시간이 바뀌어 NAS 폴더 이름을 맞춰줄 때, 바꾸려는 새 이름이 이미
 // 다른 폴더로 존재하는지(비슷한 이름의 다른 예약자 등과 우연히 같아지는 경우) 확인하기
 // 위함 — 그 자리에 이미 폴더가 있으면 거기로 합쳐버리면 안 되므로 번호를 붙여 피해야 함.
