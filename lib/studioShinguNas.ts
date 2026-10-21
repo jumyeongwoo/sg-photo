@@ -281,6 +281,76 @@ export async function dsmRenameReservationFolder(
   return { renamed: true, path: finalPath };
 }
 
+// 파일/폴더를 지움 — 삭제는 비동기 작업임(method='delete'는 즉시 응답하지만 실제로는 아무
+// 일도 안 일어남) — method='start'로 작업을 시작해 taskid를 받고, method='status'로
+// finished가 될 때까지 확인해야 실제로 지워짐.
+export async function dsmDeletePaths(nasUrl: string, sid: string, paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Delete');
+  const startUrl = new URL(`/webapi/${api.path}`, nasUrl);
+  startUrl.search = new URLSearchParams({
+    api: 'SYNO.FileStation.Delete', version: String(api.maxVersion), method: 'start',
+    path: JSON.stringify(paths), accurate_progress: 'true', _sid: sid,
+  }).toString();
+  const startRes = await fetch(startUrl, { cache: 'no-store' });
+  const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
+  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(${describeSynoError(startData.error, startRes.status)}).`);
+  const taskid = startData.data.taskid;
+
+  for (let i = 0; i < 40; i++) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const statusUrl = new URL(`/webapi/${api.path}`, nasUrl);
+    statusUrl.search = new URLSearchParams({
+      api: 'SYNO.FileStation.Delete', version: String(api.maxVersion), method: 'status',
+      taskid, _sid: sid,
+    }).toString();
+    const statusRes = await fetch(statusUrl, { cache: 'no-store' });
+    const statusData = (await statusRes.json()) as SynoResponse<{ finished: boolean }>;
+    if (!statusData.success) throw new Error(`NAS 파일 삭제 확인에 실패했습니다(${describeSynoError(statusData.error)}).`);
+    if (statusData.data.finished) return;
+  }
+  throw new Error('NAS 파일 삭제가 시간 내에 끝나지 않았습니다.');
+}
+
+// fromPath 안의 파일/하위 폴더를 전부 intoPath 밑 같은 상대 위치로 옮김(재귀) — 두 폴더
+// 다 각자 촬영/보정 등을 갖고 있을 수 있어서, 같은 이름의 하위 폴더끼리는 합치고 파일은
+// 그대로(이름 안 바꾸고) 옮김. 파일명에 예약자명이 박혀있어 사실상 겹칠 일이 없음.
+async function dsmMergeFolderContentsRecursive(nasUrl: string, sid: string, fromPath: string, intoPath: string): Promise<number> {
+  let moved = 0;
+  const files = await dsmListFilePaths(nasUrl, sid, fromPath);
+  for (const file of files) {
+    await dsmMoveFolder(nasUrl, sid, file, intoPath);
+    moved++;
+  }
+  const subfolders = await dsmListSubfolderPaths(nasUrl, sid, fromPath);
+  for (const sub of subfolders) {
+    const destSub = `${intoPath}/${sub.split('/').pop()}`;
+    await dsmEnsureFolder(nasUrl, sid, destSub);
+    moved += await dsmMergeFolderContentsRecursive(nasUrl, sid, sub, destSub);
+  }
+  return moved;
+}
+
+// 예약자명이 과거에 잘못 입력돼서(이 기능이 생기기 전) 같은 예약인데 폴더가 두 개로 갈라진
+// 경우를 하나로 합침 — from 폴더의 내용을 전부 into 폴더로 옮긴 뒤, 비어버린 from 폴더는
+// 지움. into 폴더가 없으면 새로 만듦.
+export async function dsmMergeReservationFolders(
+  nasUrl: string, sid: string, baseFolder: string,
+  from: { date: string; label: string; name: string; phone: string },
+  into: { date: string; label: string; name: string; phone: string },
+): Promise<{ merged: boolean; filesMoved: number; reason?: string }> {
+  const fromPath = reservationRootFolder(baseFolder, from.date, from.label, from.name, from.phone);
+  const intoPath = reservationRootFolder(baseFolder, into.date, into.label, into.name, into.phone);
+  if (fromPath === intoPath) return { merged: false, filesMoved: 0, reason: '두 폴더가 같습니다.' };
+  if (!(await dsmFolderExists(nasUrl, sid, fromPath))) {
+    return { merged: false, filesMoved: 0, reason: '옮길 폴더가 NAS에 없습니다.' };
+  }
+  await dsmEnsureFolder(nasUrl, sid, intoPath);
+  const filesMoved = await dsmMergeFolderContentsRecursive(nasUrl, sid, fromPath, intoPath);
+  await dsmDeletePaths(nasUrl, sid, [fromPath]);
+  return { merged: true, filesMoved };
+}
+
 // 보정PSD(kind='psd')/인화PSD(kind='print')/최종JPG(kind='final')는 전부 파일명 접두사로
 // 구분되는데, 보정PSD/인화PSD는 같은 "보정" 폴더를 공유해서(resolveTargetFolder 참고) 그
 // 안에서 어느 쪽 파일인지 걸러낼 때도 이 접두사를 그대로 씀.
