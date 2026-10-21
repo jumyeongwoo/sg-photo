@@ -1,47 +1,11 @@
 import { NextResponse } from 'next/server';
 import {
-  type SynoResponse, describeSynoError, describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
-  dsmLogin, dsmLogout, dsmQueryApiInfo, dsmListFilePaths, resolveTargetFolder, filenamePrefixFor,
+  describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
+  dsmLogin, dsmLogout, dsmListFilePaths, dsmDeletePaths, resolveTargetFolder, filenamePrefixFor,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
-
-// 삭제는 비동기 작업임(method='delete'는 즉시 응답하지만 실제로는 아무 일도 안 일어남) —
-// method='start'로 작업을 시작해 taskid를 받고, method='status'로 finished가 될 때까지
-// 확인해야 실제로 지워짐(최대 약 20초, 0.5초 간격 확인).
-//
-// start를 multipart/form-data POST로 보내면 code 115("Not allowed to upload a file")로
-// 실패함 — 실제 파일이 없는데도 entry.cgi가 멀티파트 요청을 업로드로 오인하는 것으로 보임.
-// 공식 synology-api 파이썬 패키지 소스(pip로 내려받아 확인)를 보면 Delete.start/Sharing.create
-// 둘 다 파일을 보내지 않는 일반 쿼리 파라미터 GET 요청으로 호출함 — 그 방식으로 맞춤.
-async function dsmDeleteFiles(nasUrl: string, sid: string, paths: string[]): Promise<void> {
-  if (paths.length === 0) return;
-  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Delete');
-  const startUrl = new URL(`/webapi/${api.path}`, nasUrl);
-  startUrl.search = new URLSearchParams({
-    api: 'SYNO.FileStation.Delete', version: String(api.maxVersion), method: 'start',
-    path: JSON.stringify(paths), accurate_progress: 'true', _sid: sid,
-  }).toString();
-  const startRes = await fetch(startUrl, { cache: 'no-store' });
-  const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
-  if (!startData.success) throw new Error(`NAS 파일 삭제 시작에 실패했습니다(${describeSynoError(startData.error, startRes.status)}).`);
-  const taskid = startData.data.taskid;
-
-  for (let i = 0; i < 40; i++) {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const statusUrl = new URL(`/webapi/${api.path}`, nasUrl);
-    statusUrl.search = new URLSearchParams({
-      api: 'SYNO.FileStation.Delete', version: String(api.maxVersion), method: 'status',
-      taskid, _sid: sid,
-    }).toString();
-    const statusRes = await fetch(statusUrl, { cache: 'no-store' });
-    const statusData = (await statusRes.json()) as SynoResponse<{ finished: boolean }>;
-    if (!statusData.success) throw new Error(`NAS 파일 삭제 확인에 실패했습니다(${describeSynoError(statusData.error)}).`);
-    if (statusData.data.finished) return;
-  }
-  throw new Error('NAS 파일 삭제가 시간 내에 끝나지 않았습니다.');
-}
 
 // 실제 업로드는 nas-upload-blob(+ 토큰 발급용 nas-upload-blob-token)이 맡음 — 브라우저가
 // Vercel Blob에 직접 올린 뒤 그 URL만 서버로 넘겨서, 이 라우트가 올라가는 Vercel 서버리스
@@ -90,7 +54,7 @@ export async function DELETE(req: Request) {
       const categoryPrefix = `${prefix}${category}_`;
       paths = paths.filter(p => (p.split('/').pop() || '').startsWith(categoryPrefix));
     }
-    await dsmDeleteFiles(nasUrl, sid, paths);
+    await dsmDeletePaths(nasUrl, sid, paths);
     return NextResponse.json({ deleted: paths.length });
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
