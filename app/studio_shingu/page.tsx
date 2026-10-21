@@ -302,6 +302,14 @@ export default function StudioShinguPage() {
   // 시각과, 그 단계 안에서의 진행률만으로 남은 시간을 계산함(단계가 바뀌면 기준도 리셋).
   const uploadPhaseStartedAtRef = useRef<number | null>(null);
   const [uploadPhase, setUploadPhase] = useState<'blob' | 'nas' | null>(null);
+  // 여러 명이 동시에 업로드할 때 NAS 중계(Blob -> NAS) 단계를 전역 대기열로 묶어서 처리
+  // 개수를 제한함 — 지금 이 업로드 안의 파일들 중 아직 대기열에서 자기 차례를 못 받은
+  // 파일이 하나라도 있으면 null이 아니게 채워서 오버레이에 "대기 중" 화면을 보여줌.
+  // 파일마다 따로 대기열에 들어가므로(여러 파일이 동시에 대기할 수 있음), 콜마다 남은
+  // 예상 시간을 queueEtaByCallRef에 모아뒀다가 그중 가장 긴 값을 보여줌(전부 자기 차례가
+  // 되면 null로 돌아감).
+  const queueEtaByCallRef = useRef<Map<number, number>>(new Map());
+  const [queueInfo, setQueueInfo] = useState<{ totalWaiting: number; etaMs: number } | null>(null);
   const [photoCounts, setPhotoCounts] = useState<Record<number, {
     select: number; folder: number; psd: number; print: number; final: number;
     printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
@@ -902,8 +910,46 @@ export default function StudioShinguPage() {
   };
 
   // 동시에 NAS로 보낼 최대 개수 — 번호 매기기는 미리 계산해서 보내므로 충돌 걱정은 없지만,
-  // 너무 많이 한꺼번에 쏘면 작은 사무실 NAS에 부담이 될 수 있어 적당히 묶어서 보냄.
+  // 너무 많이 한꺼번에 쏘면 작은 사무실 NAS에 부담이 될 수 있어 적당히 묶어서 보냄. 실제
+  // NAS 중계 동시 개수는 서버 쪽 전역 대기열(waitForUploadSlot)이 다시 한 번 제한하므로,
+  // 이 값은 여러 명이 아니라 "나 혼자 올릴 때" 체감 속도를 위한 로컬 묶음 크기임.
   const NAS_UPLOAD_CONCURRENCY = 4;
+
+  const queueDisplayFromMap = () => {
+    const values = Array.from(queueEtaByCallRef.current.values());
+    if (values.length === 0) { setQueueInfo(null); return; }
+    setQueueInfo(prev => ({ totalWaiting: prev?.totalWaiting ?? 0, etaMs: Math.max(...values) }));
+  };
+  // NAS 중계(dsmRelayFromBlobViaDownloadStation) 직전에 호출 — 전역 대기열에 등록하고,
+  // 자기 차례(status: 'active')가 될 때까지 짧은 간격으로 상태를 확인함. 대기열 쪽에 문제가
+  // 있어도(테이블이 없거나 네트워크 오류) 업로드 자체는 막지 않고 그냥 바로 진행시킴.
+  const waitForUploadSlot = async (callKey: number): Promise<number | null> => {
+    let queueId: number | null = null;
+    try {
+      const joinRes = await fetch('/api/studio_shingu/nas-upload-queue-join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ staff_name: staffName }),
+      });
+      const joinData = await joinRes.json().catch(() => null) as { id?: number } | null;
+      if (!joinRes.ok || !joinData?.id) return null;
+      queueId = joinData.id;
+      for (;;) {
+        const statusRes = await fetch(`/api/studio_shingu/nas-upload-queue-status?id=${queueId}`);
+        if (!statusRes.ok) break;
+        const statusData = await statusRes.json().catch(() => null) as { status?: string; totalWaiting?: number; etaMs?: number } | null;
+        if (!statusData || statusData.status === 'active') break;
+        queueEtaByCallRef.current.set(callKey, statusData.etaMs ?? 0);
+        setQueueInfo({ totalWaiting: statusData.totalWaiting ?? 0, etaMs: Math.max(...Array.from(queueEtaByCallRef.current.values())) });
+        await new Promise(r => setTimeout(r, 1200));
+      }
+    } catch {
+      // 대기열 자체가 실패해도 업로드는 계속 진행 — 아래에서 큐 없이 바로 올라감.
+    } finally {
+      queueEtaByCallRef.current.delete(callKey);
+      queueDisplayFromMap();
+    }
+    return queueId;
+  };
 
   // Vercel 서버리스 함수(우리 /api 라우트)는 요청 본문 크기가 약 4.5MB로 고정 제한돼 있어서,
   // RAW 카메라 파일처럼 큰 파일은 우리 서버로 직접 보낼 수 없음(NAS 쪽 문제가 아니라 브라우저
@@ -987,6 +1033,7 @@ export default function StudioShinguPage() {
         await Promise.all(chunk.map(async (file, offset) => {
           const i = start + offset;
           const seq = String(baseCount + 1 + i).padStart(3, '0');
+          const queueId = await waitForUploadSlot(i);
           const res = await fetch('/api/studio_shingu/nas-upload-blob', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -999,6 +1046,7 @@ export default function StudioShinguPage() {
               phone: target?.phone || '',
               reservation_date: target ? reservationDateFolder(target) : '',
               reservation_label: target ? reservationDateTimeLabel(target) : '',
+              queue_id: queueId ?? undefined,
             }),
           });
           const data = await parseJsonSafe(res);
@@ -1031,6 +1079,8 @@ export default function StudioShinguPage() {
       uploadStartedAtRef.current = null;
       setUploadPhase(null);
       uploadPhaseStartedAtRef.current = null;
+      queueEtaByCallRef.current.clear();
+      setQueueInfo(null);
     }
   };
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2255,6 +2305,14 @@ export default function StudioShinguPage() {
                 <p className="-mt-2 text-[11px] text-slate-400 dark:text-neutral-500">
                   {uploadStageLabel}
                   {uploadFileTotal > 0 && ` · ${uploadFileDone}/${uploadFileTotal}개`}
+                </p>
+              )}
+              {/* 여러 명이 동시에 올릴 때 NAS 중계 자리를 기다리는 중이면, 전체 대기 인원과
+                  내 차례까지 예상 시간을 따로 보여줌 — 진행률 바가 안 움직여서 멈춘 것처럼
+                  보이는 걸 방지. */}
+              {queueInfo && (
+                <p className="-mt-2 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                  <Clock size={11} /> 대기열 {queueInfo.totalWaiting}명 대기 중 · 내 차례까지 약 {formatDuration(Math.round(queueInfo.etaMs / 1000))}
                 </p>
               )}
               <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-neutral-700 overflow-hidden">
