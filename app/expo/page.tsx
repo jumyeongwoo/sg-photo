@@ -34,8 +34,10 @@ const formatDateTimeWithYear = (iso: string | null) => {
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${formatTime(iso)}`;
 };
 const countLabel = (key: string) => key.startsWith('4x6') ? `4×6${key.slice(3)}` : key;
+// "4×6×10"처럼 구분(4×6)과 개수가 둘 다 ×로 이어지면 어디까지가 구분이고 어디부터가 개수인지
+// 헷갈려서, 개수 쪽은 ×가 아니라 띄어쓰기+"개"로 분리함(4x6(월넛) 같은 액자 구분도 마찬가지).
 const formatCounts = (counts: Record<string, number>) =>
-  Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)}×${v}`).join(', ');
+  Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `${countLabel(k)} ${v}개`).join(', ');
 
 type Stages = {
   checked_in_at: string | null;
