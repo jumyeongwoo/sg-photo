@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { del } from '@vercel/blob';
+import { del, head } from '@vercel/blob';
 import {
   describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
   dsmCreateShareLink, dsmCountFiles, dsmUpload, withNasSession,
@@ -9,8 +9,8 @@ import {
 export const runtime = 'nodejs';
 // 큰 파일(Blob에서 내려받아 NAS로 중계하는 이 단계)도 시간 안에 끝날 수 있게
 // 300초로 늘림(기존 60초는 큰 파일엔 짧음). dsmUpload가 스트리밍으로 중계해서
-// 메모리는 더 이상 파일 크기에 안 묶이지만, vercel.json 메모리(2048MB)는 여유분으로
-// 그대로 둠.
+// 메모리는 더 이상 파일 크기에 안 묶이지만, vercel.json 메모리를 Pro 플랜 최대치
+// (3009MB)로 맞춰서 여유분을 최대한 둠.
 export const maxDuration = 300;
 
 // 브라우저가 nas-upload-blob-token으로 받은 권한으로 Vercel Blob에 파일을 직접 올린 뒤,
@@ -61,14 +61,19 @@ export async function POST(req: Request) {
   const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
 
   try {
+    // 파일 크기는 다운로드 응답의 content-length 헤더로 재지 않음 — Blob 응답이
+    // 압축(Content-Encoding)되어 오면 fetch가 압축을 푼 뒤 그 헤더를 지워버려서 크기를
+    // 못 읽는 경우가 실제로 있었음(운영에서 "파일 크기를 확인할 수 없습니다" 에러 발생).
+    // head()는 Blob 메타데이터 API를 직접 조회해서 전송 방식과 무관하게 정확한 바이트
+    // 수를 돌려줌.
+    const blobInfo = await head(blobUrl);
+    const fileSize = blobInfo.size;
+
     const blobRes = await fetch(blobUrl);
     if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
     // 응답 전체를 메모리에 올리지 않고(.blob()은 큰 파일에서 메모리 부족으로 죽음),
-    // 받는 바이트를 그대로 NAS로 흘려보냄 — Content-Length는 NAS 쪽 멀티파트 본문
-    // 길이 계산에 필요해서 미리 알아둠.
+    // 받는 바이트를 그대로 NAS로 흘려보냄.
     if (!blobRes.body) throw new Error('임시 저장소 응답에 내용이 없습니다.');
-    const fileSize = Number(blobRes.headers.get('content-length') || '0');
-    if (!fileSize) throw new Error('임시 저장소 응답에서 파일 크기를 확인할 수 없습니다.');
 
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
       const seqNumber = explicitSeq ? Number(explicitSeq) : (await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind))) + 1;
