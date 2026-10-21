@@ -349,6 +349,35 @@ export async function dsmUpload(
   if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(${describeSynoError(data.error)}). 폴더 경로/권한을 확인해주세요.`);
 }
 
+// 집/사무실 회선인 NAS로 장시간 스트리밍 업로드를 하다 보면 중간에 연결이 끊기는 경우가
+// 실제로 있었음(예: "fetch failed: other side closed") — 한 번 끊겼다고 바로 실패 처리하지
+// 않고, 그런 일시적 네트워크 오류 패턴일 때만 Blob에서 파일을 다시 받아(스트림은 한 번
+// 읽으면 재사용 불가하므로 매 시도마다 새로 fetch) NAS 업로드를 재시도함. 재시도할수록
+// 콘솔에 남겨서(지금까지는 이런 라우트에 콘솔 출력이 전혀 없어 운영 로그로 원인 파악이
+// 불가능했음) 다음에 또 발생하면 Vercel 런타임 로그로 확인할 수 있게 함.
+const TRANSIENT_NETWORK_ERROR = /other side closed|ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|fetch failed/i;
+
+export async function dsmUploadFromBlobWithRetry(
+  nasUrl: string, sid: string, folder: string,
+  blobUrl: string, fileSize: number, destFilename: string,
+  attempts = 3,
+): Promise<void> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const blobRes = await fetch(blobUrl);
+      if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
+      if (!blobRes.body) throw new Error('임시 저장소 응답에 내용이 없습니다.');
+      await dsmUpload(nasUrl, sid, folder, { stream: blobRes.body, size: fileSize }, destFilename);
+      return;
+    } catch (err) {
+      const message = describeError(err);
+      console.error(`[dsmUpload] ${destFilename} 업로드 시도 ${attempt}/${attempts} 실패: ${message}`);
+      if (attempt === attempts || !TRANSIENT_NETWORK_ERROR.test(message)) throw err;
+      await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+    }
+  }
+}
+
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
 // 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
 // "전체 촬영본" 폴더를 씀. 보정PSD(kind='psd')와 인화PSD(kind='print')는 같은 "보정" 폴더를
