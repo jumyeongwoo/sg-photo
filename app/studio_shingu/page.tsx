@@ -1271,6 +1271,15 @@ export default function StudioShinguPage() {
     setDownloadFiles(null);
     setDownloadError(null);
   };
+  // 다운로드 모달 위에 인화 구분 선택 모달(파일 삭제/재업로드)을 열어뒀다가 닫으면, 그 사이에
+  // 파일이 바뀌었을 수 있으니 다운로드 목록을 다시 불러옴.
+  useEffect(() => {
+    if (categoryPickerTarget === null && downloadModal !== null) {
+      const r = reservations.find(x => x.id === downloadModal.id);
+      if (r) openDownloadModal(r, downloadModal.kind, downloadModal.mode, downloadModal.label);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryPickerTarget]);
 
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
   if (!staffName) {
@@ -2208,6 +2217,19 @@ export default function StudioShinguPage() {
                 <h3 className="font-bold text-sm">{dlReservation.representative_name} {downloadModal.label}{downloadFiles ? ` (${downloadFiles.length})` : ''}</h3>
                 <button type="button" onClick={closeDownloadModal} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
               </div>
+              {/* 인화PSD/최종JPG는 인화 구분별 업로드/삭제 모달(categoryPickerTarget)이 이미
+                  있어서, 여기서 새로 안 만들고 그걸 그대로 열어줌 — 닫으면(아래 useEffect)
+                  이 다운로드 목록도 같이 새로고침됨. 인화 섹션에서 최종JPG를 받다가 잘못된
+                  파일을 보면 바로 여기서 지우고 다시 올릴 수 있음. */}
+              {(downloadModal.kind === 'print' || downloadModal.kind === 'final') && (
+                <button
+                  type="button"
+                  onClick={() => setCategoryPickerTarget({ id: downloadModal.id, kind: downloadModal.kind as 'print' | 'final' })}
+                  className="-mt-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-slate-300 dark:hover:border-neutral-600 transition"
+                >
+                  <Upload size={13} /> 파일 삭제/재업로드
+                </button>
+              )}
               {downloadLoading ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">불러오는 중...</p>
               ) : downloadError ? (
