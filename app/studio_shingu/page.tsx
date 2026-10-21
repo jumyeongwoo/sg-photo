@@ -723,7 +723,31 @@ export default function StudioShinguPage() {
       notes: form.notes.trim() || null,
     };
     if (editingId !== null) {
+      const original = reservations.find(r => r.id === editingId);
       await supabase.from('studio_shingu_reservations').update(payload).eq('id', editingId);
+      // 예약자명/전화번호/예약시간이 바뀌었으면 NAS에 이미 올라간 폴더도 맞춰줌 — 실패해도
+      // (NAS 연결 문제 등) 예약 저장 자체는 이미 끝난 뒤라 조용히 무시함(best-effort).
+      if (original) {
+        const merged = { ...original, ...payload };
+        const oldName = original.representative_name || '';
+        const newName = merged.representative_name || '';
+        const oldPhone = original.phone || '';
+        const newPhone = merged.phone || '';
+        const oldDate = reservationDateFolder(original);
+        const oldLabel = reservationDateTimeLabel(original);
+        const newDate = reservationDateFolder(merged);
+        const newLabel = reservationDateTimeLabel(merged);
+        if (oldName && (oldName !== newName || oldPhone !== newPhone || oldDate !== newDate || oldLabel !== newLabel)) {
+          fetch('/api/studio_shingu/nas-rename-folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              old: { representative_name: oldName, phone: oldPhone, reservation_date: oldDate, reservation_label: oldLabel },
+              new: { representative_name: newName, phone: newPhone, reservation_date: newDate, reservation_label: newLabel },
+            }),
+          }).catch(() => {});
+        }
+      }
     } else {
       await supabase.from('studio_shingu_reservations').insert({ ...payload, created_by: staffName });
     }
