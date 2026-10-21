@@ -205,23 +205,25 @@ const downloadListHref = (r: Pick<Reservation, 'representative_name' | 'phone' |
   });
   return `/api/studio_shingu/nas-photos?${params.toString()}`;
 };
-const downloadAllHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder') => {
-  const params = new URLSearchParams({
-    representative_name: r.representative_name,
-    phone: r.phone || '',
-    reservation_date: reservationDateFolder(r),
-    reservation_label: reservationDateTimeLabel(r),
-    kind, mode,
-  });
-  return `/api/studio_shingu/nas-download?${params.toString()}`;
-};
-const downloadFileHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', file: string) => {
+const downloadFileHref =(r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', file: string) => {
   const params = new URLSearchParams({
     representative_name: r.representative_name,
     phone: r.phone || '',
     reservation_date: reservationDateFolder(r),
     reservation_label: reservationDateTimeLabel(r),
     kind, mode, file,
+  });
+  return `/api/studio_shingu/nas-download?${params.toString()}`;
+};
+// 인화 구분 선택 모달(categoryPickerTarget)의 각 구분 줄에서 그 구분만 바로 받을 수 있게
+// 하는 주소 — /expo 방문자 페이지에서 쓰는 것과 같은 category 파라미터를 재사용.
+const downloadCategoryHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'print' | 'final', category: string) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind, mode: 'select', category,
   });
   return `/api/studio_shingu/nas-download?${params.toString()}`;
 };
@@ -1271,16 +1273,6 @@ export default function StudioShinguPage() {
     setDownloadFiles(null);
     setDownloadError(null);
   };
-  // 다운로드 모달 위에 인화 구분 선택 모달(파일 삭제/재업로드)을 열어뒀다가 닫으면, 그 사이에
-  // 파일이 바뀌었을 수 있으니 다운로드 목록을 다시 불러옴.
-  useEffect(() => {
-    if (categoryPickerTarget === null && downloadModal !== null) {
-      const r = reservations.find(x => x.id === downloadModal.id);
-      if (r) openDownloadModal(r, downloadModal.kind, downloadModal.mode, downloadModal.label);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryPickerTarget]);
-
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
   if (!staffName) {
     return (
@@ -1457,7 +1449,7 @@ export default function StudioShinguPage() {
   // 회색으로 둠.
   const downloadLinksRow = (r: Reservation) => (
     (photoCounts[r.id]?.final ?? 0) > 0 ? (
-      <button onClick={() => openDownloadModal(r, 'final', 'select', '최종JPG 다운로드')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
+      <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
         <Download size={12} />최종JPG 다운로드
       </button>
     ) : (
@@ -1937,7 +1929,7 @@ export default function StudioShinguPage() {
                     <button onClick={() => openDownloadModal(r, 'psd', 'select', '보정PSD 다운로드')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-slate-100 dark:bg-neutral-700/50 text-slate-500 dark:text-neutral-400 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
                       <Download size={13} /> 보정PSD 다운로드
                     </button>
-                    <button onClick={() => openDownloadModal(r, 'final', 'select', '최종JPG 다운로드')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 최종JPG 다운로드
                     </button>
                     <button
@@ -2219,19 +2211,6 @@ export default function StudioShinguPage() {
                 <h3 className="font-bold text-sm">{dlReservation.representative_name} {downloadModal.label}{downloadFiles ? ` (${downloadFiles.length})` : ''}</h3>
                 <button type="button" onClick={closeDownloadModal} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
               </div>
-              {/* 인화PSD/최종JPG는 인화 구분별 업로드/삭제 모달(categoryPickerTarget)이 이미
-                  있어서, 여기서 새로 안 만들고 그걸 그대로 열어줌 — 닫으면(아래 useEffect)
-                  이 다운로드 목록도 같이 새로고침됨. 인화 섹션에서 최종JPG를 받다가 잘못된
-                  파일을 보면 바로 여기서 지우고 다시 올릴 수 있음. */}
-              {(downloadModal.kind === 'print' || downloadModal.kind === 'final') && (
-                <button
-                  type="button"
-                  onClick={() => setCategoryPickerTarget({ id: downloadModal.id, kind: downloadModal.kind as 'print' | 'final' })}
-                  className="-mt-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-300 text-xs font-bold hover:border-slate-300 dark:hover:border-neutral-600 transition"
-                >
-                  <Upload size={13} /> 파일 삭제/재업로드
-                </button>
-              )}
               {downloadLoading ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">불러오는 중...</p>
               ) : downloadError ? (
@@ -2239,19 +2218,14 @@ export default function StudioShinguPage() {
               ) : !downloadFiles || downloadFiles.length === 0 ? (
                 <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">다운로드할 파일이 없습니다.</p>
               ) : (
-                <>
-                  <a href={downloadAllHref(dlReservation, downloadModal.kind, downloadModal.mode)} className="flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
-                    <Download size={13} /> 전체 다운로드({downloadFiles.length}개{downloadFiles.length > 1 ? ', zip' : ''})
-                  </a>
-                  <div className="flex flex-col gap-1.5">
-                    {downloadFiles.map(file => (
-                      <a key={file} href={downloadFileHref(dlReservation, downloadModal.kind, downloadModal.mode, file)} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 text-xs hover:border-emerald-300 dark:hover:border-emerald-400/60 transition">
-                        <span className="truncate">{file}</span>
-                        <Download size={13} className="text-slate-400 shrink-0" />
-                      </a>
-                    ))}
-                  </div>
-                </>
+                <div className="flex flex-col gap-1.5">
+                  {downloadFiles.map(file => (
+                    <a key={file} href={downloadFileHref(dlReservation, downloadModal.kind, downloadModal.mode, file)} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 text-xs hover:border-emerald-300 dark:hover:border-emerald-400/60 transition">
+                      <span className="truncate">{file}</span>
+                      <Download size={13} className="text-slate-400 shrink-0" />
+                    </a>
+                  ))}
+                </div>
               )}
             </div>
           </div>
@@ -2369,66 +2343,78 @@ export default function StudioShinguPage() {
           참고). 한 번에 한 구분씩만 올리는 게 아니라 이어서 여러 구분을 올릴 수 있어야 해서,
           구분 버튼을 눌러도 모달이 안 닫히고 "닫기"를 눌러야만 닫힘(인화 구분 선택 창 자체가
           업로드 진행 현황 패널 역할도 함). */}
-      {categoryPickerTarget && (
-        <div className="fixed inset-0 z-[108] bg-black/60 flex items-center justify-center p-4" onClick={() => setCategoryPickerTarget(null)}>
-          <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-6 flex flex-col gap-4">
-            <h3 className="font-bold text-sm">인화 구분 선택</h3>
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
-              업로드할 {categoryPickerTarget.kind === 'print' ? '인화PSD' : '최종JPG'}의 인화 구분을 선택해주세요.
-              <br />
-              구분을 이어서 여러 번 올릴 수 있습니다.
-            </p>
-            <div className="flex flex-col gap-2">
-              {requiredPrintCategories(categoryPickerTarget.id).map(opt => {
-                const { id, kind } = categoryPickerTarget;
-                const sanitized = sanitizeForFilename(opt);
-                const count = categoryCounts(id, kind)[sanitized] ?? 0;
-                const done = count > 0;
-                const isUploadingThis = uploadingId === id && uploadKind === kind && uploadCategory === opt;
-                const deleteKey = `${id}-${kind}-select-${sanitized}`;
-                const categoryDrag = uploadDragHandlers(id, kind, 'select', opt);
-                return (
-                  <div
-                    key={opt}
-                    onDragEnter={categoryDrag.onDragEnter}
-                    onDragOver={categoryDrag.onDragOver}
-                    onDragLeave={categoryDrag.onDragLeave}
-                    onDrop={categoryDrag.onDrop}
-                    className={`relative overflow-hidden flex items-center gap-2 rounded-lg border px-4 py-3 transition ${
-                      done
-                        ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/40'
-                        : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700'
-                    } ${categoryDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}
-                  >
-                    {uploadFill(isUploadingThis)}
-                    <button
-                      type="button"
-                      onClick={() => triggerUpload(id, kind, 'select', opt)}
-                      disabled={uploadingId === id || deletingUploadKey === deleteKey}
-                      className={`relative z-10 flex-1 flex items-center gap-1.5 text-left text-sm font-bold disabled:opacity-60 ${done ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
+      {categoryPickerTarget && (() => {
+        const pickerReservation = reservations.find(r => r.id === categoryPickerTarget.id);
+        return (
+          <div className="fixed inset-0 z-[108] bg-black/60 flex items-center justify-center p-4" onClick={() => setCategoryPickerTarget(null)}>
+            <div onClick={e => e.stopPropagation()} className="w-full max-w-sm bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-6 flex flex-col gap-4">
+              <h3 className="font-bold text-sm">인화 구분별 {categoryPickerTarget.kind === 'print' ? '인화PSD' : '최종JPG'} 관리</h3>
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
+                구분을 눌러 업로드하고, 이미 올라간 구분은 다운로드하거나 지우고 다시 올릴 수 있습니다.
+                <br />
+                구분을 이어서 여러 번 올릴 수 있습니다.
+              </p>
+              <div className="flex flex-col gap-2">
+                {requiredPrintCategories(categoryPickerTarget.id).map(opt => {
+                  const { id, kind } = categoryPickerTarget;
+                  const sanitized = sanitizeForFilename(opt);
+                  const count = categoryCounts(id, kind)[sanitized] ?? 0;
+                  const done = count > 0;
+                  const isUploadingThis = uploadingId === id && uploadKind === kind && uploadCategory === opt;
+                  const deleteKey = `${id}-${kind}-select-${sanitized}`;
+                  const categoryDrag = uploadDragHandlers(id, kind, 'select', opt);
+                  return (
+                    <div
+                      key={opt}
+                      onDragEnter={categoryDrag.onDragEnter}
+                      onDragOver={categoryDrag.onDragOver}
+                      onDragLeave={categoryDrag.onDragLeave}
+                      onDrop={categoryDrag.onDrop}
+                      className={`relative overflow-hidden flex items-center gap-2 rounded-lg border px-4 py-3 transition ${
+                        done
+                          ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/40'
+                          : 'bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-700'
+                      } ${categoryDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}
                     >
-                      {isUploadingThis ? <LoaderCircle size={14} className="animate-spin" /> : done ? <Check size={14} /> : <Upload size={14} />}
-                      {countLabel(opt)}{done && ` · ${count}개`}
-                    </button>
-                    {done && (
+                      {uploadFill(isUploadingThis)}
                       <button
                         type="button"
-                        onClick={() => deleteCategoryFiles(id, kind, opt)}
-                        disabled={deletingUploadKey === deleteKey || uploadingId === id}
-                        aria-label={`${countLabel(opt)} 파일 삭제`}
-                        className="relative z-10 text-slate-400 hover:text-red-500 transition disabled:opacity-50"
+                        onClick={() => triggerUpload(id, kind, 'select', opt)}
+                        disabled={uploadingId === id || deletingUploadKey === deleteKey}
+                        className={`relative z-10 flex-1 flex items-center gap-1.5 text-left text-sm font-bold disabled:opacity-60 ${done ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
                       >
-                        {deletingUploadKey === deleteKey ? <LoaderCircle size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                        {isUploadingThis ? <LoaderCircle size={14} className="animate-spin" /> : done ? <Check size={14} /> : <Upload size={14} />}
+                        {countLabel(opt)}{done && ` · ${count}개`}
                       </button>
-                    )}
-                  </div>
-                );
-              })}
+                      {done && pickerReservation && (
+                        <a
+                          href={downloadCategoryHref(pickerReservation, kind, sanitized)}
+                          aria-label={`${countLabel(opt)} 다운로드`}
+                          className="relative z-10 text-slate-400 hover:text-emerald-500 transition"
+                        >
+                          <Download size={13} />
+                        </a>
+                      )}
+                      {done && (
+                        <button
+                          type="button"
+                          onClick={() => deleteCategoryFiles(id, kind, opt)}
+                          disabled={deletingUploadKey === deleteKey || uploadingId === id}
+                          aria-label={`${countLabel(opt)} 파일 삭제`}
+                          className="relative z-10 text-slate-400 hover:text-red-500 transition disabled:opacity-50"
+                        >
+                          {deletingUploadKey === deleteKey ? <LoaderCircle size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <button type="button" onClick={() => setCategoryPickerTarget(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition self-end">닫기</button>
             </div>
-            <button type="button" onClick={() => setCategoryPickerTarget(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition self-end">닫기</button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {formOpen && (
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4">
