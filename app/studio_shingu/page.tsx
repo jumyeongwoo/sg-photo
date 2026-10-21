@@ -1882,10 +1882,13 @@ export default function StudioShinguPage() {
                   <>
                     {/* 최종JPG/보정PSD는 둘 다 보정 단계에서 이미 올라간 파일 — 인화 담당자는
                         그걸 받아서 실제로 인화만 하면 됨(여러 장이면 nas-download가 zip으로
-                        묶어서 내려줌). 보정PSD는 크롭 등 문제가 있을 때만 가끔 받는 보조
-                        자료라 최종JPG보다 덜 눈에 띄는 회색 톤으로 두고, 순서도 앞에 둠(평소엔
-                        건너뛰고 바로 최종JPG만 받으면 되도록). */}
-                    <a href={downloadHref(r, 'psd', 'select')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-slate-100 dark:bg-neutral-700/50 text-slate-500 dark:text-neutral-400 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
+                        묶어서 내려줌). 원본(셀렉)도 가끔 다시 봐야 할 때가 있어 보정 섹션까지
+                        안 돌아가도 되게 같이 둠 — 보정PSD는 크롭 등 문제가 있을 때만 가끔
+                        받는 보조 자료라 최종JPG보다 덜 눈에 띄는 회색 톤으로 둠. */}
+                    <a href={downloadHref(r, 'raw', 'select')} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                      <Download size={13} /> 원본 다운로드(셀렉)
+                    </a>
+                    <a href={downloadHref(r, 'psd', 'select')} className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-slate-100 dark:bg-neutral-700/50 text-slate-500 dark:text-neutral-400 text-xs font-bold hover:bg-slate-200 dark:hover:bg-neutral-700 transition">
                       <Download size={13} /> 보정PSD 다운로드
                     </a>
                     <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
