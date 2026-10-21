@@ -7,16 +7,18 @@ import {
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
-// 업로드 용량 제한을 풀면서 큰 파일(Blob에서 내려받아 NAS로 올리는 이 중계 단계)도
-// 시간 안에 끝날 수 있게 300초로 늘림(기존 60초는 큰 파일엔 짧음). 메모리는
-// vercel.json에서 이 플랜(Hobby)이 허용하는 최대치인 2048MB로 맞춰둠.
+// 큰 파일(Blob에서 내려받아 NAS로 중계하는 이 단계)도 시간 안에 끝날 수 있게
+// 300초로 늘림(기존 60초는 큰 파일엔 짧음). dsmUpload가 스트리밍으로 중계해서
+// 메모리는 더 이상 파일 크기에 안 묶이지만, vercel.json 메모리(2048MB)는 여유분으로
+// 그대로 둠.
 export const maxDuration = 300;
 
 // 브라우저가 nas-upload-blob-token으로 받은 권한으로 Vercel Blob에 파일을 직접 올린 뒤,
 // 그 Blob URL만 여기로 보내면: 이 서버가 Blob에서 파일을 내려받아(서버→서버 요청이라
 // Vercel 함수의 "들어오는 요청 본문" 크기 제한과 무관함) NAS에 올리고, 끝나면 임시
-// Blob은 지움. 작은 JSON 요청 하나만 우리 서버리스 함수를 거치므로 RAW 파일처럼 큰
-// 파일도 안전하게 처리됨.
+// Blob은 지움. 작은 JSON 요청 하나만 우리 서버리스 함수를 거치고, 실제 파일 바이트는
+// 메모리에 담기지 않고 받는 즉시 NAS로 그대로 흘려보내므로(dsmUpload) RAW 파일처럼
+// 큰 파일도 메모리 걱정 없이 처리됨.
 export async function POST(req: Request) {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
   const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
@@ -61,13 +63,18 @@ export async function POST(req: Request) {
   try {
     const blobRes = await fetch(blobUrl);
     if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
-    const fileBlob = await blobRes.blob();
+    // 응답 전체를 메모리에 올리지 않고(.blob()은 큰 파일에서 메모리 부족으로 죽음),
+    // 받는 바이트를 그대로 NAS로 흘려보냄 — Content-Length는 NAS 쪽 멀티파트 본문
+    // 길이 계산에 필요해서 미리 알아둠.
+    if (!blobRes.body) throw new Error('임시 저장소 응답에 내용이 없습니다.');
+    const fileSize = Number(blobRes.headers.get('content-length') || '0');
+    if (!fileSize) throw new Error('임시 저장소 응답에서 파일 크기를 확인할 수 없습니다.');
 
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
       const seqNumber = explicitSeq ? Number(explicitSeq) : (await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind))) + 1;
       const seq = String(seqNumber).padStart(3, '0');
       const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), representativeName, category);
-      await dsmUpload(nasUrl, sid, targetFolder, fileBlob, destFilename);
+      await dsmUpload(nasUrl, sid, targetFolder, { stream: blobRes.body!, size: fileSize }, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
       return { url, count: seqNumber };
     });

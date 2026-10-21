@@ -254,19 +254,97 @@ export async function dsmCountFiles(nasUrl: string, sid: string, folder: string,
   return files.filter(f => (f.path.split('/').pop() || '').startsWith(filenamePrefix)).length;
 }
 
-// 파일 하나를 NAS에 올림 — 작은 파일 직접 업로드/Blob 경유 업로드 둘 다 이걸 씀.
-export async function dsmUpload(nasUrl: string, sid: string, folder: string, file: Blob, destFilename: string, signal?: AbortSignal): Promise<void> {
-  const form = new FormData();
-  form.append('api', 'SYNO.FileStation.Upload');
-  form.append('version', '2');
-  form.append('method', 'upload');
-  form.append('path', folder);
-  form.append('create_parents', 'true');
-  form.append('overwrite', 'true');
-  form.append('file', file, destFilename);
+function concatUint8Arrays(parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((n, p) => n + p.byteLength, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.byteLength;
+  }
+  return out;
+}
+
+// multipart/form-data 본문을 "앞부분(필드들 + 파일 헤더)"과 "뒷부분(마지막 경계)"만
+// 미리 바이트로 만들어두고, 그 사이에 실제 파일 스트림을 그대로 이어붙여서 하나의
+// 스트림으로 내보냄 — FormData+Blob처럼 파일 전체를 먼저 메모리에 올리지 않고,
+// 들어오는 바이트를 그대로 내보내는 요청에 흘려보내므로 메모리 사용량이 파일
+// 크기와 무관하게 일정함(nas-upload-blob이 큰 파일에서 메모리 부족으로 죽던 문제의 원인).
+function buildMultipartFileStream(
+  fields: [string, string][], fileFieldName: string, filename: string,
+  fileStream: ReadableStream<Uint8Array>, fileSize: number,
+): { body: ReadableStream<Uint8Array>; contentType: string; contentLength: number } {
+  const boundary = `----dsmUpload${Date.now()}${Math.random().toString(16).slice(2)}`;
+  const enc = new TextEncoder();
+  const headerParts = fields.map(([name, value]) =>
+    enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`)
+  );
+  headerParts.push(enc.encode(
+    `--${boundary}\r\nContent-Disposition: form-data; name="${fileFieldName}"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`
+  ));
+  const preamble = concatUint8Arrays(headerParts);
+  const postamble = enc.encode(`\r\n--${boundary}--\r\n`);
+
+  const reader = fileStream.getReader();
+  let stage: 'pre' | 'file' | 'post' | 'done' = 'pre';
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (stage === 'pre') {
+        controller.enqueue(preamble);
+        stage = 'file';
+        return;
+      }
+      if (stage === 'file') {
+        const { done, value } = await reader.read();
+        if (done) stage = 'post';
+        else controller.enqueue(value);
+        return;
+      }
+      controller.enqueue(postamble);
+      stage = 'done';
+      controller.close();
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+
+  return {
+    body,
+    contentType: `multipart/form-data; boundary=${boundary}`,
+    contentLength: preamble.byteLength + fileSize + postamble.byteLength,
+  };
+}
+
+// 파일 하나를 NAS에 올림. file.stream은 한 번만 읽을 수 있고(끝나면 재사용 불가)
+// file.size는 미리 알고 있는 바이트 수(Content-Length 계산에 필요) — Blob에서 받은
+// fetch 응답의 body/content-length를 그대로 넘기면 됨.
+export async function dsmUpload(
+  nasUrl: string, sid: string, folder: string,
+  file: { stream: ReadableStream<Uint8Array>; size: number }, destFilename: string, signal?: AbortSignal,
+): Promise<void> {
+  const { body, contentType, contentLength } = buildMultipartFileStream(
+    [
+      ['api', 'SYNO.FileStation.Upload'],
+      ['version', '2'],
+      ['method', 'upload'],
+      ['path', folder],
+      ['create_parents', 'true'],
+      ['overwrite', 'true'],
+    ],
+    'file', destFilename, file.stream, file.size,
+  );
   const url = new URL('/webapi/entry.cgi', nasUrl);
   url.searchParams.set('_sid', sid);
-  const res = await fetch(url, { method: 'POST', body: form, signal });
+  // 스트리밍 본문을 보내는 요청은 Node(undici)에서 duplex: 'half'를 요구하는데,
+  // 전역 fetch의 TS 타입(lib.dom)엔 그 옵션이 없어서 캐스팅함.
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': contentType, 'Content-Length': String(contentLength) },
+    body,
+    duplex: 'half',
+    signal,
+  } as RequestInit & { duplex: 'half' });
   const data = (await res.json()) as SynoResponse<unknown>;
   if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(${describeSynoError(data.error)}). 폴더 경로/권한을 확인해주세요.`);
 }
