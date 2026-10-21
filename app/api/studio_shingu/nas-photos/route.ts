@@ -7,8 +7,10 @@ import {
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
-// 인수 탭 "사진 확인" 모달이 처음 열릴 때 호출 — 최종JPG 폴더 안의 파일명 목록만 가져옴
-// (실제 이미지 바이트는 nas-photo 라우트가 한 장씩 따로 내려줌).
+// 인수 탭 "사진 확인" 모달과, 관리 페이지의 다운로드 모달(원본 셀렉/보정PSD/인화PSD/최종JPG)이
+// 처음 열릴 때 호출 — 해당 폴더 안의 파일명 목록만 가져옴(실제 바이트는 nas-photo/nas-download가
+// 한 장씩 또는 묶어서 따로 내려줌). kind/mode를 안 주면 기존 "사진 확인" 모달과 그대로 호환되게
+// final/select로 기본값을 둠.
 export async function GET(req: Request) {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
   const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
@@ -18,6 +20,9 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
+  const kindParam = searchParams.get('kind');
+  const kind = kindParam === 'psd' ? 'psd' : kindParam === 'print' ? 'print' : kindParam === 'raw' ? 'raw' : 'final';
+  const mode = searchParams.get('mode') === 'folder' ? 'folder' : 'select';
   const representativeName = searchParams.get('representative_name') || '';
   const phone = searchParams.get('phone') || '';
   const reservationDate = resolveDateFolder(searchParams.get('reservation_date') || '');
@@ -30,11 +35,11 @@ export async function GET(req: Request) {
   if (!baseFolder) {
     return NextResponse.json({ error: 'NAS 업로드 폴더(STUDIO_SHINGU_NAS_RAW_FOLDER)가 설정되지 않았습니다.' }, { status: 500 });
   }
-  const { targetFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, 'final', 'select');
+  const { targetFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
 
   try {
     const files = await withNasSession(nasUrl, account, password, async (sid) => {
-      const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor('final'));
+      const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
       return paths.map(p => p.split('/').pop() || '').filter(Boolean).sort();
     });
     return NextResponse.json({ files });

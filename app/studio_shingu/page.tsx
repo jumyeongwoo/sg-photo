@@ -191,6 +191,41 @@ const photoImgHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 're
   return `/api/studio_shingu/nas-photo?${params.toString()}`;
 };
 
+// 관리 페이지 다운로드 모달(원본 셀렉/보정PSD/인화PSD/최종JPG 공용)이 쓰는 주소 — 목록
+// 조회(nas-photos를 kind/mode로 재사용)와 실제 다운로드(nas-download, 파일 하나 또는 전체
+// zip)로 나뉨. Vercel 서버가 그대로 중계해서 내려주므로(이전의 NAS 공유 링크 직접 열기 방식은
+// 같은 네트워크 안에서 접속이 안 되는 문제 등으로 되돌림), 로그인 없이 바로 받아짐.
+const downloadListHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder') => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind, mode,
+  });
+  return `/api/studio_shingu/nas-photos?${params.toString()}`;
+};
+const downloadAllHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder') => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind, mode,
+  });
+  return `/api/studio_shingu/nas-download?${params.toString()}`;
+};
+const downloadFileHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', file: string) => {
+  const params = new URLSearchParams({
+    representative_name: r.representative_name,
+    phone: r.phone || '',
+    reservation_date: reservationDateFolder(r),
+    reservation_label: reservationDateTimeLabel(r),
+    kind, mode, file,
+  });
+  return `/api/studio_shingu/nas-download?${params.toString()}`;
+};
+
 const inputClass = "w-full bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 rounded-md p-2.5 text-sm text-slate-900 dark:text-neutral-100 outline-none focus:border-emerald-400 transition";
 const iconButtonClass = "w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 transition shrink-0";
 const sectionLabelClass = "text-xs font-bold text-slate-500 dark:text-neutral-400";
@@ -277,6 +312,13 @@ export default function StudioShinguPage() {
   const [photoViewerFiles, setPhotoViewerFiles] = useState<string[] | null>(null);
   const [photoViewerLoading, setPhotoViewerLoading] = useState(false);
   const [photoViewerError, setPhotoViewerError] = useState<string | null>(null);
+  // 관리 페이지 다운로드 모달(원본 셀렉/보정PSD/인화PSD/최종JPG) — 폴더 공유 링크로 바로 열면
+  // 같은 네트워크 안에서 접속이 안 되는 경우가 있어, 파일 목록을 모달로 보여주고 각각(또는
+  // 전체 zip)을 Vercel 서버 경유로 내려받게 되돌림.
+  const [downloadModal, setDownloadModal] = useState<{ id: number; kind: 'raw' | 'psd' | 'print' | 'final'; mode: 'select' | 'folder'; label: string } | null>(null);
+  const [downloadFiles, setDownloadFiles] = useState<string[] | null>(null);
+  const [downloadLoading, setDownloadLoading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [searchPage, setSearchPage] = useState(1);
@@ -1156,6 +1198,30 @@ export default function StudioShinguPage() {
     setPhotoViewerError(null);
   };
 
+  // 다운로드 버튼(원본 셀렉/보정PSD/인화PSD/최종JPG)을 누르면 바로 받아지지 않고, 먼저 모달로
+  // 그 안의 파일 목록을 보여줌 — 전체 zip 또는 파일 하나씩 골라서 받을 수 있게.
+  const openDownloadModal = async (r: Reservation, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder', label: string) => {
+    setDownloadModal({ id: r.id, kind, mode, label });
+    setDownloadFiles(null);
+    setDownloadError(null);
+    setDownloadLoading(true);
+    try {
+      const res = await fetch(downloadListHref(r, kind, mode));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '파일 목록을 불러오지 못했습니다.');
+      setDownloadFiles(data.files || []);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : '파일 목록을 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setDownloadLoading(false);
+    }
+  };
+  const closeDownloadModal = () => {
+    setDownloadModal(null);
+    setDownloadFiles(null);
+    setDownloadError(null);
+  };
+
   // 이름/비밀번호 입력 게이트 — 로그인 없이, 처음 접속 시 이름+공용 비밀번호만 맞으면 됨(기기당 1회, localStorage).
   if (!staffName) {
     return (
@@ -1321,35 +1387,8 @@ export default function StudioShinguPage() {
     );
   };
 
-  // 관리 페이지 다운로드(원본 셀렉/최종JPG/인화PSD)는 Vercel 서버를 거쳐 중계하지 않고
-  // NAS 공유 링크를 받아와 새 탭으로 직접 열어줌 — 큰 원본/PSD 파일이 Vercel을 안 거치므로
-  // Fast Origin Transfer 사용량이 안 쌓임(방문자용 /expo는 로그인 없이 바로 받아야 해서
-  // 기존 서버 중계 방식을 그대로 씀). fetch가 끝난 뒤에 window.open하면 브라우저가 "사용자
-  // 동작 없이 연 탭"으로 보고 팝업을 막아버려서, 클릭 핸들러 안에서 먼저 빈 탭을 열어두고
-  // 링크를 받으면 그 탭을 이동시킴.
-  const openNasFolderDirect = async (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'final' | 'print') => {
-    const win = window.open('', '_blank');
-    const params = new URLSearchParams({
-      representative_name: r.representative_name,
-      phone: r.phone || '',
-      reservation_date: reservationDateFolder(r),
-      reservation_label: reservationDateTimeLabel(r),
-      kind, mode: 'select',
-    });
-    try {
-      const res = await fetch(`/api/studio_shingu/nas-folder-share-link?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'NAS 링크를 가져오지 못했습니다.');
-      if (win) win.location.href = data.url;
-      else window.open(data.url, '_blank');
-    } catch (err) {
-      win?.close();
-      setUploadError(err instanceof Error ? err.message : 'NAS 링크를 가져오는 중 오류가 발생했습니다.');
-    }
-  };
-
   // 검색 결과/예약 내역 조회에서는 결과 한 건이 실무적으로 궁금한 건 최종 결과물(최종JPG)이라
-  // 그것만 보여줌 — 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이 NAS에서 바로 받음.
+  // 그것만 보여줌 — 눌러서 다운로드 모달을 열면 됨.
   // 아직 하나도 안 올라갔으면(final_photo_url이 비어있으면) 눌러도 받을 게 없으니 회색으로
   // 비활성 표시만 하고 링크는 안 걺.
   // final_photo_url은 "한 번이라도 올린 적 있다"는 DB 기록일 뿐이라, 올린 뒤 NAS에서 직접
@@ -1359,7 +1398,7 @@ export default function StudioShinguPage() {
   // 회색으로 둠.
   const downloadLinksRow = (r: Reservation) => (
     (photoCounts[r.id]?.final ?? 0) > 0 ? (
-      <button onClick={() => openNasFolderDirect(r, 'final')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
+      <button onClick={() => openDownloadModal(r, 'final', 'select', '최종JPG 다운로드')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
         <Download size={12} />최종JPG 다운로드
       </button>
     ) : (
@@ -1779,11 +1818,9 @@ export default function StudioShinguPage() {
                       <button onClick={() => stopRetouch(r.id)} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-500/20 transition">
                         <WandSparkles size={13} /> 보정 중 ({formatTime(r.retouch_started_at)}~)
                       </button>
-                      {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 공유 링크
-                          다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
-                          남은 업로드가 2개(보정PSD/인화PSD)뿐이라 전체 폭으로 둬야 그리드에 빈 칸이
-                          안 생김. */}
-                      <button onClick={() => openNasFolderDirect(r, 'raw')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                      {/* 다운로드는 "업로드"(sky/amber)와 구분되도록, 앱 전체에서 다운로드
+                          모달에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤). */}
+                      <button onClick={() => openDownloadModal(r, 'raw', 'select', '원본 다운로드(셀렉)')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                         <Download size={13} /> 원본 다운로드(셀렉)
                       </button>
                       <div className="flex flex-col items-center gap-1" onDragEnter={psdSelectDrag.onDragEnter} onDragOver={psdSelectDrag.onDragOver} onDragLeave={psdSelectDrag.onDragLeave} onDrop={psdSelectDrag.onDrop}>
@@ -1815,11 +1852,26 @@ export default function StudioShinguPage() {
                           {completedCategoryCount(r.id, 'print')}/{requiredPrintCategories(r.id).length} 완료
                         </span>
                       </div>
-                      {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 하나 이상씩 다 올려야만
-                          누를 수 있게 막음 — 인화 담당자가 넘겨받았을 때 구분이 비어있는 걸 방지. */}
+                      {/* 최종JPG 업로드도 이제 인화가 아니라 보정 담당자가 함(인화 담당자는
+                          받아서 인화만 함). */}
+                      <div className="col-span-2 flex flex-col items-center gap-1">
+                        <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'final')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
+                          {uploadFill(uploadingId === r.id && uploadKind === 'final')}
+                          <span className="relative z-10 flex items-center gap-1.5">
+                            {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+                            파일 업로드(최종JPG)
+                          </span>
+                        </button>
+                        <span className="text-[11px] text-slate-400 dark:text-neutral-500">
+                          {completedCategoryCount(r.id, 'final')}/{requiredPrintCategories(r.id).length} 완료
+                        </span>
+                      </div>
+                      {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 인화PSD와 최종JPG가 각각
+                          하나 이상씩 다 올려야만 누를 수 있게 막음 — 인화 담당자가 넘겨받았을
+                          때 구분이 비어있는 걸 방지(최종JPG도 이제 이 단계에서 올리므로 같이 막음). */}
                       <button
                         onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')}
-                        disabled={!categoriesComplete(r.id, 'print')}
+                        disabled={!categoriesComplete(r.id, 'print') || !categoriesComplete(r.id, 'final')}
                         className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Check size={13} /> 보정 완료
@@ -1828,32 +1880,18 @@ export default function StudioShinguPage() {
                   )
                 ) : stage.key === 'print' ? (
                   <>
-                    {/* 인화PSD는 보정 담당자가 올린 파일 — 인화 담당자가 실제로 인화하려면
-                        받아야 함(여러 장이면 nas-download가 zip으로 묶어서 내려줌). 업로드
-                        버튼과 나란히 두면 캡션 유무 때문에 높이가 안 맞아 보여서, 각자
-                        전체 폭을 쓰는 줄로 세로로 쌓음. */}
-                    <button onClick={() => openNasFolderDirect(r, 'print')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
-                      <Download size={13} /> 인화PSD 다운로드
+                    {/* 최종JPG/보정PSD는 둘 다 보정 단계에서 이미 올라간 파일 — 인화 담당자는
+                        그걸 받아서 실제로 인화만 하면 됨(여러 장이면 nas-download가 zip으로
+                        묶어서 내려줌). */}
+                    <button onClick={() => openDownloadModal(r, 'final', 'select', '최종JPG 다운로드')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                      <Download size={13} /> 최종JPG 다운로드
                     </button>
-                    {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
-                    <div className="col-span-2 flex flex-col items-center gap-1">
-                      <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'final')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
-                        {uploadFill(uploadingId === r.id && uploadKind === 'final')}
-                        <span className="relative z-10 flex items-center gap-1.5">
-                          {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                          파일 업로드(최종JPG)
-                        </span>
-                      </button>
-                      <span className="text-[11px] text-slate-400 dark:text-neutral-500">
-                        {completedCategoryCount(r.id, 'final')}/{requiredPrintCategories(r.id).length} 완료
-                      </span>
-                    </div>
-                    {/* 인화 완료도 보정 완료와 같은 이유로 인화 구분마다 최종JPG가 하나 이상씩
-                        다 올라와야만 누를 수 있게 막음. */}
+                    <button onClick={() => openDownloadModal(r, 'psd', 'select', '보정PSD 다운로드')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                      <Download size={13} /> 보정PSD 다운로드
+                    </button>
                     <button
                       onClick={() => completeStageWithConfirm(r.id, stage.key, stage.label)}
-                      disabled={!categoriesComplete(r.id, 'final')}
-                      className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition"
                     >
                       <Check size={13} /> {stage.label} 완료
                     </button>
@@ -2114,6 +2152,42 @@ export default function StudioShinguPage() {
                     </a>
                   ))}
                 </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {downloadModal !== null && (() => {
+        const dlReservation = reservations.find(r => r.id === downloadModal.id);
+        if (!dlReservation) return null;
+        return (
+          <div className="fixed inset-0 z-[105] bg-black/60 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 rounded-xl shadow-2xl p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm">{dlReservation.representative_name} {downloadModal.label}{downloadFiles ? ` (${downloadFiles.length})` : ''}</h3>
+                <button type="button" onClick={closeDownloadModal} className="text-slate-400 hover:text-slate-600 dark:hover:text-neutral-300 transition"><X size={18} /></button>
+              </div>
+              {downloadLoading ? (
+                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">불러오는 중...</p>
+              ) : downloadError ? (
+                <p className="text-center text-sm text-red-500 py-10">{downloadError}</p>
+              ) : !downloadFiles || downloadFiles.length === 0 ? (
+                <p className="text-center text-sm text-slate-400 dark:text-neutral-600 py-10">다운로드할 파일이 없습니다.</p>
+              ) : (
+                <>
+                  <a href={downloadAllHref(dlReservation, downloadModal.kind, downloadModal.mode)} className="flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition">
+                    <Download size={13} /> 전체 다운로드({downloadFiles.length}개{downloadFiles.length > 1 ? ', zip' : ''})
+                  </a>
+                  <div className="flex flex-col gap-1.5">
+                    {downloadFiles.map(file => (
+                      <a key={file} href={downloadFileHref(dlReservation, downloadModal.kind, downloadModal.mode, file)} className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-neutral-700 text-xs hover:border-emerald-300 dark:hover:border-emerald-400/60 transition">
+                        <span className="truncate">{file}</span>
+                        <Download size={13} className="text-slate-400 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           </div>

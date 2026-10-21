@@ -54,8 +54,13 @@ export async function GET(req: Request) {
   const phone = searchParams.get('phone') || '';
   const reservationDate = resolveDateFolder(searchParams.get('reservation_date') || '');
   const reservationLabel = resolveDateTimeLabel(searchParams.get('reservation_label') || '');
+  // 다운로드 모달에서 파일 하나만 받고 싶을 때 지정 — 경로 조작 방지로 슬래시가 섞인 값은 거부.
+  const file = searchParams.get('file');
   if (!representativeName) {
     return NextResponse.json({ error: '예약자 정보가 없어 폴더를 찾을 수 없습니다.' }, { status: 400 });
+  }
+  if (file && (file.includes('/') || file.includes('\\'))) {
+    return NextResponse.json({ error: '잘못된 요청입니다.' }, { status: 400 });
   }
 
   const baseFolder = process.env.STUDIO_SHINGU_NAS_RAW_FOLDER;
@@ -67,8 +72,9 @@ export async function GET(req: Request) {
   let sid: string | null = null;
   try {
     sid = await dsmLogin(nasUrl, account, password);
-    // 보정PSD/인화PSD는 같은 "보정" 폴더를 쓰므로, 접두사로 걸러야 서로 안 섞여서 내려감.
-    const paths = await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
+    // 파일을 지정했으면 그 파일 하나만, 아니면 보정PSD/인화PSD가 같은 "보정" 폴더를 쓰므로
+    // 접두사로 걸러서 폴더 안 전체를 내려감(여러 개면 NAS가 알아서 zip으로 묶어줌).
+    const paths = file ? [`${targetFolder}/${file}`] : await dsmListFilePaths(nasUrl, sid, targetFolder, filenamePrefixFor(kind));
     if (paths.length === 0) {
       return NextResponse.json({ error: '다운로드할 파일이 없습니다.' }, { status: 404 });
     }
