@@ -74,11 +74,15 @@ export function reservationDateTimeLabel(r: { reservation_datetime: string | nul
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
 }
 
-export async function dsmLogin(nasUrl: string, account: string, password: string): Promise<string> {
+// Synology의 로그인 세션은 요청한 애플리케이션(session 파라미터) 범위로 제한됨 —
+// FileStation으로 로그인한 sid로는 DownloadStation API를 호출할 수 없고(code 105: 권한
+// 없음), 그 반대도 마찬가지임. 대부분의 호출은 FileStation이라 기본값으로 두고,
+// DownloadStation 쪽만 따로 로그인해서 씀.
+export async function dsmLogin(nasUrl: string, account: string, password: string, session: string = 'FileStation'): Promise<string> {
   const url = new URL('/webapi/auth.cgi', nasUrl);
   url.search = new URLSearchParams({
     api: 'SYNO.API.Auth', version: '6', method: 'login',
-    account, passwd: password, session: 'FileStation', format: 'sid',
+    account, passwd: password, session, format: 'sid',
   }).toString();
   const res = await fetch(url, { cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<{ sid: string }>;
@@ -86,9 +90,9 @@ export async function dsmLogin(nasUrl: string, account: string, password: string
   return data.data.sid;
 }
 
-export async function dsmLogout(nasUrl: string, sid: string) {
+export async function dsmLogout(nasUrl: string, sid: string, session: string = 'FileStation') {
   const url = new URL('/webapi/auth.cgi', nasUrl);
-  url.search = new URLSearchParams({ api: 'SYNO.API.Auth', version: '6', method: 'logout', session: 'FileStation', _sid: sid }).toString();
+  url.search = new URLSearchParams({ api: 'SYNO.API.Auth', version: '6', method: 'logout', session, _sid: sid }).toString();
   await fetch(url, { cache: 'no-store' }).catch(() => {});
 }
 
@@ -365,17 +369,25 @@ async function dsmRenameFile(nasUrl: string, sid: string, path: string, newName:
 // 다운로드 작업을 등록하고 끝날 때까지 짧게짧게 상태만 확인한 뒤, 받은 파일의 이름을
 // Download Station이 붙인 임시 이름에서 우리가 쓰는 규칙(destFilename)으로 바꿈.
 export async function dsmRelayFromBlobViaDownloadStation(
-  nasUrl: string, sid: string, folder: string, blobUrl: string, destFilename: string,
+  nasUrl: string, sid: string, account: string, password: string,
+  folder: string, blobUrl: string, destFilename: string,
 ): Promise<void> {
   await dsmEnsureFolder(nasUrl, sid, folder);
   const before = new Set(await dsmListFilePaths(nasUrl, sid, folder));
-  await dsmCreateDownloadTask(nasUrl, sid, blobUrl, folder);
-  const taskId = await dsmWaitForDownloadTask(nasUrl, sid, blobUrl);
-  const after = await dsmListFilePaths(nasUrl, sid, folder);
-  const downloadedPath = after.find(p => !before.has(p));
-  if (!downloadedPath) throw new Error('NAS 다운로드는 끝났지만 폴더에서 받은 파일을 찾지 못했습니다.');
-  await dsmRenameFile(nasUrl, sid, downloadedPath, destFilename);
-  await dsmDeleteDownloadTask(nasUrl, sid, taskId);
+  // DownloadStation API는 FileStation 세션(sid)으로는 호출 불가(code 105: 권한 없음) —
+  // DownloadStation 전용으로 따로 로그인함.
+  const dlSid = await dsmLogin(nasUrl, account, password, 'DownloadStation');
+  try {
+    await dsmCreateDownloadTask(nasUrl, dlSid, blobUrl, folder);
+    const taskId = await dsmWaitForDownloadTask(nasUrl, dlSid, blobUrl);
+    const after = await dsmListFilePaths(nasUrl, sid, folder);
+    const downloadedPath = after.find(p => !before.has(p));
+    if (!downloadedPath) throw new Error('NAS 다운로드는 끝났지만 폴더에서 받은 파일을 찾지 못했습니다.');
+    await dsmRenameFile(nasUrl, sid, downloadedPath, destFilename);
+    await dsmDeleteDownloadTask(nasUrl, dlSid, taskId);
+  } finally {
+    await dsmLogout(nasUrl, dlSid, 'DownloadStation');
+  }
 }
 
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
