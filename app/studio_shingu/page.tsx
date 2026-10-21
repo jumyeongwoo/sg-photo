@@ -503,9 +503,11 @@ export default function StudioShinguPage() {
   // 탭을 옮기면 이전 탭에서 하던 영역 내 검색은 비워줌.
   useEffect(() => { setStageSearch(''); }, [activeTab]);
 
+  // "완료"는 인화까지 끝난 건을 기준으로 셈 — 사진 인수는 손님이 찾으러 올 때까지 그냥
+  // 대기하는 상태일 뿐이라(스태프가 뭘 더 하는 단계가 아님) 완료 집계에서는 제외함.
   const todayCompletedCount = useMemo(() => {
     const today = kstDateFormatter.format(new Date());
-    return reservations.filter(r => r.pickup_done_at && kstDateFormatter.format(new Date(r.pickup_done_at)) === today).length;
+    return reservations.filter(r => r.print_done_at && kstDateFormatter.format(new Date(r.print_done_at)) === today).length;
   }, [reservations]);
 
   // 예약일시가 오늘(현장 방문은 접수 시각이 곧 예약일시로 저장됨) 기준 전체 예약 건수.
@@ -1506,6 +1508,9 @@ export default function StudioShinguPage() {
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">오늘의 완료 건수</span>
                   <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{todayCompletedCount}</span>
+                  {queues.pickup.pending.length > 0 && (
+                    <span className="text-[11px] text-emerald-600/70 dark:text-emerald-400/70">({queues.pickup.pending.length}건 사진인수 대기중)</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -1978,10 +1983,16 @@ export default function StudioShinguPage() {
                       aria-label={`${d.date} 예약 ${d.count}건`}
                     >
                       <span className={`text-[9px] font-bold tabular-nums ${selected ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400 dark:text-neutral-500'}`}>{d.count || ''}</span>
-                      <span
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-full rounded-t transition ${selected ? 'bg-sky-500' : 'bg-sky-200 dark:bg-sky-500/25 group-hover:bg-sky-300 dark:group-hover:bg-sky-500/40'}`}
-                      />
+                      {/* 막대 높이(%)는 고정 높이를 가진 부모를 기준으로 계산되는데, 바로 위
+                          button은 내용에 맞춰 늘어나는 높이라 기준이 없어 막대가 늘 0으로
+                          보이던 문제가 있었음 — 고정 높이 래퍼를 끼워서 그 안에서 퍼센트가
+                          제대로 계산되게 함. */}
+                      <div className="w-full h-12 flex items-end">
+                        <span
+                          style={{ height: `${heightPct}%` }}
+                          className={`w-full rounded-t transition ${selected ? 'bg-sky-500' : 'bg-sky-200 dark:bg-sky-500/25 group-hover:bg-sky-300 dark:group-hover:bg-sky-500/40'}`}
+                        />
+                      </div>
                       <span className={`text-[9px] tabular-nums ${selected ? 'text-sky-600 dark:text-sky-400 font-bold' : 'text-slate-400 dark:text-neutral-500'}`}>{d.date.slice(5).replace('-', '/')}</span>
                     </button>
                   );
