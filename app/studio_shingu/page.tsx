@@ -920,6 +920,9 @@ export default function StudioShinguPage() {
         Promise.all(files.map((file, i) => upload(file.name, file, {
           access: 'public',
           handleUploadUrl: '/api/studio_shingu/nas-upload-blob-token',
+          // 용량 제한을 풀면서, 큰 파일(수백MB~)도 안정적으로 올라가도록 여러 조각으로
+          // 나눠 병렬 업로드하고 실패한 조각만 재시도하는 멀티파트 모드를 켬.
+          multipart: true,
           onUploadProgress: ({ percentage }) => {
             fileProgress[i] = percentage / 100;
             applyProgress();

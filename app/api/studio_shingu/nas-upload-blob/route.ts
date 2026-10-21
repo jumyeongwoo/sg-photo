@@ -7,7 +7,9 @@ import {
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+// 업로드 용량 제한을 풀면서 큰 파일(Blob에서 내려받아 NAS로 올리는 이 중계 단계)도
+// 시간 안에 끝날 수 있게 Pro 플랜 한도(300초)까지 늘림(기존 60초는 큰 파일엔 짧음).
+export const maxDuration = 300;
 
 // 브라우저가 nas-upload-blob-token으로 받은 권한으로 Vercel Blob에 파일을 직접 올린 뒤,
 // 그 Blob URL만 여기로 보내면: 이 서버가 Blob에서 파일을 내려받아(서버→서버 요청이라

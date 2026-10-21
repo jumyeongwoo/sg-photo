@@ -17,7 +17,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       request,
       onBeforeGenerateToken: async () => ({
         allowedContentTypes: ['image/*', 'application/octet-stream'],
-        maximumSizeInBytes: 200 * 1024 * 1024,
+        // 200MB로 걸어뒀던 제한을 없앰 — Vercel Blob이 허용하는 최댓값(5TB)으로 열어둠.
+        // 큰 파일은 클라이언트의 upload() 호출에서 multipart: true로 나눠서 올림.
+        maximumSizeInBytes: 5 * 1024 * 1024 * 1024 * 1024,
         addRandomSuffix: true,
       }),
       onUploadCompleted: async () => { /* NAS 업로드는 nas-upload-blob이 별도로 처리 */ },
