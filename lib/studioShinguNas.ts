@@ -254,128 +254,128 @@ export async function dsmCountFiles(nasUrl: string, sid: string, folder: string,
   return files.filter(f => (f.path.split('/').pop() || '').startsWith(filenamePrefix)).length;
 }
 
-function concatUint8Arrays(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((n, p) => n + p.byteLength, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const p of parts) {
-    out.set(p, offset);
-    offset += p.byteLength;
-  }
-  return out;
-}
-
-// multipart/form-data 본문을 "앞부분(필드들 + 파일 헤더)"과 "뒷부분(마지막 경계)"만
-// 미리 바이트로 만들어두고, 그 사이에 실제 파일 스트림을 그대로 이어붙여서 하나의
-// 스트림으로 내보냄 — FormData+Blob처럼 파일 전체를 먼저 메모리에 올리지 않고,
-// 들어오는 바이트를 그대로 내보내는 요청에 흘려보내므로 메모리 사용량이 파일
-// 크기와 무관하게 일정함(nas-upload-blob이 큰 파일에서 메모리 부족으로 죽던 문제의 원인).
-function buildMultipartFileStream(
-  fields: [string, string][], fileFieldName: string, filename: string,
-  fileStream: ReadableStream<Uint8Array>, fileSize: number,
-): { body: ReadableStream<Uint8Array>; contentType: string; contentLength: number } {
-  const boundary = `----dsmUpload${Date.now()}${Math.random().toString(16).slice(2)}`;
-  const enc = new TextEncoder();
-  const headerParts = fields.map(([name, value]) =>
-    enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`)
-  );
-  headerParts.push(enc.encode(
-    `--${boundary}\r\nContent-Disposition: form-data; name="${fileFieldName}"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`
-  ));
-  const preamble = concatUint8Arrays(headerParts);
-  const postamble = enc.encode(`\r\n--${boundary}--\r\n`);
-
-  const reader = fileStream.getReader();
-  let stage: 'pre' | 'file' | 'post' | 'done' = 'pre';
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (stage === 'pre') {
-        controller.enqueue(preamble);
-        stage = 'file';
-        return;
-      }
-      if (stage === 'file') {
-        const { done, value } = await reader.read();
-        if (done) stage = 'post';
-        else controller.enqueue(value);
-        return;
-      }
-      controller.enqueue(postamble);
-      stage = 'done';
-      controller.close();
-    },
-    cancel(reason) {
-      return reader.cancel(reason);
-    },
-  });
-
-  return {
-    body,
-    contentType: `multipart/form-data; boundary=${boundary}`,
-    contentLength: preamble.byteLength + fileSize + postamble.byteLength,
-  };
-}
-
-// 파일 하나를 NAS에 올림. file.stream은 한 번만 읽을 수 있고(끝나면 재사용 불가)
-// file.size는 미리 알고 있는 바이트 수(Content-Length 계산에 필요) — Blob에서 받은
-// fetch 응답의 body/content-length를 그대로 넘기면 됨.
-export async function dsmUpload(
-  nasUrl: string, sid: string, folder: string,
-  file: { stream: ReadableStream<Uint8Array>; size: number }, destFilename: string, signal?: AbortSignal,
-): Promise<void> {
-  const { body, contentType, contentLength } = buildMultipartFileStream(
-    [
-      ['api', 'SYNO.FileStation.Upload'],
-      ['version', '2'],
-      ['method', 'upload'],
-      ['path', folder],
-      ['create_parents', 'true'],
-      ['overwrite', 'true'],
-    ],
-    'file', destFilename, file.stream, file.size,
-  );
-  const url = new URL('/webapi/entry.cgi', nasUrl);
-  url.searchParams.set('_sid', sid);
-  // 스트리밍 본문을 보내는 요청은 Node(undici)에서 duplex: 'half'를 요구하는데,
-  // 전역 fetch의 TS 타입(lib.dom)엔 그 옵션이 없어서 캐스팅함.
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': contentType, 'Content-Length': String(contentLength) },
-    body,
-    duplex: 'half',
-    signal,
-  } as RequestInit & { duplex: 'half' });
+// 해당 예약의 첫 업로드면 폴더가 아직 없어서 Download Station이 destination을 못 찾고
+// 실패함 — 다운로드를 걸기 전에 미리 만들어둠. 이미 있으면(code 408) 성공으로 봄(목적은
+// "이 폴더가 존재하게만 하면 됨"이라 이미 있어도 문제 없음).
+export async function dsmEnsureFolder(nasUrl: string, sid: string, folderPath: string): Promise<void> {
+  const parts = folderPath.split('/').filter(Boolean);
+  const name = parts.pop();
+  if (!name) return;
+  const parent = `/${parts.join('/')}`;
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.CreateFolder');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.CreateFolder', version: String(api.maxVersion), method: 'create',
+    folder_path: parent, name, force_parent: 'true', _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
   const data = (await res.json()) as SynoResponse<unknown>;
-  if (!data.success) throw new Error(`NAS 업로드에 실패했습니다(${describeSynoError(data.error)}). 폴더 경로/권한을 확인해주세요.`);
+  if (!data.success && data.error.code !== 408) {
+    throw new Error(`NAS 폴더 생성에 실패했습니다(${describeSynoError(data.error, res.status)}).`);
+  }
 }
 
-// 집/사무실 회선인 NAS로 장시간 스트리밍 업로드를 하다 보면 중간에 연결이 끊기는 경우가
-// 실제로 있었음(예: "fetch failed: other side closed") — 한 번 끊겼다고 바로 실패 처리하지
-// 않고, 그런 일시적 네트워크 오류 패턴일 때만 Blob에서 파일을 다시 받아(스트림은 한 번
-// 읽으면 재사용 불가하므로 매 시도마다 새로 fetch) NAS 업로드를 재시도함. 재시도할수록
-// 콘솔에 남겨서(지금까지는 이런 라우트에 콘솔 출력이 전혀 없어 운영 로그로 원인 파악이
-// 불가능했음) 다음에 또 발생하면 Vercel 런타임 로그로 확인할 수 있게 함.
-const TRANSIENT_NETWORK_ERROR = /other side closed|ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|fetch failed/i;
+// Download Station의 destination 파라미터는 FileStation과 달리 "/volume1/..." 같은 절대
+// 경로가 아니라 공유 폴더 기준 상대 경로를 씀 — 맨 앞 볼륨 마운트 세그먼트(volume1 등)만
+// 떼어내면 나머지는 FileStation 경로와 동일함.
+function toDownloadDestination(absoluteFolder: string): string {
+  return absoluteFolder.split('/').filter(Boolean).slice(1).join('/');
+}
 
-export async function dsmUploadFromBlobWithRetry(
-  nasUrl: string, sid: string, folder: string,
-  blobUrl: string, fileSize: number, destFilename: string,
-  attempts = 3,
-): Promise<void> {
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      const blobRes = await fetch(blobUrl);
-      if (!blobRes.ok) throw new Error('임시 저장소에서 파일을 가져오지 못했습니다.');
-      if (!blobRes.body) throw new Error('임시 저장소 응답에 내용이 없습니다.');
-      await dsmUpload(nasUrl, sid, folder, { stream: blobRes.body, size: fileSize }, destFilename);
-      return;
-    } catch (err) {
-      const message = describeError(err);
-      console.error(`[dsmUpload] ${destFilename} 업로드 시도 ${attempt}/${attempts} 실패: ${message}`);
-      if (attempt === attempts || !TRANSIENT_NETWORK_ERROR.test(message)) throw err;
-      await new Promise(resolve => setTimeout(resolve, attempt * 1500));
-    }
+// Blob URL을 NAS가 직접 받아오도록(끌어오기) 다운로드 작업만 등록함 — 이 요청 자체는
+// 작업 등록으로 바로 끝나고, 실제 파일 전송은 NAS가 자기 네트워크로 따로 진행하므로
+// Vercel 함수가 긴 전송 연결을 들고 있을 필요가 없어짐.
+async function dsmCreateDownloadTask(nasUrl: string, sid: string, url: string, destinationFolder: string): Promise<void> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.DownloadStation.Task');
+  const dlUrl = new URL(`/webapi/${api.path}`, nasUrl);
+  dlUrl.search = new URLSearchParams({
+    api: 'SYNO.DownloadStation.Task', version: String(api.maxVersion), method: 'create',
+    uri: url, destination: toDownloadDestination(destinationFolder), _sid: sid,
+  }).toString();
+  const res = await fetch(dlUrl, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<unknown>;
+  if (!data.success) {
+    throw new Error(`NAS 다운로드 작업 생성에 실패했습니다(${describeSynoError(data.error, res.status)}). Download Station이 설치/활성화되어 있는지 확인해주세요.`);
   }
+}
+
+type DownloadTaskInfo = { id: string; status: string };
+
+// create가 작업 id를 안 돌려주는 DSM 버전도 있어서, 등록해둔 Blob URL(uri)로 작업 목록에서
+// 직접 찾음 — Blob URL은 매 업로드마다 임의 접미사가 붙어 고유하므로 안전하게 매칭됨.
+async function dsmFindDownloadTaskByUri(nasUrl: string, sid: string, uri: string): Promise<DownloadTaskInfo | null> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.DownloadStation.Task');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.DownloadStation.Task', version: String(api.maxVersion), method: 'list',
+    additional: 'detail', _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ tasks: { id: string; status: string; additional?: { detail?: { uri?: string } } }[] }>;
+  if (!data.success) return null;
+  const match = data.data.tasks.find(t => t.additional?.detail?.uri === uri);
+  return match ? { id: match.id, status: match.status } : null;
+}
+
+async function dsmDeleteDownloadTask(nasUrl: string, sid: string, taskId: string): Promise<void> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.DownloadStation.Task');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.DownloadStation.Task', version: String(api.maxVersion), method: 'delete',
+    id: taskId, force_complete: 'false', _sid: sid,
+  }).toString();
+  await fetch(url, { cache: 'no-store' }).catch(() => {});
+}
+
+// 다운로드 작업이 끝날 때까지 짧은 간격으로 상태만 확인함 — 실제 파일 전송 중인 긴
+// 연결을 직접 들고 있는 게 아니라 매번 작은 JSON 요청 하나만 보내므로 중간에 끊길 일이
+// 없음. maxDuration(300초)보다 여유를 둔 시간만 기다리고, 그래도 안 끝나면 포기함.
+async function dsmWaitForDownloadTask(nasUrl: string, sid: string, uri: string, timeoutMs = 250_000, intervalMs = 3000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const task = await dsmFindDownloadTaskByUri(nasUrl, sid, uri);
+    if (task) {
+      if (task.status === 'error') throw new Error('NAS가 Blob에서 파일을 받아오는 중 오류가 발생했습니다(Download Station 작업 실패).');
+      if (task.status === 'finished') return task.id;
+    }
+    if (Date.now() >= deadline) throw new Error('NAS 다운로드가 제한 시간 안에 끝나지 않았습니다. 연결이 느리거나 Download Station이 멈춘 것 같습니다.');
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
+  }
+}
+
+async function dsmRenameFile(nasUrl: string, sid: string, path: string, newName: string): Promise<void> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Rename');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.Rename', version: String(api.maxVersion), method: 'rename',
+    path, name: newName, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<unknown>;
+  if (!data.success) throw new Error(`NAS 파일 이름 변경에 실패했습니다(${describeSynoError(data.error, res.status)}).`);
+}
+
+// 파일 하나를 NAS로 보냄. 예전엔 Vercel 함수가 Blob에서 받은 바이트를 NAS로 그대로
+// 흘려보냈는데(스트리밍 중계), 전송에 몇 분씩 걸리는 큰 파일에서 "fetch failed: other
+// side closed"로 매번 비슷한 시점에 끊겼음 — Vercel 쪽 outbound 연결 자체에 일정 시간이
+// 지나면 끊기는 제한이 있는 것으로 보이고(maxDuration을 늘려도 소용없었음), 재시도도
+// 전체 파일을 처음부터 다시 보내야 해서 같은 벽에 또 부딪힘. 그래서 Vercel 함수가 파일을
+// 들고 있지 않고 NAS가 Blob URL에서 직접 받아오게(Download Station) 바꿈 — 실제 전송은
+// NAS 자신의 네트워크로 진행되므로 Vercel의 연결 시간 제한과 전혀 무관해짐. 이 함수는
+// 다운로드 작업을 등록하고 끝날 때까지 짧게짧게 상태만 확인한 뒤, 받은 파일의 이름을
+// Download Station이 붙인 임시 이름에서 우리가 쓰는 규칙(destFilename)으로 바꿈.
+export async function dsmRelayFromBlobViaDownloadStation(
+  nasUrl: string, sid: string, folder: string, blobUrl: string, destFilename: string,
+): Promise<void> {
+  await dsmEnsureFolder(nasUrl, sid, folder);
+  const before = new Set(await dsmListFilePaths(nasUrl, sid, folder));
+  await dsmCreateDownloadTask(nasUrl, sid, blobUrl, folder);
+  const taskId = await dsmWaitForDownloadTask(nasUrl, sid, blobUrl);
+  const after = await dsmListFilePaths(nasUrl, sid, folder);
+  const downloadedPath = after.find(p => !before.has(p));
+  if (!downloadedPath) throw new Error('NAS 다운로드는 끝났지만 폴더에서 받은 파일을 찾지 못했습니다.');
+  await dsmRenameFile(nasUrl, sid, downloadedPath, destFilename);
+  await dsmDeleteDownloadTask(nasUrl, sid, taskId);
 }
 
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를

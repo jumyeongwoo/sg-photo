@@ -17,10 +17,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       request,
       onBeforeGenerateToken: async () => ({
         allowedContentTypes: ['image/*', 'application/octet-stream'],
-        // nas-upload-blob이 Blob 응답 전체를 메모리에 올린 뒤 NAS로 중계하던 구조라
-        // 큰 파일에서 메모리 부족으로 죽던 걸 스트리밍 중계(dsmUpload)로 바꿔서,
-        // 이제 파일 크기가 메모리를 거의 안 씀 — 남은 한도는 nas-upload-blob의
-        // maxDuration(300초) 안에 중계가 끝나는지뿐이라 10GB로 넉넉하게 열어둠.
+        // nas-upload-blob은 이제 이 Blob URL을 NAS에게 넘겨서 NAS가 직접 받아오게
+        // 함(Download Station) — Vercel 함수가 파일 바이트를 직접 들고 있지 않으므로
+        // 파일 크기나 전송 시간과 무관하게 넉넉히 10GB로 열어둠.
         maximumSizeInBytes: 10 * 1024 * 1024 * 1024,
         addRandomSuffix: true,
       }),

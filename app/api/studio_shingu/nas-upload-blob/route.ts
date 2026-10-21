@@ -1,24 +1,22 @@
 import { NextResponse } from 'next/server';
-import { del, head } from '@vercel/blob';
+import { del } from '@vercel/blob';
 import {
   describeError, resolveDateFolder, resolveDateTimeLabel, sanitizeSegment,
-  dsmCreateShareLink, dsmCountFiles, dsmUploadFromBlobWithRetry, withNasSession,
+  dsmCreateShareLink, dsmCountFiles, dsmRelayFromBlobViaDownloadStation, withNasSession,
   resolveTargetFolder, filenamePrefixFor, extOf, timestampForFilename, destFilenameFor,
 } from '@/lib/studioShinguNas';
 
 export const runtime = 'nodejs';
-// 큰 파일(Blob에서 내려받아 NAS로 중계하는 이 단계)도 시간 안에 끝날 수 있게
-// 300초로 늘림(기존 60초는 큰 파일엔 짧음). dsmUpload가 스트리밍으로 중계해서
-// 메모리는 더 이상 파일 크기에 안 묶이지만, vercel.json 메모리를 Pro 플랜 최대치
-// (3009MB)로 맞춰서 여유분을 최대한 둠.
+// 실제 파일 전송은 NAS가 Blob URL에서 직접 받아오고(Download Station) 이 함수는 그
+// 작업이 끝날 때까지 짧게짧게 상태만 확인하므로, 300초면 대부분의 파일은 충분함.
 export const maxDuration = 300;
 
 // 브라우저가 nas-upload-blob-token으로 받은 권한으로 Vercel Blob에 파일을 직접 올린 뒤,
-// 그 Blob URL만 여기로 보내면: 이 서버가 Blob에서 파일을 내려받아(서버→서버 요청이라
-// Vercel 함수의 "들어오는 요청 본문" 크기 제한과 무관함) NAS에 올리고, 끝나면 임시
-// Blob은 지움. 작은 JSON 요청 하나만 우리 서버리스 함수를 거치고, 실제 파일 바이트는
-// 메모리에 담기지 않고 받는 즉시 NAS로 그대로 흘려보내므로(dsmUpload) RAW 파일처럼
-// 큰 파일도 메모리 걱정 없이 처리됨.
+// 그 Blob URL만 여기로 보내면: 이 서버가 그 URL을 NAS에게 넘겨서 NAS가 직접 받아오게
+// 하고(Download Station), 다 받으면 임시 Blob은 지움. 예전엔 이 서버가 Blob에서 받은
+// 바이트를 NAS로 그대로 중계(스트리밍)했는데, 전송에 몇 분 걸리는 큰 파일에서 Vercel의
+// outbound 연결이 중간에 끊겨 실패하는 문제가 있었음 — NAS가 직접 끌어오게 하면 그 긴
+// 전송 연결을 Vercel이 들고 있지 않아도 되므로 파일 크기/전송 시간과 무관해짐.
 export async function POST(req: Request) {
   const nasUrl = process.env.STUDIO_SHINGU_NAS_URL;
   const account = process.env.STUDIO_SHINGU_NAS_ACCOUNT;
@@ -61,23 +59,13 @@ export async function POST(req: Request) {
   const { targetFolder, shareFolder } = resolveTargetFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone, kind, mode);
 
   try {
-    // 파일 크기는 다운로드 응답의 content-length 헤더로 재지 않음 — Blob 응답이
-    // 압축(Content-Encoding)되어 오면 fetch가 압축을 푼 뒤 그 헤더를 지워버려서 크기를
-    // 못 읽는 경우가 실제로 있었음(운영에서 "파일 크기를 확인할 수 없습니다" 에러 발생).
-    // head()는 Blob 메타데이터 API를 직접 조회해서 전송 방식과 무관하게 정확한 바이트
-    // 수를 돌려줌.
-    const blobInfo = await head(blobUrl);
-    const fileSize = blobInfo.size;
-
-    // 파일 스트림은 nas-upload-blob-token으로 Blob에 올린 결과를 Blob URL로만 갖고 있다가,
-    // dsmUploadFromBlobWithRetry 안에서 시도마다 새로 fetch(blobUrl)해서 씀 — 한 번 읽으면
-    // 재사용 불가능한 스트림을 미리 열어두면 재시도가 아예 불가능해지므로(응답 본문이 이미
-    // 소비된 뒤라서), 여기서는 fetch하지 않고 Blob URL과 크기만 넘김.
+    // Blob URL만 NAS에게 넘겨서 NAS가 직접 받아오게 함(Download Station) — 실제 파일
+    // 전송은 NAS 자신의 네트워크로 진행되므로 이 함수는 긴 연결을 들고 있지 않음.
     const result = await withNasSession(nasUrl, account, password, async (sid) => {
       const seqNumber = explicitSeq ? Number(explicitSeq) : (await dsmCountFiles(nasUrl, sid, targetFolder, filenamePrefixFor(kind))) + 1;
       const seq = String(seqNumber).padStart(3, '0');
       const destFilename = destFilenameFor(kind, mode, seq, extOf(filename), timestampForFilename(), representativeName, category);
-      await dsmUploadFromBlobWithRetry(nasUrl, sid, targetFolder, blobUrl, fileSize, destFilename);
+      await dsmRelayFromBlobViaDownloadStation(nasUrl, sid, targetFolder, blobUrl, destFilename);
       const url = await dsmCreateShareLink(nasUrl, sid, shareFolder);
       return { url, count: seqNumber };
     });
