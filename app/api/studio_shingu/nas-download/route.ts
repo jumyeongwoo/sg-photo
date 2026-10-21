@@ -10,7 +10,11 @@ export const maxDuration = 60;
 // 촬영 원본(셀렉)을 폴더 공유 링크가 아니라 실제 파일로 바로 내려주기 위함. SYNO.FileStation.Download는
 // path를 하나만 주면 그 파일 그대로, 여러 개를 JSON 배열로 주면 NAS가 서버에서 알아서 압축(zip)해서
 // 내려줌(DSM File Station 자체 동작 — 별도로 압축 처리를 할 필요 없음).
-async function dsmDownloadFiles(nasUrl: string, sid: string, paths: string[]): Promise<{ buffer: ArrayBuffer; contentType: string; filename: string }> {
+//
+// 응답을 arrayBuffer()로 통째로 메모리에 모았다가 보내면, NAS가 다 보낼 때까지(큰 zip이면
+// 꽤 걸림) 클라이언트는 첫 바이트도 못 받고 기다려야 함 — res.body 스트림을 그대로
+// NextResponse에 넘겨서 받는 즉시 클라이언트로 흘려보내도록 바꿈.
+async function dsmDownloadFiles(nasUrl: string, sid: string, paths: string[]): Promise<{ body: ReadableStream<Uint8Array>; contentType: string; filename: string }> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Download');
   const url = new URL(`/webapi/${api.path}`, nasUrl);
   url.search = new URLSearchParams({
@@ -25,12 +29,12 @@ async function dsmDownloadFiles(nasUrl: string, sid: string, paths: string[]): P
     if (!data.success) throw new Error(`NAS 다운로드에 실패했습니다(${describeSynoError(data.error, res.status)}).`);
     throw new Error('NAS 다운로드에 실패했습니다(예상치 못한 응답).');
   }
-  const buffer = await res.arrayBuffer();
+  if (!res.body) throw new Error('NAS 다운로드 응답에 내용이 없습니다.');
   const disposition = res.headers.get('content-disposition') || '';
   const match = /filename\*?=(?:UTF-8''|")?([^";]+)"?/i.exec(disposition);
   const fallbackName = paths.length === 1 ? (paths[0].split('/').pop() || '다운로드') : '다운로드.zip';
   const filename = match ? decodeURIComponent(match[1]) : fallbackName;
-  return { buffer, contentType: contentType || 'application/octet-stream', filename };
+  return { body: res.body, contentType: contentType || 'application/octet-stream', filename };
 }
 
 // 보정 카드의 "원본 다운로드(셀렉)" 버튼이 바로 이 주소로 이동(a 태그)해서 다운로드를 받음.
@@ -68,12 +72,11 @@ export async function GET(req: Request) {
     if (paths.length === 0) {
       return NextResponse.json({ error: '다운로드할 파일이 없습니다.' }, { status: 404 });
     }
-    const { buffer, contentType, filename } = await dsmDownloadFiles(nasUrl, sid, paths);
-    return new NextResponse(buffer, {
+    const { body, contentType, filename } = await dsmDownloadFiles(nasUrl, sid, paths);
+    return new NextResponse(body, {
       headers: {
         'Content-Type': contentType,
         'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
-        'Content-Length': String(buffer.byteLength),
       },
     });
   } catch (err) {
