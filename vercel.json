@@ -4,5 +4,11 @@
       "path": "/api/studio_shingu/cache-cleanup",
       "schedule": "0 18 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "app/api/studio_shingu/nas-upload-blob/route.ts": {
+      "memory": 3009,
+      "maxDuration": 300
+    }
+  }
 }

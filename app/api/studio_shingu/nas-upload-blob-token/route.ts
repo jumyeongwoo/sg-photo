@@ -17,9 +17,12 @@ export async function POST(request: Request): Promise<NextResponse> {
       request,
       onBeforeGenerateToken: async () => ({
         allowedContentTypes: ['image/*', 'application/octet-stream'],
-        // 200MB로 걸어뒀던 제한을 없앰 — Vercel Blob이 허용하는 최댓값(5TB)으로 열어둠.
-        // 큰 파일은 클라이언트의 upload() 호출에서 multipart: true로 나눠서 올림.
-        maximumSizeInBytes: 5 * 1024 * 1024 * 1024 * 1024,
+        // "무제한"으로 열었다가(5TB) nas-upload-blob이 Blob 응답 전체를 메모리에 올려서
+        // NAS로 중계하는 구조라 큰 파일에서 "instance was killed because it ran out of
+        // available memory"로 바로 터짐 — 그 라우트 메모리를 Vercel 최대치(3009MB,
+        // vercel.json)로 올려도 파일 하나를 통째로 메모리에 올리는 구조는 안 바뀌므로,
+        // 그 한도 안에서 안전한 1GB로 둠(기존 200MB보다 5배).
+        maximumSizeInBytes: 1 * 1024 * 1024 * 1024,
         addRandomSuffix: true,
       }),
       onUploadCompleted: async () => { /* NAS 업로드는 nas-upload-blob이 별도로 처리 */ },
