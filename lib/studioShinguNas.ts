@@ -275,11 +275,13 @@ export async function dsmEnsureFolder(nasUrl: string, sid: string, folderPath: s
   }
 }
 
-// Download Station의 destination 파라미터는 FileStation과 달리 "/volume1/..." 같은 절대
-// 경로가 아니라 공유 폴더 기준 상대 경로를 씀 — 맨 앞 볼륨 마운트 세그먼트(volume1 등)만
-// 떼어내면 나머지는 FileStation 경로와 동일함.
+// Download Station의 destination 파라미터는 FileStation의 folder_path와 똑같이
+// "공유폴더명/하위경로" 형식을 쓰는데(FileStation 경로 자체가 이미 공유폴더명부터
+// 시작함 — "/volume1/..." 같은 물리 경로가 아님), 맨 앞 슬래시만 없으면 됨. 처음에
+// 볼륨 마운트 세그먼트가 하나 더 있다고 잘못 가정해서 공유폴더명 자체를 잘라버렸던
+// 버그가 있었음(destination을 못 찾아 code 403으로 실패).
 function toDownloadDestination(absoluteFolder: string): string {
-  return absoluteFolder.split('/').filter(Boolean).slice(1).join('/');
+  return absoluteFolder.replace(/^\/+/, '');
 }
 
 // Blob URL을 NAS가 직접 받아오도록(끌어오기) 다운로드 작업만 등록함 — 이 요청 자체는
