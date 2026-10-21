@@ -1840,38 +1840,28 @@ export default function StudioShinguPage() {
                           )}
                         </span>
                       </div>
+                      {/* 인화PSD 업로드는 없애고 그 자리에 최종JPG 업로드를 넣음 — 최종JPG도
+                          이제 인화가 아니라 보정 담당자가 함(인화 담당자는 받아서 인화만 함).
+                          인화 구분(4x6/A4/여권신분증)별로 올려야 하는 건 그대로라 같은 선택
+                          모달(categoryPickerTarget)을 그대로 씀. */}
                       <div className="flex flex-col items-center gap-1">
-                        <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'print' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'print')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60">
-                          {uploadFill(uploadingId === r.id && uploadKind === 'print')}
-                          <span className="relative z-10 flex items-center gap-1.5">
-                            {uploadingId === r.id && uploadKind === 'print' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                            <span>파일 업로드<br />(인화PSD)</span>
-                          </span>
-                        </button>
-                        <span className="text-[11px] text-slate-400 dark:text-neutral-500">
-                          {completedCategoryCount(r.id, 'print')}/{requiredPrintCategories(r.id).length} 완료
-                        </span>
-                      </div>
-                      {/* 최종JPG 업로드도 이제 인화가 아니라 보정 담당자가 함(인화 담당자는
-                          받아서 인화만 함). */}
-                      <div className="col-span-2 flex flex-col items-center gap-1">
                         <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'final')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
                           {uploadFill(uploadingId === r.id && uploadKind === 'final')}
                           <span className="relative z-10 flex items-center gap-1.5">
                             {uploadingId === r.id && uploadKind === 'final' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                            파일 업로드(최종JPG)
+                            <span>파일 업로드<br />(최종JPG)</span>
                           </span>
                         </button>
                         <span className="text-[11px] text-slate-400 dark:text-neutral-500">
                           {completedCategoryCount(r.id, 'final')}/{requiredPrintCategories(r.id).length} 완료
                         </span>
                       </div>
-                      {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 인화PSD와 최종JPG가 각각
-                          하나 이상씩 다 올려야만 누를 수 있게 막음 — 인화 담당자가 넘겨받았을
-                          때 구분이 비어있는 걸 방지(최종JPG도 이제 이 단계에서 올리므로 같이 막음). */}
+                      {/* 보정 완료는 인화 구분(4x6/A4/여권신분증)마다 최종JPG가 하나 이상씩 다
+                          올라와야만 누를 수 있게 막음 — 인화 담당자가 넘겨받았을 때 구분이
+                          비어있는 걸 방지. */}
                       <button
                         onClick={() => completeStageWithConfirm(r.id, 'retouch', '보정')}
-                        disabled={!categoriesComplete(r.id, 'print') || !categoriesComplete(r.id, 'final')}
+                        disabled={!categoriesComplete(r.id, 'final')}
                         className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full bg-emerald-500 text-white text-xs font-bold rounded-md hover:bg-emerald-400 transition disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Check size={13} /> 보정 완료
