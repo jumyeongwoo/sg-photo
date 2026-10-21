@@ -8,7 +8,8 @@ import {
 
 export const runtime = 'nodejs';
 // 업로드 용량 제한을 풀면서 큰 파일(Blob에서 내려받아 NAS로 올리는 이 중계 단계)도
-// 시간 안에 끝날 수 있게 Pro 플랜 한도(300초)까지 늘림(기존 60초는 큰 파일엔 짧음).
+// 시간 안에 끝날 수 있게 300초로 늘림(기존 60초는 큰 파일엔 짧음). 메모리는
+// vercel.json에서 이 플랜(Hobby)이 허용하는 최대치인 2048MB로 맞춰둠.
 export const maxDuration = 300;
 
 // 브라우저가 nas-upload-blob-token으로 받은 권한으로 Vercel Blob에 파일을 직접 올린 뒤,

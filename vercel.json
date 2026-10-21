@@ -7,7 +7,7 @@
   ],
   "functions": {
     "app/api/studio_shingu/nas-upload-blob/route.ts": {
-      "memory": 3009,
+      "memory": 2048,
       "maxDuration": 300
     }
   }
