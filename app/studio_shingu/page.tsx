@@ -170,39 +170,6 @@ const reservationDateTimeLabel = (r: Pick<Reservation, 'reservation_datetime' | 
   return `${get('year')}${get('month')}${get('day')}_${get('hour')}${get('minute')}`;
 };
 
-// 원본(셀렉)/보정 최종본을 폴더 공유 링크가 아니라 실제 파일/zip로 바로 받는 주소 — 서버가
-// Content-Disposition으로 내려주므로 a 태그로 바로 이동시키면 됨(저장된 링크를 손으로
-// 붙여넣거나 수정할 필요가 없음).
-const rawSelectDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
-  const params = new URLSearchParams({
-    representative_name: r.representative_name,
-    phone: r.phone || '',
-    reservation_date: reservationDateFolder(r),
-    reservation_label: reservationDateTimeLabel(r),
-    kind: 'raw', mode: 'select',
-  });
-  return `/api/studio_shingu/nas-download?${params.toString()}`;
-};
-const finalDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
-  const params = new URLSearchParams({
-    representative_name: r.representative_name,
-    phone: r.phone || '',
-    reservation_date: reservationDateFolder(r),
-    reservation_label: reservationDateTimeLabel(r),
-    kind: 'final', mode: 'select',
-  });
-  return `/api/studio_shingu/nas-download?${params.toString()}`;
-};
-const printDownloadHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
-  const params = new URLSearchParams({
-    representative_name: r.representative_name,
-    phone: r.phone || '',
-    reservation_date: reservationDateFolder(r),
-    reservation_label: reservationDateTimeLabel(r),
-    kind: 'print', mode: 'select',
-  });
-  return `/api/studio_shingu/nas-download?${params.toString()}`;
-};
 // 인수 탭 "사진 확인" 모달이 쓰는 주소 — 목록 조회(nas-photos)와 한 장씩 보기(nas-photo)로 나뉨.
 const photosListHref = (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>) => {
   const params = new URLSearchParams({
@@ -1352,6 +1319,33 @@ export default function StudioShinguPage() {
     );
   };
 
+  // 관리 페이지 다운로드(원본 셀렉/최종JPG/인화PSD)는 Vercel 서버를 거쳐 중계하지 않고
+  // NAS 공유 링크를 받아와 새 탭으로 직접 열어줌 — 큰 원본/PSD 파일이 Vercel을 안 거치므로
+  // Fast Origin Transfer 사용량이 안 쌓임(방문자용 /expo는 로그인 없이 바로 받아야 해서
+  // 기존 서버 중계 방식을 그대로 씀). fetch가 끝난 뒤에 window.open하면 브라우저가 "사용자
+  // 동작 없이 연 탭"으로 보고 팝업을 막아버려서, 클릭 핸들러 안에서 먼저 빈 탭을 열어두고
+  // 링크를 받으면 그 탭을 이동시킴.
+  const openNasFolderDirect = async (r: Pick<Reservation, 'representative_name' | 'phone' | 'reservation_datetime' | 'checked_in_at'>, kind: 'raw' | 'final' | 'print') => {
+    const win = window.open('', '_blank');
+    const params = new URLSearchParams({
+      representative_name: r.representative_name,
+      phone: r.phone || '',
+      reservation_date: reservationDateFolder(r),
+      reservation_label: reservationDateTimeLabel(r),
+      kind, mode: 'select',
+    });
+    try {
+      const res = await fetch(`/api/studio_shingu/nas-folder-share-link?${params.toString()}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'NAS 링크를 가져오지 못했습니다.');
+      if (win) win.location.href = data.url;
+      else window.open(data.url, '_blank');
+    } catch (err) {
+      win?.close();
+      setUploadError(err instanceof Error ? err.message : 'NAS 링크를 가져오는 중 오류가 발생했습니다.');
+    }
+  };
+
   // 검색 결과/예약 내역 조회에서는 결과 한 건이 실무적으로 궁금한 건 최종 결과물(최종JPG)이라
   // 그것만 보여줌 — 저장된 공유 링크를 손으로 붙여넣거나 수정할 필요 없이 NAS에서 바로 받음.
   // 아직 하나도 안 올라갔으면(final_photo_url이 비어있으면) 눌러도 받을 게 없으니 회색으로
@@ -1363,9 +1357,9 @@ export default function StudioShinguPage() {
   // 회색으로 둠.
   const downloadLinksRow = (r: Reservation) => (
     (photoCounts[r.id]?.final ?? 0) > 0 ? (
-      <a href={finalDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
+      <button onClick={() => openNasFolderDirect(r, 'final')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 transition w-fit">
         <Download size={12} />최종JPG 다운로드
-      </a>
+      </button>
     ) : (
       <span className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-200 dark:bg-neutral-700 text-slate-400 dark:text-neutral-500 text-xs font-bold w-fit">
         <Download size={12} />최종JPG 다운로드
@@ -1784,9 +1778,9 @@ export default function StudioShinguPage() {
                           다운로드에 쓰는 것과 같은 연한 에메랄드 스타일로 맞춤(linkField와 동일한 톤).
                           남은 업로드가 2개(보정PSD/인화PSD)뿐이라 전체 폭으로 둬야 그리드에 빈 칸이
                           안 생김. */}
-                      <a href={rawSelectDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                      <button onClick={() => openNasFolderDirect(r, 'raw')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                         <Download size={13} /> 원본 다운로드(셀렉)
-                      </a>
+                      </button>
                       <div className="flex flex-col items-center gap-1" onDragEnter={psdSelectDrag.onDragEnter} onDragOver={psdSelectDrag.onDragOver} onDragLeave={psdSelectDrag.onDragLeave} onDrop={psdSelectDrag.onDrop}>
                         <button onClick={() => triggerUpload(r.id, 'psd', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-psd-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${psdSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
                           {uploadFill(uploadingId === r.id && uploadKind === 'psd')}
@@ -1833,9 +1827,9 @@ export default function StudioShinguPage() {
                         받아야 함(여러 장이면 nas-download가 zip으로 묶어서 내려줌). 업로드
                         버튼과 나란히 두면 캡션 유무 때문에 높이가 안 맞아 보여서, 각자
                         전체 폭을 쓰는 줄로 세로로 쌓음. */}
-                    <a href={printDownloadHref(r)} target="_blank" rel="noopener noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
+                    <button onClick={() => openNasFolderDirect(r, 'print')} className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition">
                       <Download size={13} /> 인화PSD 다운로드
-                    </a>
+                    </button>
                     {/* 최종JPG 업로드는 보정이 아니라 인화 담당자가 함(보정은 PSD까지만 담당). */}
                     <div className="col-span-2 flex flex-col items-center gap-1">
                       <button onClick={() => setCategoryPickerTarget({ id: r.id, kind: 'final' })} disabled={uploadingId === r.id || isDeletingCategoryFor(r.id, 'final')} className="relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-violet-600 text-white text-xs font-bold rounded-md hover:bg-violet-500 transition disabled:opacity-60">
