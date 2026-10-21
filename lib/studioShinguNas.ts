@@ -182,6 +182,90 @@ export async function dsmListFilePaths(nasUrl: string, sid: string, folder: stri
   return matched.map(f => f.path);
 }
 
+// 예약자명/전화번호/예약시간이 바뀌어 NAS 폴더 이름을 맞춰줄 때, 바꾸려는 새 이름이 이미
+// 다른 폴더로 존재하는지(비슷한 이름의 다른 예약자 등과 우연히 같아지는 경우) 확인하기
+// 위함 — 그 자리에 이미 폴더가 있으면 거기로 합쳐버리면 안 되므로 번호를 붙여 피해야 함.
+async function dsmFolderExists(nasUrl: string, sid: string, path: string): Promise<boolean> {
+  const name = path.split('/').pop();
+  const parent = path.split('/').slice(0, -1).join('/');
+  if (!name || !parent) return false;
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.List');
+  const url = new URL(`/webapi/${api.path}`, nasUrl);
+  url.search = new URLSearchParams({
+    api: 'SYNO.FileStation.List', version: String(api.maxVersion), method: 'list',
+    folder_path: parent, _sid: sid,
+  }).toString();
+  const res = await fetch(url, { cache: 'no-store' });
+  const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
+  if (!data.success) return false; // 부모 폴더가 없으면 당연히 그 안의 폴더도 없음.
+  return data.data.files.some(f => f.isdir && (f.path.split('/').pop() || '') === name);
+}
+
+// 폴더를 다른 날짜 폴더 등 다른 부모 아래로 옮김(이름은 그대로 유지된 채 이동됨 — 이름까지
+// 바꿔야 하면 이동 후 별도로 dsmRenameFile을 호출해야 함). 삭제(dsmDeleteFiles)와 동일하게
+// 비동기 작업(start로 taskid를 받고 status로 finished까지 확인)임.
+async function dsmMoveFolder(nasUrl: string, sid: string, path: string, destFolderPath: string): Promise<void> {
+  const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.CopyMove');
+  const startUrl = new URL(`/webapi/${api.path}`, nasUrl);
+  startUrl.search = new URLSearchParams({
+    api: 'SYNO.FileStation.CopyMove', version: String(api.maxVersion), method: 'start',
+    path: JSON.stringify([path]), dest_folder_path: destFolderPath, remove_src: 'true', accurate_progress: 'true', _sid: sid,
+  }).toString();
+  const startRes = await fetch(startUrl, { cache: 'no-store' });
+  const startData = (await startRes.json()) as SynoResponse<{ taskid: string }>;
+  if (!startData.success) throw new Error(`NAS 폴더 이동 시작에 실패했습니다(${describeSynoError(startData.error, startRes.status)}).`);
+  const taskid = startData.data.taskid;
+
+  for (let i = 0; i < 40; i++) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const statusUrl = new URL(`/webapi/${api.path}`, nasUrl);
+    statusUrl.search = new URLSearchParams({
+      api: 'SYNO.FileStation.CopyMove', version: String(api.maxVersion), method: 'status', taskid, _sid: sid,
+    }).toString();
+    const statusRes = await fetch(statusUrl, { cache: 'no-store' });
+    const statusData = (await statusRes.json()) as SynoResponse<{ finished: boolean }>;
+    if (!statusData.success) throw new Error(`NAS 폴더 이동 확인에 실패했습니다(${describeSynoError(statusData.error)}).`);
+    if (statusData.data.finished) return;
+  }
+  throw new Error('NAS 폴더 이동이 시간 내에 끝나지 않았습니다.');
+}
+
+// 예약자명/전화번호/예약시간 중 하나라도 바뀌면 그에 맞춰 NAS 폴더 이름을(날짜가 바뀌면
+// 폴더 위치까지) 맞춰줌 — 이 폴더 하나(reservationRootFolder) 아래에 촬영/보정/최종이
+// 전부 들어있으므로 이것만 옮기면 전부 같이 따라감. 새 이름 자리에 이미 다른 폴더가 있으면
+// (비슷한 이름의 다른 예약자와 우연히 같아지는 경우 등) 그 폴더에 합쳐지지 않도록 "_2",
+// "_3"... 번호를 붙여 구분함. 원본 폴더가 아직 없으면(업로드 전) 옮길 게 없으므로 조용히
+// 넘어감.
+export async function dsmRenameReservationFolder(
+  nasUrl: string, sid: string, baseFolder: string,
+  before: { date: string; label: string; name: string; phone: string },
+  after: { date: string; label: string; name: string; phone: string },
+): Promise<{ renamed: boolean; path?: string; reason?: string }> {
+  const oldPath = reservationRootFolder(baseFolder, before.date, before.label, before.name, before.phone);
+  const wantedPath = reservationRootFolder(baseFolder, after.date, after.label, after.name, after.phone);
+  if (oldPath === wantedPath) return { renamed: false, reason: '폴더 경로가 바뀌지 않았습니다.' };
+  if (!(await dsmFolderExists(nasUrl, sid, oldPath))) {
+    return { renamed: false, reason: '아직 NAS에 폴더가 없어 바꿀 것이 없습니다.' };
+  }
+
+  let finalPath = wantedPath;
+  for (let suffix = 2; await dsmFolderExists(nasUrl, sid, finalPath); suffix++) {
+    finalPath = `${wantedPath}_${suffix}`;
+  }
+
+  const oldParent = oldPath.split('/').slice(0, -1).join('/');
+  const finalParent = finalPath.split('/').slice(0, -1).join('/');
+  const finalName = finalPath.split('/').pop()!;
+  if (oldParent !== finalParent) {
+    await dsmMoveFolder(nasUrl, sid, oldPath, finalParent);
+    const movedPath = `${finalParent}/${oldPath.split('/').pop()}`;
+    if (movedPath !== finalPath) await dsmRenameFile(nasUrl, sid, movedPath, finalName);
+  } else {
+    await dsmRenameFile(nasUrl, sid, oldPath, finalName);
+  }
+  return { renamed: true, path: finalPath };
+}
+
 // 보정PSD(kind='psd')/인화PSD(kind='print')/최종JPG(kind='final')는 전부 파일명 접두사로
 // 구분되는데, 보정PSD/인화PSD는 같은 "보정" 폴더를 공유해서(resolveTargetFolder 참고) 그
 // 안에서 어느 쪽 파일인지 걸러낼 때도 이 접두사를 그대로 씀.
@@ -358,7 +442,7 @@ async function dsmWaitForDownloadTask(nasUrl: string, sid: string, uri: string, 
   }
 }
 
-async function dsmRenameFile(nasUrl: string, sid: string, path: string, newName: string): Promise<void> {
+export async function dsmRenameFile(nasUrl: string, sid: string, path: string, newName: string): Promise<void> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.FileStation.Rename');
   const url = new URL(`/webapi/${api.path}`, nasUrl);
   url.search = new URLSearchParams({
@@ -394,6 +478,13 @@ export async function dsmRelayFromBlobViaDownloadStation(
   await dsmDeleteDownloadTask(nasUrl, sid, task.id);
 }
 
+// 예약자 한 명의 모든 파일(촬영/보정/최종)이 공통으로 들어있는 최상위 폴더 — 예약일시_이름_
+// 전화번호. 이 폴더 하나만 옮기면 그 아래 전부(촬영/보정/최종)가 같이 따라가므로, 예약자명/
+// 전화번호/예약시간이 바뀌었을 때 NAS 폴더를 맞춰주는 기능도 이 폴더 하나만 다루면 됨.
+export function reservationRootFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string): string {
+  return `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
+}
+
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
 // 둠. 촬영 원본(kind='raw')은 그 아래에 "촬영" 폴더를 두고, 전체(mode='folder')는 그 안의
 // "전체 촬영본" 폴더를 씀. 보정PSD(kind='psd')와 인화PSD(kind='print')는 같은 "보정" 폴더를
@@ -401,7 +492,7 @@ export async function dsmRelayFromBlobViaDownloadStation(
 // 위, 예약자 폴더(reservationFolder) 바로 아래에 최종_ 파일로 저장함. 업로드/삭제/다운로드
 // 모두 같은 규칙으로 폴더를 찾아야 해서 공통 함수로 뺌.
 export function resolveTargetFolder(baseFolder: string, reservationDate: string, reservationLabel: string, representativeName: string, phone: string, kind: 'raw' | 'psd' | 'print' | 'final', mode: 'select' | 'folder') {
-  const reservationFolder = `${baseFolder}/${reservationDate}/${reservationLabel}_${sanitizeSegment(representativeName)}_${sanitizeSegment(phone)}`;
+  const reservationFolder = reservationRootFolder(baseFolder, reservationDate, reservationLabel, representativeName, phone);
   const shootFolder = `${reservationFolder}/촬영`;
   const retouchFolder = `${reservationFolder}/보정`;
   const targetFolder =
