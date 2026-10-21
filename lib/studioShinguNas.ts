@@ -115,16 +115,16 @@ async function dsmLoginCached(nasUrl: string, account: string, password: string)
 }
 
 // 캐시된 세션으로 fn을 실행하다가 실패하면(세션이 NAS 쪽에서 먼저 끊긴 경우 등) 캐시를
-// 지우고 한 번 더 새로 로그인해서 재시도함 — 방금 새로 로그인한 세션인데도 실패했으면
-// 재시도해봐야 의미가 없으므로 그 경우엔 바로 던짐. 로그아웃은 일부러 안 함(다음 요청이
-// 이 세션을 이어 써야 하므로) — 세션은 TTL이 지나면 자연히 버려짐.
+// 지우고 한 번 더 새로 로그인해서 재시도함. 여러 업로드가 거의 동시에 들어올 때(예: 전체
+// 촬영본 병렬 업로드) 막 로그인한 세션도 다른 동시 요청의 로그인 때문에 바로 무효화되는
+// 경우가 실제로 있어서(NAS 쪽에서 같은 계정의 새 로그인이 이전 세션을 끊어버리는 것으로
+// 보임), "캐시된 세션일 때만 재시도"로는 부족함 — 항상 한 번 재시도함. 로그아웃은 일부러
+// 안 함(다음 요청이 이 세션을 이어 써야 하므로) — 세션은 TTL이 지나면 자연히 버려짐.
 export async function withNasSession<T>(nasUrl: string, account: string, password: string, fn: (sid: string) => Promise<T>): Promise<T> {
-  const wasCached = !!cachedSid(nasUrl, account);
   const sid = await dsmLoginCached(nasUrl, account, password);
   try {
     return await fn(sid);
-  } catch (err) {
-    if (!wasCached) throw err;
+  } catch {
     cachedSession = null;
     const freshSid = await dsmLoginCached(nasUrl, account, password);
     return await fn(freshSid);
@@ -287,6 +287,12 @@ function toDownloadDestination(absoluteFolder: string): string {
 // Blob URL을 NAS가 직접 받아오도록(끌어오기) 다운로드 작업만 등록함 — 이 요청 자체는
 // 작업 등록으로 바로 끝나고, 실제 파일 전송은 NAS가 자기 네트워크로 따로 진행하므로
 // Vercel 함수가 긴 전송 연결을 들고 있을 필요가 없어짐.
+//
+// "전체 촬영본"처럼 같은 폴더에 여러 파일을 동시에 올릴 때, 폴더를 막 만든 직후(바로
+// 앞의 dsmEnsureFolder) 곧바로 이 작업을 등록하면 가끔 code 403("대상 폴더 없음")으로
+// 실패하는 경우가 실제로 있었음 — 동시에 여러 요청이 같은 폴더를 각자 만들려고 하면서
+// 생기는 타이밍 문제로 보여, 아주 짧게 한 번 더 시도해봄(폴더는 이미 다른 요청이
+// 만들어놨을 가능성이 커서 금방 해결됨).
 async function dsmCreateDownloadTask(nasUrl: string, sid: string, url: string, destinationFolder: string): Promise<void> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.DownloadStation.Task');
   const dlUrl = new URL(`/webapi/${api.path}`, nasUrl);
@@ -294,17 +300,24 @@ async function dsmCreateDownloadTask(nasUrl: string, sid: string, url: string, d
     api: 'SYNO.DownloadStation.Task', version: String(api.maxVersion), method: 'create',
     uri: url, destination: toDownloadDestination(destinationFolder), _sid: sid,
   }).toString();
-  const res = await fetch(dlUrl, { cache: 'no-store' });
-  const data = (await res.json()) as SynoResponse<unknown>;
-  if (!data.success) {
-    throw new Error(`NAS 다운로드 작업 생성에 실패했습니다(${describeSynoError(data.error, res.status)}). Download Station이 설치/활성화되어 있는지 확인해주세요.`);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const res = await fetch(dlUrl, { cache: 'no-store' });
+    const data = (await res.json()) as SynoResponse<unknown>;
+    if (data.success) return;
+    if (data.error.code !== 403 || attempt === 3) {
+      throw new Error(`NAS 다운로드 작업 생성에 실패했습니다(${describeSynoError(data.error, res.status)}). Download Station이 설치/활성화되어 있는지 확인해주세요.`);
+    }
+    await new Promise(resolve => setTimeout(resolve, attempt * 1000));
   }
 }
 
-type DownloadTaskInfo = { id: string; status: string };
+type DownloadTaskInfo = { id: string; status: string; title: string };
 
 // create가 작업 id를 안 돌려주는 DSM 버전도 있어서, 등록해둔 Blob URL(uri)로 작업 목록에서
 // 직접 찾음 — Blob URL은 매 업로드마다 임의 접미사가 붙어 고유하므로 안전하게 매칭됨.
+// title은 Download Station이 실제로 저장한 파일명(폴더 안에서 "전/후"를 비교해 새 파일을
+// 추측하면 같은 폴더에 여러 파일이 동시에 들어올 때 — 예: 전체 촬영본 병렬 업로드 — 서로
+// 다른 요청이 남이 받은 파일을 자기 것으로 착각할 수 있어서, 대신 이 title을 그대로 씀.
 async function dsmFindDownloadTaskByUri(nasUrl: string, sid: string, uri: string): Promise<DownloadTaskInfo | null> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.DownloadStation.Task');
   const url = new URL(`/webapi/${api.path}`, nasUrl);
@@ -313,10 +326,10 @@ async function dsmFindDownloadTaskByUri(nasUrl: string, sid: string, uri: string
     additional: 'detail', _sid: sid,
   }).toString();
   const res = await fetch(url, { cache: 'no-store' });
-  const data = (await res.json()) as SynoResponse<{ tasks: { id: string; status: string; additional?: { detail?: { uri?: string } } }[] }>;
+  const data = (await res.json()) as SynoResponse<{ tasks: { id: string; title: string; status: string; additional?: { detail?: { uri?: string } } }[] }>;
   if (!data.success) return null;
   const match = data.data.tasks.find(t => t.additional?.detail?.uri === uri);
-  return match ? { id: match.id, status: match.status } : null;
+  return match ? { id: match.id, status: match.status, title: match.title } : null;
 }
 
 async function dsmDeleteDownloadTask(nasUrl: string, sid: string, taskId: string): Promise<void> {
@@ -332,13 +345,13 @@ async function dsmDeleteDownloadTask(nasUrl: string, sid: string, taskId: string
 // 다운로드 작업이 끝날 때까지 짧은 간격으로 상태만 확인함 — 실제 파일 전송 중인 긴
 // 연결을 직접 들고 있는 게 아니라 매번 작은 JSON 요청 하나만 보내므로 중간에 끊길 일이
 // 없음. maxDuration(300초)보다 여유를 둔 시간만 기다리고, 그래도 안 끝나면 포기함.
-async function dsmWaitForDownloadTask(nasUrl: string, sid: string, uri: string, timeoutMs = 250_000, intervalMs = 3000): Promise<string> {
+async function dsmWaitForDownloadTask(nasUrl: string, sid: string, uri: string, timeoutMs = 250_000, intervalMs = 3000): Promise<DownloadTaskInfo> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const task = await dsmFindDownloadTaskByUri(nasUrl, sid, uri);
     if (task) {
       if (task.status === 'error') throw new Error('NAS가 Blob에서 파일을 받아오는 중 오류가 발생했습니다(Download Station 작업 실패).');
-      if (task.status === 'finished') return task.id;
+      if (task.status === 'finished') return task;
     }
     if (Date.now() >= deadline) throw new Error('NAS 다운로드가 제한 시간 안에 끝나지 않았습니다. 연결이 느리거나 Download Station이 멈춘 것 같습니다.');
     await new Promise(resolve => setTimeout(resolve, intervalMs));
@@ -375,14 +388,10 @@ export async function dsmRelayFromBlobViaDownloadStation(
   // "이 계정이 Download Station을 쓸 권한이 없었다"는 뜻으로 보임(code 105) —
   // 이제 계정에 관리자 권한을 줬으니 기존 FileStation 세션 하나로 충분함.
   await dsmEnsureFolder(nasUrl, sid, folder);
-  const before = new Set(await dsmListFilePaths(nasUrl, sid, folder));
   await dsmCreateDownloadTask(nasUrl, sid, blobUrl, folder);
-  const taskId = await dsmWaitForDownloadTask(nasUrl, sid, blobUrl);
-  const after = await dsmListFilePaths(nasUrl, sid, folder);
-  const downloadedPath = after.find(p => !before.has(p));
-  if (!downloadedPath) throw new Error('NAS 다운로드는 끝났지만 폴더에서 받은 파일을 찾지 못했습니다.');
-  await dsmRenameFile(nasUrl, sid, downloadedPath, destFilename);
-  await dsmDeleteDownloadTask(nasUrl, sid, taskId);
+  const task = await dsmWaitForDownloadTask(nasUrl, sid, blobUrl);
+  await dsmRenameFile(nasUrl, sid, `${folder}/${task.title}`, destFilename);
+  await dsmDeleteDownloadTask(nasUrl, sid, task.id);
 }
 
 // 설정된 폴더 아래에 예약일(YYYY-MM-DD) 폴더, 그 아래에 예약자별 폴더(예약일시_이름_전화번호)를
