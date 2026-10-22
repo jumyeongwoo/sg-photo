@@ -89,7 +89,7 @@ type NasCounts = {
 // 직접 세는 비용이 커서(예약마다 5개 폴더 조회) DB(studio_shingu_reservations.nas_counts)에
 // 캐시해둠 — 캐시가 이 시간보다 오래됐을 때만 실제로 NAS를 다시 세러 감. 캐시는 realtime
 // 구독으로 모든 탭에 바로 반영되므로, 누군가 한 명만 새로 세어와도 다른 탭들도 거의 바로 보임.
-const TTL_MS = 8000;
+const TTL_MS = 3000;
 
 // 여러 탭이 동시에 폴링해도 실제로 NAS를 세러 가는 건 한 번만 되게 하는 장치 — 캐시가 오래된
 // 행만, "방금 내가 갱신 시각을 찍었다"는 조건부 UPDATE로 선점(claim)함. 이 UPDATE가 영향을
