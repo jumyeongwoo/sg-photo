@@ -2,7 +2,7 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import {
   LogIn, Camera, WandSparkles, Printer, PackageCheck,
-  Search, Check, Download, Images, LoaderCircle, Users, RefreshCw, TriangleAlert,
+  Search, Check, Download, Images, LoaderCircle, Users, RefreshCw,
 } from 'lucide-react';
 
 // 방문자용 예약 조회 사이트 — 스태프용 /studio_shingu와 달리 로그인/비밀번호 없이 누구나
@@ -236,12 +236,6 @@ export default function ExpoPage() {
     <div className="min-h-dvh bg-gradient-to-b from-emerald-50 via-white to-white font-sans text-slate-900">
       <div className="min-h-dvh flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
-          {/* NAS 점검 등 일시적인 서버 문제를 방문자에게 미리 안내하는 공지 배너 — 문제가
-              해결되면 이 블록을 지우면 됨. */}
-          <div className="flex items-start gap-2 mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs leading-relaxed">
-            <TriangleAlert size={15} className="shrink-0 mt-0.5" />
-            <span>현재 서버 점검으로 인해 사진 다운로드 및 예약 조회가 원활하지 않을 수 있습니다. 잠시 후 다시 이용해주세요.</span>
-          </div>
           <div className="flex flex-col items-center gap-2 mb-6">
             {/* eslint-disable-next-line @next/next/no-img-element -- 정적 로고, 내부 스태프 페이지와 동일하게 처리 */}
             <img src="/studio-shingu-logo.png" alt="스튜디오 신구" className="w-48 h-auto invert" />
