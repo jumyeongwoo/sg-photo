@@ -1757,7 +1757,6 @@ export default function StudioShinguPage() {
             const pendingChildren = (r: Reservation) => {
               // 파일 선택 버튼에 직접 드래그&드롭으로도 올릴 수 있게 함(종류/모드별로 하나씩).
               const rawSelectDrag = uploadDragHandlers(r.id, 'raw', 'select');
-              const rawFolderDrag = uploadDragHandlers(r.id, 'raw', 'folder');
               const psdSelectDrag = uploadDragHandlers(r.id, 'psd', 'select');
               return (
               <>
@@ -1768,7 +1767,7 @@ export default function StudioShinguPage() {
                 )}
                 {stage.key === 'photo' ? (
                   <>
-                    <div className="flex flex-col items-center gap-1" onDragEnter={rawSelectDrag.onDragEnter} onDragOver={rawSelectDrag.onDragOver} onDragLeave={rawSelectDrag.onDragLeave} onDrop={rawSelectDrag.onDrop}>
+                    <div className="col-span-2 flex flex-col items-center gap-1" onDragEnter={rawSelectDrag.onDragEnter} onDragOver={rawSelectDrag.onDragOver} onDragLeave={rawSelectDrag.onDragLeave} onDrop={rawSelectDrag.onDrop}>
                       <button onClick={() => triggerUpload(r.id, 'raw', 'select')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-select`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-sky-600 text-white text-xs font-bold rounded-md hover:bg-sky-500 transition disabled:opacity-60 ${rawSelectDrag.isDragOver ? 'ring-2 ring-sky-300' : ''}`}>
                         {uploadFill(uploadingId === r.id && uploadMode === 'select')}
                         <span className="relative z-10 flex items-center gap-1.5">
@@ -1785,25 +1784,7 @@ export default function StudioShinguPage() {
                         )}
                       </span>
                     </div>
-                    <div className="flex flex-col items-center gap-1" onDragEnter={rawFolderDrag.onDragEnter} onDragOver={rawFolderDrag.onDragOver} onDragLeave={rawFolderDrag.onDragLeave} onDrop={rawFolderDrag.onDrop}>
-                      <button onClick={() => triggerUpload(r.id, 'raw', 'folder')} disabled={uploadingId === r.id || deletingUploadKey === `${r.id}-raw-folder`} className={`relative overflow-hidden flex items-center justify-center gap-1.5 px-3 py-1.5 w-full bg-amber-600 text-white text-xs font-bold rounded-md hover:bg-amber-500 transition disabled:opacity-60 ${rawFolderDrag.isDragOver ? 'ring-2 ring-amber-300' : ''}`}>
-                        {uploadFill(uploadingId === r.id && uploadMode === 'folder')}
-                        <span className="relative z-10 flex items-center gap-1.5">
-                          {uploadingId === r.id && uploadMode === 'folder' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
-                          파일 업로드(전체)
-                        </span>
-                      </button>
-                      <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500">
-                        전체 {photoCounts[r.id]?.folder ?? 0}개
-                        {(photoCounts[r.id]?.folder ?? 0) > 0 && (
-                          <button onClick={() => deleteUploadedFiles(r.id, 'raw', 'folder')} disabled={deletingUploadKey === `${r.id}-raw-folder` || uploadingId === r.id} aria-label="전체 업로드 파일 삭제" className="text-slate-400 hover:text-red-500 transition disabled:opacity-50">
-                            {deletingUploadKey === `${r.id}-raw-folder` ? <LoaderCircle size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                    {/* 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음(단체/증명 공통) —
-                        전체(folder) 업로드는 나중에 올려도 되므로 게이팅하지 않음. */}
+                    {/* 셀렉(select)을 하나도 안 올리면 완료를 못 누르게 막음(단체/증명 공통). */}
                     <button
                       onClick={() => completeStageWithConfirm(r.id, 'photo', '촬영')}
                       disabled={(photoCounts[r.id]?.select ?? 0) === 0}
