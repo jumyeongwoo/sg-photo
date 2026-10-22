@@ -24,8 +24,17 @@ const sanitizeForFilename = (value: string): string => {
   return cleaned || '미상';
 };
 
+// 파일 개수는 세는 비용이 커서(예약마다 5개 폴더) studio_shingu_reservations.nas_counts에
+// 캐시해둠 — 이 값이 realtime 구독으로 바로 와서, 한 탭이 새로 세어오면 다른 탭에도 거의
+// 바로 반영됨(photoCounts state는 이 값을 반영한 사본일 뿐).
+type NasCounts = {
+  select: number; folder: number; psd: number; print: number; final: number;
+  printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
+};
+
 type Reservation = {
   id: number;
+  nas_counts: NasCounts | null;
   created_at: string;
   department: string | null;
   representative_name: string;
@@ -301,10 +310,7 @@ export default function StudioShinguPage() {
   // 되면 null로 돌아감).
   const queueEtaByCallRef = useRef<Map<number, number>>(new Map());
   const [queueInfo, setQueueInfo] = useState<{ totalWaiting: number; etaMs: number } | null>(null);
-  const [photoCounts, setPhotoCounts] = useState<Record<number, {
-    select: number; folder: number; psd: number; print: number; final: number;
-    printByCategory: Record<string, number>; finalByCategory: Record<string, number>;
-  }>>({});
+  const [photoCounts, setPhotoCounts] = useState<Record<number, NasCounts>>({});
   const [deletingUploadKey, setDeletingUploadKey] = useState<string | null>(null);
   // 인수 탭 "사진 확인" 모달 — 최종JPG 다운로드 대신 NAS에 올라온 사진을 바로 팝업으로 보여줌.
   const [photoViewerId, setPhotoViewerId] = useState<number | null>(null);
@@ -403,6 +409,17 @@ export default function StudioShinguPage() {
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
+
+  // reservations는 realtime 구독으로 전체가 다시 내려오는데, 그 안의 nas_counts도 서버가
+  // 막 세어온 값을 그대로 담고 있으므로, 누가 새로 세어오면(본인 탭이든 다른 탭이든) 바로
+  // photoCounts에 반영됨 — 직접 fetch한 응답을 기다릴 필요 없이 다른 탭 변경도 거의 즉시 보임.
+  useEffect(() => {
+    setPhotoCounts(prev => {
+      const next = { ...prev };
+      reservations.forEach(r => { if (r.nas_counts) next[r.id] = r.nas_counts; });
+      return next;
+    });
+  }, [reservations]);
 
   const pendingReception = useMemo(() => reservations.filter(r => !r.checked_in_at), [reservations]);
 
@@ -503,11 +520,13 @@ export default function StudioShinguPage() {
     return result;
   }, [reservations, staffName]);
 
-  // 파일 개수는 DB에 저장해두지 않고(NAS 실제 상태와 어긋날 수 있어서) 볼 때마다 NAS에서 직접
-  // 세어옴. 촬영 탭에서는 촬영 대기 목록을, 보정/인화 탭에서는 각각의 대기 목록을 셈(세 탭 모두
-  // 같은 API가 예약당 셀렉/전체/보정PSD/인화PSD/최종JPG 다섯 가지를 한꺼번에 세어서 돌려줌 —
-  // 최종JPG는 인화 탭에서 올리므로 인화 대기 목록을 셀 때만 최신화됨).
-  const refreshPhotoCounts = useCallback(async () => {
+  // 파일 개수는 세는 비용이 커서 서버(studio_shingu_reservations.nas_counts)에 잠깐(8초)
+  // 캐시됨 — 누가 먼저 물어봤든 그 8초 안에는 NAS를 다시 세지 않고 캐시값을 씀. 촬영 탭에서는
+  // 촬영 대기 목록을, 보정/인화 탭에서는 각각의 대기 목록을 셈(세 탭 모두 같은 API가 예약당
+  // 셀렉/전체/보정PSD/인화PSD/최종JPG 다섯 가지를 한꺼번에 세어서 돌려줌 — 최종JPG는 인화
+  // 탭에서 올리므로 인화 대기 목록을 셀 때만 최신화됨). force=true면 캐시가 신선해도 무시하고
+  // 무조건 다시 세어옴 — 방금 내가 업로드/삭제해서 캐시가 아직 그걸 모를 때 씀.
+  const refreshPhotoCounts = useCallback(async (force = false) => {
     const pendingList = activeTab === 'retouch' ? queues.retouch.pending : activeTab === 'print' ? queues.print.pending : queues.photo.pending;
     const items = pendingList.map(r => ({
       id: r.id,
@@ -521,7 +540,7 @@ export default function StudioShinguPage() {
       const res = await fetch('/api/studio_shingu/nas-file-count', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items, force }),
       });
       const data = await res.json();
       if (res.ok && data.counts) setPhotoCounts(prev => ({ ...prev, ...data.counts }));
@@ -1077,7 +1096,8 @@ export default function StudioShinguPage() {
         await supabase.from('studio_shingu_reservations').update({ final_photo_path: lastResult.path, final_photo_url: lastResult.url }).eq('id', id);
       }
       // psd(보정PSD)/print(인화PSD)는 작업용 파일이라 공유 링크가 필요 없어 DB 필드 연결 없이 NAS에만 저장.
-      refreshPhotoCounts();
+      // force=true — 방금 올린 파일이라 캐시가 아직 모르는 상태이므로 무조건 다시 세어와야 함.
+      refreshPhotoCounts(true);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : '업로드 중 오류가 발생했습니다.');
     } finally {
@@ -1164,7 +1184,7 @@ export default function StudioShinguPage() {
           if (kind === 'final') {
             await supabase.from('studio_shingu_reservations').update({ final_photo_path: null, final_photo_url: null }).eq('id', id);
           }
-          await refreshPhotoCounts();
+          await refreshPhotoCounts(true);
         } catch (err) {
           setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
         } finally {
@@ -1227,7 +1247,7 @@ export default function StudioShinguPage() {
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || '삭제에 실패했습니다.');
-          await refreshPhotoCounts();
+          await refreshPhotoCounts(true);
         } catch (err) {
           setUploadError(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
         } finally {
