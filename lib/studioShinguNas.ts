@@ -460,8 +460,9 @@ function toDownloadDestination(absoluteFolder: string): string {
 // "전체 촬영본"처럼 같은 폴더에 여러 파일을 동시에 올릴 때, 폴더를 막 만든 직후(바로
 // 앞의 dsmEnsureFolder) 곧바로 이 작업을 등록하면 가끔 code 403("대상 폴더 없음")으로
 // 실패하는 경우가 실제로 있었음 — 동시에 여러 요청이 같은 폴더를 각자 만들려고 하면서
-// 생기는 타이밍 문제로 보여, 아주 짧게 한 번 더 시도해봄(폴더는 이미 다른 요청이
-// 만들어놨을 가능성이 커서 금방 해결됨).
+// 생기는 타이밍 문제로 보여, 그냥 기다렸다 재시도하는 것보다 재시도 때마다 폴더를 한 번
+// 더 만들어봄(이미 있으면 CreateFolder가 조용히 넘어감 — dsmEnsureFolder 참고)이 더
+// 확실함. 재시도 횟수/대기 시간도 늘림(5번, 최대 5초까지).
 async function dsmCreateDownloadTask(nasUrl: string, sid: string, url: string, destinationFolder: string): Promise<void> {
   const api = await dsmQueryApiInfo(nasUrl, 'SYNO.DownloadStation.Task');
   const dlUrl = new URL(`/webapi/${api.path}`, nasUrl);
@@ -469,14 +470,16 @@ async function dsmCreateDownloadTask(nasUrl: string, sid: string, url: string, d
     api: 'SYNO.DownloadStation.Task', version: String(api.maxVersion), method: 'create',
     uri: url, destination: toDownloadDestination(destinationFolder), _sid: sid,
   }).toString();
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const res = await fetch(dlUrl, { cache: 'no-store' });
     const data = (await res.json()) as SynoResponse<unknown>;
     if (data.success) return;
-    if (data.error.code !== 403 || attempt === 3) {
+    if (data.error.code !== 403 || attempt === maxAttempts) {
       throw new Error(`NAS 다운로드 작업 생성에 실패했습니다(${describeSynoError(data.error, res.status)}). Download Station이 설치/활성화되어 있는지 확인해주세요.`);
     }
     await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+    await dsmEnsureFolder(nasUrl, sid, destinationFolder).catch(() => {});
   }
 }
 
