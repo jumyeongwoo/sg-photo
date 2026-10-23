@@ -548,11 +548,12 @@ export default function StudioShinguPage() {
   }, [activeTab, queues.photo.pending, queues.retouch.pending, queues.print.pending]);
 
   // 촬영(단체)/촬영(증명)/보정/인화 탭을 보고 있는 동안은 주기적으로 다시 세어와서 실시간처럼 보이게 함.
-  // 서버가 TTL(3초) 안에는 캐시로 응답하므로 이 주기를 짧게 잡아도 NAS 부하가 늘지 않음.
+  // 서버가 TTL(15초) 안에는 캐시로 응답하므로 NAS 부하는 늘지 않지만, 영업 중 NAS가 느릴 때
+  // 너무 짧은 주기는 폴링마다 쌓인 요청이 서로 자원을 다퉈 전체가 더 느려지므로 여유 있게 잡음.
   useEffect(() => {
     if (activeTab !== 'photo_group' && activeTab !== 'photo_id' && activeTab !== 'retouch' && activeTab !== 'print') return;
     refreshPhotoCounts();
-    const id = setInterval(refreshPhotoCounts, 4000);
+    const id = setInterval(refreshPhotoCounts, 15000);
     return () => clearInterval(id);
   }, [activeTab, refreshPhotoCounts]);
 
