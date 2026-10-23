@@ -7,13 +7,19 @@ export const maxDuration = 60;
 
 type SynoResponse<T> = { success: true; data: T } | { success: false; error: { code: number } };
 
+// NAS가 응답을 안 주고 있을 때 fetch가 끝없이 매달리면, 폴링마다 쌓인 요청들이 Vercel
+// 함수를 60초씩 붙잡고 있다가 서로 자원을 다투게 됨(한 탭이 여러 번 폴링했는데 이전 요청이
+// 아직 안 끝나서 겹치는 식) — 그래서 NAS 호출마다 짧게 타임아웃을 걸어 빨리 실패하게 함.
+const NAS_FETCH_TIMEOUT_MS = 10000;
+const fetchNas = (url: URL) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(NAS_FETCH_TIMEOUT_MS) });
+
 async function dsmLogin(nasUrl: string, account: string, password: string): Promise<string> {
   const url = new URL('/webapi/auth.cgi', nasUrl);
   url.search = new URLSearchParams({
     api: 'SYNO.API.Auth', version: '6', method: 'login',
     account, passwd: password, session: 'FileStation', format: 'sid',
   }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetchNas(url);
   const data = (await res.json()) as SynoResponse<{ sid: string }>;
   if (!data.success) throw new Error(`NAS 로그인에 실패했습니다(code ${data.error.code}).`);
   return data.data.sid;
@@ -22,7 +28,7 @@ async function dsmLogin(nasUrl: string, account: string, password: string): Prom
 async function dsmLogout(nasUrl: string, sid: string) {
   const url = new URL('/webapi/auth.cgi', nasUrl);
   url.search = new URLSearchParams({ api: 'SYNO.API.Auth', version: '6', method: 'logout', session: 'FileStation', _sid: sid }).toString();
-  await fetch(url, { cache: 'no-store' }).catch(() => {});
+  await fetchNas(url).catch(() => {});
 }
 
 async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<{ path: string; maxVersion: number }> {
@@ -30,7 +36,7 @@ async function dsmQueryApiInfo(nasUrl: string, apiName: string): Promise<{ path:
   url.search = new URLSearchParams({
     api: 'SYNO.API.Info', version: '1', method: 'query', query: apiName,
   }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetchNas(url);
   const data = (await res.json()) as { success: boolean; data?: Record<string, { path: string; maxVersion: number }> };
   const info = data.data?.[apiName];
   if (!data.success || !info) throw new Error(`NAS API 정보 조회에 실패했습니다(${apiName}).`);
@@ -45,7 +51,7 @@ async function dsmCountFiles(nasUrl: string, sid: string, folder: string, listAp
     api: 'SYNO.FileStation.List', version: String(listApi.maxVersion), method: 'list',
     folder_path: folder, _sid: sid,
   }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetchNas(url);
   const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
   if (!data.success) return 0;
   const files = data.data.files.filter(f => !f.isdir);
@@ -61,7 +67,7 @@ async function dsmListFilenames(nasUrl: string, sid: string, folder: string, lis
     api: 'SYNO.FileStation.List', version: String(listApi.maxVersion), method: 'list',
     folder_path: folder, _sid: sid,
   }).toString();
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetchNas(url);
   const data = (await res.json()) as SynoResponse<{ files: { path: string; isdir: boolean }[] }>;
   if (!data.success) return [];
   return data.data.files
@@ -89,7 +95,9 @@ type NasCounts = {
 // 직접 세는 비용이 커서(예약마다 5개 폴더 조회) DB(studio_shingu_reservations.nas_counts)에
 // 캐시해둠 — 캐시가 이 시간보다 오래됐을 때만 실제로 NAS를 다시 세러 감. 캐시는 realtime
 // 구독으로 모든 탭에 바로 반영되므로, 누군가 한 명만 새로 세어와도 다른 탭들도 거의 바로 보임.
-const TTL_MS = 3000;
+// 실제 영업 중(동시에 여러 건 업로드·인화 진행) NAS 응답이 느릴 때는 너무 짧은 TTL이 오히려
+// 매 폴링마다 무거운 재조회를 유발해 NAS를 더 밀리게 하므로, 다소 여유 있게 잡음.
+const TTL_MS = 15000;
 
 // 여러 탭이 동시에 폴링해도 실제로 NAS를 세러 가는 건 한 번만 되게 하는 장치 — 캐시가 오래된
 // 행만, "방금 내가 갱신 시각을 찍었다"는 조건부 UPDATE로 선점(claim)함. 이 UPDATE가 영향을
