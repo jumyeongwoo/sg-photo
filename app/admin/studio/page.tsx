@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
@@ -181,35 +181,99 @@ export default function StudioAdmin() {
     });
   }, [schedules, reservations, searchQuery]);
 
-  // 예약 대장 목록은 페이지를 넘기는 대신, 이번 주(월~일)에 사용하는 스케줄만 개수 상관없이 한 번에 보여줌.
+  // 예약 대장 목록은 페이지를 넘기는 대신, 한 주(월~일)에 사용하는 스케줄만 개수 상관없이 한 번에 보여줌.
+  const getMonday = (d: Date) => {
+    const day = d.getDay(); // 0=일 ~ 6=토
+    const monday = new Date(d);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+    return monday;
+  };
+  // 월의 1일이 속한 주의 월요일을 1주차 기준으로 삼아 주차를 셈 (그 월요일이 전월이어도 1주차로 계산).
+  const getWeekOfMonth = (monday: Date) => {
+    const firstMonday = getMonday(new Date(monday.getFullYear(), monday.getMonth(), 1));
+    return Math.round((monday.getTime() - firstMonday.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  };
+
+  const thisMonday = useMemo(() => getMonday(now), [now]);
+  const schedulesInRange = useCallback((start: Date, end: Date) => schedules.filter(sch => {
+    const t = new Date(sch.usage_start_time).getTime();
+    return t >= start.getTime() && t <= end.getTime();
+  }), [schedules]);
+  // 이번 주 스케줄이 전부 "사용 종료"됐고 다음 주에 스케줄이 있으면, 기본값을 다음 주로 당겨서 보여줌.
+  const autoWeekMonday = useMemo(() => {
+    const thisEnd = new Date(thisMonday);
+    thisEnd.setDate(thisMonday.getDate() + 6);
+    thisEnd.setHours(23, 59, 59, 999);
+    const thisWeekSchedules = schedulesInRange(thisMonday, thisEnd);
+    const allEnded = thisWeekSchedules.length > 0 && thisWeekSchedules.every(sch => new Date(sch.usage_end_time).getTime() < now.getTime());
+    if (!allEnded) return thisMonday;
+    const nextMonday = new Date(thisMonday);
+    nextMonday.setDate(thisMonday.getDate() + 7);
+    const nextEnd = new Date(nextMonday);
+    nextEnd.setDate(nextMonday.getDate() + 6);
+    nextEnd.setHours(23, 59, 59, 999);
+    return schedulesInRange(nextMonday, nextEnd).length > 0 ? nextMonday : thisMonday;
+  }, [schedulesInRange, thisMonday, now]);
+
+  const [selectedWeekMonday, setSelectedWeekMonday] = useState<Date | null>(null);
+  const effectiveWeekMonday = selectedWeekMonday || autoWeekMonday;
+
   const weekRange = useMemo(() => {
-    const day = now.getDay(); // 0=일 ~ 6=토
-    const mondayOffset = day === 0 ? -6 : 1 - day;
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    start.setDate(now.getDate() + mondayOffset);
+    const start = new Date(effectiveWeekMonday);
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
     end.setHours(23, 59, 59, 999);
     return { start, end };
-  }, [now]);
-  const weekLabel = `${weekRange.start.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} ~ ${weekRange.end.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}`;
-  const weekSchedules = useMemo(() => filteredSchedules.filter(sch => {
-    const t = new Date(sch.usage_start_time).getTime();
-    return t >= weekRange.start.getTime() && t <= weekRange.end.getTime();
-  }), [filteredSchedules, weekRange]);
+  }, [effectiveWeekMonday]);
+  const weekLabel = `${effectiveWeekMonday.getMonth() + 1}월 ${getWeekOfMonth(effectiveWeekMonday)}주차 (${weekRange.start.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} ~ ${weekRange.end.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })})`;
+  const weekSchedules = useMemo(() => schedulesInRange(weekRange.start, weekRange.end), [schedulesInRange, weekRange]);
+
+  // 검색 중에는 주 필터와 무관하게 전체 스케줄을 대상으로 보여줌.
+  const isSearching = searchQuery.trim().length > 0;
+  const displaySchedules = isSearching ? filteredSchedules : weekSchedules;
 
   // 스케줄 이름 맨 앞 "[야간]", "[실습]" 같은 괄호 구분을 그대로 그룹 제목으로 씀 — 구분이 없으면 "기타"로 묶음.
   const scheduleCategoryOf = (name: string) => name.match(/^\[([^\]]+)\]/)?.[1] || '기타';
   const groupedWeekSchedules = useMemo(() => {
     const groups = new Map<string, any[]>();
-    weekSchedules.forEach(sch => {
+    displaySchedules.forEach(sch => {
       const cat = scheduleCategoryOf(sch.schedule_name);
       if (!groups.has(cat)) groups.set(cat, []);
       groups.get(cat)!.push(sch);
     });
     return Array.from(groups.entries());
-  }, [weekSchedules]);
+  }, [displaySchedules]);
+
+  // 예약이 있는 월/주만 골라서 주차 선택 모달에 보여줌.
+  const availableWeeks = useMemo(() => {
+    const map = new Map<string, Date>();
+    schedules.forEach(sch => {
+      const monday = getMonday(new Date(sch.usage_start_time));
+      map.set(monday.toISOString(), monday);
+    });
+    return Array.from(map.values()).sort((a, b) => a.getTime() - b.getTime());
+  }, [schedules]);
+  const availableMonths = useMemo(() => {
+    const map = new Map<string, Date[]>();
+    availableWeeks.forEach(monday => {
+      const key = `${monday.getFullYear()}-${monday.getMonth()}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(monday);
+    });
+    return Array.from(map.entries())
+      .map(([key, weeks]) => ({ key, year: weeks[0].getFullYear(), month: weeks[0].getMonth(), weeks }))
+      .sort((a, b) => a.year - b.year || a.month - b.month);
+  }, [availableWeeks]);
+
+  const [isWeekPickerOpen, setIsWeekPickerOpen] = useState(false);
+  const [pickerMonthKey, setPickerMonthKey] = useState<string | null>(null);
+  const openWeekPicker = () => {
+    const currentKey = `${effectiveWeekMonday.getFullYear()}-${effectiveWeekMonday.getMonth()}`;
+    const hasCurrentMonth = availableMonths.some(m => m.key === currentKey);
+    setPickerMonthKey(hasCurrentMonth ? currentKey : (availableMonths[availableMonths.length - 1]?.key ?? null));
+    setIsWeekPickerOpen(true);
+  };
 
   const parseMulti = (val: string) => val ? val.split(',').map(s => s.trim()).filter(Boolean) : ['전체'];
 
@@ -659,11 +723,11 @@ export default function StudioAdmin() {
           <h2 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
             <FolderOpen className="w-4 h-4" /> 예약 대장 목록 (스케줄 단위)
           </h2>
-          <span className="text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-md self-start sm:self-auto">
-            이번 주 {weekLabel}
-          </span>
+          <button onClick={openWeekPicker} className="text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-md self-start sm:self-auto hover:bg-indigo-500/20 transition">
+            {weekLabel}
+          </button>
         </div>
-        {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : weekSchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">이번 주에 사용하는 스케줄이 없습니다.</div> : (
+        {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : displaySchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">{isSearching ? '검색 결과가 없습니다.' : '이 주에 사용하는 스케줄이 없습니다.'}</div> : (
           groupedWeekSchedules.map(([category, group]) => (
           <div key={category} className="space-y-4">
             <h3 className="text-xs font-bold text-neutral-500 flex items-center gap-2">
@@ -1023,6 +1087,39 @@ export default function StudioAdmin() {
               <button type="button" onClick={() => setIsNightModalOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
               <button type="button" onClick={handleGenerateNightSchedules} disabled={isNightSubmitting} className="px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg bg-violet-600 text-white hover:bg-violet-500 shadow-violet-600/20">{isNightSubmitting ? '생성 중...' : '생성하기'}</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {isWeekPickerOpen && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setIsWeekPickerOpen(false)}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-5 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-neutral-200">주차 선택</h3>
+              {selectedWeekMonday && (
+                <button onClick={() => { setSelectedWeekMonday(null); setIsWeekPickerOpen(false); }} className="text-xs font-bold text-neutral-500 hover:text-neutral-300 transition">기본 주로</button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2 mb-4">
+              {availableMonths.map(m => (
+                <button key={m.key} onClick={() => setPickerMonthKey(m.key)} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${pickerMonthKey === m.key ? 'bg-indigo-600 text-white' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'}`}>
+                  {m.month + 1}월
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
+              {availableMonths.find(m => m.key === pickerMonthKey)?.weeks.map(monday => {
+                const end = new Date(monday);
+                end.setDate(monday.getDate() + 6);
+                const isSelected = monday.getTime() === effectiveWeekMonday.getTime();
+                return (
+                  <button key={monday.toISOString()} onClick={() => { setSelectedWeekMonday(monday); setIsWeekPickerOpen(false); }} className={`text-left px-3 py-2 rounded-md text-xs font-bold transition ${isSelected ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300' : 'bg-neutral-800/60 border border-neutral-700 text-neutral-300 hover:bg-neutral-800'}`}>
+                    {monday.getMonth() + 1}월 {getWeekOfMonth(monday)}주차 ({monday.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} ~ {end.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })})
+                  </button>
+                );
+              })}
+            </div>
+            <button onClick={() => setIsWeekPickerOpen(false)} className="mt-4 w-full px-3 py-2 bg-neutral-800 text-neutral-300 rounded-md text-xs font-bold hover:bg-neutral-700 transition">닫기</button>
           </div>
         </div>
       )}
