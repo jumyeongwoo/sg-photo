@@ -1,12 +1,11 @@
 "use client";
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import ResetPushNotificationButton from '@/components/ResetPushNotificationButton';
 import { supabase } from '@/lib/supabase';
-import { formatDateTimeClean, getRoleBadge } from '@/lib/utils';
+import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import {
-  CalendarDays, Search, ChevronLeft, ChevronRight,
+  CalendarDays, Search,
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
   GraduationCap, AlertTriangle, CheckCircle, Copy, Lightbulb, CalendarX // 🔥 아이콘 추가
 } from 'lucide-react';
@@ -28,15 +27,37 @@ export default function StudioAdmin() {
   const [loading, setLoading] = useState(true);
   
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 5;
-  // 예약 대장 목록의 신청자 칩을 정렬하는 기준 — 호실/이름/상태별로 모아서 비교해볼 수 있게 함.
-  const [sortKey, setSortKey] = useState<'default' | 'room' | 'name' | 'status'>('default');
 
-  const [schApplicantsModal, setSchApplicantsModal] = useState<any | null>(null); 
-  const [selectedRes, setSelectedRes] = useState<any | null>(null); 
-  const [isResFormOpen, setIsResFormOpen] = useState(false); 
-  const [isSchFormOpen, setIsSchFormOpen] = useState(false); 
+  const [schApplicantsModal, setSchApplicantsModal] = useState<any | null>(null);
+  const [selectedRes, setSelectedRes] = useState<any | null>(null);
+  const [isResFormOpen, setIsResFormOpen] = useState(false);
+  const [isSchFormOpen, setIsSchFormOpen] = useState(false);
+
+  // 야간 스케줄 자동 생성 — 월/화/수/목/금/토/일 중 고른 요일로 "다음주" 분을 한 번에 만듦. 기존 [야간] 스케줄들을
+  // 보면 보통 월/수/금만 열어서 기본값을 그렇게 맞춤.
+  const [isNightModalOpen, setIsNightModalOpen] = useState(false);
+  const [nightDays, setNightDays] = useState<Record<string, boolean>>({ 월: true, 화: false, 수: true, 목: false, 금: true, 토: false, 일: false });
+  const [isNightSubmitting, setIsNightSubmitting] = useState(false);
+  const NIGHT_DAY_OPTIONS = [
+    { key: '월', offset: 0 }, { key: '화', offset: 1 }, { key: '수', offset: 2 }, { key: '목', offset: 3 },
+    { key: '금', offset: 4 }, { key: '토', offset: 5 }, { key: '일', offset: 6 },
+  ] as const;
+  const toggleNightDay = (key: string) => setNightDays(prev => ({ ...prev, [key]: !prev[key] }));
+  const [nightAllowedGrade, setNightAllowedGrade] = useState<string[]>(['2', '3']);
+  const [nightAllowedClass, setNightAllowedClass] = useState<string[]>(['전체']);
+  const [nightIgnorePenalty, setNightIgnorePenalty] = useState(false);
+  const toggleNightGrade = (g: string) => setNightAllowedGrade(prev => {
+    if (g === '전체') return ['전체'];
+    let next = prev.filter(x => x !== '전체');
+    next = next.includes(g) ? next.filter(x => x !== g) : [...next, g];
+    return next.length === 0 ? ['전체'] : next;
+  });
+  const toggleNightClass = (c: string) => setNightAllowedClass(prev => {
+    if (c === '전체') return ['전체'];
+    let next = prev.filter(x => x !== '전체');
+    next = next.includes(c) ? next.filter(x => x !== c) : [...next, c];
+    return next.length === 0 ? ['전체'] : next;
+  });
 
   // 🔥 패널티 모달 상태 추가
   const [penaltyModal, setPenaltyModal] = useState({
@@ -149,21 +170,6 @@ export default function StudioAdmin() {
     return 'bg-blue-500/10 border-blue-500/30 hover:bg-blue-500/20';
   };
 
-  // 정렬 기준에 맞춰 신청자 칩을 다시 줄 세움 — 'default'는 신청 순서(이미 schReservations가 그 순서로 정렬돼 있음)를 그대로 둠.
-  const STATUS_SORT_ORDER: Record<string, number> = { '대기중': 0, '승인완료': 1, '거절됨': 2 };
-  const sortReservationChips = (list: any[]) => {
-    if (sortKey === 'default') return list;
-    const arr = [...list];
-    if (sortKey === 'room') {
-      arr.sort((a, b) => String(a.studio_room ?? '').localeCompare(String(b.studio_room ?? ''), 'ko', { numeric: true }));
-    } else if (sortKey === 'name') {
-      arr.sort((a, b) => (a.user?.name || a.student_id || '').localeCompare(b.user?.name || b.student_id || '', 'ko'));
-    } else if (sortKey === 'status') {
-      arr.sort((a, b) => (STATUS_SORT_ORDER[a.status] ?? 3) - (STATUS_SORT_ORDER[b.status] ?? 3));
-    }
-    return arr;
-  };
-
   // 검색 및 필터링
   const ongoingSchedules = useMemo(() => schedules.filter(s => new Date(s.usage_end_time).getTime() > now.getTime()).sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime()), [schedules, now]);
   const filteredSchedules = useMemo(() => {
@@ -175,9 +181,35 @@ export default function StudioAdmin() {
     });
   }, [schedules, reservations, searchQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / ITEMS_PER_PAGE));
-  const paginatedSchedules = useMemo(() => filteredSchedules.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE), [filteredSchedules, currentPage]);
-  useEffect(() => { setCurrentPage(1); }, [searchQuery]);
+  // 예약 대장 목록은 페이지를 넘기는 대신, 이번 주(월~일)에 사용하는 스케줄만 개수 상관없이 한 번에 보여줌.
+  const weekRange = useMemo(() => {
+    const day = now.getDay(); // 0=일 ~ 6=토
+    const mondayOffset = day === 0 ? -6 : 1 - day;
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(now.getDate() + mondayOffset);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
+    return { start, end };
+  }, [now]);
+  const weekLabel = `${weekRange.start.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} ~ ${weekRange.end.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}`;
+  const weekSchedules = useMemo(() => filteredSchedules.filter(sch => {
+    const t = new Date(sch.usage_start_time).getTime();
+    return t >= weekRange.start.getTime() && t <= weekRange.end.getTime();
+  }), [filteredSchedules, weekRange]);
+
+  // 스케줄 이름 맨 앞 "[야간]", "[실습]" 같은 괄호 구분을 그대로 그룹 제목으로 씀 — 구분이 없으면 "기타"로 묶음.
+  const scheduleCategoryOf = (name: string) => name.match(/^\[([^\]]+)\]/)?.[1] || '기타';
+  const groupedWeekSchedules = useMemo(() => {
+    const groups = new Map<string, any[]>();
+    weekSchedules.forEach(sch => {
+      const cat = scheduleCategoryOf(sch.schedule_name);
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat)!.push(sch);
+    });
+    return Array.from(groups.entries());
+  }, [weekSchedules]);
 
   const parseMulti = (val: string) => val ? val.split(',').map(s => s.trim()).filter(Boolean) : ['전체'];
 
@@ -325,6 +357,78 @@ export default function StudioAdmin() {
   const handleDeleteSch = async (id: number) => {
     if (!window.confirm('이 스케줄을 삭제하시겠습니까?\n스케줄에 포함된 모든 예약 내역도 함께 삭제될 수 있습니다.')) return;
     await supabase.from('studio_schedules').delete().eq('id', id); fetchData();
+  };
+
+  // 지금까지의 [야간] 스케줄 패턴 — 신청은 전주 토요일 오후 2시부터 이용일 전날 오후 2시까지,
+  // 사용시간은 오후 6시~9시, 2·3학년 대상. 이 패턴 그대로 "다음주" 선택한 요일들을 한 번에 만듦.
+  const setClockTime = (base: Date, hour: number) => { const d = new Date(base); d.setHours(hour, 0, 0, 0); return d; };
+
+  const handleGenerateNightSchedules = async () => {
+    const selectedDays = NIGHT_DAY_OPTIONS.filter(d => nightDays[d.key]);
+    if (selectedDays.length === 0) { setInfoAlert({ show: true, message: '요일을 하나 이상 선택해주세요.' }); return; }
+    setIsNightSubmitting(true);
+
+    const today = new Date();
+    const dow = today.getDay(); // 0=일 ~ 6=토
+    const thisMonday = new Date(today);
+    thisMonday.setHours(0, 0, 0, 0);
+    thisMonday.setDate(today.getDate() + (dow === 0 ? -6 : 1 - dow));
+    const nextMonday = new Date(thisMonday);
+    nextMonday.setDate(thisMonday.getDate() + 7);
+
+    // 신청 시작 시각(다음주 월요일 기준 전주 토요일 오후 2시)은 요일과 무관하게 전부 동일함.
+    const applyStartDate = new Date(nextMonday);
+    applyStartDate.setDate(nextMonday.getDate() - 2);
+    const applyStartIso = setClockTime(applyStartDate, 14).toISOString();
+
+    const payloads = selectedDays.map(d => {
+      const usageDate = new Date(nextMonday);
+      usageDate.setDate(nextMonday.getDate() + d.offset);
+      const applyEndDate = new Date(usageDate);
+      applyEndDate.setDate(usageDate.getDate() - 1);
+      return {
+        schedule_name: `[야간] ${d.key}요일 (${usageDate.getMonth() + 1}/${usageDate.getDate()})`,
+        apply_start_time: applyStartIso,
+        apply_end_time: setClockTime(applyEndDate, 14).toISOString(),
+        usage_start_time: setClockTime(usageDate, 18).toISOString(),
+        usage_end_time: setClockTime(usageDate, 21).toISOString(),
+        studio_room: '4호실, 5호실, 6호실, 7호실, 8호실, 9호실, 0호실',
+        allowed_grade: nightAllowedGrade.join(', '),
+        allowed_class: nightAllowedClass.join(', '),
+        ignore_penalty: nightIgnorePenalty,
+      };
+    });
+
+    const { error } = await supabase.from('studio_schedules').insert(payloads);
+    if (error) {
+      setInfoAlert({ show: true, message: `야간 스케줄 생성에 실패했습니다.\n${error.message}` });
+      setIsNightSubmitting(false);
+      return;
+    }
+
+    try {
+      let targetUsers = usersCache;
+      if (!nightAllowedGrade.includes('전체')) targetUsers = targetUsers.filter(u => nightAllowedGrade.includes(String(u.grade)));
+      if (!nightAllowedClass.includes('전체')) targetUsers = targetUsers.filter(u => nightAllowedClass.includes(String(u.class_name)));
+      const targetIds = targetUsers.map(u => u.student_id);
+      if (targetIds.length > 0) {
+        await fetch('/api/send-notification', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: '📅 야간 스튜디오 예약 신청 오픈',
+            body: `다음주 야간 스케줄(${payloads.map(p => p.schedule_name.replace('[야간] ', '')).join(', ')}) 신청이 시작되었습니다.\n앱에서 신청 기간을 확인하고 예약해주세요.`,
+            targetStudentIds: targetIds
+          })
+        });
+      }
+    } catch (err) {
+      console.error('푸시 알림 발송 중 오류 발생:', err);
+    }
+
+    setIsNightSubmitting(false);
+    setIsNightModalOpen(false);
+    fetchData();
   };
 
   // 4. 예약 폼 및 제어
@@ -486,7 +590,6 @@ export default function StudioAdmin() {
           <p className="text-xs md:text-sm text-neutral-400 mt-1">스튜디오 스케줄을 열고 학생들의 예약 현황을 관리합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
-          <ResetPushNotificationButton />
           <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
             <GraduationCap className="w-4 h-4" /><span>학생</span>
           </Link>
@@ -506,6 +609,9 @@ export default function StudioAdmin() {
         <div className="flex gap-2">
           <button onClick={() => handleOpenSchForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white font-bold rounded-md hover:bg-blue-500 transition shrink-0">
             <CalendarPlus size={16} /> 스케줄 생성
+          </button>
+          <button onClick={() => setIsNightModalOpen(true)} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-violet-600 text-white font-bold rounded-md hover:bg-violet-500 transition shrink-0">
+            <Clock size={16} /> 야간 스케줄 자동 생성
           </button>
           <button onClick={() => handleOpenResForm()} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-md hover:bg-emerald-500 transition shrink-0">
             <Plus size={16} /> 예약 추가
@@ -553,21 +659,17 @@ export default function StudioAdmin() {
           <h2 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
             <FolderOpen className="w-4 h-4" /> 예약 대장 목록 (스케줄 단위)
           </h2>
-          <div className="flex items-center gap-1 bg-neutral-900 border border-neutral-800 rounded-md p-1 self-start sm:self-auto overflow-x-auto">
-            {([
-              { key: 'default', label: '신청순' },
-              { key: 'room', label: '호실순' },
-              { key: 'name', label: '이름순' },
-              { key: 'status', label: '상태순' },
-            ] as const).map(opt => (
-              <button key={opt.key} onClick={() => setSortKey(opt.key)} className={`px-2.5 py-1 text-xs font-bold rounded transition shrink-0 ${sortKey === opt.key ? 'bg-indigo-500 text-white' : 'text-neutral-400 hover:text-neutral-200'}`}>
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <span className="text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-md self-start sm:self-auto">
+            이번 주 {weekLabel}
+          </span>
         </div>
-        {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : paginatedSchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">스케줄 내역이 없습니다.</div> : (
-          paginatedSchedules.map(sch => {
+        {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : weekSchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">이번 주에 사용하는 스케줄이 없습니다.</div> : (
+          groupedWeekSchedules.map(([category, group]) => (
+          <div key={category} className="space-y-4">
+            <h3 className="text-xs font-bold text-neutral-500 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0"></span> {category} <span className="text-neutral-600 font-normal">({group.length})</span>
+            </h3>
+            {group.map(sch => {
             const schReservations = reservations
               .filter(r => r.schedule_id === sch.id)
               .sort((a, b) => {
@@ -575,10 +677,9 @@ export default function StudioAdmin() {
                 const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id;
                 return timeA - timeB;
               });
-            const sortedReservations = sortReservationChips(schReservations);
             const INLINE_LIMIT = 8;
-            const visibleReservations = sortedReservations.slice(0, INLINE_LIMIT);
-            const hiddenCount = sortedReservations.length - visibleReservations.length;
+            const visibleReservations = schReservations.slice(0, INLINE_LIMIT);
+            const hiddenCount = schReservations.length - visibleReservations.length;
             const schStatus = getScheduleStatus(sch);
             return (
               <div key={sch.id} className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden shadow-xl">
@@ -599,11 +700,11 @@ export default function StudioAdmin() {
                     <button onClick={(e) => { e.stopPropagation(); handleOpenResForm(null, sch.id); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-md transition border border-emerald-500/20 flex items-center justify-center gap-1.5"><Plus size={14}/> 예약 추가</button>
                     <button onClick={(e) => { e.stopPropagation(); handleOpenSchForm(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-neutral-700 hover:bg-neutral-600 text-white rounded-md transition border border-neutral-600 flex items-center justify-center gap-1.5"><Edit size={14}/> 스케줄 수정</button>
                     <button onClick={(e) => { e.stopPropagation(); handleDuplicateSch(sch); }} className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded-md transition border border-blue-500/20 flex items-center justify-center gap-1.5" title="이 스케줄 정보를 복사하여 새 스케줄 만들기"><Copy size={14}/> 복사</button>
-                    <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} aria-label="스케줄 삭제" className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-md transition border border-red-500/20"><Trash2 size={14}/></button>
+                    <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} aria-label="스케줄 삭제" className="shrink-0 w-10 flex items-center justify-center py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-md transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
                 <div>
-                  {sortedReservations.length === 0 ? (
+                  {schReservations.length === 0 ? (
                     <div className="p-6 text-center text-neutral-600 text-xs">등록된 예약이 없습니다.</div>
                   ) : (
                     <div className="p-3 flex flex-wrap gap-2">
@@ -626,23 +727,15 @@ export default function StudioAdmin() {
                   )}
                   {hiddenCount > 0 && (
                     <button onClick={(e) => { e.stopPropagation(); setSchApplicantsModal(sch); }} className="w-full py-2.5 text-xs font-bold text-indigo-300 hover:text-indigo-200 bg-neutral-900 hover:bg-neutral-800 border-t border-neutral-800 transition">
-                      +{hiddenCount}건 더보기 (전체 {sortedReservations.length}건)
+                      +{hiddenCount}건 더보기 (전체 {schReservations.length}건)
                     </button>
                   )}
                 </div>
               </div>
             );
-          })
-        )}
-        {totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 bg-neutral-900 border border-neutral-800 rounded-lg">
-            <span className="text-xs text-neutral-400 font-medium">총 {filteredSchedules.length}개의 스케줄</span>
-            <div className="flex items-center gap-4">
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="이전 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronLeft size={16} /></button>
-              <span className="text-sm font-bold text-neutral-200">{currentPage} <span className="text-neutral-500 font-normal">/ {totalPages}</span></span>
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="다음 페이지" className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 transition"><ChevronRight size={16} /></button>
-            </div>
+            })}
           </div>
+          ))
         )}
       </div>
 
@@ -678,11 +771,11 @@ export default function StudioAdmin() {
                       <div className="flex justify-between items-center border-b border-neutral-800/50 pb-2 mb-1">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold px-2.5 py-1 bg-indigo-400/10 text-indigo-400 rounded-md border border-indigo-400/20 shadow-sm">{res.studio_room}</span>
-                          {res.isPenaltyDeprioritized && <span className="text-[10px] font-bold text-red-400">패널티 후순위</span>}
+                          {res.isPenaltyDeprioritized && <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-red-500/10 text-red-500 rounded border border-red-500/20"><AlertTriangle className="w-3 h-3" /></span>}
                           <span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeClean(res.created_at)}</span>
+                          <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeWithSeconds(res.created_at)}</span>
                           <button onClick={(e) => { e.stopPropagation(); openPenaltyModal(res); }} className="p-1 text-red-500 hover:bg-red-500/10 rounded transition" title="패널티 부여" aria-label="패널티 부여"><AlertTriangle size={13}/></button>
                           <button onClick={(e) => { e.stopPropagation(); handleDeleteRes(res.id); }} className="p-1 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded transition" title="예약 삭제" aria-label="예약 삭제"><Trash2 size={13}/></button>
                         </div>
@@ -885,6 +978,52 @@ export default function StudioAdmin() {
               <button type="submit" disabled={isSubmitting} className={`px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg ${schFormData.id ? 'bg-indigo-400 text-neutral-950 hover:bg-indigo-300 shadow-indigo-400/20' : 'bg-blue-600 text-white hover:bg-blue-500 shadow-blue-600/20'}`}>{isSubmitting ? '처리 중...' : schFormData.id ? '스케줄 수정' : '스케줄 생성'}</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {isNightModalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 shrink-0 rounded-t-xl">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2"><Clock className="w-5 h-5 text-violet-400" /> 야간 스케줄 자동 생성</h3>
+              <button type="button" onClick={() => setIsNightModalOpen(false)} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
+            </div>
+            <div className="p-5 md:p-6 space-y-5 overflow-y-auto custom-scrollbar">
+              <div>
+                <label className="block text-xs font-bold text-neutral-400 mb-2">야간 스케줄을 생성할 요일을 선택해주세요.</label>
+                <div className="flex flex-wrap gap-2">
+                  {NIGHT_DAY_OPTIONS.map(d => {
+                    const isActive = nightDays[d.key];
+                    return (
+                      <button key={d.key} type="button" onClick={() => toggleNightDay(d.key)} className={`px-3.5 py-1.5 text-xs font-bold rounded-md border transition ${isActive ? 'bg-violet-400/20 text-violet-300 border-violet-400/50 shadow-[0_0_10px_rgba(167,139,250,0.1)]' : 'bg-neutral-900 text-neutral-500 border-neutral-700 hover:border-neutral-500'}`}>
+                        {d.key}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-neutral-500 mt-2">다음 주(이번 주 아님) 중 선택한 요일마다 하나씩 생성됩니다. 신청은 돌아오는 토요일 오후 2시부터 이용일 전날 오후 2시까지, 사용시간은 오후 6시~9시로 자동 설정돼요.</p>
+              </div>
+              <div className="space-y-4 pt-2 border-t border-neutral-800">
+                <div>
+                  <label className="block text-xs font-bold text-neutral-400 mb-2">허용 학년 (중복 선택 가능)</label>
+                  <div className="flex flex-wrap gap-2">
+                    {['전체', '1', '2', '3', '4'].map(g => { const isActive = nightAllowedGrade.includes(g); return <button key={g} type="button" onClick={() => toggleNightGrade(g)} className={`px-3 py-1.5 text-xs font-bold rounded-md border transition ${isActive ? 'bg-indigo-400/20 text-indigo-300 border-indigo-400/50 shadow-[0_0_10px_rgba(129,140,248,0.1)]' : 'bg-neutral-900 text-neutral-500 border-neutral-700 hover:border-neutral-500'}`}>{g === '전체' ? '전체' : `${g}학년`}</button>; })}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-400 mb-2">허용 반 (중복 선택 가능)</label>
+                  <div className="flex flex-wrap gap-2">
+                    {['전체', 'A', 'B', 'C', 'Y'].map(c => { const isActive = nightAllowedClass.includes(c); return <button key={c} type="button" onClick={() => toggleNightClass(c)} className={`px-3 py-1.5 text-xs font-bold rounded-md border transition ${isActive ? 'bg-indigo-400/20 text-indigo-300 border-indigo-400/50 shadow-[0_0_10px_rgba(129,140,248,0.1)]' : 'bg-neutral-900 text-neutral-500 border-neutral-700 hover:border-neutral-500'}`}>{c === '전체' ? '전체' : `${c}반`}</button>; })}
+                  </div>
+                </div>
+              </div>
+              <label className="flex items-center gap-3 p-3 bg-neutral-950 border border-neutral-800 rounded-lg cursor-pointer"><input type="checkbox" checked={nightIgnorePenalty} onChange={e => setNightIgnorePenalty(e.target.checked)} className="w-4 h-4 accent-violet-400 bg-neutral-900 border-neutral-700 rounded" /><span className="text-sm font-bold text-neutral-300">패널티 무시 여부 (체크 시 패널티 학생도 예약 가능)</span></label>
+            </div>
+            <div className="p-4 bg-neutral-950 border-t border-neutral-800 flex justify-end gap-3 rounded-b-xl shrink-0">
+              <button type="button" onClick={() => setIsNightModalOpen(false)} className="px-5 py-2.5 text-sm font-bold text-neutral-400 hover:text-white transition">취소</button>
+              <button type="button" onClick={handleGenerateNightSchedules} disabled={isNightSubmitting} className="px-6 py-2.5 text-sm font-bold rounded-md transition disabled:opacity-50 active:scale-[0.97] shadow-lg bg-violet-600 text-white hover:bg-violet-500 shadow-violet-600/20">{isNightSubmitting ? '생성 중...' : '생성하기'}</button>
+            </div>
+          </div>
         </div>
       )}
 
