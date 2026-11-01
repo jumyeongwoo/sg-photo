@@ -29,7 +29,9 @@ export default function StudioAdmin() {
   
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 5; 
+  const ITEMS_PER_PAGE = 5;
+  // 예약 대장 목록의 신청자 칩을 정렬하는 기준 — 호실/이름/상태별로 모아서 비교해볼 수 있게 함.
+  const [sortKey, setSortKey] = useState<'default' | 'room' | 'name' | 'status'>('default');
 
   const [schApplicantsModal, setSchApplicantsModal] = useState<any | null>(null); 
   const [selectedRes, setSelectedRes] = useState<any | null>(null); 
@@ -137,6 +139,29 @@ export default function StudioAdmin() {
     if (status === '거절됨') return 'text-red-400';
     if (status === '대기중') return 'text-amber-400';
     return 'text-blue-400';
+  };
+
+  // 신청자 칩 배경 — 상태별 색상을 칩 테두리/배경에도 입혀서 표 없이도 한눈에 구분되게 함.
+  const getResChipClass = (status: string) => {
+    if (status === '승인완료') return 'bg-green-500/10 border-green-500/30 hover:bg-green-500/20';
+    if (status === '거절됨') return 'bg-red-500/10 border-red-500/30 hover:bg-red-500/20';
+    if (status === '대기중') return 'bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20';
+    return 'bg-blue-500/10 border-blue-500/30 hover:bg-blue-500/20';
+  };
+
+  // 정렬 기준에 맞춰 신청자 칩을 다시 줄 세움 — 'default'는 신청 순서(이미 schReservations가 그 순서로 정렬돼 있음)를 그대로 둠.
+  const STATUS_SORT_ORDER: Record<string, number> = { '대기중': 0, '승인완료': 1, '거절됨': 2 };
+  const sortReservationChips = (list: any[]) => {
+    if (sortKey === 'default') return list;
+    const arr = [...list];
+    if (sortKey === 'room') {
+      arr.sort((a, b) => String(a.studio_room ?? '').localeCompare(String(b.studio_room ?? ''), 'ko', { numeric: true }));
+    } else if (sortKey === 'name') {
+      arr.sort((a, b) => (a.user?.name || a.student_id || '').localeCompare(b.user?.name || b.student_id || '', 'ko'));
+    } else if (sortKey === 'status') {
+      arr.sort((a, b) => (STATUS_SORT_ORDER[a.status] ?? 3) - (STATUS_SORT_ORDER[b.status] ?? 3));
+    }
+    return arr;
   };
 
   // 검색 및 필터링
@@ -524,9 +549,23 @@ export default function StudioAdmin() {
       </div>
 
       <div className="space-y-8">
-        <h2 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
-          <FolderOpen className="w-4 h-4" /> 예약 대장 목록 (스케줄 단위)
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h2 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
+            <FolderOpen className="w-4 h-4" /> 예약 대장 목록 (스케줄 단위)
+          </h2>
+          <div className="flex items-center gap-1 bg-neutral-900 border border-neutral-800 rounded-md p-1 self-start sm:self-auto overflow-x-auto">
+            {([
+              { key: 'default', label: '신청순' },
+              { key: 'room', label: '호실순' },
+              { key: 'name', label: '이름순' },
+              { key: 'status', label: '상태순' },
+            ] as const).map(opt => (
+              <button key={opt.key} onClick={() => setSortKey(opt.key)} className={`px-2.5 py-1 text-xs font-bold rounded transition shrink-0 ${sortKey === opt.key ? 'bg-indigo-500 text-white' : 'text-neutral-400 hover:text-neutral-200'}`}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : paginatedSchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">스케줄 내역이 없습니다.</div> : (
           paginatedSchedules.map(sch => {
             const schReservations = reservations
@@ -536,9 +575,10 @@ export default function StudioAdmin() {
                 const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id;
                 return timeA - timeB;
               });
+            const sortedReservations = sortReservationChips(schReservations);
             const INLINE_LIMIT = 8;
-            const visibleReservations = schReservations.slice(0, INLINE_LIMIT);
-            const hiddenCount = schReservations.length - visibleReservations.length;
+            const visibleReservations = sortedReservations.slice(0, INLINE_LIMIT);
+            const hiddenCount = sortedReservations.length - visibleReservations.length;
             const schStatus = getScheduleStatus(sch);
             return (
               <div key={sch.id} className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden shadow-xl">
@@ -562,28 +602,31 @@ export default function StudioAdmin() {
                     <button onClick={(e) => { e.stopPropagation(); handleDeleteSch(sch.id); }} aria-label="스케줄 삭제" className="flex-1 xl:flex-none px-3 py-2 text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-md transition border border-red-500/20"><Trash2 size={14}/></button>
                   </div>
                 </div>
-                <div className="overflow-x-auto custom-scrollbar">
-                  <table className="w-full text-sm text-left whitespace-nowrap table-fixed min-w-[700px]">
-                    <thead className="bg-neutral-900 text-neutral-400 border-b border-neutral-800 text-xs">
-                      <tr><th className="p-3 pl-5 w-[25%]">호실</th><th className="p-3 w-[45%]">신청자 (학번)</th><th className="p-3 text-center w-[20%]">상태</th></tr>
-                    </thead>
-                    <tbody className="divide-y divide-neutral-800/50">
-                      {schReservations.length === 0 ? (
-                        <tr><td colSpan={3} className="p-6 text-center text-neutral-600 text-xs">등록된 예약이 없습니다.</td></tr>
-                      ) : (
-                        visibleReservations.map((res, idx) => (
-                          <tr key={res.id} onClick={() => setSelectedRes(res)} className={`hover:bg-neutral-800/50 cursor-pointer transition ${idx % 2 === 1 ? 'bg-neutral-950/40' : ''}`}>
-                            <td className="p-3 pl-5 font-bold text-blue-400 text-xs truncate">{res.studio_room}{res.isPenaltyDeprioritized && <span className="ml-1.5 text-[10px] font-bold text-red-400">패널티 후순위</span>}</td>
-                            <td className="p-3 text-neutral-300 truncate">{res.user?.name || res.student_id}{res.user && <span className="text-xs text-neutral-500"> ({res.student_id})</span>}</td>
-                            <td className="p-3 text-center"><span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span></td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                <div>
+                  {sortedReservations.length === 0 ? (
+                    <div className="p-6 text-center text-neutral-600 text-xs">등록된 예약이 없습니다.</div>
+                  ) : (
+                    <div className="p-3 flex flex-wrap gap-2">
+                      {visibleReservations.map(res => (
+                        <button
+                          key={res.id}
+                          onClick={(e) => { e.stopPropagation(); setSelectedRes(res); }}
+                          className={`flex items-center gap-2 pl-2.5 pr-3 py-2 rounded-lg border text-left transition max-w-full ${getResChipClass(res.status)}`}
+                        >
+                          <span className="text-[11px] font-bold text-blue-300 bg-black/20 px-1.5 py-0.5 rounded shrink-0">{res.studio_room}</span>
+                          <span className="text-xs font-medium text-neutral-100 truncate max-w-[40vw] sm:max-w-[160px]">
+                            {res.user?.name || res.student_id}
+                            {res.user && <span className="text-neutral-400"> ({res.student_id})</span>}
+                          </span>
+                          <span className={`text-[10px] font-bold shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                          {res.isPenaltyDeprioritized && <span className="text-[9px] font-bold text-red-400 shrink-0">후순위</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {hiddenCount > 0 && (
                     <button onClick={(e) => { e.stopPropagation(); setSchApplicantsModal(sch); }} className="w-full py-2.5 text-xs font-bold text-indigo-300 hover:text-indigo-200 bg-neutral-900 hover:bg-neutral-800 border-t border-neutral-800 transition">
-                      +{hiddenCount}건 더보기 (전체 {schReservations.length}건)
+                      +{hiddenCount}건 더보기 (전체 {sortedReservations.length}건)
                     </button>
                   )}
                 </div>
