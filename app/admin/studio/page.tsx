@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import {
-  CalendarDays, Search,
+  CalendarDays, Search, ChevronDown,
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
   GraduationCap, AlertTriangle, CheckCircle, Copy, Lightbulb, CalendarX // 🔥 아이콘 추가
 } from 'lucide-react';
@@ -233,17 +233,27 @@ export default function StudioAdmin() {
   const isSearching = searchQuery.trim().length > 0;
   const displaySchedules = isSearching ? filteredSchedules : weekSchedules;
 
+  // 사용일이 가까운 스케줄이 위로, 사용이 끝난 스케줄은 아래로 가라앉도록 정렬.
+  const sortedDisplaySchedules = useMemo(() => {
+    return [...displaySchedules].sort((a, b) => {
+      const aEnded = new Date(a.usage_end_time).getTime() < now.getTime();
+      const bEnded = new Date(b.usage_end_time).getTime() < now.getTime();
+      if (aEnded !== bEnded) return aEnded ? 1 : -1;
+      return new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime();
+    });
+  }, [displaySchedules, now]);
+
   // 스케줄 이름 맨 앞 "[야간]", "[실습]" 같은 괄호 구분을 그대로 그룹 제목으로 씀 — 구분이 없으면 "기타"로 묶음.
   const scheduleCategoryOf = (name: string) => name.match(/^\[([^\]]+)\]/)?.[1] || '기타';
   const groupedWeekSchedules = useMemo(() => {
     const groups = new Map<string, any[]>();
-    displaySchedules.forEach(sch => {
+    sortedDisplaySchedules.forEach(sch => {
       const cat = scheduleCategoryOf(sch.schedule_name);
       if (!groups.has(cat)) groups.set(cat, []);
       groups.get(cat)!.push(sch);
     });
     return Array.from(groups.entries());
-  }, [displaySchedules]);
+  }, [sortedDisplaySchedules]);
 
   // 예약이 있는 월/주만 골라서 주차 선택 모달에 보여줌.
   const availableWeeks = useMemo(() => {
@@ -723,8 +733,10 @@ export default function StudioAdmin() {
           <h2 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
             <FolderOpen className="w-4 h-4" /> 예약 대장 목록 (스케줄 단위)
           </h2>
-          <button onClick={openWeekPicker} className="text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-md self-start sm:self-auto hover:bg-indigo-500/20 transition">
+          <button onClick={openWeekPicker} className="flex items-center gap-1.5 text-sm font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-3.5 py-2 rounded-lg self-start sm:self-auto hover:bg-indigo-500/20 transition">
+            <CalendarDays className="w-4 h-4 shrink-0" />
             {weekLabel}
+            <ChevronDown className="w-4 h-4 shrink-0" />
           </button>
         </div>
         {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : displaySchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">{isSearching ? '검색 결과가 없습니다.' : '이 주에 사용하는 스케줄이 없습니다.'}</div> : (
