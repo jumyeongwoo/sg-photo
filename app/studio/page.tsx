@@ -236,7 +236,7 @@ export default function StudioReservation() {
       setCustomAlert({ show: true, message: '이미 예약된 호실입니다. 남은 호실로 변경됩니다.', type: 'alert', onConfirm: () => fetchBookedSlots(selectedSchedule.id) });
       return;
     }
-    setCustomAlert({ show: true, message: existingReservation ? '예약을 수정하시겠습니까?' : '예약을 신청하시겠습니까?', type: 'confirm', onConfirm: executeReservationSubmit });
+    setCustomAlert({ show: true, message: existingReservation ? '수정하면 예약 신청 시간이 지금 시각 기준으로 변경됩니다.\n수정하시겠습니까?' : '예약을 신청하시겠습니까?', type: 'confirm', onConfirm: executeReservationSubmit });
   };
 
 const executeReservationSubmit = async () => {
@@ -518,7 +518,7 @@ const executeReservationSubmit = async () => {
                 <PenSquare className="w-5 h-5 text-emerald-400" /> 예약 신청
               </h3>
               
-              <form onSubmit={handleReservationSubmit} className="space-y-4 relative z-0">
+              <form onSubmit={handleReservationSubmit} onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="space-y-4 relative z-0">
                 <div>
                   <label className="block text-xs font-medium text-neutral-400 mb-1.5">신청 스케줄</label>
                   <input type="text" readOnly disabled value={selectedSchedule?.schedule_name || '스케줄을 선택해주세요'} className="w-full bg-neutral-950/50 border border-neutral-800 text-sm text-neutral-400 rounded-lg px-4 py-3 cursor-not-allowed outline-none" />

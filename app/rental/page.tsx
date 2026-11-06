@@ -217,7 +217,7 @@ export default function RentalReservation() {
                 <p className="text-xs text-red-400 font-medium leading-relaxed break-keep">대여/예약 정지 상태입니다. <span className="font-bold">{new Date(userInfo.penaltyEndDate).toLocaleDateString()}</span>까지 외부 반출 예약을 신청할 수 없습니다.</p>
               </div>
             )}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="space-y-4">
 
               {/* 반출일시 / 반납일시 - 맨 위
                   네이티브 date/time 입력란은 일부 모바일 브라우저에서 폭을 무시하고 렌더링되므로,
@@ -229,14 +229,14 @@ export default function RentalReservation() {
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="relative">
-                    <input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} aria-label="반출 날짜" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} onClick={e => e.currentTarget.showPicker?.()} aria-label="반출 날짜" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
                     <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
                       <Calendar className="w-4 h-4 text-neutral-500 shrink-0" />
                       <span className={startDate ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{startDate ? formatDateDisplay(startDate) : '날짜 선택'}</span>
                     </div>
                   </div>
                   <div className="relative">
-                    <input type="time" required value={startTime} onChange={e => setStartTime(e.target.value)} aria-label="반출 시간" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <input type="time" required value={startTime} onChange={e => setStartTime(e.target.value)} onClick={e => e.currentTarget.showPicker?.()} aria-label="반출 시간" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
                     <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
                       <span className={startTime ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{startTime ? formatTimeDisplay(startTime) : '시간 선택'}</span>
                     </div>
@@ -249,14 +249,14 @@ export default function RentalReservation() {
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="relative">
-                    <input type="date" required value={endDate} onChange={e => setEndDate(e.target.value)} aria-label="반납 날짜" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <input type="date" required value={endDate} onChange={e => setEndDate(e.target.value)} onClick={e => e.currentTarget.showPicker?.()} aria-label="반납 날짜" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
                     <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
                       <Calendar className="w-4 h-4 text-neutral-500 shrink-0" />
                       <span className={endDate ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{endDate ? formatDateDisplay(endDate) : '날짜 선택'}</span>
                     </div>
                   </div>
                   <div className="relative">
-                    <input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} aria-label="반납 시간" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
+                    <input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} onClick={e => e.currentTarget.showPicker?.()} aria-label="반납 시간" className="peer absolute inset-0 z-10 w-full h-full opacity-0 cursor-pointer" />
                     <div className="w-full min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-3 text-xs flex items-center gap-2 peer-focus:border-emerald-500 transition pointer-events-none">
                       <span className={endTime ? 'text-neutral-200 truncate' : 'text-neutral-600 truncate'}>{endTime ? formatTimeDisplay(endTime) : '시간 선택'}</span>
                     </div>
