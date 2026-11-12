@@ -58,31 +58,28 @@ export default function KakaoSharePage() {
       return;
     }
 
-    const validButtons = buttons
-      .filter((b) => b.label.trim() && b.url.trim())
-      .slice(0, 2)
-      .map((b) => ({ title: b.label.trim(), link: { webUrl: b.url.trim(), mobileWebUrl: b.url.trim() } }));
+    // 카카오 피드(이미지) 템플릿만 버튼마다 다른 링크를 지원함 — 텍스트 템플릿은 버튼이 있어도
+    // 기본 링크 하나로만 동작하므로, 이미지가 없을 땐 혼동을 주지 않도록 버튼을 보내지 않음.
+    const validButtons = imageUrl.trim()
+      ? buttons
+          .filter((b) => b.label.trim() && b.url.trim())
+          .slice(0, 2)
+          .map((b) => ({ title: b.label.trim(), link: { webUrl: b.url.trim(), mobileWebUrl: b.url.trim() } }))
+      : [];
 
     const link = { webUrl: linkUrl.trim(), mobileWebUrl: linkUrl.trim() };
 
     try {
-      if (imageUrl.trim()) {
-        window.Kakao.Share.sendDefault({
-          objectType: "feed",
-          content: { title: title.trim(), description: description.trim(), imageUrl: imageUrl.trim(), link },
-          buttons: validButtons.length > 0 ? validButtons : undefined,
-        });
-      } else {
-        window.Kakao.Share.sendDefault({
-          objectType: "text",
-          text: description.trim() ? `${title.trim()}\n${description.trim()}` : title.trim(),
-          link,
-          buttons: validButtons.length > 0 ? validButtons : undefined,
-        });
-      }
+      const payload: Record<string, unknown> = imageUrl.trim()
+        ? { objectType: "feed", content: { title: title.trim(), description: description.trim(), imageUrl: imageUrl.trim(), link } }
+        : { objectType: "text", text: description.trim() ? `${title.trim()}\n${description.trim()}` : title.trim(), link };
+      // buttons 키는 값이 없을 때 undefined로라도 넣으면 카카오 SDK 검증에서 오류가 나므로, 있을 때만 추가.
+      if (validButtons.length > 0) payload.buttons = validButtons;
+      window.Kakao.Share.sendDefault(payload);
     } catch (err) {
       console.error("카카오톡 공유 실패:", err);
-      setCustomAlert({ show: true, message: "카카오톡 공유 창을 여는 중 오류가 발생했습니다." });
+      const detail = err instanceof Error ? err.message : String(err);
+      setCustomAlert({ show: true, message: `카카오톡 공유 창을 여는 중 오류가 발생했습니다.\n${detail}` });
     }
   };
 
@@ -162,6 +159,9 @@ export default function KakaoSharePage() {
               <span className="bg-indigo-400/20 text-indigo-300 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-indigo-400/30">2</span>
               버튼 (선택, 최대 2개)
             </h2>
+            {!imageUrl.trim() && (
+              <p className="text-[11px] text-amber-400/90 break-keep">이미지가 있을 때만 버튼마다 다른 링크로 동작합니다. 이미지 없이 보내면 버튼 없이 공유 링크 하나로만 전송됩니다.</p>
+            )}
             <div className="space-y-3">
               {buttons.map((b, i) => (
                 <div key={i} className="flex flex-col sm:flex-row gap-2">
