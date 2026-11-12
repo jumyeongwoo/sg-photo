@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ClipboardCheck, Camera, Truck,
   Users, BellRing, Package, Megaphone, ScanBarcode, ShieldCheck,
-  Menu, X, FileText, ExternalLink, Globe
+  Menu, X, FileText, ExternalLink, Globe, Share2
 } from "lucide-react";
 
 const ADMIN_MENUS = [
@@ -18,6 +18,7 @@ const ADMIN_MENUS = [
   { name: "푸시 알림 전송", href: "/admin/push", icon: BellRing },
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
+  { name: "카톡 공유", href: "/admin/kakao-share", icon: Share2 },
   { name: "재물조사 관리", href: "/admin/assets", icon: ScanBarcode },
   { name: "감사 준비 현황", href: "/admin/audit", icon: ShieldCheck },
   { name: "포트폴리오", href: "/portfolio", icon: Globe, external: true },
