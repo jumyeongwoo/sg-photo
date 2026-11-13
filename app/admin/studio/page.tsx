@@ -518,7 +518,8 @@ export default function StudioAdmin() {
     fetchData();
   };
 
-  // 해당 주차 스케줄을 학년별로 묶어서 카카오톡으로 공유 — 신청/사용 시간까지 한눈에 보이게 구성.
+  // 해당 주차 스케줄을 학년별로 묶어서 카카오톡으로 공유 — 공유 전에 어느 학년(구분) 스케줄만
+  // 보낼지 고를 수 있게 하고, 신청/사용 시간을 보기 쉽게 구성함.
   const [isKakaoSdkReady, setIsKakaoSdkReady] = useState(false);
   const handleKakaoSdkLoad = () => {
     if (!window.Kakao || !KAKAO_JS_KEY) return;
@@ -526,27 +527,52 @@ export default function StudioAdmin() {
     setIsKakaoSdkReady(true);
   };
 
-  const handleShareWeekToKakao = () => {
+  const gradeGroupLabel = (grade: string) => (grade === '전체' ? '전체 학년' : `${grade}학년`);
+
+  const [isKakaoShareModalOpen, setIsKakaoShareModalOpen] = useState(false);
+  const [shareGradeGroups, setShareGradeGroups] = useState<{ key: string, count: number }[]>([]);
+  const [selectedShareGrades, setSelectedShareGrades] = useState<string[]>([]);
+
+  const openKakaoShareModal = () => {
+    if (weekSchedules.length === 0) {
+      setInfoAlert({ show: true, message: '공유할 스케줄이 없습니다.' });
+      return;
+    }
+    const counts = new Map<string, number>();
+    weekSchedules.forEach(sch => {
+      const key = sch.allowed_grade || '전체';
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    const groups = Array.from(counts.entries()).map(([key, count]) => ({ key, count }));
+    setShareGradeGroups(groups);
+    setSelectedShareGrades(groups.map(g => g.key)); // 기본값: 전부 선택
+    setIsKakaoShareModalOpen(true);
+  };
+
+  const toggleShareGrade = (key: string) => setSelectedShareGrades(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
+
+  const executeKakaoShare = () => {
     if (!window.Kakao || !isKakaoSdkReady) {
       setInfoAlert({ show: true, message: '카카오 SDK가 아직 준비되지 않았습니다.\n잠시 후 다시 시도해주세요.' });
       return;
     }
-    if (weekSchedules.length === 0) {
-      setInfoAlert({ show: true, message: '공유할 스케줄이 없습니다.' });
+    if (selectedShareGrades.length === 0) {
+      setInfoAlert({ show: true, message: '공유할 학년을 하나 이상 선택해주세요.' });
       return;
     }
 
     const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
     const pad = (n: number) => String(n).padStart(2, '0');
-    const compactDateTime = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAY_KO[d.getDay()]})${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const compactDateTime = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAY_KO[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const compactRange = (startIso: string, endIso: string) => {
       const s = new Date(startIso), e = new Date(endIso);
       const sameDay = s.toDateString() === e.toDateString();
       const endStr = sameDay ? `${pad(e.getHours())}:${pad(e.getMinutes())}` : compactDateTime(e);
-      return `${compactDateTime(s)}~${endStr}`;
+      return `${compactDateTime(s)} ~ ${endStr}`;
     };
 
-    const sorted = [...weekSchedules].sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
+    const targetSchedules = weekSchedules.filter(sch => selectedShareGrades.includes(sch.allowed_grade || '전체'));
+    const sorted = [...targetSchedules].sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
     const groups = new Map<string, typeof sorted>();
     sorted.forEach(sch => {
       const key = sch.allowed_grade || '전체';
@@ -555,22 +581,25 @@ export default function StudioAdmin() {
     });
 
     const sections = Array.from(groups.entries()).map(([grade, group]) => {
-      const gradeLabel = grade === '전체' ? '전체 학년' : `${grade}학년`;
       const lines = group.map(sch =>
-        `• ${sch.schedule_name}\n  신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}\n  사용 ${compactRange(sch.usage_start_time, sch.usage_end_time)}`
+        `📌 ${sch.schedule_name}\n  · 신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}\n  · 사용 ${compactRange(sch.usage_start_time, sch.usage_end_time)}`
       );
-      return `[${gradeLabel}]\n${lines.join('\n')}`;
+      return `▶ ${gradeGroupLabel(grade)}\n\n${lines.join('\n\n')}`;
     });
 
-    const text = `${weekLabel} 스튜디오 예약 안내\n\n${sections.join('\n\n')}`;
-    const studioUrl = `${window.location.origin}/studio`;
+    const titleText = `${weekLabel} 스튜디오 스케줄 안내`;
+    const subtitleText = selectedShareGrades.map(gradeGroupLabel).join(' · ');
+    const description = sections.join('\n\n\n');
+    const imageUrl = `${window.location.origin}/api/studio-share-image?${new URLSearchParams({ title: titleText, subtitle: subtitleText }).toString()}`;
+    const mainUrl = `${window.location.origin}/`;
 
     try {
       window.Kakao.Share.sendDefault({
-        objectType: 'text',
-        text,
-        link: { webUrl: studioUrl, mobileWebUrl: studioUrl },
+        objectType: 'feed',
+        content: { title: titleText, description, imageUrl, link: { webUrl: mainUrl, mobileWebUrl: mainUrl } },
+        buttons: [{ title: '스튜디오 예약 시스템으로 이동하기', link: { webUrl: mainUrl, mobileWebUrl: mainUrl } }],
       });
+      setIsKakaoShareModalOpen(false);
     } catch (err) {
       console.error('카카오톡 공유 실패:', err);
       const detail = err instanceof Error ? err.message : String(err);
@@ -813,7 +842,7 @@ export default function StudioAdmin() {
               {weekLabel}
               <ChevronDown className="w-4 h-4 shrink-0" />
             </button>
-            <button onClick={handleShareWeekToKakao} disabled={!KAKAO_JS_KEY} title={!KAKAO_JS_KEY ? '카카오 공유 설정이 필요합니다 (관리자 > 알림 전송 참고)' : undefined} className="flex items-center gap-1.5 text-sm font-bold bg-[#FEE500] hover:bg-[#FDD835] disabled:opacity-40 disabled:cursor-not-allowed text-[#191919] px-3.5 py-2 rounded-lg transition shadow-sm shrink-0">
+            <button onClick={openKakaoShareModal} disabled={!KAKAO_JS_KEY} title={!KAKAO_JS_KEY ? '카카오 공유 설정이 필요합니다 (관리자 > 알림 전송 참고)' : undefined} className="flex items-center gap-1.5 text-sm font-bold bg-[#FEE500] hover:bg-[#FDD835] disabled:opacity-40 disabled:cursor-not-allowed text-[#191919] px-3.5 py-2 rounded-lg transition shadow-sm shrink-0">
               <Share2 className="w-4 h-4 shrink-0" /> 카톡 공유
             </button>
           </div>
@@ -1211,6 +1240,32 @@ export default function StudioAdmin() {
               })}
             </div>
             <button onClick={() => setIsWeekPickerOpen(false)} className="mt-4 w-full px-3 py-2 bg-neutral-800 text-neutral-300 rounded-md text-xs font-bold hover:bg-neutral-700 transition">닫기</button>
+          </div>
+        </div>
+      )}
+
+      {isKakaoShareModalOpen && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setIsKakaoShareModalOpen(false)}>
+          <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-5 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-sm font-bold text-neutral-200 mb-1">카톡으로 공유할 학년 선택</h3>
+            <p className="text-xs text-neutral-500 mb-4">{weekLabel} 스케줄 중 선택한 학년의 스케줄만 메시지에 포함됩니다.</p>
+            <div className="flex flex-col gap-2 mb-4">
+              {shareGradeGroups.map(g => {
+                const isActive = selectedShareGrades.includes(g.key);
+                return (
+                  <button key={g.key} type="button" onClick={() => toggleShareGrade(g.key)} className={`flex items-center justify-between px-3 py-2.5 rounded-md text-sm font-bold border transition ${isActive ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300' : 'bg-neutral-800/60 border-neutral-700 text-neutral-400 hover:bg-neutral-800'}`}>
+                    {gradeGroupLabel(g.key)}
+                    <span className="text-xs font-normal text-neutral-500">{g.count}건</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setIsKakaoShareModalOpen(false)} className="flex-1 px-3 py-2.5 bg-neutral-800 text-neutral-300 rounded-md text-sm font-bold hover:bg-neutral-700 transition">취소</button>
+              <button onClick={executeKakaoShare} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#FEE500] hover:bg-[#FDD835] text-[#191919] rounded-md text-sm font-bold transition">
+                <Share2 className="w-4 h-4" /> 공유하기
+              </button>
+            </div>
           </div>
         </div>
       )}
