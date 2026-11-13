@@ -1,14 +1,27 @@
 "use client";
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
+import Script from 'next/script';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import {
-  CalendarDays, Search, ChevronDown,
+  CalendarDays, Search, ChevronDown, Share2,
   Clock, User, FileText, Plus, X, Edit, Trash2, Camera, CalendarPlus, FolderOpen, Users,
   GraduationCap, AlertTriangle, CheckCircle, Copy, Lightbulb, CalendarX // 🔥 아이콘 추가
 } from 'lucide-react';
+
+declare global {
+  interface Window {
+    Kakao?: {
+      init: (key: string) => void;
+      isInitialized: () => boolean;
+      Share: { sendDefault: (settings: Record<string, unknown>) => void };
+    };
+  }
+}
+
+const KAKAO_JS_KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY;
 
 const toDatetimeLocal = (isoStr: string) => {
   if (!isoStr) return '';
@@ -505,6 +518,66 @@ export default function StudioAdmin() {
     fetchData();
   };
 
+  // 해당 주차 스케줄을 학년별로 묶어서 카카오톡으로 공유 — 신청/사용 시간까지 한눈에 보이게 구성.
+  const [isKakaoSdkReady, setIsKakaoSdkReady] = useState(false);
+  const handleKakaoSdkLoad = () => {
+    if (!window.Kakao || !KAKAO_JS_KEY) return;
+    if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_JS_KEY);
+    setIsKakaoSdkReady(true);
+  };
+
+  const handleShareWeekToKakao = () => {
+    if (!window.Kakao || !isKakaoSdkReady) {
+      setInfoAlert({ show: true, message: '카카오 SDK가 아직 준비되지 않았습니다.\n잠시 후 다시 시도해주세요.' });
+      return;
+    }
+    if (weekSchedules.length === 0) {
+      setInfoAlert({ show: true, message: '공유할 스케줄이 없습니다.' });
+      return;
+    }
+
+    const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const compactDateTime = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAY_KO[d.getDay()]})${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const compactRange = (startIso: string, endIso: string) => {
+      const s = new Date(startIso), e = new Date(endIso);
+      const sameDay = s.toDateString() === e.toDateString();
+      const endStr = sameDay ? `${pad(e.getHours())}:${pad(e.getMinutes())}` : compactDateTime(e);
+      return `${compactDateTime(s)}~${endStr}`;
+    };
+
+    const sorted = [...weekSchedules].sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
+    const groups = new Map<string, typeof sorted>();
+    sorted.forEach(sch => {
+      const key = sch.allowed_grade || '전체';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(sch);
+    });
+
+    const sections = Array.from(groups.entries()).map(([grade, group]) => {
+      const gradeLabel = grade === '전체' ? '전체 학년' : `${grade}학년`;
+      const lines = group.map(sch =>
+        `• ${sch.schedule_name}\n  신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}\n  사용 ${compactRange(sch.usage_start_time, sch.usage_end_time)}`
+      );
+      return `[${gradeLabel}]\n${lines.join('\n')}`;
+    });
+
+    const text = `${weekLabel} 스튜디오 예약 안내\n\n${sections.join('\n\n')}`;
+    const studioUrl = `${window.location.origin}/studio`;
+
+    try {
+      window.Kakao.Share.sendDefault({
+        objectType: 'text',
+        text,
+        link: { webUrl: studioUrl, mobileWebUrl: studioUrl },
+      });
+    } catch (err) {
+      console.error('카카오톡 공유 실패:', err);
+      const detail = err instanceof Error ? err.message : String(err);
+      setInfoAlert({ show: true, message: `카카오톡 공유 창을 여는 중 오류가 발생했습니다.\n${detail}` });
+    }
+  };
+
   // 4. 예약 폼 및 제어
   const handleOpenResForm = (res: any = null, defaultSchId: string | number = '') => {
     setSearchUserQuery(''); setSearchResults([]);
@@ -573,6 +646,7 @@ export default function StudioAdmin() {
 
   return (
     <div className="p-4 md:p-8 bg-neutral-950 min-h-dvh text-white font-sans">
+      <Script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" onLoad={handleKakaoSdkLoad} />
 
       {/* 🔥 패널티 모달 (AdminApprovals와 동일) */}
       {penaltyModal.show && (
@@ -733,11 +807,16 @@ export default function StudioAdmin() {
           <h2 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
             <FolderOpen className="w-4 h-4" /> 예약 대장 목록 (스케줄 단위)
           </h2>
-          <button onClick={openWeekPicker} className="flex items-center gap-1.5 text-sm font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-3.5 py-2 rounded-lg self-start sm:self-auto hover:bg-indigo-500/20 transition">
-            <CalendarDays className="w-4 h-4 shrink-0" />
-            {weekLabel}
-            <ChevronDown className="w-4 h-4 shrink-0" />
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button onClick={openWeekPicker} className="flex items-center gap-1.5 text-sm font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-3.5 py-2 rounded-lg hover:bg-indigo-500/20 transition">
+              <CalendarDays className="w-4 h-4 shrink-0" />
+              {weekLabel}
+              <ChevronDown className="w-4 h-4 shrink-0" />
+            </button>
+            <button onClick={handleShareWeekToKakao} disabled={!KAKAO_JS_KEY} title={!KAKAO_JS_KEY ? '카카오 공유 설정이 필요합니다 (관리자 > 알림 전송 참고)' : undefined} className="flex items-center gap-1.5 text-sm font-bold bg-[#FEE500] hover:bg-[#FDD835] disabled:opacity-40 disabled:cursor-not-allowed text-[#191919] px-3.5 py-2 rounded-lg transition shadow-sm shrink-0">
+              <Share2 className="w-4 h-4 shrink-0" /> 카톡 공유
+            </button>
+          </div>
         </div>
         {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : displaySchedules.length === 0 ? <div className="p-12 border border-dashed border-neutral-800 rounded-xl text-center text-neutral-500">{isSearching ? '검색 결과가 없습니다.' : '이 주에 사용하는 스케줄이 없습니다.'}</div> : (
           groupedWeekSchedules.map(([category, group]) => (
