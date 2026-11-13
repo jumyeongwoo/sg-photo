@@ -529,8 +529,26 @@ export default function StudioAdmin() {
 
   const gradeGroupLabel = (grade: string) => (grade === '전체' ? '전체 학년' : `${grade}학년`);
 
+  // allowed_grade는 "2, 3"처럼 여러 학년이 콤마로 묶여 저장됨 — "전체"는 모든 학년에 해당.
+  const parseGrades = (raw: string) => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed || trimmed === '전체') return ['전체'];
+    return trimmed.split(',').map(s => s.trim()).filter(Boolean);
+  };
+  // 학년 선택지에서 특정 학년(key)을 골랐을 때, 그 학년이 포함된 스케줄(예: "2, 3" 선택지의 2)과
+  // "전체" 스케줄을 모두 포함시킴.
+  const matchesShareGrade = (sch: any, key: string) => {
+    const grades = parseGrades(sch.allowed_grade);
+    return grades.includes('전체') || grades.includes(key);
+  };
+
+  const SHARE_GRADE_OPTIONS = [
+    { key: '1', label: '1학년' }, { key: '2', label: '2학년' }, { key: '3', label: '3학년' }, { key: '4', label: '4학년' },
+    { key: '전체', label: '전체 학년' },
+  ];
+
   const [isKakaoShareModalOpen, setIsKakaoShareModalOpen] = useState(false);
-  const [shareGradeGroups, setShareGradeGroups] = useState<{ key: string, count: number }[]>([]);
+  const [shareGradeGroups, setShareGradeGroups] = useState<{ key: string, label: string, count: number }[]>([]);
   const [selectedShareGrades, setSelectedShareGrades] = useState<string[]>([]);
 
   const openKakaoShareModal = () => {
@@ -538,14 +556,12 @@ export default function StudioAdmin() {
       setInfoAlert({ show: true, message: '공유할 스케줄이 없습니다.' });
       return;
     }
-    const counts = new Map<string, number>();
-    weekSchedules.forEach(sch => {
-      const key = sch.allowed_grade || '전체';
-      counts.set(key, (counts.get(key) || 0) + 1);
-    });
-    const groups = Array.from(counts.entries()).map(([key, count]) => ({ key, count }));
+    const groups = SHARE_GRADE_OPTIONS.map(opt => ({
+      key: opt.key, label: opt.label,
+      count: weekSchedules.filter(sch => matchesShareGrade(sch, opt.key)).length,
+    }));
     setShareGradeGroups(groups);
-    setSelectedShareGrades(groups.map(g => g.key)); // 기본값: 전부 선택
+    setSelectedShareGrades(groups.filter(g => g.count > 0).map(g => g.key)); // 기본값: 대상이 있는 학년 전부 선택
     setIsKakaoShareModalOpen(true);
   };
 
@@ -571,7 +587,7 @@ export default function StudioAdmin() {
       return `${compactDateTime(s)} ~ ${endStr}`;
     };
 
-    const targetSchedules = weekSchedules.filter(sch => selectedShareGrades.includes(sch.allowed_grade || '전체'));
+    const targetSchedules = weekSchedules.filter(sch => selectedShareGrades.some(key => matchesShareGrade(sch, key)));
     const sorted = [...targetSchedules].sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
     const groups = new Map<string, typeof sorted>();
     sorted.forEach(sch => {
@@ -587,16 +603,24 @@ export default function StudioAdmin() {
       return `▶ ${gradeGroupLabel(grade)}\n\n${lines.join('\n\n')}`;
     });
 
-    const titleText = `${weekLabel} 스튜디오 스케줄 안내`;
+    // 카카오톡 피드 카드의 description은 2~3줄 넘어가면 "..."으로 잘려서 안 보이므로, 자세한 내용은
+    // 전부 안내 페이지(noticeUrl)에 담고 description은 짧은 요약만 넣음.
+    const groupSummary = Array.from(groups.entries()).map(([grade, group]) => `${gradeGroupLabel(grade)} ${group.length}건`).join(' · ');
+    const detailText = `${weekLabel} 스튜디오 스케줄 안내\n\n${sections.join('\n\n\n')}`;
     const subtitleText = selectedShareGrades.map(gradeGroupLabel).join(' · ');
-    const description = sections.join('\n\n\n');
-    const imageUrl = `${window.location.origin}/api/studio-share-image?${new URLSearchParams({ title: titleText, subtitle: subtitleText }).toString()}`;
+    const imageUrl = `${window.location.origin}/api/studio-share-image?${new URLSearchParams({ week: weekLabel, subtitle: subtitleText }).toString()}`;
+    const noticeUrl = `${window.location.origin}/studio-notice?${new URLSearchParams({ title: `${weekLabel} 스튜디오 스케줄 안내`, msg: detailText }).toString()}`;
     const mainUrl = `${window.location.origin}/`;
 
     try {
       window.Kakao.Share.sendDefault({
         objectType: 'feed',
-        content: { title: titleText, description, imageUrl, link: { webUrl: mainUrl, mobileWebUrl: mainUrl } },
+        content: {
+          title: `${weekLabel} 스튜디오 스케줄 안내`,
+          description: groupSummary,
+          imageUrl,
+          link: { webUrl: noticeUrl, mobileWebUrl: noticeUrl },
+        },
         buttons: [{ title: '스튜디오 예약 시스템으로 이동하기', link: { webUrl: mainUrl, mobileWebUrl: mainUrl } }],
       });
       setIsKakaoShareModalOpen(false);
@@ -1253,8 +1277,8 @@ export default function StudioAdmin() {
               {shareGradeGroups.map(g => {
                 const isActive = selectedShareGrades.includes(g.key);
                 return (
-                  <button key={g.key} type="button" onClick={() => toggleShareGrade(g.key)} className={`flex items-center justify-between px-3 py-2.5 rounded-md text-sm font-bold border transition ${isActive ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300' : 'bg-neutral-800/60 border-neutral-700 text-neutral-400 hover:bg-neutral-800'}`}>
-                    {gradeGroupLabel(g.key)}
+                  <button key={g.key} type="button" onClick={() => toggleShareGrade(g.key)} disabled={g.count === 0} className={`flex items-center justify-between px-3 py-2.5 rounded-md text-sm font-bold border transition disabled:opacity-40 disabled:cursor-not-allowed ${isActive ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300' : 'bg-neutral-800/60 border-neutral-700 text-neutral-400 hover:bg-neutral-800'}`}>
+                    {g.label}
                     <span className="text-xs font-normal text-neutral-500">{g.count}건</span>
                   </button>
                 );
