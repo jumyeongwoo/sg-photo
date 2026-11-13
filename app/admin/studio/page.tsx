@@ -598,30 +598,19 @@ export default function StudioAdmin() {
 
     const sections = Array.from(groups.entries()).map(([grade, group]) => {
       const lines = group.map(sch =>
-        `📌 ${sch.schedule_name}\n  · 신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}\n  · 사용 ${compactRange(sch.usage_start_time, sch.usage_end_time)}`
+        `• ${sch.schedule_name}\n  신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}\n  사용 ${compactRange(sch.usage_start_time, sch.usage_end_time)}`
       );
-      return `▶ ${gradeGroupLabel(grade)}\n\n${lines.join('\n\n')}`;
+      return `[${gradeGroupLabel(grade)}]\n${lines.join('\n\n')}`;
     });
 
-    // 카카오톡 피드 카드의 description은 2~3줄 넘어가면 "..."으로 잘려서 안 보이므로, 자세한 내용은
-    // 전부 안내 페이지(noticeUrl)에 담고 description은 짧은 요약만 넣음.
-    const groupSummary = Array.from(groups.entries()).map(([grade, group]) => `${gradeGroupLabel(grade)} ${group.length}건`).join(' · ');
-    const detailText = `${weekLabel} 스튜디오 스케줄 안내\n\n${sections.join('\n\n\n')}`;
-    const subtitleText = selectedShareGrades.map(gradeGroupLabel).join(' · ');
-    const imageUrl = `${window.location.origin}/api/studio-share-image?${new URLSearchParams({ week: weekLabel, subtitle: subtitleText }).toString()}`;
-    const noticeUrl = `${window.location.origin}/studio-notice?${new URLSearchParams({ title: `${weekLabel} 스튜디오 스케줄 안내`, msg: detailText }).toString()}`;
+    const text = `${weekLabel} 스튜디오 스케줄 안내\n\n${sections.join('\n\n')}`;
     const mainUrl = `${window.location.origin}/`;
 
     try {
       window.Kakao.Share.sendDefault({
-        objectType: 'feed',
-        content: {
-          title: `${weekLabel} 스튜디오 스케줄 안내`,
-          description: groupSummary,
-          imageUrl,
-          link: { webUrl: noticeUrl, mobileWebUrl: noticeUrl },
-        },
-        buttons: [{ title: '스튜디오 예약 시스템으로 이동하기', link: { webUrl: mainUrl, mobileWebUrl: mainUrl } }],
+        objectType: 'text',
+        text,
+        link: { webUrl: mainUrl, mobileWebUrl: mainUrl },
       });
       setIsKakaoShareModalOpen(false);
     } catch (err) {
