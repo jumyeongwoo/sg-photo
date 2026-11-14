@@ -170,8 +170,8 @@ export default function UsersManager() {
   const handleDeletePenaltyEntry = (penalty: any) => {
     const pts = Number(penalty.points) || 0;
     setConfirmAlert({
-      show: true, title: '패널티 삭제', isDanger: true,
-      message: <>이 패널티 기록(<span className="text-red-400 font-bold">{pts > 0 ? `+${pts}` : pts}점</span>)을 삭제하시겠습니까?<br />기록이 완전히 삭제되며 점수에서도 차감됩니다.</>,
+      show: true, title: '페널티 삭제', isDanger: true,
+      message: <>이 페널티 기록(<span className="text-red-400 font-bold">{pts > 0 ? `+${pts}` : pts}점</span>)을 삭제하시겠습니까?<br />기록이 완전히 삭제되며 점수에서도 차감됩니다.</>,
       onConfirm: async () => {
         await supabase.from('penalties').delete().eq('id', penalty.id);
         setHistoryModal(prev => ({ ...prev, penalties: prev.penalties.filter(p => p.id !== penalty.id) }));
@@ -239,12 +239,12 @@ export default function UsersManager() {
       const targetPts = Math.max(0, currentPts + pointsToApply);
       
       setConfirmAlert({
-        show: true, title: '패널티 점수 조정', isDanger: !isAdd,
-        message: <><span className="text-indigo-300 font-bold">{user.name}</span>님의 패널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
+        show: true, title: '페널티 점수 조정', isDanger: !isAdd,
+        message: <><span className="text-indigo-300 font-bold">{user.name}</span>님의 페널티 점수를 <br/>기존 {currentPts}점에서 <span className="font-bold text-white">{targetPts}점</span>으로 변경하시겠습니까?</>,
         onConfirm: async () => {
           const reasonText = penaltyForm.reason.trim() 
             ? penaltyForm.reason.trim() 
-            : (isAdd ? `패널티 부여` : `패널티 차감 (관리자 직권)`);
+            : (isAdd ? `페널티 부여` : `페널티 차감 (관리자 직권)`);
 
           try {
             // 🔥 프론트엔드는 이제 API에 넘겨주기만 하면 끝입니다!
@@ -264,7 +264,7 @@ export default function UsersManager() {
             }
           } catch (error) {
             console.error(error);
-            setInfoAlert({ show: true, message: "패널티 처리에 실패했습니다." });
+            setInfoAlert({ show: true, message: "페널티 처리에 실패했습니다." });
           }
 
           closeModals(); fetchUsers();
@@ -328,9 +328,9 @@ export default function UsersManager() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4 shrink-0">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2">
-            <Users className="w-6 h-6 text-indigo-400" /> 사용자 및 패널티 관리
+            <Users className="w-6 h-6 text-indigo-400" /> 사용자 및 페널티 관리
           </h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">학생, 근로학생, 조교의 권한을 관리하고 패널티 및 대여 정지 상태를 제어합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">학생, 근로학생, 조교의 권한을 관리하고 페널티 및 대여 정지 상태를 제어합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" onClick={() => sessionStorage.setItem("viewAsStudent", "true")} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm">
@@ -388,7 +388,7 @@ export default function UsersManager() {
                 <th className="p-4 w-[18%] font-bold">이메일</th>
                 <th className="p-4 w-[12%] font-bold">소속</th>
                 <th className="p-4 w-[10%] text-center font-bold">권한</th>
-                <th className="p-4 w-[13%] text-center font-bold">패널티 점수</th>
+                <th className="p-4 w-[13%] text-center font-bold">페널티 점수</th>
                 <th className="p-4 w-[11%] text-center font-bold">대여/예약 정지</th>
                 <th className="p-4 w-[12%] text-center font-bold">관리</th>
               </tr>
@@ -418,11 +418,11 @@ export default function UsersManager() {
                       </td>
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-950 text-neutral-400 border-neutral-700 hover:bg-neutral-800'}`} title="패널티 점수 조정">
+                          <button onClick={() => openModal('penalty', user)} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md border transition ${pPoints > 0 ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20' : 'bg-neutral-950 text-neutral-400 border-neutral-700 hover:bg-neutral-800'}`} title="페널티 점수 조정">
                             <AlertTriangle size={14} className={pPoints > 0 ? 'text-red-500' : 'text-neutral-500'} />
                             <span className="font-bold">{pPoints}점</span>
                           </button>
-                          <button onClick={() => openHistoryModal(user)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-md transition" title="패널티 내역 확인" aria-label="패널티 내역 확인">
+                          <button onClick={() => openHistoryModal(user)} className="p-1.5 bg-neutral-950 text-neutral-400 hover:text-blue-400 hover:bg-blue-500/10 border border-neutral-700 hover:border-blue-500/30 rounded-md transition" title="페널티 내역 확인" aria-label="페널티 내역 확인">
                             <FileText size={16} />
                           </button>
                         </div>
@@ -477,7 +477,7 @@ export default function UsersManager() {
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
             <div className="bg-neutral-800 p-5 flex justify-between items-center border-b border-neutral-700 rounded-t-xl">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <FileText className="text-indigo-400 w-5 h-5"/> 패널티 상세 내역
+                <FileText className="text-indigo-400 w-5 h-5"/> 페널티 상세 내역
               </h3>
               <button type="button" onClick={() => setHistoryModal({ show: false, user: null, penalties: [], isLoading: false })} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
             </div>
@@ -490,7 +490,7 @@ export default function UsersManager() {
               {historyModal.isLoading ? (
                 <div className="text-center py-8 text-neutral-500 text-sm">내역을 불러오는 중...</div>
               ) : historyModal.penalties.length === 0 ? (
-                <div className="text-center py-8 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-lg">기록된 패널티 내역이 없습니다.</div>
+                <div className="text-center py-8 text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-lg">기록된 페널티 내역이 없습니다.</div>
               ) : (
                 <div className="space-y-3">
                   {historyModal.penalties.map(p => {
@@ -530,7 +530,7 @@ export default function UsersManager() {
                 {actionModal.type === 'add' && <><UserPlus className="text-emerald-500 w-5 h-5"/> 사용자 등록</>}
                 {actionModal.type === 'edit' && <><Edit className="text-blue-500 w-5 h-5"/> 사용자 수정</>}
                 {actionModal.type === 'role' && <><Shield className="text-blue-500 w-5 h-5"/> 권한 변경</>}
-                {actionModal.type === 'penalty' && <><AlertTriangle className="text-red-500 w-5 h-5"/> 패널티 점수 관리</>}
+                {actionModal.type === 'penalty' && <><AlertTriangle className="text-red-500 w-5 h-5"/> 페널티 점수 관리</>}
                 {actionModal.type === 'suspend' && <><CalendarX className="text-rose-500 w-5 h-5"/> 정지 기간 설정</>}
               </h3>
               <button type="button" onClick={closeModals} aria-label="닫기" className="text-neutral-400 hover:text-white transition bg-neutral-950 p-1.5 rounded-full"><X size={16} /></button>
@@ -656,7 +656,7 @@ export default function UsersManager() {
                   {([
                     { key: 'studioRes' as const, label: '스튜디오 예약 목록', desc: '모든 스튜디오 예약 내역 삭제' },
                     { key: 'equipRentals' as const, label: '기자재 외부반출 예약 목록', desc: '모든 기자재 대여 신청 내역 삭제' },
-                    { key: 'penalties' as const, label: '패널티', desc: '모든 패널티 내역 삭제 및 정지 해제' },
+                    { key: 'penalties' as const, label: '페널티', desc: '모든 페널티 내역 삭제 및 정지 해제' },
                     { key: 'absenceRecords' as const, label: '출석인정허가원 이력', desc: '모든 출석인정허가원 발급 이력 삭제' },
                   ]).map(({ key, label, desc }) => (
                     <label key={key} className="flex items-start gap-3 p-3.5 bg-neutral-950 border border-neutral-800 rounded-lg cursor-pointer hover:border-neutral-600 transition">
@@ -709,7 +709,7 @@ export default function UsersManager() {
                   {resetModal.items.studioRes && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 스튜디오 예약 목록 전체</p>}
                   {resetModal.items.equipRentals && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 기자재 외부반출 예약 목록 전체</p>}
                   {resetModal.items.users && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 학생 목록 ({resetModal.gradeFilter === '전체' ? '전체 학년' : `${resetModal.gradeFilter}학년`} / {resetModal.classFilter === '전체' ? '전체 반' : `${resetModal.classFilter}반`})</p>}
-                  {resetModal.items.penalties && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 패널티 내역 전체 및 정지 상태 해제</p>}
+                  {resetModal.items.penalties && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 페널티 내역 전체 및 정지 상태 해제</p>}
                   {resetModal.items.absenceRecords && <p className="text-sm text-red-400 flex items-center gap-2"><X size={14}/> 출석인정허가원 발급 이력 전체</p>}
                 </div>
                 <div className="flex gap-3">

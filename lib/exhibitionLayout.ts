@@ -1,15 +1,25 @@
-// 졸업전시 배치도 도형 정의. 단위는 mm(도면 치수 그대로), SVG viewBox도 mm 좌표를 그대로 씀.
-// 자리(슬롯)의 위치는 DB에 저장하지 않고 구역(zone)의 중심선 폴리라인 위에 개수만큼 등간격으로 놓아 계산함.
+// 졸업전시 배치도 도형 정의.
+// 좌표는 학과에서 받은 배치도 이미지의 픽셀 좌표를 그대로 옮긴 것(각 층 약 2000px 너비 기준).
+// 실제 치수는 mmPerUnit으로 환산한다 (1층: 8,000mm = 680px, 2층: 8,000mm ≈ 705px).
+// 자리 위치는 DB에 저장하지 않고 여기서 계산하므로, 도면이 바뀌면 이 파일만 고치면 된다.
 
 export type Point = [number, number];
+
+export type FixedSlot = { cx: number; cy: number; angle: number; length?: number };
 
 export type ZoneDef = {
   zone: string;
   count: number;
-  // 자리들이 놓이는 중심선 (벽에서 안쪽으로 약간 들어온 선)
-  path: Point[];
-  // 안내용 라벨 위치
+  // 자리들이 놓이는 중심선. count개를 이 선 위에 등간격으로 놓는다.
+  path?: Point[];
+  // 위치를 하나하나 직접 지정해야 하는 구역 (창틀/문 때문에 띄엄띄엄 있는 D, 따로 떨어진 V)
+  fixed?: FixedSlot[];
+  // 가벽처럼 앞뒤 양면으로 전시하는 구역: path 위에 count/2개의 패널을 놓고 양쪽에 자리를 붙인다.
+  doubleSided?: boolean;
+  // 구역 배지(A · 3/5) 위치
   labelAt: Point;
+  // 구역 설명
+  note?: string;
 };
 
 export type FloorDef = {
@@ -18,80 +28,120 @@ export type FloorDef = {
   meta: string;
   width: number;
   height: number;
-  // 전시 공간(베이지) 외곽선
-  outline: Point[];
-  // 창고/계단/사무실 등 사용 불가 영역 (회색)
-  blocks: { points: Point[]; label: string; labelAt: Point }[];
-  // 창문 표시선
+  mmPerUnit: number;
+  // 건물 전체 외곽(두꺼운 벽선)
+  building: Point[];
+  // 전시 공간(바닥)
+  floorArea: Point[];
+  // 전시 공간 중 곡선 벽이 있으면 SVG path 문자열로 직접 지정 (floorArea 대신 사용)
+  floorAreaPath?: string;
+  // 창고/계단/사무실 등 전시 불가 영역
+  blocks: { points: Point[]; label?: string; labelAt?: Point }[];
+  // 창문 (하늘색 선)
   windows: Point[][];
-  // 출입문 등 텍스트 표기
-  notes: { at: Point; text: string }[];
+  // 문틀/창틀 등 벽에 끼워진 작은 요소
+  frames: { x: number; y: number; w: number; h: number; angle?: number }[];
+  // 안내 텍스트
+  notes: { at: Point; text: string; rotate?: number }[];
   pillars: Point[];
   zones: ZoneDef[];
 };
 
-export const SLOT_LENGTH = 1200;
-export const SLOT_THICKNESS = 320;
+export const SLOT_LENGTH_MM = 1200;
 
 export const FLOORS: FloorDef[] = [
   {
     floor: 1,
     title: '1층 전시실',
-    meta: '층고 2.9M · 53평',
-    width: 17800,
-    height: 12600,
-    outline: [
-      [0, 4300], [8600, 4300], [8600, 1400], [11300, 1400], [17100, 4300],
-      [15200, 11900], [10300, 9400], [9400, 9400], [0, 9400],
-    ],
+    meta: '층고 2.9M · 53평 · 32자리',
+    width: 2000,
+    height: 1180,
+    mmPerUnit: 11.76,
+    building: [[68, 65], [1195, 180], [1760, 410], [1560, 1085], [1070, 935], [975, 940], [60, 905]],
+    floorArea: [[68, 500], [760, 500], [815, 485], [850, 430], [850, 145], [1195, 180], [1760, 410], [1560, 1085], [1070, 935], [975, 940], [60, 905]],
     blocks: [
-      { points: [[0, 0], [11300, 0], [11300, 1400], [8600, 1400], [8600, 4300], [0, 4300]], label: 'STOCK · STAIRS · INFO', labelAt: [4300, 2300] },
+      { points: [[68, 65], [850, 145], [850, 430], [815, 485], [760, 500], [68, 500]] },
+      { points: [[68, 95], [175, 95], [175, 320], [68, 320]], label: 'S/W', labelAt: [122, 215] },
     ],
     windows: [
-      [[60, 5600], [60, 8600]],
-      [[800, 9340], [3000, 9340]],
-      [[3900, 9340], [6200, 9340]],
+      [[62, 670], [62, 860]],
+      [[95, 914], [308, 923]],
+      [[455, 930], [665, 939]],
+    ],
+    frames: [
+      { x: 320, y: 904, w: 100, h: 22, angle: 2.2 },
+      { x: 670, y: 916, w: 82, h: 22, angle: 2.2 },
+      { x: 58, y: 598, w: 20, h: 60 },
+      { x: 56, y: 880, w: 24, h: 26 },
     ],
     notes: [
-      { at: [7800, 9850], text: '출입문' },
-      { at: [1900, 9850], text: 'WINDOW' },
-      { at: [5050, 9850], text: 'WINDOW' },
+      { at: [480, 150], text: 'STOCK' },
+      { at: [245, 320], text: 'INFO' },
+      { at: [450, 295], text: 'STAIRS' },
+      { at: [855, 1012], text: '출입문' },
+      { at: [180, 980], text: 'WINDOW' },
+      { at: [550, 995], text: 'WINDOW' },
+      { at: [20, 760], text: 'WINDOW', rotate: -90 },
+      { at: [1530, 458], text: '기둥' },
     ],
-    pillars: [[14400, 5400]],
+    pillars: [[1468, 488]],
     zones: [
-      { zone: 'A', count: 5, path: [[11500, 1950], [16650, 4500]], labelAt: [14200, 2500] },
-      { zone: 'B', count: 5, path: [[16650, 4900], [15000, 11250]], labelAt: [16800, 8200] },
-      { zone: 'C', count: 4, path: [[14700, 11450], [10700, 9450]], labelAt: [11900, 11600] },
-      { zone: 'D', count: 6, path: [[600, 8950], [8400, 8950]], labelAt: [4500, 8300] },
-      { zone: 'E', count: 12, path: [[8300, 6900], [11200, 5800], [13000, 5800], [14100, 5000]], labelAt: [11000, 5100] },
+      { zone: 'A', count: 5, path: [[1212, 207], [1738, 421]], labelAt: [1440, 200] },
+      { zone: 'B', count: 5, path: [[1729, 456], [1555, 1046]], labelAt: [1720, 900] },
+      { zone: 'C', count: 4, path: [[1108, 926], [1545, 1060]], labelAt: [1290, 1080] },
+      {
+        zone: 'D', count: 6, labelAt: [240, 800], note: '창문 가벽존 · 창에 밀착',
+        fixed: [
+          { cx: 150, cy: 894, angle: 2.2 }, { cx: 255, cy: 898, angle: 2.2 },
+          { cx: 510, cy: 908, angle: 2.2 }, { cx: 612, cy: 912, angle: 2.2 },
+          { cx: 802, cy: 919, angle: 2.2 }, { cx: 902, cy: 923, angle: 2.2 },
+        ],
+      },
+      {
+        zone: 'E', count: 12, doubleSided: true, labelAt: [1000, 740], note: '중앙 가벽존 · 1,200×6 양면',
+        path: [[878, 660], [1068, 598], [1270, 598], [1368, 541], [1455, 500]],
+      },
     ],
   },
   {
     floor: 2,
     title: '2층 전시실',
-    meta: '층고 2.4M · 47평',
-    width: 18400,
-    height: 11000,
-    outline: [
-      [0, 2900], [13800, 2900], [17600, 2900], [15600, 10200],
-      [13900, 9800], [13900, 8300], [13600, 7400], [12900, 6800], [12000, 6600],
-      [11100, 6900], [10500, 7600], [10300, 8500], [0, 7900],
-    ],
+    meta: '층고 2.4M · 47평 · 16자리',
+    width: 2000,
+    height: 1080,
+    mmPerUnit: 11.35,
+    building: [[60, 10], [705, 45], [1035, 80], [1190, 85], [1770, 300], [1765, 335], [1580, 1010], [1380, 945], [1430, 770], [1120, 770], [1080, 858], [60, 815]],
+    floorArea: [[60, 270], [280, 270], [280, 330], [1765, 330], [1580, 1010], [1380, 945], [1430, 770], [1120, 770], [1080, 858], [60, 815]],
+    floorAreaPath: 'M60,270 L280,270 L280,330 L1765,330 L1580,1010 L1380,945 L1430,770 A155,155 0 0 0 1120,770 L1080,858 L60,815 Z',
     blocks: [
-      { points: [[0, 0], [6200, 0], [11300, 600], [17600, 2900], [0, 2900]], label: 'STAIRS · OFFICE', labelAt: [7500, 1500] },
-      { points: [[2000, 2900], [3000, 2900], [3000, 3600], [2600, 3600], [2600, 3900], [2000, 3900]], label: '안내데스크', labelAt: [4300, 3450] },
+      { points: [[60, 10], [705, 45], [1035, 80], [1190, 85], [1770, 300], [1770, 330], [280, 330], [280, 270], [60, 270]] },
+      { points: [[280, 335], [320, 335], [320, 405], [375, 405], [375, 445], [280, 445]], label: '안내데스크', labelAt: [480, 425] },
     ],
     windows: [
-      [[60, 3200], [60, 7700]],
+      [[63, 365], [63, 585]],
+      [[63, 650], [63, 810]],
+    ],
+    frames: [
+      { x: 60, y: 280, w: 40, h: 80 },
+      { x: 60, y: 585, w: 40, h: 65 },
     ],
     notes: [
-      { at: [15800, 4350], text: '기둥' },
+      { at: [450, 100], text: 'STAIRS' },
+      { at: [1020, 215], text: 'OFFICE' },
+      { at: [20, 500], text: 'WINDOW', rotate: -90 },
+      { at: [1522, 395], text: '기둥' },
     ],
-    pillars: [[15800, 3700]],
+    pillars: [[1470, 420]],
     zones: [
-      { zone: 'F', count: 6, path: [[6000, 3350], [12800, 3350]], labelAt: [9400, 4100] },
-      { zone: 'G', count: 8, path: [[600, 7450], [10100, 7950]], labelAt: [5400, 6900] },
-      { zone: 'V', count: 2, path: [[15300, 3300], [15000, 9700]], labelAt: [14300, 6000] },
+      { zone: 'F', count: 6, path: [[691, 357], [1250, 357]], labelAt: [820, 415] },
+      { zone: 'G', count: 8, path: [[148, 803], [988, 838]], labelAt: [540, 745] },
+      {
+        zone: 'V', count: 2, labelAt: [1650, 470], note: '영상 자리',
+        fixed: [
+          { cx: 1575, cy: 357, angle: 0, length: 80 },
+          { cx: 1487, cy: 960, angle: 18 },
+        ],
+      },
     ],
   },
 ];
@@ -103,17 +153,18 @@ export type SlotGeometry = {
   cx: number;
   cy: number;
   angle: number; // deg
+  length: number; // 도면 단위(px)
+  // 양면 가벽일 때 가벽 중심선으로부터 어느 쪽인지 (+1/-1), 일반 자리는 0
+  side: 0 | 1 | -1;
 };
 
 function polylineLength(path: Point[]) {
   let total = 0;
-  for (let i = 1; i < path.length; i++) {
-    total += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-  }
+  for (let i = 1; i < path.length; i++) total += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
   return total;
 }
 
-function pointAt(path: Point[], dist: number): { p: Point; angle: number } {
+function pointAt(path: Point[], dist: number): { p: Point; angle: number; dir: Point } {
   let remaining = dist;
   for (let i = 1; i < path.length; i++) {
     const [x0, y0] = path[i - 1];
@@ -121,33 +172,47 @@ function pointAt(path: Point[], dist: number): { p: Point; angle: number } {
     const seg = Math.hypot(x1 - x0, y1 - y0);
     if (remaining <= seg || i === path.length - 1) {
       const t = seg === 0 ? 0 : Math.min(1, remaining / seg);
-      return { p: [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], angle: (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI };
+      const dir: Point = seg === 0 ? [1, 0] : [(x1 - x0) / seg, (y1 - y0) / seg];
+      return { p: [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], angle: (Math.atan2(dir[1], dir[0]) * 180) / Math.PI, dir };
     }
     remaining -= seg;
   }
-  return { p: path[0], angle: 0 };
+  return { p: path[0], angle: 0, dir: [1, 0] };
 }
 
-// 2층 V 구역(영상)은 벽을 따라 늘어선 게 아니라 두 군데 따로 있는 자리라 위치를 직접 지정함.
-const FIXED_SLOTS: Record<string, { cx: number; cy: number; angle: number }[]> = {
-  '2-V': [
-    { cx: 15300, cy: 3250, angle: 0 },
-    { cx: 14900, cy: 9800, angle: 20 },
-  ],
-};
+export const slotLengthFor = (floorDef: FloorDef) => SLOT_LENGTH_MM / floorDef.mmPerUnit;
+
+// 양면 가벽: 가벽 두께 + 양쪽 자리 두께. 도면 단위(px).
+export const WALL_THICKNESS = 10;
+export const SLOT_THICKNESS = 30;
 
 export function getSlotGeometries(floorDef: FloorDef): SlotGeometry[] {
   const out: SlotGeometry[] = [];
+  const defaultLen = slotLengthFor(floorDef);
   for (const z of floorDef.zones) {
-    const fixed = FIXED_SLOTS[`${floorDef.floor}-${z.zone}`];
-    if (fixed) {
-      fixed.forEach((f, i) => out.push({ floor: floorDef.floor, zone: z.zone, slot_no: i + 1, ...f }));
+    if (z.fixed) {
+      z.fixed.forEach((f, i) => out.push({ floor: floorDef.floor, zone: z.zone, slot_no: i + 1, cx: f.cx, cy: f.cy, angle: f.angle, length: f.length ?? defaultLen, side: 0 }));
       continue;
     }
+    if (!z.path) continue;
     const total = polylineLength(z.path);
+    if (z.doubleSided) {
+      const panels = Math.ceil(z.count / 2);
+      const offset = WALL_THICKNESS / 2 + SLOT_THICKNESS / 2;
+      for (let i = 0; i < panels; i++) {
+        const { p, angle, dir } = pointAt(z.path, ((i + 0.5) / panels) * total);
+        // 진행 방향 기준 오른쪽(화면에서 아래/바깥쪽)을 1번 면으로 둔다
+        const n: Point = [-dir[1], dir[0]];
+        const front = i + 1;
+        const back = panels + i + 1;
+        out.push({ floor: floorDef.floor, zone: z.zone, slot_no: front, cx: p[0] + n[0] * offset, cy: p[1] + n[1] * offset, angle, length: defaultLen, side: 1 });
+        if (back <= z.count) out.push({ floor: floorDef.floor, zone: z.zone, slot_no: back, cx: p[0] - n[0] * offset, cy: p[1] - n[1] * offset, angle, length: defaultLen, side: -1 });
+      }
+      continue;
+    }
     for (let i = 0; i < z.count; i++) {
       const { p, angle } = pointAt(z.path, ((i + 0.5) / z.count) * total);
-      out.push({ floor: floorDef.floor, zone: z.zone, slot_no: i + 1, cx: p[0], cy: p[1], angle });
+      out.push({ floor: floorDef.floor, zone: z.zone, slot_no: i + 1, cx: p[0], cy: p[1], angle, length: defaultLen, side: 0 });
     }
   }
   return out;

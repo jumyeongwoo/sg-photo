@@ -78,7 +78,7 @@ export default function ExhibitionPage() {
   const canSee = isStaff || !!participant?.is_visible;
   const myType = slotTypeForCategory(participant?.category);
 
-  // 내 패널티 횟수 이하인 구간 중 가장 큰 구간의 시작 시간이 적용됨 (RPC와 동일한 규칙)
+  // 내 페널티 횟수 이하인 구간 중 가장 큰 구간의 시작 시간이 적용됨 (RPC와 동일한 규칙)
   const myStart = useMemo(() => {
     if (!settings) return null;
     const tier = [...settings.tiers].filter(t => t.min_penalty <= penaltyCount).sort((a, b) => b.min_penalty - a.min_penalty)[0];
@@ -106,7 +106,7 @@ export default function ExhibitionPage() {
     if (!studentId || isSubmitting) return;
     if (myReservation) { setCustomAlert({ show: true, message: `이미 ${mySlot?.label || ''} 자리를 선점하셨습니다.`, type: 'alert' }); return; }
     if (slot.reservations.length > 0) { setCustomAlert({ show: true, message: '이미 선점된 자리입니다.', type: 'alert' }); return; }
-    if (phase !== 'open') { setCustomAlert({ show: true, message: phase === 'before' ? '아직 티켓팅 시작 전입니다.' : '지금은 선점할 수 없습니다.', type: 'alert' }); return; }
+    if (phase !== 'open') { setCustomAlert({ show: true, message: phase === 'before' ? '아직 자리 선점 시작 전입니다.' : '지금은 선점할 수 없습니다.', type: 'alert' }); return; }
     const teamNote = participant?.category === '영상(팀)' && teammates.length > 0 ? `\n팀원 ${teammates.length}명도 같은 자리로 함께 등록됩니다.` : '';
     setCustomAlert({
       show: true, type: 'confirm',
@@ -136,7 +136,7 @@ export default function ExhibitionPage() {
       <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden custom-scrollbar">
         <StudentPageHeader
           title={<><GraduationCap className="w-6 h-6 text-neutral-400" />졸업전시</>}
-          subtitle="졸업전시 자리 티켓팅 — 시작 시간이 되면 본인 분야의 자리를 선점할 수 있습니다."
+          subtitle="졸업전시 자리 선점 — 시작 시각이 되면 본인 분야의 자리를 먼저 고를 수 있습니다."
           userInfo={userInfo}
           onLogout={handleLogout}
         />
@@ -166,12 +166,12 @@ export default function ExhibitionPage() {
               </section>
 
               <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
-                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><Ticket className="w-3.5 h-3.5" /> 내 티켓팅 시간</h3>
-                {phase === 'unset' ? <p className="text-sm text-neutral-400">아직 티켓팅 일정이 정해지지 않았습니다.</p> : (
+                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><Ticket className="w-3.5 h-3.5" /> 내 선점 시작 시각</h3>
+                {phase === 'unset' ? <p className="text-sm text-neutral-400">아직 선점 일정이 정해지지 않았습니다.</p> : (
                   <>
                     <p className="text-sm text-neutral-200 font-bold">{formatDateTimeClean(myStart!.toISOString())}</p>
                     <p className="text-[11px] text-neutral-500 mt-1">종료 {endAt ? formatDateTimeClean(endAt.toISOString()) : '-'}</p>
-                    <p className="text-[11px] text-neutral-500 mt-2 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> 졸업전시 패널티 {penaltyCount}회 기준</p>
+                    <p className="text-[11px] text-neutral-500 mt-2 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> 졸업전시 페널티 {penaltyCount}회 기준</p>
                   </>
                 )}
               </section>
@@ -183,9 +183,9 @@ export default function ExhibitionPage() {
                 ) : phase === 'before' ? (
                   <><p className="text-xs text-neutral-400">시작까지</p><p className="text-2xl font-mono font-extrabold text-neutral-100 tabular-nums">{countdown(myStart!)}</p></>
                 ) : phase === 'open' ? (
-                  <><p className="text-lg font-extrabold text-amber-400">티켓팅 진행 중</p><p className="text-xs text-neutral-400 mt-1">종료까지 {endAt ? countdown(endAt) : '-'}</p></>
+                  <><p className="text-lg font-extrabold text-amber-400">자리 선점 진행 중</p><p className="text-xs text-neutral-400 mt-1">종료까지 {endAt ? countdown(endAt) : '-'}</p></>
                 ) : phase === 'closed' ? (
-                  <p className="text-lg font-extrabold text-neutral-400">티켓팅 종료</p>
+                  <p className="text-lg font-extrabold text-neutral-400">자리 선점 마감</p>
                 ) : <p className="text-sm text-neutral-500">대기 중</p>}
               </section>
             </div>
@@ -194,10 +194,10 @@ export default function ExhibitionPage() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <h3 className="text-sm md:text-base font-semibold text-neutral-100">전시 배치도</h3>
                 <div className="flex items-center gap-4 text-[11px] text-neutral-400">
-                  <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#e8334a]" /> 사진</span>
-                  <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#2f6bff]" /> 영상</span>
-                  <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#7a1f2a]" /> 선점됨</span>
-                  <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#e8334a] border-2 border-yellow-300" /> 내 자리</span>
+                  <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm border-2 border-rose-500" /> 사진 (빈 자리)</span>
+                  <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm border-2 border-blue-500" /> 영상 (빈 자리)</span>
+                  <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm bg-rose-500" /> 선점됨</span>
+                  <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm bg-green-500" /> 내 자리</span>
                 </div>
               </div>
               <p className="text-[11px] text-neutral-500 mb-5">{phase === 'open' && !myReservation && myType ? '비어 있는 자리를 눌러 선점하세요. 선점 후에는 변경할 수 없습니다.' : '자리를 누르면 선점 상태를 볼 수 있어요.'}</p>
@@ -212,7 +212,6 @@ export default function ExhibitionPage() {
                         onSlotClick={myType ? handleSlotClick : undefined}
                         selectableType={isStaff && !myType ? null : myType}
                         highlightStudentId={studentId}
-                        showNames={isStaff}
                       />
                     </div>
                   </div>

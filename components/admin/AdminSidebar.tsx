@@ -14,7 +14,7 @@ const ADMIN_MENUS = [
   { name: "승인 대기 목록", href: "/admin/approvals", icon: ClipboardCheck },
   { name: "스튜디오 예약 관리", href: "/admin/studio", icon: Camera },
   { name: "외부 반출 예약 관리", href: "/admin/rental", icon: Truck },
-  { name: "사용자 및 패널티 관리", href: "/admin/users", icon: Users },
+  { name: "사용자 및 페널티 관리", href: "/admin/users", icon: Users },
   { name: "알림 전송", href: "/admin/push", icon: BellRing },
   { name: "기자재 관리", href: "/admin/equipments", icon: Package },
   { name: "공지사항 관리", href: "/admin/notices", icon: Megaphone },
