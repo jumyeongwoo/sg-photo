@@ -52,8 +52,8 @@ export const SLOT_LENGTH_MM = 1200;
 export const FLOORS: FloorDef[] = [
   {
     floor: 1,
-    title: '1층 전시실',
-    meta: '층고 2.9M · 53평 · 32자리',
+    title: '1층',
+    meta: '32자리',
     width: 2000,
     height: 1180,
     mmPerUnit: 11.76,
@@ -106,8 +106,8 @@ export const FLOORS: FloorDef[] = [
   },
   {
     floor: 2,
-    title: '2층 전시실',
-    meta: '층고 2.4M · 47평 · 16자리',
+    title: '2층',
+    meta: '16자리',
     width: 2000,
     height: 1080,
     mmPerUnit: 11.35,

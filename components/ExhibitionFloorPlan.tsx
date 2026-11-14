@@ -47,12 +47,21 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
     return m;
   }, [slots]);
 
-  const pad = 70;
+  // 불필요한 여백 없이 실제 도형(건물 + 배지 + 안내문)만 감싸는 viewBox
+  const viewBox = useMemo(() => {
+    const xs: number[] = []; const ys: number[] = [];
+    floorDef.building.forEach(([x, y]) => { xs.push(x); ys.push(y); });
+    floorDef.zones.forEach(z => { xs.push(z.labelAt[0] - 90, z.labelAt[0] + 90); ys.push(z.labelAt[1] - 30, z.labelAt[1] + 30); });
+    floorDef.notes.forEach(n => { const half = n.rotate ? 20 : n.text.length * 8; xs.push(n.at[0] - half, n.at[0] + half); ys.push(n.at[1] - 20, n.at[1] + 20); });
+    const pad = 16;
+    const minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
+    return `${minX} ${minY} ${Math.max(...xs) + pad - minX} ${Math.max(...ys) + pad - minY}`;
+  }, [floorDef]);
 
   return (
     <svg
-      viewBox={`${-pad} ${-pad} ${floorDef.width + pad * 2} ${floorDef.height + pad * 2}`}
-      className="w-full h-auto select-none"
+      viewBox={viewBox}
+      className="w-full h-auto select-none min-w-[640px] md:min-w-0"
       role="img"
       aria-label={`${floorDef.title} 배치도`}
       style={{ fontFamily: "'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif" }}
@@ -115,7 +124,7 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
         const taken = !!slot && slot.reservations.length > 0;
         const mine = !!highlightStudentId && !!slot && slot.reservations.some(r => r.student_id === highlightStudentId);
         const inactive = !!slot && !slot.is_active;
-        const selectable = !!slot && !!onSlotClick && (selectableType ? type === selectableType : true);
+        const selectable = !!slot && !!onSlotClick;
         const dimmed = !!selectableType && type !== selectableType;
         const label = `${g.zone}${g.slot_no}`;
         const upright = Math.abs(g.angle) > 90;

@@ -515,7 +515,7 @@ export default function ExhibitionAdminPage() {
             </div>
           </section>
 
-          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-3 md:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <h3 className="text-base font-bold text-neutral-200 flex items-center gap-2"><LayoutGrid className="w-5 h-5 text-indigo-400" /> 배치도 <span className="text-xs font-normal text-neutral-500">선점 {totalReserved} / {floorPlanSlots.filter(s => s.is_active).length}자리</span></h3>
               <div className="flex items-center gap-4 text-[11px] text-neutral-400">
@@ -529,8 +529,8 @@ export default function ExhibitionAdminPage() {
             <div className="space-y-8">
               {FLOORS.map(f => (
                 <div key={f.floor}>
-                  <div className="flex items-baseline gap-2 mb-2"><h4 className="text-sm font-bold text-neutral-200">{f.title}</h4><span className="text-[11px] text-neutral-500">{f.meta}</span></div>
-                  <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 md:p-5">
+                  <h4 className="text-sm font-bold text-neutral-200 mb-2">{f.title}</h4>
+                  <div className="bg-neutral-950 md:border md:border-neutral-800 md:rounded-xl p-0 md:p-4 -mx-3 md:mx-0 overflow-x-auto custom-scrollbar">
                     <ExhibitionFloorPlan floorDef={f} slots={floorPlanSlots.filter(s => s.floor === f.floor)} onSlotClick={setSlotModal} />
                   </div>
                   <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
