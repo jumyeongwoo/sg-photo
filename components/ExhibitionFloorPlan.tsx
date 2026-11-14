@@ -55,7 +55,7 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
       className="w-full h-auto select-none"
       role="img"
       aria-label={`${floorDef.title} 배치도`}
-      fontFamily="Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+      style={{ fontFamily: "'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif" }}
     >
       {/* 바닥 */}
       {floorDef.floorAreaPath ? (
@@ -98,7 +98,7 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
 
       {/* 안내 텍스트 */}
       {floorDef.notes.map((n, i) => (
-        <text key={i} x={n.at[0]} y={n.at[1]} fontSize={24} fill={PLAN_COLORS.text} textAnchor="middle" dominantBaseline="middle" letterSpacing={1}
+        <text key={i} x={n.at[0]} y={n.at[1]} fontSize={n.emphasis ? 26 : 24} fontWeight={n.emphasis ? 700 : 400} fill={n.emphasis ? '#fbbf24' : PLAN_COLORS.text} textAnchor="middle" dominantBaseline="middle" letterSpacing={1}
           transform={n.rotate ? `rotate(${n.rotate} ${n.at[0]} ${n.at[1]})` : undefined}>{n.text}</text>
       ))}
 

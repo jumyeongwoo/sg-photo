@@ -42,7 +42,7 @@ export type FloorDef = {
   // 문틀/창틀 등 벽에 끼워진 작은 요소
   frames: { x: number; y: number; w: number; h: number; angle?: number }[];
   // 안내 텍스트
-  notes: { at: Point; text: string; rotate?: number }[];
+  notes: { at: Point; text: string; rotate?: number; emphasis?: boolean }[];
   pillars: Point[];
   zones: ZoneDef[];
 };
@@ -83,6 +83,7 @@ export const FLOORS: FloorDef[] = [
       { at: [550, 995], text: 'WINDOW' },
       { at: [20, 760], text: 'WINDOW', rotate: -90 },
       { at: [1530, 458], text: '기둥' },
+      { at: [430, 848], text: 'D 구역은 와이어 사용 전시만 가능', emphasis: true },
     ],
     pillars: [[1468, 488]],
     zones: [

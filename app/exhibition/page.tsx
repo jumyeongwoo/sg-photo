@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatDateTimeClean } from '@/lib/utils';
 import { useStudentAuth, useLogout } from '@/lib/hooks';
@@ -46,7 +46,7 @@ export default function ExhibitionPage() {
       supabase.from('exhibition_reservations').select('slot_id, student_id'),
     ]);
     setParticipant(p.data);
-    setPenaltyCount(pen.count || 0);
+    setPenaltyCount(isStaff ? 0 : (pen.count || 0)); // 조교는 페널티와 무관하게 0회로 취급
     setSettings(s.data ? { ticketing_end_time: s.data.ticketing_end_time, tiers: (s.data.tiers || []) as Tier[] } : null);
     setSlots(sl.data || []);
     setReservations(r.data || []);
@@ -64,14 +64,35 @@ export default function ExhibitionPage() {
     setLoading(false);
   };
 
+  // 선점 현황만 빠르게 갱신 (실시간 이벤트·폴링에서 호출)
+  const refreshReservations = async () => {
+    const { data } = await supabase.from('exhibition_reservations').select('slot_id, student_id');
+    if (!data) return;
+    setReservations(data);
+    const ids = Array.from(new Set(data.map((x: any) => x.student_id)));
+    const missing = ids.filter(id => !namesRef.current.has(id));
+    if (missing.length > 0) {
+      const { data: users } = await supabase.from('users').select('student_id, name').in('student_id', missing);
+      if (users?.length) setNames(prev => { const m = new Map(prev); users.forEach(u => m.set(u.student_id, u.name)); return m; });
+    }
+  };
+  const namesRef = useRef(names);
+  useEffect(() => { namesRef.current = names; }, [names]);
+
   useEffect(() => {
     if (!studentId) return;
-    fetchAll();
+    // 구독이 붙은 뒤 첫 로드를 해야 그 사이 생긴 변경을 놓치지 않음
     const ch = supabase.channel('student_exhibition_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_reservations' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_reservations' }, refreshReservations)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_settings' }, fetchAll)
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_slots' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_participants' }, fetchAll)
+      .subscribe(status => { if (status === 'SUBSCRIBED') fetchAll(); });
+    const fallback = setTimeout(() => fetchAll(), 2500); // 실시간 연결이 늦어도 화면은 뜨도록
+    const onVisible = () => { if (document.visibilityState === 'visible') fetchAll(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => { clearTimeout(fallback); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible); supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId]);
 
@@ -87,6 +108,14 @@ export default function ExhibitionPage() {
   const endAt = settings?.ticketing_end_time ? new Date(settings.ticketing_end_time) : null;
 
   const phase: 'unset' | 'before' | 'open' | 'closed' = !settings?.ticketing_end_time || !myStart ? 'unset' : now < myStart ? 'before' : endAt && now > endAt ? 'closed' : 'open';
+
+  // 실시간 이벤트가 유실돼도 현황이 어긋나지 않도록 폴링 보강: 선점 진행 중엔 2초, 그 외엔 15초
+  useEffect(() => {
+    if (!studentId || !canSee) return;
+    const ms = phase === 'open' || phase === 'before' ? 2000 : 15000;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') refreshReservations(); }, ms);
+    return () => clearInterval(t);
+  }, [studentId, canSee, phase]);
 
   const myReservation = useMemo(() => reservations.find(r => r.student_id === studentId) || null, [reservations, studentId]);
   const mySlot = useMemo(() => (myReservation ? slots.find(s => s.id === myReservation.slot_id) : null), [myReservation, slots]);
@@ -171,7 +200,7 @@ export default function ExhibitionPage() {
                   <>
                     <p className="text-sm text-neutral-200 font-bold">{formatDateTimeClean(myStart!.toISOString())}</p>
                     <p className="text-[11px] text-neutral-500 mt-1">종료 {endAt ? formatDateTimeClean(endAt.toISOString()) : '-'}</p>
-                    <p className="text-[11px] text-neutral-500 mt-2 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> 졸업전시 페널티 {penaltyCount}회 기준</p>
+                    <p className="text-[11px] text-neutral-500 mt-2 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> {isStaff ? "조교는 페널티와 무관하게 0회 기준이 적용됩니다." : `졸업전시 페널티 ${penaltyCount}회 기준`}</p>
                   </>
                 )}
               </section>

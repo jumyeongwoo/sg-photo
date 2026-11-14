@@ -92,8 +92,14 @@ export default function ExhibitionAdminPage() {
     const ch = supabase.channel('admin_exhibition_realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_reservations' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_participants' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_slots' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_settings' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_penalties' }, fetchAll)
       .subscribe(status => { if (status === 'SUBSCRIBED') fetchAll(); });
-    return () => { supabase.removeChannel(ch); };
+    const fallback = setTimeout(() => fetchAll(), 2500);
+    // 실시간 이벤트 유실 대비 폴링
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') fetchAll(); }, 5000);
+    return () => { clearTimeout(fallback); clearInterval(poll); supabase.removeChannel(ch); };
   }, [userInfo]);
 
   const participantMap = useMemo(() => new Map(participants.map(p => [p.student_id, p])), [participants]);
