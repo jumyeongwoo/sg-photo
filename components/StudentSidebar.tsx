@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   LayoutDashboard, Camera, Truck, Package,
-  Phone, AlertTriangle, Info, X, BookOpen, Menu
+  Phone, AlertTriangle, Info, X, BookOpen, Menu, GraduationCap
 } from 'lucide-react';
 
 export default function StudentSidebar({ userInfo }: { userInfo: any }) {
@@ -15,6 +15,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
   const [now, setNow] = useState(new Date());
   const [contacts, setContacts] = useState<any[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [showExhibition, setShowExhibition] = useState(false);
 
   useEffect(() => {
     const fetchContacts = async () => {
@@ -42,11 +43,23 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
     }
   }, [userInfo]);
 
+  // 졸업전시 메뉴: 조교는 항상, 그 외에는 관리자가 공개로 설정한 학생만 보임
+  useEffect(() => {
+    if (!userInfo?.rawStudentId || userInfo.role === '조교') return;
+    const check = async () => {
+      const { data } = await supabase.from('exhibition_participants').select('is_visible').eq('student_id', userInfo.rawStudentId).maybeSingle();
+      setShowExhibition(!!data?.is_visible);
+    };
+    check();
+  }, [userInfo]);
+  const exhibitionVisible = userInfo?.role === '조교' || showExhibition;
+
   const navLinks = [
     { href: '/', label: '대시보드', icon: LayoutDashboard },
     { href: '/studio', label: '스튜디오 예약', icon: Camera },
     { href: '/rental', label: '외부 반출 예약', icon: Truck },
     { href: '/equipments', label: '기자재 목록', icon: Package },
+    ...(exhibitionVisible ? [{ href: '/exhibition', label: '졸업전시', icon: GraduationCap }] : []),
     { href: '/guide', label: '이용 가이드', icon: BookOpen }
   ];
 
