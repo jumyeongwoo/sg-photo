@@ -251,24 +251,45 @@ export default function ExhibitionPage() {
           </div>
         ) : (
           <div className="w-full max-w-7xl space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
-                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><UsersRound className="w-3.5 h-3.5" /> 내 분야</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 flex flex-col">
+                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><UsersRound className="w-3.5 h-3.5" /> 내 분야 · 상태</h3>
                 {participant?.category ? (
-                  <>
-                    <p className="text-lg font-extrabold text-neutral-100">{participant.category}</p>
-                    <p className={`text-xs mt-1 font-bold ${myType === 'video' ? 'text-[#8fb0ff]' : 'text-[#ff8a98]'}`}>{myType === 'video' ? '파란색(영상) 자리' : '빨간색(사진) 자리'}만 선택할 수 있어요</p>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <p className="text-xl font-extrabold text-neutral-100">{participant.category}</p>
+                    <p className={`text-xs font-bold ${myType === 'video' ? 'text-blue-400' : 'text-rose-400'}`}>{myType === 'video' ? '파란색(영상) 자리' : '빨간색(사진) 자리'}만 선택할 수 있어요</p>
                     {participant.category === '영상(팀)' && (
-                      <p className="text-xs text-neutral-400 mt-2 break-keep">팀원: {teammates.length === 0 ? '지정 전' : teammates.map(t => names.get(t.student_id) || t.student_id).join(', ')}</p>
+                      <p className="basis-full text-xs text-neutral-400 break-keep">팀원: {teammates.length === 0 ? '지정 전' : teammates.map(t => names.get(t.student_id) || t.student_id).join(', ')}</p>
                     )}
-                  </>
+                  </div>
                 ) : (
                   <p className="text-sm text-neutral-400 break-keep">{isStaff ? '조교 계정은 분야가 없어도 배치 현황을 볼 수 있습니다.' : '분야가 아직 설정되지 않았습니다. 조교에게 문의해주세요.'}</p>
                 )}
+
+                <div className={`mt-4 lg:mt-auto rounded-lg border px-4 py-3 ${myReservation ? 'bg-emerald-500/10 border-emerald-500/30' : phase === 'open' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-neutral-950 border-neutral-800'}`}>
+                  {myReservation ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <p className="text-lg font-extrabold text-emerald-400 flex items-center gap-2"><CheckCircle className="w-5 h-5" /> 선점 완료</p>
+                      <p className="text-sm text-neutral-200">내 자리 <span className="text-lg font-extrabold text-green-400 ml-1">{mySlot?.label || '-'}</span>{mySlot ? <span className="text-neutral-400 ml-1">({mySlot.floor}층)</span> : null}</p>
+                    </div>
+                  ) : phase === 'before' ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <p className="text-xs font-bold text-neutral-400 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> 내 선점 시작까지</p>
+                      <p className="text-2xl font-mono font-extrabold text-neutral-100 tabular-nums">{countdown(myStart!)}</p>
+                    </div>
+                  ) : phase === 'open' ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <p className="text-lg font-extrabold text-amber-400">자리 선점 진행 중</p>
+                      <p className="text-xs text-neutral-300">배치도에서 빈 자리를 눌러 선점하세요</p>
+                    </div>
+                  ) : phase === 'closed' ? (
+                    <p className="text-lg font-extrabold text-neutral-400">자리 선점 마감</p>
+                  ) : <p className="text-sm text-neutral-500">선점 일정 대기 중</p>}
+                </div>
               </section>
 
               <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
-                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><Ticket className="w-3.5 h-3.5" /> 내 선점 시작 시각</h3>
+                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><Ticket className="w-3.5 h-3.5" /> 선점 일정</h3>
                 {phase === 'unset' ? <p className="text-sm text-neutral-400">아직 선점 일정이 정해지지 않았습니다.</p> : (
                   <>
                     <ul className="space-y-1">
@@ -291,19 +312,6 @@ export default function ExhibitionPage() {
                     )}
                   </>
                 )}
-              </section>
-
-              <section className={`rounded-xl p-5 border ${myReservation ? 'bg-emerald-500/10 border-emerald-500/30' : phase === 'open' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-neutral-900 border-neutral-800'}`}>
-                <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> 상태</h3>
-                {myReservation ? (
-                  <><p className="text-lg font-extrabold text-emerald-400 flex items-center gap-2"><CheckCircle className="w-5 h-5" /> 선점 완료</p><p className="text-sm text-neutral-200 mt-1">내 자리: <span className="font-bold">{mySlot?.label || '-'}</span> ({mySlot ? `${mySlot.floor}층` : ''})</p></>
-                ) : phase === 'before' ? (
-                  <><p className="text-xs text-neutral-400">시작까지</p><p className="text-2xl font-mono font-extrabold text-neutral-100 tabular-nums">{countdown(myStart!)}</p></>
-                ) : phase === 'open' ? (
-                  <><p className="text-lg font-extrabold text-amber-400">자리 선점 진행 중</p><p className="text-xs text-neutral-400 mt-1">종료까지 {endAt ? countdown(endAt) : '-'}</p></>
-                ) : phase === 'closed' ? (
-                  <p className="text-lg font-extrabold text-neutral-400">자리 선점 마감</p>
-                ) : <p className="text-sm text-neutral-500">대기 중</p>}
               </section>
             </div>
 
