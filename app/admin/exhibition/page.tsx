@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
@@ -57,6 +57,9 @@ export default function ExhibitionAdminPage() {
   const [endTimeLocal, setEndTimeLocal] = useState('');
   const [tiersDraft, setTiersDraft] = useState<{ min_penalty: string; start_time: string }[]>([]);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  // 입력 중인 설정(마감 시각·구간)은 첫 로드와 저장 직후에만 DB 값으로 맞춤.
+  // 주기적 재조회 때마다 덮어쓰면 저장 전에 추가한 구간이 사라짐.
+  const syncDraftRef = useRef(true);
 
   useEffect(() => {
     const anyOpen = infoAlert.show || confirmModal.show || teamModal.show || penaltyModal.show || !!slotModal;
@@ -78,8 +81,11 @@ export default function ExhibitionAdminPage() {
     setPenalties(pen.data || []);
     if (s.data) {
       setSettings({ ticketing_end_time: s.data.ticketing_end_time, tiers: (s.data.tiers || []) as Tier[] });
-      setEndTimeLocal(toDatetimeLocal(s.data.ticketing_end_time));
-      setTiersDraft(((s.data.tiers || []) as Tier[]).map(t => ({ min_penalty: String(t.min_penalty), start_time: toDatetimeLocal(t.start_time) })));
+      if (syncDraftRef.current) {
+        syncDraftRef.current = false;
+        setEndTimeLocal(toDatetimeLocal(s.data.ticketing_end_time));
+        setTiersDraft(((s.data.tiers || []) as Tier[]).map(t => ({ min_penalty: String(t.min_penalty), start_time: toDatetimeLocal(t.start_time) })));
+      }
     }
     setSlots(sl.data || []);
     setReservations(r.data || []);
@@ -193,12 +199,14 @@ export default function ExhibitionAdminPage() {
       tiers.push({ min_penalty: Number(t.min_penalty), start_time: fromDatetimeLocal(t.start_time)! });
     }
     tiers.sort((a, b) => a.min_penalty - b.min_penalty);
+    if (new Set(tiers.map(t => t.min_penalty)).size !== tiers.length) { setInfoAlert({ show: true, message: '같은 페널티 횟수의 구간이 중복되어 있습니다.' }); return; }
     if (tiers.length > 0 && tiers[0].min_penalty !== 0) { setInfoAlert({ show: true, message: '페널티 0회 구간은 반드시 있어야 합니다.' }); return; }
     setIsSavingSettings(true);
     const { error } = await supabase.from('exhibition_settings').upsert({ id: 1, ticketing_end_time: fromDatetimeLocal(endTimeLocal), tiers, updated_at: new Date().toISOString() });
     setIsSavingSettings(false);
     if (error) { setInfoAlert({ show: true, message: `설정 저장에 실패했습니다.\n${error.message}` }); return; }
     setInfoAlert({ show: true, message: '자리 선점 설정이 저장되었습니다.' });
+    syncDraftRef.current = true;
     fetchAll();
   };
 
@@ -359,7 +367,7 @@ export default function ExhibitionAdminPage() {
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => { setSlotModal(null); setAssignPick(''); }}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSlotModal(null)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5" /></button>
-            <h3 className="text-lg font-bold text-neutral-100 mb-1">자리 {slotModal.label}</h3>
+            <h3 className={`text-3xl font-extrabold tracking-tight mb-1 ${slotModal.slot_type === 'video' ? 'text-blue-400' : 'text-rose-400'}`}>{slotModal.label}</h3>
             <p className="text-xs text-neutral-500 mb-5">{slotModal.floor}층 · {slotModal.zone} 구역</p>
             <div className="space-y-4">
               <div>
@@ -493,7 +501,7 @@ export default function ExhibitionAdminPage() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-neutral-400">페널티 횟수별 시작 시간</label>
-                  <button onClick={() => setTiersDraft(prev => [...prev, { min_penalty: String(prev.length), start_time: '' }])} className="text-xs font-bold text-indigo-300 hover:text-indigo-200 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> 구간 추가</button>
+                  <button onClick={() => setTiersDraft(prev => [...prev, { min_penalty: String(prev.length ? Math.max(...prev.map(x => Number(x.min_penalty) || 0)) + 1 : 0), start_time: '' }])} className="text-xs font-bold text-indigo-300 hover:text-indigo-200 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> 구간 추가</button>
                 </div>
                 <div className="space-y-2">
                   {tiersDraft.length === 0 && <p className="text-xs text-neutral-600 border border-dashed border-neutral-800 rounded-lg p-3 text-center">구간을 추가해주세요. (페널티 0회 구간 필수)</p>}

@@ -213,8 +213,8 @@ export default function ExhibitionPage() {
             <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
               <button onClick={() => setSlotModalId(null)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"><X className="w-5 h-5" /></button>
               <p className="text-xs font-bold text-neutral-500 mb-1">{modalSlot.floor}층 · {modalSlot.zone} 구역</p>
-              <h3 className="text-3xl font-extrabold text-neutral-100 tracking-tight">{modalSlot.label}</h3>
-              <p className={`text-sm font-bold mt-1 ${typeColor}`}>{modalSlot.slot_type === 'video' ? '영상 자리' : '사진 자리'}{modalSlot.zone === 'D' && modalSlot.floor === 1 ? <span className="ml-2 text-amber-400">· 와이어 사용 전시만 가능</span> : null}</p>
+              <h3 className={`text-4xl font-extrabold tracking-tight ${typeColor}`}>{modalSlot.label}</h3>
+              {modalSlot.zone === 'D' && modalSlot.floor === 1 && <p className="text-sm font-bold mt-1 text-amber-400">와이어 사용 전시만 가능</p>}
               {participant?.category === '영상(팀)' && teammates.length > 0 && action.kind === 'green' && (
                 <p className="text-xs text-neutral-400 mt-3 break-keep">팀원 {teammates.length}명도 같은 자리로 함께 등록됩니다.</p>
               )}
