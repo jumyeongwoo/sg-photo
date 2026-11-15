@@ -279,8 +279,16 @@ export default function ExhibitionPage() {
                         </li>
                       ))}
                     </ul>
-                    <p className="text-[11px] text-neutral-500 mt-2">마감 {endAt ? formatDateTimeClean(endAt.toISOString()) : '-'}</p>
-                    <p className="text-[11px] text-neutral-500 mt-1 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> {isStaff ? '조교는 페널티와 무관하게 0회 기준이 적용됩니다.' : `내 졸업전시 페널티 ${penaltyCount}회 → 초록색 구간이 내 시작 시각`}</p>
+                    {!isStaff && <p className="text-[11px] text-neutral-500 mt-2 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> 내 졸업전시 페널티 {penaltyCount}회 → 초록색 구간이 내 시작 시각</p>}
+                    {endAt && (
+                      <div className={`mt-3 rounded-lg border px-3 py-2.5 ${phase === 'closed' ? 'bg-neutral-950 border-neutral-800' : 'bg-red-500/10 border-red-500/40'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-[11px] font-bold flex items-center gap-1 ${phase === 'closed' ? 'text-neutral-500' : 'text-red-400'}`}><Clock className="w-3.5 h-3.5" /> 선점 마감</span>
+                          {phase !== 'closed' && <span className="text-[11px] font-bold text-red-300 tabular-nums">{countdownLong(endAt)} 남음</span>}
+                        </div>
+                        <p className={`text-base font-extrabold tabular-nums mt-1 ${phase === 'closed' ? 'text-neutral-400' : 'text-neutral-100'}`}>{formatDateTimeClean(endAt.toISOString())}{phase === 'closed' ? ' · 마감됨' : ' 까지'}</p>
+                      </div>
+                    )}
                   </>
                 )}
               </section>
