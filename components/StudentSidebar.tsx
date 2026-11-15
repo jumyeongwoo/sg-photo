@@ -74,12 +74,12 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button onClick={() => setShowPenaltyModal(false)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition w-8 h-8 flex items-center justify-center bg-neutral-950 rounded-full border border-neutral-800"><X className="w-5 h-5" /></button>
             <h3 className="text-xl font-bold text-neutral-100 mb-2 flex items-center gap-2">
-              <AlertTriangle className="w-6 h-6 text-red-400" /> 패널티 상세 내역
+              <AlertTriangle className="w-6 h-6 text-red-400" /> 페널티 상세 내역
             </h3>
-            <p className="text-sm text-neutral-400 mb-6">패널티는 매 학기 초기화됩니다.</p>
+            <p className="text-sm text-neutral-400 mb-6">페널티는 매 학기 초기화됩니다.</p>
             <div className="space-y-4 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
               {penaltiesList.length === 0 ? (
-                <div className="p-6 bg-neutral-950 border border-neutral-800 rounded-lg text-center"><p className="text-sm text-neutral-500">부여된 패널티 내역이 없습니다.</p></div>
+                <div className="p-6 bg-neutral-950 border border-neutral-800 rounded-lg text-center"><p className="text-sm text-neutral-500">부여된 페널티 내역이 없습니다.</p></div>
               ) : (
                 penaltiesList.map((penalty) => {
                   const pts = Number(penalty.points) || 0;
@@ -144,7 +144,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
               })}
             </nav>
 
-            {/* 하단 컨테이너: 연락처 + 패널티 */}
+            {/* 하단 컨테이너: 연락처 + 페널티 */}
             <div className="flex flex-col gap-4 md:mt-auto shrink-0">
 
               {/* 연락처 박스 */}
@@ -165,10 +165,10 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
                 </div>
               </div>
 
-              {/* 패널티 현황 박스 */}
+              {/* 페널티 현황 박스 */}
               <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-4">
                 <h4 className="text-[10px] font-bold text-neutral-500 mb-2 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3 h-3" /> 패널티 현황
+                  <AlertTriangle className="w-3 h-3" /> 페널티 현황
                 </h4>
                 <div className="flex justify-between items-center mb-3">
                   <span className="text-xs text-neutral-400">누적 점수</span>
@@ -182,7 +182,7 @@ export default function StudentSidebar({ userInfo }: { userInfo: any }) {
                 <button onClick={() => setShowPenaltyModal(true)} className="text-xs font-medium text-neutral-400 w-full text-left py-1 flex items-center justify-between group outline-none">
                   <span className="flex items-center gap-1.5 group-hover:text-neutral-200">
                     <Info className="w-3 h-3" />
-                    <span className="underline underline-offset-4">패널티 내역 확인</span>
+                    <span className="underline underline-offset-4">페널티 내역 확인</span>
                     {hasRecentPenalty && (
                       <span className="w-4 h-4 flex items-center justify-center text-[9px] font-bold rounded-full bg-red-500 text-white leading-none">N</span>
                     )}

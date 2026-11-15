@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge, formatDateTimeClean } from '@/lib/utils';
-import { FLOORS, EXHIBITION_CATEGORIES } from '@/lib/exhibitionLayout';
-import ExhibitionFloorPlan, { FloorPlanSlot } from '@/components/ExhibitionFloorPlan';
+import { FLOORS, EXHIBITION_CATEGORIES, slotTypeForCategory } from '@/lib/exhibitionLayout';
+import ExhibitionFloorPlan, { FloorPlanSlot, PLAN_COLORS } from '@/components/ExhibitionFloorPlan';
 import {
   GraduationCap, Lightbulb, X, Users, LayoutGrid, Search, Eye, EyeOff, AlertTriangle, Plus, Trash2,
   Save, Clock, UsersRound, Ticket,
@@ -22,6 +22,15 @@ const toDatetimeLocal = (iso: string | null | undefined) => {
   return d.toISOString().slice(0, 16);
 };
 const fromDatetimeLocal = (local: string) => (local ? new Date(local).toISOString() : null);
+
+// 이름 가나다순, 영문 이름은 그 뒤에 abc순 (반/학번은 보지 않음)
+const isHangul = (ch: string) => /[가-힣ㄱ-ㅎ]/.test(ch);
+const sortByName = <T extends { name?: string | null }>(list: T[]) => [...list].sort((a, b) => {
+  const an = (a.name || '').trim(); const bn = (b.name || '').trim();
+  const ak = an && isHangul(an[0]) ? 0 : 1; const bk = bn && isHangul(bn[0]) ? 0 : 1;
+  if (ak !== bk) return ak - bk;
+  return an.localeCompare(bn, ak === 0 ? 'ko' : 'en', { sensitivity: 'base' });
+});
 
 export default function ExhibitionAdminPage() {
   const { userInfo, isAuthLoading } = useAdminAuth();
@@ -43,10 +52,14 @@ export default function ExhibitionAdminPage() {
   const [teamModal, setTeamModal] = useState<{ show: boolean; studentId: string; selected: string[] }>({ show: false, studentId: '', selected: [] });
   const [penaltyModal, setPenaltyModal] = useState<{ show: boolean; studentId: string; reason: string; isSaving: boolean }>({ show: false, studentId: '', reason: '', isSaving: false });
   const [slotModal, setSlotModal] = useState<FloorPlanSlot | null>(null);
+  const [assignPick, setAssignPick] = useState('');
 
   const [endTimeLocal, setEndTimeLocal] = useState('');
   const [tiersDraft, setTiersDraft] = useState<{ min_penalty: string; start_time: string }[]>([]);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  // 입력 중인 설정(마감 시각·구간)은 첫 로드와 저장 직후에만 DB 값으로 맞춤.
+  // 주기적 재조회 때마다 덮어쓰면 저장 전에 추가한 구간이 사라짐.
+  const syncDraftRef = useRef(true);
 
   useEffect(() => {
     const anyOpen = infoAlert.show || confirmModal.show || teamModal.show || penaltyModal.show || !!slotModal;
@@ -56,20 +69,23 @@ export default function ExhibitionAdminPage() {
 
   const fetchAll = async () => {
     const [u, p, pen, s, sl, r] = await Promise.all([
-      supabase.from('users').select('student_id, name, grade, class_name, role').eq('grade', '3').order('class_name').order('name'),
+      supabase.from('users').select('student_id, name, grade, class_name, role').eq('grade', '3'),
       supabase.from('exhibition_participants').select('*'),
       supabase.from('exhibition_penalties').select('*').order('created_at', { ascending: false }),
       supabase.from('exhibition_settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('exhibition_slots').select('*').order('floor').order('zone').order('slot_no'),
       supabase.from('exhibition_reservations').select('*'),
     ]);
-    setStudents(u.data || []);
+    setStudents(sortByName(u.data || []));
     setParticipants((p.data || []) as Participant[]);
     setPenalties(pen.data || []);
     if (s.data) {
       setSettings({ ticketing_end_time: s.data.ticketing_end_time, tiers: (s.data.tiers || []) as Tier[] });
-      setEndTimeLocal(toDatetimeLocal(s.data.ticketing_end_time));
-      setTiersDraft(((s.data.tiers || []) as Tier[]).map(t => ({ min_penalty: String(t.min_penalty), start_time: toDatetimeLocal(t.start_time) })));
+      if (syncDraftRef.current) {
+        syncDraftRef.current = false;
+        setEndTimeLocal(toDatetimeLocal(s.data.ticketing_end_time));
+        setTiersDraft(((s.data.tiers || []) as Tier[]).map(t => ({ min_penalty: String(t.min_penalty), start_time: toDatetimeLocal(t.start_time) })));
+      }
     }
     setSlots(sl.data || []);
     setReservations(r.data || []);
@@ -82,8 +98,14 @@ export default function ExhibitionAdminPage() {
     const ch = supabase.channel('admin_exhibition_realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_reservations' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_participants' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_slots' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_settings' }, fetchAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_penalties' }, fetchAll)
       .subscribe(status => { if (status === 'SUBSCRIBED') fetchAll(); });
-    return () => { supabase.removeChannel(ch); };
+    const fallback = setTimeout(() => fetchAll(), 2500);
+    // 실시간 이벤트 유실 대비 폴링
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') fetchAll(); }, 5000);
+    return () => { clearTimeout(fallback); clearInterval(poll); supabase.removeChannel(ch); };
   }, [userInfo]);
 
   const participantMap = useMemo(() => new Map(participants.map(p => [p.student_id, p])), [participants]);
@@ -157,11 +179,11 @@ export default function ExhibitionAdminPage() {
   };
 
   const addPenalty = async () => {
-    if (!penaltyModal.reason.trim()) { setInfoAlert({ show: true, message: '패널티 사유를 입력해주세요.' }); return; }
+    if (!penaltyModal.reason.trim()) { setInfoAlert({ show: true, message: '페널티 사유를 입력해주세요.' }); return; }
     setPenaltyModal(prev => ({ ...prev, isSaving: true }));
     const { error } = await supabase.from('exhibition_penalties').insert({ student_id: penaltyModal.studentId, reason: penaltyModal.reason.trim(), created_by: userInfo?.name || null });
     setPenaltyModal(prev => ({ ...prev, isSaving: false, reason: '' }));
-    if (error) { setInfoAlert({ show: true, message: `패널티 부여에 실패했습니다.\n${error.message}` }); return; }
+    if (error) { setInfoAlert({ show: true, message: `페널티 부여에 실패했습니다.\n${error.message}` }); return; }
     fetchAll();
   };
 
@@ -173,16 +195,18 @@ export default function ExhibitionAdminPage() {
   const saveSettings = async () => {
     const tiers: Tier[] = [];
     for (const t of tiersDraft) {
-      if (t.min_penalty === '' || !t.start_time) { setInfoAlert({ show: true, message: '시작 시간 구간의 패널티 횟수와 시작 시간을 모두 입력해주세요.' }); return; }
+      if (t.min_penalty === '' || !t.start_time) { setInfoAlert({ show: true, message: '시작 시간 구간의 페널티 횟수와 시작 시간을 모두 입력해주세요.' }); return; }
       tiers.push({ min_penalty: Number(t.min_penalty), start_time: fromDatetimeLocal(t.start_time)! });
     }
     tiers.sort((a, b) => a.min_penalty - b.min_penalty);
-    if (tiers.length > 0 && tiers[0].min_penalty !== 0) { setInfoAlert({ show: true, message: '패널티 0회 구간은 반드시 있어야 합니다.' }); return; }
+    if (new Set(tiers.map(t => t.min_penalty)).size !== tiers.length) { setInfoAlert({ show: true, message: '같은 페널티 횟수의 구간이 중복되어 있습니다.' }); return; }
+    if (tiers.length > 0 && tiers[0].min_penalty !== 0) { setInfoAlert({ show: true, message: '페널티 0회 구간은 반드시 있어야 합니다.' }); return; }
     setIsSavingSettings(true);
     const { error } = await supabase.from('exhibition_settings').upsert({ id: 1, ticketing_end_time: fromDatetimeLocal(endTimeLocal), tiers, updated_at: new Date().toISOString() });
     setIsSavingSettings(false);
     if (error) { setInfoAlert({ show: true, message: `설정 저장에 실패했습니다.\n${error.message}` }); return; }
-    setInfoAlert({ show: true, message: '티켓팅 설정이 저장되었습니다.' });
+    setInfoAlert({ show: true, message: '자리 선점 설정이 저장되었습니다.' });
+    syncDraftRef.current = true;
     fetchAll();
   };
 
@@ -201,6 +225,44 @@ export default function ExhibitionAdminPage() {
         await supabase.from('exhibition_reservations').delete().eq('slot_id', slot.id);
         setConfirmModal(prev => ({ ...prev, show: false }));
         setSlotModal(null);
+        fetchAll();
+      },
+    });
+  };
+
+  const reservedIds = useMemo(() => new Set(reservations.map(r => r.student_id)), [reservations]);
+  // 자리 모달의 배정 후보: 아직 자리가 없는 3학년
+  const assignCandidates = useMemo(() => students.filter(s => !reservedIds.has(s.student_id)), [students, reservedIds]);
+
+  const assignStudent = (slot: FloorPlanSlot, studentId: string) => {
+    if (!studentId) return;
+    const part = getParticipant(studentId);
+    const members = part.category === '영상(팀)' && part.team_id
+      ? participants.filter(p => p.team_id === part.team_id).map(p => p.student_id)
+      : [studentId];
+    const already = members.filter(m => reservedIds.has(m));
+    if (already.length > 0) {
+      setInfoAlert({ show: true, message: `이미 자리가 있는 학생이 있어 배정할 수 없습니다.\n${already.map(m => studentMap.get(m)?.name || m).join(', ')}` });
+      return;
+    }
+    const nameOf = (id: string) => studentMap.get(id)?.name || id;
+    const needType = slotTypeForCategory(part.category);
+    const mismatch = needType && needType !== slot.slot_type;
+    const lines = [
+      `${slot.label} 자리에 ${members.map(nameOf).join(', ')} 학생을 배정할까요?`,
+      members.length > 1 ? '(영상 팀이라 팀원 전원이 함께 등록됩니다)' : '',
+      !part.category ? '※ 분야가 아직 설정되지 않은 학생입니다.' : '',
+      mismatch ? `※ 분야(${part.category})와 자리 종류(${slot.slot_type === 'video' ? '영상' : '사진'})가 다릅니다.` : '',
+    ].filter(Boolean);
+    setConfirmModal({
+      show: true,
+      message: lines.join('\n'),
+      onConfirm: async () => {
+        setConfirmModal(prev => ({ ...prev, show: false }));
+        const { error } = await supabase.from('exhibition_reservations').insert(members.map(m => ({ slot_id: slot.id, student_id: m, reserved_by: userInfo?.rawStudentId || null })));
+        if (error) { setInfoAlert({ show: true, message: `배정에 실패했습니다.\n${error.message}` }); return; }
+        setSlotModal(null);
+        setAssignPick('');
         fetchAll();
       },
     });
@@ -279,14 +341,14 @@ export default function ExhibitionAdminPage() {
           <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
             <div className="bg-neutral-900 border border-red-500/30 rounded-xl p-6 w-full max-w-md shadow-2xl relative max-h-[85vh] flex flex-col">
               <button onClick={() => setPenaltyModal({ show: false, studentId: '', reason: '', isSaving: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5" /></button>
-              <h3 className="text-lg font-bold text-neutral-100 flex items-center gap-2 mb-1"><AlertTriangle className="w-5 h-5 text-red-500" /> 졸업전시 패널티</h3>
-              <p className="text-xs text-neutral-500 mb-4"><span className="text-neutral-200 font-bold">{studentMap.get(penaltyModal.studentId)?.name}</span>({penaltyModal.studentId}) · 스튜디오 패널티와는 별개로 관리되며, 횟수에 따라 티켓팅 시작 시간이 달라집니다.</p>
+              <h3 className="text-lg font-bold text-neutral-100 flex items-center gap-2 mb-1"><AlertTriangle className="w-5 h-5 text-red-500" /> 졸업전시 페널티</h3>
+              <p className="text-xs text-neutral-500 mb-4"><span className="text-neutral-200 font-bold">{studentMap.get(penaltyModal.studentId)?.name}</span>({penaltyModal.studentId}) · 스튜디오 페널티와는 별개로 관리되며, 횟수에 따라 선점 시작 시각이 달라집니다.</p>
               <div className="flex gap-2 mb-4">
-                <input value={penaltyModal.reason} onChange={e => setPenaltyModal(prev => ({ ...prev, reason: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addPenalty(); }} placeholder="패널티 사유 (예: 회의 불참)" className="flex-1 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2.5 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50" />
+                <input value={penaltyModal.reason} onChange={e => setPenaltyModal(prev => ({ ...prev, reason: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addPenalty(); }} placeholder="페널티 사유 (예: 회의 불참)" className="flex-1 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2.5 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50" />
                 <button onClick={addPenalty} disabled={penaltyModal.isSaving} className="px-4 py-2.5 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-sm font-bold rounded-lg transition flex items-center gap-1.5"><Plus className="w-4 h-4" /> 부여</button>
               </div>
               <div className="overflow-y-auto custom-scrollbar flex-1 space-y-2 pr-1">
-                {list.length === 0 ? <div className="py-8 text-center text-sm text-neutral-500 border border-dashed border-neutral-800 rounded-lg">부여된 패널티가 없습니다.</div> : list.map(p => (
+                {list.length === 0 ? <div className="py-8 text-center text-sm text-neutral-500 border border-dashed border-neutral-800 rounded-lg">부여된 페널티가 없습니다.</div> : list.map(p => (
                   <div key={p.id} className="flex items-start justify-between gap-3 p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
                     <div className="min-w-0">
                       <p className="text-sm text-neutral-200 font-medium break-keep">{p.reason}</p>
@@ -302,10 +364,10 @@ export default function ExhibitionAdminPage() {
       })()}
 
       {slotModal && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSlotModal(null)}>
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => { setSlotModal(null); setAssignPick(''); }}>
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSlotModal(null)} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5" /></button>
-            <h3 className="text-lg font-bold text-neutral-100 mb-1">자리 {slotModal.label}</h3>
+            <h3 className={`text-3xl font-extrabold tracking-tight mb-1 ${slotModal.slot_type === 'video' ? 'text-blue-400' : 'text-rose-400'}`}>{slotModal.label}</h3>
             <p className="text-xs text-neutral-500 mb-5">{slotModal.floor}층 · {slotModal.zone} 구역</p>
             <div className="space-y-4">
               <div>
@@ -316,13 +378,26 @@ export default function ExhibitionAdminPage() {
                 </div>
               </div>
               <label className="flex items-center justify-between p-3 bg-neutral-950 border border-neutral-800 rounded-lg cursor-pointer">
-                <span className="text-sm font-bold text-neutral-300">선점 가능 (비활성화하면 회색으로 막힘)</span>
+                <span className="text-sm font-bold text-neutral-300">사용하는 자리 (끄면 회색 점선으로 막힘)</span>
                 <input type="checkbox" checked={slotModal.is_active} onChange={e => updateSlot(slotModal.id, { is_active: e.target.checked })} className="w-4 h-4 accent-indigo-500" />
               </label>
               <div>
                 <p className="text-xs font-bold text-neutral-500 mb-2">예약 현황</p>
                 {slotModal.reservations.length === 0 ? (
-                  <div className="py-4 text-center text-sm text-neutral-500 border border-dashed border-neutral-800 rounded-lg">비어 있음</div>
+                  <div className="space-y-2">
+                    <div className="py-3 text-center text-sm text-neutral-500 border border-dashed border-neutral-800 rounded-lg">비어 있음</div>
+                    <div className="flex gap-2">
+                      <select value={assignPick} onChange={e => setAssignPick(e.target.value)} className="flex-1 min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2.5 text-sm text-neutral-200 focus:outline-none focus:border-indigo-500">
+                        <option value="">학생 직접 배정...</option>
+                        {assignCandidates.map(s => {
+                          const cat = getParticipant(s.student_id).category;
+                          return <option key={s.student_id} value={s.student_id}>{s.name} ({s.student_id}){cat ? ` · ${cat}` : ' · 분야 미설정'}</option>;
+                        })}
+                      </select>
+                      <button onClick={() => assignStudent(slotModal, assignPick)} disabled={!assignPick} className="shrink-0 px-4 py-2.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-white text-sm font-bold transition">배정</button>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 break-keep">영상(팀) 학생을 배정하면 팀원 전원이 함께 등록됩니다. 선점 시간과 관계없이 바로 배정돼요.</p>
+                  </div>
                 ) : (
                   <div className="space-y-1.5">
                     {slotModal.reservations.map(r => (
@@ -340,7 +415,7 @@ export default function ExhibitionAdminPage() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-indigo-400" /> 졸업전시 관리</h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">3학년 전시 참여 학생의 분야·팀·메뉴 공개 여부와 전시 자리 티켓팅을 관리합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">3학년 전시 참여 학생의 분야·팀·메뉴 공개 여부와 전시 자리 선점을 관리합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" onClick={() => sessionStorage.setItem('viewAsStudent', 'true')} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm"><GraduationCap className="w-4 h-4" /><span>학생</span></Link>
@@ -374,7 +449,7 @@ export default function ExhibitionAdminPage() {
 
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
             <div className="hidden md:grid grid-cols-[1.4fr_1.3fr_1.5fr_0.8fr_0.9fr] gap-3 px-4 py-3 text-[11px] font-bold text-neutral-500 border-b border-neutral-800 bg-neutral-950/60">
-              <span>학생</span><span>분야</span><span>팀</span><span>전시 패널티</span><span className="text-right">메뉴 공개</span>
+              <span>학생</span><span>분야</span><span>팀</span><span>전시 페널티</span><span className="text-right">메뉴 공개</span>
             </div>
             {filteredStudents.length === 0 ? <div className="p-10 text-center text-sm text-neutral-500">표시할 학생이 없습니다.</div> : filteredStudents.map(s => {
               const p = getParticipant(s.student_id);
@@ -416,23 +491,23 @@ export default function ExhibitionAdminPage() {
       ) : (
         <div className="max-w-5xl space-y-6">
           <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6">
-            <h3 className="text-base font-bold text-neutral-200 flex items-center gap-2 mb-1"><Ticket className="w-5 h-5 text-indigo-400" /> 티켓팅 설정</h3>
-            <p className="text-xs text-neutral-500 mb-5">종료 시간은 전체 공통이고, 시작 시간은 졸업전시 패널티 횟수 구간별로 다르게 둘 수 있어요. 학생은 본인 패널티 횟수 이하인 구간 중 가장 큰 구간의 시작 시간이 적용됩니다.</p>
+            <h3 className="text-base font-bold text-neutral-200 flex items-center gap-2 mb-1"><Ticket className="w-5 h-5 text-indigo-400" /> 자리 선점 설정</h3>
+            <p className="text-xs text-neutral-500 mb-5">종료 시간은 전체 공통이고, 시작 시간은 졸업전시 페널티 횟수 구간별로 다르게 둘 수 있어요. 학생은 본인 페널티 횟수 이하인 구간 중 가장 큰 구간의 시작 시간이 적용됩니다.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="text-xs font-bold text-neutral-400 mb-2 block">티켓팅 종료 시간</label>
+                <label className="text-xs font-bold text-neutral-400 mb-2 block">선점 마감 시각</label>
                 <input type="datetime-local" value={endTimeLocal} onChange={e => setEndTimeLocal(e.target.value)} className="w-full bg-neutral-950 border border-neutral-800 rounded-lg px-3 py-2.5 text-sm text-neutral-200 focus:outline-none focus:border-indigo-400" />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-neutral-400">패널티 횟수별 시작 시간</label>
-                  <button onClick={() => setTiersDraft(prev => [...prev, { min_penalty: String(prev.length), start_time: '' }])} className="text-xs font-bold text-indigo-300 hover:text-indigo-200 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> 구간 추가</button>
+                  <label className="text-xs font-bold text-neutral-400">페널티 횟수별 시작 시간</label>
+                  <button onClick={() => setTiersDraft(prev => [...prev, { min_penalty: String(prev.length ? Math.max(...prev.map(x => Number(x.min_penalty) || 0)) + 1 : 0), start_time: '' }])} className="text-xs font-bold text-indigo-300 hover:text-indigo-200 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> 구간 추가</button>
                 </div>
                 <div className="space-y-2">
-                  {tiersDraft.length === 0 && <p className="text-xs text-neutral-600 border border-dashed border-neutral-800 rounded-lg p-3 text-center">구간을 추가해주세요. (패널티 0회 구간 필수)</p>}
+                  {tiersDraft.length === 0 && <p className="text-xs text-neutral-600 border border-dashed border-neutral-800 rounded-lg p-3 text-center">구간을 추가해주세요. (페널티 0회 구간 필수)</p>}
                   {tiersDraft.map((t, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <span className="text-xs text-neutral-500 shrink-0">패널티</span>
+                      <span className="text-xs text-neutral-500 shrink-0">페널티</span>
                       <input type="number" min={0} value={t.min_penalty} onChange={e => setTiersDraft(prev => prev.map((x, j) => j === i ? { ...x, min_penalty: e.target.value } : x))} className="w-16 bg-neutral-950 border border-neutral-800 rounded-lg px-2 py-2 text-sm text-neutral-200 text-center focus:outline-none focus:border-indigo-400" />
                       <span className="text-xs text-neutral-500 shrink-0">회 이상 →</span>
                       <input type="datetime-local" value={t.start_time} onChange={e => setTiersDraft(prev => prev.map((x, j) => j === i ? { ...x, start_time: e.target.value } : x))} className="flex-1 min-w-0 bg-neutral-950 border border-neutral-800 rounded-lg px-2 py-2 text-sm text-neutral-200 focus:outline-none focus:border-indigo-400" />
@@ -443,28 +518,41 @@ export default function ExhibitionAdminPage() {
               </div>
             </div>
             <div className="flex items-center justify-between mt-5 pt-4 border-t border-neutral-800">
-              <p className="text-[11px] text-neutral-500 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> 현재 저장된 종료 시간: {settings.ticketing_end_time ? formatDateTimeClean(settings.ticketing_end_time) : '미설정'} · 구간 {settings.tiers.length}개</p>
+              <p className="text-[11px] text-neutral-500 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> 현재 저장된 마감 시각: {settings.ticketing_end_time ? formatDateTimeClean(settings.ticketing_end_time) : '미설정'} · 구간 {settings.tiers.length}개</p>
               <button onClick={saveSettings} disabled={isSavingSettings} className="px-4 py-2.5 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white text-sm font-bold rounded-lg transition flex items-center gap-2"><Save className="w-4 h-4" /> {isSavingSettings ? '저장 중...' : '설정 저장'}</button>
             </div>
           </section>
 
-          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 md:p-6">
+          <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-3 md:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <h3 className="text-base font-bold text-neutral-200 flex items-center gap-2"><LayoutGrid className="w-5 h-5 text-indigo-400" /> 배치도 <span className="text-xs font-normal text-neutral-500">선점 {totalReserved} / {floorPlanSlots.filter(s => s.is_active).length}자리</span></h3>
               <div className="flex items-center gap-4 text-[11px] text-neutral-400">
-                <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#e8334a]" /> 사진</span>
-                <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#2f6bff]" /> 영상</span>
-                <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#7a1f2a]" /> 선점됨</span>
-                <span className="flex items-center gap-1.5"><span className="w-5 h-2.5 rounded-sm bg-[#9a948c] border border-dashed border-white/60" /> 비활성</span>
+                <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm border-2 border-rose-500" /> 사진 (빈 자리)</span>
+                <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm border-2 border-blue-500" /> 영상 (빈 자리)</span>
+                <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm bg-rose-500" /> 선점됨</span>
+                <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm bg-neutral-700/40 border-2 border-dashed border-neutral-500" /> 사용 안 함</span>
               </div>
             </div>
-            <p className="text-[11px] text-neutral-500 mb-5">자리를 클릭하면 사진/영상 종류 변경, 활성화 여부, 예약 취소를 할 수 있어요.</p>
+            <p className="text-[11px] text-neutral-500 mb-5">자리를 클릭하면 사진/영상 종류 변경, 사용 여부, 학생 배정·취소를 할 수 있어요. 빈 자리는 테두리만, 선점된 자리는 분야 색으로 채워져 보여요.</p>
             <div className="space-y-8">
               {FLOORS.map(f => (
                 <div key={f.floor}>
-                  <div className="flex items-baseline gap-2 mb-2"><h4 className="text-sm font-bold text-neutral-200">{f.title}</h4><span className="text-[11px] text-neutral-500">{f.meta}</span></div>
-                  <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 md:p-5">
-                    <ExhibitionFloorPlan floorDef={f} slots={floorPlanSlots.filter(s => s.floor === f.floor)} onSlotClick={setSlotModal} showNames />
+                  <h4 className="text-sm font-bold text-neutral-200 mb-2">{f.title}</h4>
+                  <div className="bg-neutral-950 md:border md:border-neutral-800 md:rounded-xl p-0 md:p-4 -mx-3 md:mx-0 overflow-x-auto custom-scrollbar">
+                    <ExhibitionFloorPlan floorDef={f} slots={floorPlanSlots.filter(s => s.floor === f.floor)} onSlotClick={setSlotModal} />
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
+                    {floorPlanSlots.filter(s => s.floor === f.floor).map(s => {
+                      const color = s.slot_type === 'video' ? PLAN_COLORS.video : PLAN_COLORS.photo;
+                      const taken = s.reservations.length > 0;
+                      return (
+                        <button key={s.id} onClick={() => setSlotModal(s)} className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition hover:border-neutral-600 ${s.is_active ? 'bg-neutral-950 border-neutral-800' : 'bg-neutral-900 border-dashed border-neutral-700 opacity-60'}`}>
+                          <span className="shrink-0 w-7 h-4 rounded-sm border-2" style={{ borderColor: color, backgroundColor: taken ? color : 'transparent' }} />
+                          <span className="text-xs font-bold text-neutral-300 w-8 shrink-0">{s.label}</span>
+                          <span className={`text-xs truncate ${taken ? 'text-neutral-100 font-medium' : 'text-neutral-600'}`}>{taken ? s.reservations.map(r => r.name || r.student_id).join(', ') : s.is_active ? '비어 있음' : '사용 안 함'}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

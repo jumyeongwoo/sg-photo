@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 
     if (insertError) throw insertError;
 
-    // 2. 해당 학생의 모든 패널티 점수 합산
+    // 2. 해당 학생의 모든 페널티 점수 합산
     const { data: penaltiesData, error: fetchError } = await supabase
       .from('penalties')
       .select('points')
@@ -43,20 +43,20 @@ export async function POST(request: Request) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `⚠️ 패널티 안내`,
-          body: `패널티 ${signText}${points}점이 ${statusText}되었습니다.\n사유: ${reason}`,
+          title: `⚠️ 페널티 안내`,
+          body: `페널티 ${signText}${points}점이 ${statusText}되었습니다.\n사유: ${reason}`,
           targetStudentIds: [student_id]
         })
       });
     } catch (notiError) {
-      console.error("푸시 알림 자동 발송 실패 (패널티 기록은 정상):", notiError);
+      console.error("푸시 알림 자동 발송 실패 (페널티 기록은 정상):", notiError);
     }
 
     // 성공 응답 전송
     return NextResponse.json({ success: true, finalPoints });
     
   } catch (error: any) {
-    console.error("패널티 API 에러:", error);
+    console.error("페널티 API 에러:", error);
     return NextResponse.json({ error: error.message || 'API 처리 중 오류가 발생했습니다.' }, { status: 500 });
   }
 }

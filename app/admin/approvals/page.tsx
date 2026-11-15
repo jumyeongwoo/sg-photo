@@ -188,7 +188,7 @@ export default function AdminApprovals() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: "패널티 사유를 입력해주세요.", type: 'alert' }); return; }
+    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: "페널티 사유를 입력해주세요.", type: 'alert' }); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
 
     const results = [];
@@ -239,7 +239,7 @@ export default function AdminApprovals() {
           <div className="bg-neutral-900 border border-red-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
             <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
             <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4">
-              <AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여
+              <AlertTriangle className="w-6 h-6 text-red-500" /> 페널티 부여
             </h3>
             <div className="space-y-5">
               <div>
@@ -267,13 +267,13 @@ export default function AdminApprovals() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-2">패널티 부여 사유</label>
-                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
+                <label className="block text-xs font-bold text-neutral-400 mb-2">페널티 부여 사유</label>
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="페널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
               </div>
             </div>
             <div className="flex gap-3 w-full mt-8">
               <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
-              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여하기'}</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '페널티 부여하기'}</button>
             </div>
           </div>
         </div>
@@ -283,8 +283,8 @@ export default function AdminApprovals() {
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-center">
             <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
-            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다. 필요 시 아래에서 바로 대여/예약 정지를 설정할 수 있습니다.</p>
+            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">페널티 부여 완료</h3>
+            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 페널티가 누적되었습니다. 필요 시 아래에서 바로 대여/예약 정지를 설정할 수 있습니다.</p>
             <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-72 overflow-y-auto custom-scrollbar mb-8 text-left">
               {penaltyResultModal.results.map((res, i) => (
                 <div key={i} className="bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50 flex flex-col gap-2">
@@ -383,14 +383,14 @@ export default function AdminApprovals() {
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="font-bold text-neutral-100 text-sm truncate">{item.studio_room}</span>
-                                {item.isPenaltyDeprioritized && <span className="text-[10px] font-bold text-red-400 shrink-0">패널티 후순위</span>}
+                                {item.isPenaltyDeprioritized && <span className="text-[10px] font-bold text-red-400 shrink-0">페널티 후순위</span>}
                               </div>
                               <button
                                 onClick={(e) => { e.stopPropagation(); openPenaltyModal(item); }}
                                 className="flex items-center gap-1 px-2 py-1 bg-red-500/10 text-red-400 border border-red-500/20 rounded-md hover:bg-red-500/20 transition text-[10px] font-bold shrink-0"
-                                title="패널티 부여"
+                                title="페널티 부여"
                               >
-                                <AlertTriangle className="w-3 h-3" /> 패널티
+                                <AlertTriangle className="w-3 h-3" /> 페널티
                               </button>
                             </div>
 
@@ -454,9 +454,9 @@ export default function AdminApprovals() {
                     <button
                       onClick={() => openPenaltyModal(item)}
                       className="flex items-center gap-1 px-2 py-1 bg-red-500/10 text-red-400 border border-red-500/20 rounded-md hover:bg-red-500/20 transition text-[10px] font-bold shrink-0"
-                      title="패널티 부여"
+                      title="페널티 부여"
                     >
-                      <AlertTriangle className="w-3 h-3" /> 패널티
+                      <AlertTriangle className="w-3 h-3" /> 페널티
                     </button>
                   </div>
 

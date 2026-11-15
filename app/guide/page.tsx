@@ -44,7 +44,7 @@ export default function GuidePage() {
     { id: 'equip', label: '기자재 대여' },
     { id: 'install', label: '앱 설치' },
     { id: 'rules', label: '주의사항' },
-    { id: 'penalty-check', label: '패널티 확인' },
+    { id: 'penalty-check', label: '페널티 확인' },
   ];
 
   return (
@@ -169,7 +169,7 @@ export default function GuidePage() {
           </Step>
           <Step num="05" title="승인 확인 후 기자재를 수령합니다">
             <strong className="text-neutral-200 font-semibold">승인완료</strong> 상태가 되면 지정 장소에서 수령합니다.
-            <Note variant="warn">반납 기한을 반드시 지켜야 합니다. 연체 시 패널티가 부여됩니다.</Note>
+            <Note variant="warn">반납 기한을 반드시 지켜야 합니다. 연체 시 페널티가 부여됩니다.</Note>
           </Step>
           <Step num="06" title="기자재를 반납합니다">
             사용 후 지정 장소에 반납합니다.
@@ -220,8 +220,8 @@ export default function GuidePage() {
           </div>
         </Section>
 
-        {/* ─── 주의사항 / 패널티 ─── */}
-        <Section id="rules" label="주의사항 및 패널티">
+        {/* ─── 주의사항 / 페널티 ─── */}
+        <Section id="rules" label="주의사항 및 페널티">
 
           <div className="text-xs font-bold text-neutral-500 tracking-wider uppercase mb-4 md:mb-5">이용 규정</div>
           <ul className="space-y-3 mb-10 md:mb-12">
@@ -238,7 +238,7 @@ export default function GuidePage() {
             ))}
           </ul>
 
-          <div className="text-xs font-bold text-neutral-500 tracking-wider uppercase mb-4 md:mb-5">패널티 기준</div>
+          <div className="text-xs font-bold text-neutral-500 tracking-wider uppercase mb-4 md:mb-5">페널티 기준</div>
           <div className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden mb-4">
             <div className="divide-y divide-neutral-800">
               {[
@@ -257,7 +257,7 @@ export default function GuidePage() {
             대여 정지 기간 중 수업 실습이 필요한 경우 <strong className="text-amber-300">후순위 반출</strong>로 처리됩니다.
           </Note>
 
-          <div className="mt-8 md:mt-10 text-xs font-bold text-neutral-500 tracking-wider uppercase mb-4 md:mb-5">패널티 부여 사유</div>
+          <div className="mt-8 md:mt-10 text-xs font-bold text-neutral-500 tracking-wider uppercase mb-4 md:mb-5">페널티 부여 사유</div>
           <ul className="space-y-3">
             {[
               '무단 노쇼 — 예약 후 사전 연락 없이 이용하지 않은 경우',
@@ -275,33 +275,33 @@ export default function GuidePage() {
 
         </Section>
 
-        {/* ─── 패널티 확인 방법 ─── */}
-        <Section id="penalty-check" label="패널티 확인 방법">
+        {/* ─── 페널티 확인 방법 ─── */}
+        <Section id="penalty-check" label="페널티 확인 방법">
           <p className="text-sm text-neutral-400 mb-6 md:mb-8 leading-relaxed">
-            내 패널티 현황과 상세 내역은 사이드바 하단에서 바로 확인할 수 있습니다.
+            내 페널티 현황과 상세 내역은 사이드바 하단에서 바로 확인할 수 있습니다.
           </p>
 
           <div className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden mb-6">
             <div className="px-4 md:px-5 py-3 border-b border-neutral-800">
-              <span className="text-xs font-bold text-neutral-500 tracking-wider uppercase">사이드바 하단 패널티 영역</span>
+              <span className="text-xs font-bold text-neutral-500 tracking-wider uppercase">사이드바 하단 페널티 영역</span>
             </div>
             <div className="divide-y divide-neutral-800">
               {[
                 {
                   title: '누적 점수 표시',
-                  desc: <>사이드바 하단 <strong className="text-neutral-300">패널티 현황</strong> 박스에서 현재 누적 패널티 점수를 확인할 수 있습니다.</>,
+                  desc: <>사이드바 하단 <strong className="text-neutral-300">페널티 현황</strong> 박스에서 현재 누적 페널티 점수를 확인할 수 있습니다.</>,
                 },
                 {
                   title: '상세 내역 확인',
-                  desc: <><strong className="text-neutral-300">패널티 내역 확인</strong> 링크를 클릭하면 부여된 패널티 사유와 날짜를 상세하게 확인할 수 있습니다.</>,
+                  desc: <><strong className="text-neutral-300">페널티 내역 확인</strong> 링크를 클릭하면 부여된 페널티 사유와 날짜를 상세하게 확인할 수 있습니다.</>,
                 },
                 {
-                  title: '신규 패널티 알림',
-                  desc: <>최근 7일 이내 새로운 패널티가 부여되면 링크 옆에 <span className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-bold rounded-full bg-red-500 text-white align-middle">N</span> 표시가 나타납니다.</>,
+                  title: '신규 페널티 알림',
+                  desc: <>최근 7일 이내 새로운 페널티가 부여되면 링크 옆에 <span className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-bold rounded-full bg-red-500 text-white align-middle">N</span> 표시가 나타납니다.</>,
                 },
                 {
                   title: '초기화 주기',
-                  desc: <>패널티는 <strong className="text-neutral-300">매 학기 초</strong>에 초기화됩니다.</>,
+                  desc: <>페널티는 <strong className="text-neutral-300">매 학기 초</strong>에 초기화됩니다.</>,
                 },
               ].map((row, i) => (
                 <div key={i} className="px-4 md:px-5 py-4">
@@ -313,7 +313,7 @@ export default function GuidePage() {
           </div>
 
           <Note variant="warn">
-            패널티 내역에 이의가 있을 경우 조교에게 직접 문의하세요.
+            페널티 내역에 이의가 있을 경우 조교에게 직접 문의하세요.
           </Note>
         </Section>
 

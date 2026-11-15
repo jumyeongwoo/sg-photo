@@ -47,15 +47,15 @@ export default function TermsOfService() {
             <h2 className="text-xl font-bold text-neutral-100 mb-4 border-l-4 border-blue-500 pl-3 text-balance">제 4 조 (반납 및 연체)</h2>
             <ul className="list-disc list-outside space-y-2.5 ml-2 pl-4">
               <li>이용자는 지정된 반납 일시 및 장소에 맞추어 기자재를 정상적인 상태로 반납해야 합니다.</li>
-              <li>사전 연락 없이 지정된 시간을 초과하여 반납하는 경우 '연체'로 간주되며, 학과 내규에 따른 패널티가 부여됩니다.</li>
+              <li>사전 연락 없이 지정된 시간을 초과하여 반납하는 경우 '연체'로 간주되며, 학과 내규에 따른 페널티가 부여됩니다.</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-neutral-100 mb-4 border-l-4 border-blue-500 pl-3 text-balance">제 5 조 (손해배상 및 패널티)</h2>
+            <h2 className="text-xl font-bold text-neutral-100 mb-4 border-l-4 border-blue-500 pl-3 text-balance">제 5 조 (손해배상 및 페널티)</h2>
             <ul className="list-disc list-outside space-y-2.5 ml-2 pl-4">
               <li><strong>파손 및 분실:</strong> 이용자의 부주의 또는 과실로 인해 기자재가 파손되거나 분실된 경우, 이용자는 수리비를 전액 부담하거나 동일한 스펙의 장비로 변상해야 합니다.</li>
-              <li><strong>패널티:</strong> 연체, 미반납, 장비 무단 양도, 대여 목적 위반 등의 사유가 발생할 경우, 학과는 패널티를 부여할 수 있으며 누적 패널티에 따라 일정 기간 대여가 제한될 수 있습니다.</li>
+              <li><strong>페널티:</strong> 연체, 미반납, 장비 무단 양도, 대여 목적 위반 등의 사유가 발생할 경우, 학과는 페널티를 부여할 수 있으며 누적 페널티에 따라 일정 기간 대여가 제한될 수 있습니다.</li>
             </ul>
           </section>
 

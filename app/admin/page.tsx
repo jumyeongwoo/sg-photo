@@ -257,7 +257,7 @@ export default function AdminDashboard() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) { window.alert("패널티 사유를 입력해주세요."); return; }
+    if (!penaltyModal.reason.trim()) { window.alert("페널티 사유를 입력해주세요."); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
 
     const results = [];
@@ -285,7 +285,7 @@ export default function AdminDashboard() {
             total: resData.finalPoints
           });
         } else {
-          console.error(`학번 ${target.studentId} 패널티 부과 실패`);
+          console.error(`학번 ${target.studentId} 페널티 부과 실패`);
         }
       } catch (err) {
         console.error(err);
@@ -358,7 +358,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex justify-end pt-2 border-t border-neutral-800/50">
                       <button onClick={() => openPenaltyModal(res)} className="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 bg-red-500/10 text-red-500 rounded-md border border-red-500/20 hover:bg-red-500/20 transition">
-                        <AlertTriangle className="w-3 h-3" /> 패널티 부여
+                        <AlertTriangle className="w-3 h-3" /> 페널티 부여
                       </button>
                     </div>
                   </div>
@@ -403,7 +403,7 @@ export default function AdminDashboard() {
           <div className="bg-neutral-900 border border-red-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
             <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white transition"><X className="w-5 h-5"/></button>
             <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4">
-              <AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여
+              <AlertTriangle className="w-6 h-6 text-red-500" /> 페널티 부여
             </h3>
             <div className="space-y-5">
               <div>
@@ -433,13 +433,13 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-2 block">패널티 부여 사유</label>
-                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
+                <label className="block text-xs font-bold text-neutral-400 mb-2 block">페널티 부여 사유</label>
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="페널티 부여 사유를 구체적으로 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
               </div>
             </div>
             <div className="flex gap-3 w-full mt-8">
               <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
-              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여하기'}</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition shadow-lg shadow-red-900/20 disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '페널티 부여하기'}</button>
             </div>
           </div>
         </div>
@@ -449,8 +449,8 @@ export default function AdminDashboard() {
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-center">
             <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
-            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 패널티가 누적되었습니다.</p>
+            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">페널티 부여 완료</h3>
+            <p className="text-xs text-neutral-400 mb-6 break-keep">대상 학생들에게 성공적으로 페널티가 누적되었습니다.</p>
             <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-72 overflow-y-auto custom-scrollbar mb-8 text-left">
               {penaltyResultModal.results.map((res, i) => (
                 <div key={i} className="bg-neutral-900 p-2.5 rounded-md border border-neutral-800/50 flex flex-col gap-2">

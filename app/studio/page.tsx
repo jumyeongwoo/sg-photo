@@ -336,7 +336,7 @@ const executeReservationSubmit = async () => {
     const applyStart = new Date(selectedSchedule.apply_start_time).getTime(), applyEnd = new Date(selectedSchedule.apply_end_time).getTime(), currentTime = now.getTime();
     if (currentTime > applyEnd) { restrictionReason = "마감된 스케줄입니다."; restrictionIcon = "🔒"; isFormLocked = true; isSubmitDisabled = true; buttonText = "마감됨"; } 
     else if (userInfo.penaltyEndDate && new Date(userInfo.penaltyEndDate) > now && !selectedSchedule.ignore_penalty) {
-      restrictionReason = `패널티로 인해 ${new Date(userInfo.penaltyEndDate).toLocaleDateString()}까지 제한됩니다.`; restrictionIcon = "🚨"; isFormLocked = true; isSubmitDisabled = true; buttonText = "예약 불가";
+      restrictionReason = `페널티로 인해 ${new Date(userInfo.penaltyEndDate).toLocaleDateString()}까지 제한됩니다.`; restrictionIcon = "🚨"; isFormLocked = true; isSubmitDisabled = true; buttonText = "예약 불가";
     } 
     else if (isAllBooked && !existingReservation) { restrictionReason = "가능한 호실이 없습니다."; restrictionIcon = "🛑"; isFormLocked = true; isSubmitDisabled = true; buttonText = "호실 없음"; } 
     else {
@@ -443,7 +443,7 @@ const executeReservationSubmit = async () => {
                     <div className="flex gap-2 mb-4">
                       {isActive && <span className="text-xs font-bold px-2.5 py-0.5 rounded-md border bg-blue-500/20 text-blue-400 border-blue-500/40">선택됨</span>}
                       <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${badgeClass}`}>{progressStatus}</span>
-                      {schedule.ignore_penalty && <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-400 border border-purple-500/30">패널티 무시</span>}
+                      {schedule.ignore_penalty && <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-400 border border-purple-500/30">페널티 무시</span>}
                     </div>
                     <h4 className="text-lg font-extrabold text-neutral-100 mb-3 text-balance">{schedule.schedule_name}</h4>
                     

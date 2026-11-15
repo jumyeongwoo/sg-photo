@@ -30,7 +30,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="text-xl font-bold text-neutral-100 mb-4 border-l-4 border-yellow-500 pl-3 text-balance">1. 수집하는 개인정보 항목 및 수집 방법</h2>
             <ul className="list-disc list-outside space-y-2.5 ml-2 pl-4">
-              <li><strong>수집 항목:</strong> 성명, 학번, 이메일(Google Workspace 계정), 학년, 반, 역할(학생, 근로, 조교 등), 대여 및 예약 기록, 패널티 내역</li>
+              <li><strong>수집 항목:</strong> 성명, 학번, 이메일(Google Workspace 계정), 학년, 반, 역할(학생, 근로, 조교 등), 대여 및 예약 기록, 페널티 내역</li>
               <li><strong>수집 방법:</strong> 시스템 최초 로그인(SSO 연동) 및 시스템 내 대여/예약 신청 시 수집</li>
             </ul>
           </section>
@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
             <h2 className="text-xl font-bold text-neutral-100 mb-4 border-l-4 border-yellow-500 pl-3 text-balance">2. 개인정보의 수집 및 이용 목적</h2>
             <ul className="list-disc list-outside space-y-2.5 ml-2 pl-4">
               <li>기자재 대여 및 스튜디오 예약 시스템 이용에 따른 본인 식별 및 인증</li>
-              <li>대여 물품의 분실, 파손, 연체 등 관리 및 패널티 부여</li>
+              <li>대여 물품의 분실, 파손, 연체 등 관리 및 페널티 부여</li>
               <li>학과 주요 공지사항 전달 및 시스템 이용 관련 안내</li>
             </ul>
           </section>
@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="text-xl font-bold text-neutral-100 mb-4 border-l-4 border-yellow-500 pl-3 text-balance">3. 개인정보의 보유 및 이용 기간</h2>
             <p>
-              원칙적으로, 학과 소속 학생의 신분이 유지되는 동안(졸업, 자퇴, 제적 등 학적 변동 발생 전까지) 개인정보를 보존합니다. 단, 대여 기록 및 패널티 내역은 학과 내규에 따라 매 학기 말 또는 학년도 말에 초기화되거나 별도 분리 보관될 수 있습니다.
+              원칙적으로, 학과 소속 학생의 신분이 유지되는 동안(졸업, 자퇴, 제적 등 학적 변동 발생 전까지) 개인정보를 보존합니다. 단, 대여 기록 및 페널티 내역은 학과 내규에 따라 매 학기 말 또는 학년도 말에 초기화되거나 별도 분리 보관될 수 있습니다.
             </p>
           </section>
 

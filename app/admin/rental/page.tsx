@@ -230,7 +230,7 @@ export default function AdminRental() {
   };
 
   const executePenalty = async () => {
-    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: '패널티 사유를 입력해주세요.', type: 'alert' }); return; }
+    if (!penaltyModal.reason.trim()) { setCustomAlert({ show: true, message: '페널티 사유를 입력해주세요.', type: 'alert' }); return; }
     setPenaltyModal(prev => ({ ...prev, isLoading: true }));
     const results: any[] = [];
     for (const target of penaltyModal.targets) {
@@ -273,7 +273,7 @@ export default function AdminRental() {
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-red-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl relative flex flex-col text-left">
             <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} aria-label="닫기" className="absolute top-4 right-4 text-neutral-400 hover:text-white"><X className="w-5 h-5"/></button>
-            <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4"><AlertTriangle className="w-6 h-6 text-red-500" /> 패널티 부여</h3>
+            <h3 className="text-xl font-extrabold text-neutral-100 flex items-center gap-2 mb-6 border-b border-neutral-800 pb-4"><AlertTriangle className="w-6 h-6 text-red-500" /> 페널티 부여</h3>
             <div className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-neutral-400 mb-2 block">부여 대상 ({penaltyModal.targets.length}명)</label>
@@ -297,13 +297,13 @@ export default function AdminRental() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-400 mb-2">패널티 사유</label>
-                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="패널티 부여 사유를 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
+                <label className="block text-xs font-bold text-neutral-400 mb-2">페널티 사유</label>
+                <textarea value={penaltyModal.reason} onChange={e => setPenaltyModal({...penaltyModal, reason: e.target.value})} placeholder="페널티 부여 사유를 작성해주세요." className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-4 text-sm text-neutral-200 focus:outline-none focus:border-red-500/50 transition h-28 resize-none custom-scrollbar" />
               </div>
             </div>
             <div className="flex gap-3 w-full mt-6">
               <button onClick={() => setPenaltyModal({ ...penaltyModal, show: false })} className="flex-1 py-3.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 font-bold transition">취소</button>
-              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '패널티 부여'}</button>
+              <button onClick={executePenalty} disabled={penaltyModal.isLoading} className="flex-1 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition disabled:opacity-50 active:scale-[0.97]">{penaltyModal.isLoading ? '부여 중...' : '페널티 부여'}</button>
             </div>
           </div>
         </div>
@@ -313,7 +313,7 @@ export default function AdminRental() {
         <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-neutral-900 border border-emerald-500/30 rounded-xl p-6 md:p-8 w-full max-w-md shadow-2xl flex flex-col text-center">
             <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">패널티 부여 완료</h3>
+            <h3 className="text-xl font-extrabold text-neutral-100 mb-2">페널티 부여 완료</h3>
             <p className="text-xs text-neutral-400 mb-6 break-keep">필요 시 아래에서 바로 대여/예약 정지를 설정할 수 있습니다.</p>
             <div className="bg-neutral-950 border border-neutral-800 rounded-lg p-3 flex flex-col gap-2 max-h-72 overflow-y-auto custom-scrollbar mb-6 text-left">
               {penaltyResultModal.results.map((res, i) => (
@@ -490,7 +490,7 @@ export default function AdminRental() {
                 </>
               )}
               <button onClick={() => openPenaltyModal(selectedRental)} className="flex-1 py-2.5 bg-red-500/10 text-red-500 font-bold rounded-md hover:bg-red-500/20 transition border border-red-500/20 text-sm flex items-center justify-center gap-1.5">
-                <AlertTriangle size={14}/> 패널티
+                <AlertTriangle size={14}/> 페널티
               </button>
               <button onClick={() => openForm(selectedRental)} className="flex-1 py-2.5 bg-neutral-800 text-white font-bold rounded-md hover:bg-neutral-700 transition border border-neutral-700 text-sm flex items-center justify-center gap-1.5">
                 <Edit size={14}/> 수정

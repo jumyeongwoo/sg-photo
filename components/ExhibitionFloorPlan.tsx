@@ -1,6 +1,6 @@
 "use client";
 import React, { useMemo } from 'react';
-import { FloorDef, getSlotGeometries, SLOT_LENGTH, SLOT_THICKNESS } from '@/lib/exhibitionLayout';
+import { FloorDef, getSlotGeometries, SLOT_THICKNESS, WALL_THICKNESS, Point } from '@/lib/exhibitionLayout';
 
 export type FloorPlanSlot = {
   id: number;
@@ -20,15 +20,26 @@ type Props = {
   // 학생 화면: 본인 분야의 자리만 선택 가능하게 하고 나머지는 흐리게
   selectableType?: 'photo' | 'video' | null;
   highlightStudentId?: string | null;
-  showNames?: boolean;
 };
 
-const COLORS = {
-  photo: { fill: '#e8334a', stroke: '#ff8a98', taken: '#7a1f2a' },
-  video: { fill: '#2f6bff', stroke: '#8fb0ff', taken: '#1b3a8a' },
+// 사이트 테마(neutral 계열 다크)에 맞춘 색
+export const PLAN_COLORS = {
+  photo: '#f43f5e', // rose-500
+  video: '#3b82f6', // blue-500
+  mine: '#22c55e', // green-500
+  inactive: '#52525b', // zinc-600
+  floor: '#1c1c1f',
+  floorStroke: '#3f3f46',
+  block: '#141416',
+  wall: '#a1a1aa',
+  text: '#71717a',
+  window: '#38bdf8',
+  partition: '#52525b',
 };
 
-export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, selectableType, highlightStudentId, showNames }: Props) {
+const toPoints = (pts: Point[]) => pts.map(p => p.join(',')).join(' ');
+
+export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, selectableType, highlightStudentId }: Props) {
   const geometries = useMemo(() => getSlotGeometries(floorDef), [floorDef]);
   const slotMap = useMemo(() => {
     const m = new Map<string, FloorPlanSlot>();
@@ -36,111 +47,144 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
     return m;
   }, [slots]);
 
-  const toPoints = (pts: [number, number][]) => pts.map(p => p.join(',')).join(' ');
-  const pad = 500;
+  // 불필요한 여백 없이 실제 도형(건물 + 배지 + 안내문)만 감싸는 viewBox
+  const viewBox = useMemo(() => {
+    const xs: number[] = []; const ys: number[] = [];
+    floorDef.building.forEach(([x, y]) => { xs.push(x); ys.push(y); });
+    floorDef.zones.forEach(z => { xs.push(z.labelAt[0] - 90, z.labelAt[0] + 90); ys.push(z.labelAt[1] - 30, z.labelAt[1] + 30); });
+    floorDef.notes.forEach(n => { const half = n.rotate ? 20 : n.text.length * 8; xs.push(n.at[0] - half, n.at[0] + half); ys.push(n.at[1] - 20, n.at[1] + 20); });
+    const pad = 16;
+    const minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
+    return `${minX} ${minY} ${Math.max(...xs) + pad - minX} ${Math.max(...ys) + pad - minY}`;
+  }, [floorDef]);
 
   return (
     <svg
-      viewBox={`${-pad} ${-pad} ${floorDef.width + pad * 2} ${floorDef.height + pad * 2}`}
-      className="w-full h-auto select-none"
+      viewBox={viewBox}
+      className="w-full h-auto select-none min-w-[640px] md:min-w-0"
       role="img"
       aria-label={`${floorDef.title} 배치도`}
+      style={{ fontFamily: "'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif" }}
     >
-      {/* 전시 공간 */}
-      <polygon points={toPoints(floorDef.outline)} fill="#e7d9c7" stroke="#1f1a17" strokeWidth={90} strokeLinejoin="round" />
+      {/* 바닥 */}
+      {floorDef.floorAreaPath ? (
+        <path d={floorDef.floorAreaPath} fill={PLAN_COLORS.floor} stroke={PLAN_COLORS.floorStroke} strokeWidth={2} strokeLinejoin="round" />
+      ) : (
+        <polygon points={toPoints(floorDef.floorArea)} fill={PLAN_COLORS.floor} stroke={PLAN_COLORS.floorStroke} strokeWidth={2} strokeLinejoin="round" />
+      )}
 
-      {/* 사용 불가 영역 */}
+      {/* 전시 불가 영역 */}
       {floorDef.blocks.map((b, i) => (
         <g key={i}>
-          <polygon points={toPoints(b.points)} fill="#f0ebe3" stroke="#1f1a17" strokeWidth={70} strokeLinejoin="round" />
-          <text x={b.labelAt[0]} y={b.labelAt[1]} fontSize={440} fill="#7a736b" textAnchor="middle" dominantBaseline="middle" fontWeight={600}>{b.label}</text>
+          <polygon points={toPoints(b.points)} fill={PLAN_COLORS.block} stroke={PLAN_COLORS.floorStroke} strokeWidth={2} strokeLinejoin="round" />
+          {b.label && b.labelAt && (
+            <text x={b.labelAt[0]} y={b.labelAt[1]} fontSize={26} fill={PLAN_COLORS.text} textAnchor="middle" dominantBaseline="middle" fontWeight={600}>{b.label}</text>
+          )}
         </g>
       ))}
 
+      {/* 건물 외벽 */}
+      <polygon points={toPoints(floorDef.building)} fill="none" stroke={PLAN_COLORS.wall} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
+      {floorDef.floorAreaPath && (
+        <path d={floorDef.floorAreaPath} fill="none" stroke={PLAN_COLORS.wall} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
+      )}
+
       {/* 창문 */}
       {floorDef.windows.map((w, i) => (
-        <polyline key={i} points={toPoints(w)} fill="none" stroke="#7cc4ff" strokeWidth={110} strokeLinecap="round" />
+        <polyline key={i} points={toPoints(w)} fill="none" stroke={PLAN_COLORS.window} strokeWidth={6} strokeLinecap="round" opacity={0.85} />
+      ))}
+
+      {/* 문틀/창틀 */}
+      {floorDef.frames.map((f, i) => (
+        <rect key={i} x={f.x} y={f.y} width={f.w} height={f.h} rx={3} fill="#0a0a0a" stroke={PLAN_COLORS.wall} strokeWidth={3}
+          transform={f.angle ? `rotate(${f.angle} ${f.x} ${f.y})` : undefined} />
       ))}
 
       {/* 기둥 */}
       {floorDef.pillars.map((p, i) => (
-        <circle key={i} cx={p[0]} cy={p[1]} r={260} fill="#ffffff" stroke="#1f1a17" strokeWidth={70} />
+        <circle key={i} cx={p[0]} cy={p[1]} r={22} fill="#0a0a0a" stroke={PLAN_COLORS.wall} strokeWidth={4} />
       ))}
 
+      {/* 안내 텍스트 */}
       {floorDef.notes.map((n, i) => (
-        <text key={i} x={n.at[0]} y={n.at[1]} fontSize={340} fill="#8a8278" textAnchor="middle" dominantBaseline="middle">{n.text}</text>
+        <text key={i} x={n.at[0]} y={n.at[1]} fontSize={n.emphasis ? 26 : 24} fontWeight={n.emphasis ? 700 : 400} fill={n.emphasis ? '#fbbf24' : PLAN_COLORS.text} textAnchor="middle" dominantBaseline="middle" letterSpacing={1}
+          transform={n.rotate ? `rotate(${n.rotate} ${n.at[0]} ${n.at[1]})` : undefined}>{n.text}</text>
       ))}
 
-      {/* 구역 라벨 */}
-      {floorDef.zones.map(z => {
-        const zoneSlots = slots.filter(s => s.zone === z.zone);
-        const taken = zoneSlots.filter(s => s.reservations.length > 0).length;
-        return (
-          <g key={z.zone}>
-            <circle cx={z.labelAt[0]} cy={z.labelAt[1]} r={330} fill="#ffffff" stroke="#1f1a17" strokeWidth={60} />
-            <text x={z.labelAt[0]} y={z.labelAt[1] + 20} fontSize={380} fontWeight={800} fill="#1f1a17" textAnchor="middle" dominantBaseline="middle">{z.zone}</text>
-            <text x={z.labelAt[0] + 520} y={z.labelAt[1] + 20} fontSize={400} fontWeight={800} fill="#e8334a" textAnchor="start" dominantBaseline="middle">
-              {zoneSlots.length ? `${taken}/${zoneSlots.length}` : z.count}
-            </text>
-          </g>
-        );
-      })}
+      {/* 양면 가벽 본체 */}
+      {floorDef.zones.filter(z => z.doubleSided && z.path).map(z => (
+        <polyline key={z.zone} points={toPoints(z.path!)} fill="none" stroke={PLAN_COLORS.partition} strokeWidth={WALL_THICKNESS} strokeLinejoin="round" strokeLinecap="round" />
+      ))}
 
       {/* 자리 */}
       {geometries.map(g => {
         const slot = slotMap.get(`${g.zone}-${g.slot_no}`);
         const type = slot?.slot_type || 'photo';
-        const palette = COLORS[type];
+        const color = PLAN_COLORS[type];
         const taken = !!slot && slot.reservations.length > 0;
         const mine = !!highlightStudentId && !!slot && slot.reservations.some(r => r.student_id === highlightStudentId);
         const inactive = !!slot && !slot.is_active;
-        const selectable = !!slot && !!onSlotClick && (selectableType ? type === selectableType : true);
+        const selectable = !!slot && !!onSlotClick;
         const dimmed = !!selectableType && type !== selectableType;
-        const fill = inactive ? '#9a948c' : taken ? palette.taken : palette.fill;
-        const label = slot ? `${g.zone}${g.slot_no}` : '';
-        const firstName = slot?.reservations[0]?.name;
+        const label = `${g.zone}${g.slot_no}`;
+        const upright = Math.abs(g.angle) > 90;
+        // 이웃 자리와 외곽선이 붙어 보이지 않도록 실제 길이보다 조금 짧게 그림
+        const drawLen = g.length * 0.9;
+
+        // 빈 자리: 외곽선만 / 선점됨: 분야 색으로 채움 / 내 자리: 초록 채움 / 비활성: 회색 점선
+        const fill = inactive ? 'rgba(82,82,91,0.35)' : mine ? PLAN_COLORS.mine : taken ? color : 'rgba(0,0,0,0)';
+        const stroke = inactive ? PLAN_COLORS.inactive : mine ? PLAN_COLORS.mine : color;
+        const textFill = inactive ? '#a1a1aa' : mine || taken ? '#ffffff' : color;
+        const names = slot?.reservations.map(r => r.name || r.student_id).join(', ');
 
         return (
           <g
             key={`${g.zone}-${g.slot_no}`}
             transform={`translate(${g.cx} ${g.cy}) rotate(${g.angle})`}
-            opacity={dimmed ? 0.35 : 1}
+            opacity={dimmed ? 0.3 : 1}
             onClick={() => slot && selectable && onSlotClick?.(slot)}
             style={{ cursor: selectable ? 'pointer' : 'default' }}
           >
-            <title>{slot ? `${slot.label} · ${type === 'video' ? '영상' : '사진'}${taken ? ` · ${slot.reservations.map(r => r.name || r.student_id).join(', ')}` : ' · 비어 있음'}` : ''}</title>
+            <title>{slot ? `${slot.label} · ${type === 'video' ? '영상' : '사진'}${inactive ? ' · 사용 안 함' : taken ? ` · ${names}` : ' · 비어 있음'}` : ''}</title>
+            {/* 터치 영역을 넓히기 위한 투명 히트박스 */}
+            <rect x={-g.length / 2} y={-SLOT_THICKNESS / 2 - 8} width={g.length} height={SLOT_THICKNESS + 16} fill="transparent" />
             <rect
-              x={-SLOT_LENGTH / 2} y={-SLOT_THICKNESS / 2} width={SLOT_LENGTH} height={SLOT_THICKNESS} rx={40}
+              x={-drawLen / 2} y={-SLOT_THICKNESS / 2} width={drawLen} height={SLOT_THICKNESS} rx={5}
               fill={fill}
-              stroke={mine ? '#fde047' : '#ffffff'}
-              strokeWidth={mine ? 90 : 50}
-              strokeDasharray={inactive ? '120 80' : undefined}
+              stroke={stroke}
+              strokeWidth={mine ? 4 : 3}
+              strokeDasharray={inactive ? '8 6' : undefined}
             />
-            {taken && !inactive && (
-              <line x1={-SLOT_LENGTH / 2 + 80} y1={0} x2={SLOT_LENGTH / 2 - 80} y2={0} stroke="rgba(255,255,255,0.45)" strokeWidth={60} />
-            )}
             <text
-              y={-SLOT_THICKNESS / 2 - 130}
-              fontSize={260}
-              fontWeight={700}
-              fill="#3b332c"
+              fontSize={Math.min(18, drawLen / 4.5)}
+              fontWeight={800}
+              fill={textFill}
               textAnchor="middle"
-              transform={Math.abs(g.angle) > 90 ? 'rotate(180)' : undefined}
+              dominantBaseline="central"
+              letterSpacing={0.5}
+              transform={upright ? 'rotate(180)' : undefined}
+              style={{ pointerEvents: 'none' }}
             >
               {label}
             </text>
-            {showNames && firstName && (
-              <text
-                y={SLOT_THICKNESS / 2 + 330}
-                fontSize={250}
-                fontWeight={600}
-                fill="#1f1a17"
-                textAnchor="middle"
-                transform={Math.abs(g.angle) > 90 ? 'rotate(180)' : undefined}
-              >
-                {slot!.reservations.length > 1 ? `${firstName} 외 ${slot!.reservations.length - 1}` : firstName}
-              </text>
-            )}
+          </g>
+        );
+      })}
+
+      {/* 구역 배지 */}
+      {floorDef.zones.map(z => {
+        const zoneSlots = slots.filter(s => s.zone === z.zone);
+        const active = zoneSlots.filter(s => s.is_active);
+        const taken = active.filter(s => s.reservations.length > 0).length;
+        const countText = zoneSlots.length ? `${taken}/${active.length}` : String(z.count);
+        const w = 64 + countText.length * 15;
+        const zoneType = zoneSlots[0]?.slot_type || (z.zone === 'V' ? 'video' : 'photo');
+        return (
+          <g key={z.zone} transform={`translate(${z.labelAt[0]} ${z.labelAt[1]})`} style={{ pointerEvents: 'none' }}>
+            <rect x={-w / 2} y={-22} width={w} height={44} rx={22} fill="#09090b" stroke="#3f3f46" strokeWidth={2} />
+            <circle cx={-w / 2 + 22} cy={0} r={15} fill="#fafafa" />
+            <text x={-w / 2 + 22} y={1} fontSize={19} fontWeight={900} fill="#09090b" textAnchor="middle" dominantBaseline="central">{z.zone}</text>
+            <text x={-w / 2 + 46} y={1} fontSize={21} fontWeight={800} fill={PLAN_COLORS[zoneType]} textAnchor="start" dominantBaseline="central">{countText}</text>
           </g>
         );
       })}
