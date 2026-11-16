@@ -7,8 +7,9 @@ import CustomAlert from '@/components/CustomAlert';
 import StudentSidebar from '@/components/StudentSidebar';
 import StudentPageHeader from '@/components/StudentPageHeader';
 import ExhibitionFloorPlan, { FloorPlanSlot } from '@/components/ExhibitionFloorPlan';
+import ExhibitionCatalogTab from '@/components/ExhibitionCatalogTab';
 import { FLOORS, slotTypeForCategory } from '@/lib/exhibitionLayout';
-import { GraduationCap, Ticket, Clock, UsersRound, CheckCircle, AlertTriangle, Lock, X, Timer } from 'lucide-react';
+import { GraduationCap, Ticket, Clock, UsersRound, CheckCircle, AlertTriangle, Lock, X, Timer, LayoutGrid, BookOpen } from 'lucide-react';
 
 type Tier = { min_penalty: number; start_time: string };
 
@@ -27,6 +28,7 @@ export default function ExhibitionPage() {
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [slotModalId, setSlotModalId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<'seat' | 'catalog'>('seat');
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -238,7 +240,7 @@ export default function ExhibitionPage() {
       <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden custom-scrollbar">
         <StudentPageHeader
           title={<><GraduationCap className="w-6 h-6 text-neutral-400" />졸업전시</>}
-          subtitle="졸업전시 자리 선점 — 시작 시각이 되면 본인 분야의 자리를 먼저 고를 수 있습니다."
+          subtitle="전시 자리 선점과 도록 작업 파일을 확인할 수 있습니다."
           userInfo={userInfo}
           onLogout={handleLogout}
         />
@@ -251,6 +253,12 @@ export default function ExhibitionPage() {
           </div>
         ) : (
           <div className="w-full max-w-7xl space-y-6">
+            <div className="flex gap-2">
+              <button onClick={() => setActiveTab('seat')} className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'seat' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><LayoutGrid className="w-4 h-4" /> 전시 자리 선점</button>
+              <button onClick={() => setActiveTab('catalog')} className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'catalog' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><BookOpen className="w-4 h-4" /> 도록 작업</button>
+            </div>
+
+            {activeTab === 'catalog' ? <ExhibitionCatalogTab /> : (<>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 flex flex-col">
                 <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><UsersRound className="w-3.5 h-3.5" /> 내 분야 · 상태</h3>
@@ -343,6 +351,7 @@ export default function ExhibitionPage() {
                 ))}
               </div>
             </section>
+            </>)}
           </div>
         )}
       </main>
