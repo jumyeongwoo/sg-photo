@@ -22,13 +22,14 @@ export default function ExhibitionPage() {
   const [participant, setParticipant] = useState<any | null>(null);
   const [teammates, setTeammates] = useState<any[]>([]);
   const [penaltyCount, setPenaltyCount] = useState(0);
+  const [penaltyList, setPenaltyList] = useState<{ id: number; reason: string; created_at: string }[]>([]);
   const [settings, setSettings] = useState<{ ticketing_end_time: string | null; tiers: Tier[] } | null>(null);
   const [slots, setSlots] = useState<any[]>([]);
   const [reservations, setReservations] = useState<any[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [slotModalId, setSlotModalId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'seat' | 'catalog'>('seat');
+  const [activeTab, setActiveTab] = useState<'seat' | 'catalog' | 'penalty'>('seat');
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -43,13 +44,14 @@ export default function ExhibitionPage() {
     if (!studentId) return;
     const [p, pen, s, sl, r] = await Promise.all([
       supabase.from('exhibition_participants').select('*').eq('student_id', studentId).maybeSingle(),
-      supabase.from('exhibition_penalties').select('id', { count: 'exact', head: true }).eq('student_id', studentId),
+      supabase.from('exhibition_penalties').select('id, reason, created_at').eq('student_id', studentId).order('created_at', { ascending: false }),
       supabase.from('exhibition_settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('exhibition_slots').select('*').eq('is_active', true),
       supabase.from('exhibition_reservations').select('slot_id, student_id'),
     ]);
     setParticipant(p.data);
-    setPenaltyCount(isStaff ? 0 : (pen.count || 0)); // 조교는 페널티와 무관하게 0회로 취급
+    setPenaltyList(pen.data || []);
+    setPenaltyCount(isStaff ? 0 : (pen.data?.length || 0)); // 조교는 자리 선점에서 페널티와 무관하게 0회로 취급
     setSettings(s.data ? { ticketing_end_time: s.data.ticketing_end_time, tiers: (s.data.tiers || []) as Tier[] } : null);
     setSlots(sl.data || []);
     setReservations(r.data || []);
@@ -90,6 +92,8 @@ export default function ExhibitionPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_settings' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_slots' }, fetchAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_participants' }, fetchAll)
+      // 삭제 이벤트는 student_id 필터를 걸면 전달되지 않아서(이전 행에 PK만 실림) 필터 없이 받음
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exhibition_penalties' }, fetchAll)
       .subscribe(status => { if (status === 'SUBSCRIBED') fetchAll(); });
     const fallback = setTimeout(() => fetchAll(), 2500); // 실시간 연결이 늦어도 화면은 뜨도록
     const onVisible = () => { if (document.visibilityState === 'visible') fetchAll(); };
@@ -240,7 +244,7 @@ export default function ExhibitionPage() {
       <main id="main-content" className="flex-1 p-4 md:p-8 overflow-y-auto overflow-x-hidden custom-scrollbar">
         <StudentPageHeader
           title={<><GraduationCap className="w-6 h-6 text-neutral-400" />졸업전시</>}
-          subtitle="전시 자리 선점과 도록 작업 파일을 확인할 수 있습니다."
+          subtitle="전시 자리 선점, 도록 작업 파일, 졸업전시 페널티를 확인할 수 있습니다."
           userInfo={userInfo}
           onLogout={handleLogout}
         />
@@ -254,11 +258,44 @@ export default function ExhibitionPage() {
         ) : (
           <div className="w-full max-w-7xl space-y-6">
             <div className="flex gap-2">
-              <button onClick={() => setActiveTab('seat')} className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'seat' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><LayoutGrid className="w-4 h-4" /> 전시 자리 선점</button>
-              <button onClick={() => setActiveTab('catalog')} className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'catalog' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><BookOpen className="w-4 h-4" /> 도록 작업</button>
+              <button onClick={() => setActiveTab('seat')} className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-5 py-3 rounded-lg text-[13px] sm:text-sm font-bold border transition break-keep ${activeTab === 'seat' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><LayoutGrid className="w-4 h-4" /> 전시 자리 선점</button>
+              <button onClick={() => setActiveTab('catalog')} className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-5 py-3 rounded-lg text-[13px] sm:text-sm font-bold border transition break-keep ${activeTab === 'catalog' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><BookOpen className="w-4 h-4" /> 도록 작업</button>
+              <button onClick={() => setActiveTab('penalty')} className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-5 py-3 rounded-lg text-[13px] sm:text-sm font-bold border transition break-keep ${activeTab === 'penalty' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700'}`}><AlertTriangle className="w-4 h-4" /> 내 페널티{penaltyList.length > 0 && <span className={`ml-0.5 min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-extrabold ${activeTab === 'penalty' ? 'bg-white text-amber-700' : 'bg-red-500 text-white'}`}>{penaltyList.length}</span>}</button>
             </div>
 
-            {activeTab === 'catalog' ? <ExhibitionCatalogTab /> : (<>
+            {activeTab === 'catalog' ? <ExhibitionCatalogTab /> : activeTab === 'penalty' ? (
+              <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 md:p-6">
+                <div className="flex flex-wrap items-end justify-between gap-3 mb-1">
+                  <h3 className="text-sm md:text-base font-semibold text-neutral-100 flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-neutral-400" /> 내 졸업전시 페널티</h3>
+                  <p className="text-sm text-neutral-400">누적 <span className={`text-2xl font-extrabold tabular-nums ${penaltyList.length > 0 ? 'text-red-400' : 'text-neutral-100'}`}>{penaltyList.length}</span>회</p>
+                </div>
+                <p className="text-[11px] text-neutral-500 mb-4 break-keep">스튜디오 페널티와는 별개로 관리되며, 횟수에 따라 자리 선점 시작 시각이 달라집니다.</p>
+
+                {myStart && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 rounded-lg bg-green-500/10 border border-green-500/30">
+                    <span className="text-xs font-bold text-green-300 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> 현재 기준 내 선점 시작 시각</span>
+                    <span className="text-sm font-extrabold text-green-200 tabular-nums">{formatDateTimeClean(myStart.toISOString())}</span>
+                  </div>
+                )}
+
+                {penaltyList.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-neutral-500 border border-dashed border-neutral-800 rounded-lg">부여된 졸업전시 페널티가 없습니다.</div>
+                ) : (
+                  <ul className="space-y-2">
+                    {penaltyList.map((pen, i) => (
+                      <li key={pen.id} className="flex items-start gap-3 p-4 bg-neutral-950 border border-neutral-800 rounded-lg">
+                        <span className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/30 text-xs font-extrabold text-red-400 tabular-nums">{penaltyList.length - i}</span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-neutral-200 break-keep whitespace-pre-line">{pen.reason}</p>
+                          <p className="text-[11px] text-neutral-500 mt-1">{formatDateTimeClean(pen.created_at)}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-[11px] text-neutral-500 mt-4 break-keep">내용에 이의가 있으면 조교에게 문의해주세요.</p>
+              </section>
+            ) : (<>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <section className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 flex flex-col">
                 <h3 className="text-xs font-bold text-neutral-500 mb-3 flex items-center gap-1.5"><UsersRound className="w-3.5 h-3.5" /> 내 분야 · 상태</h3>
@@ -308,7 +345,7 @@ export default function ExhibitionPage() {
                         </li>
                       ))}
                     </ul>
-                    {!isStaff && <p className="text-[11px] text-neutral-500 mt-2 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> 내 졸업전시 페널티 {penaltyCount}회 → 초록색 구간이 내 시작 시각</p>}
+                    {!isStaff && <button onClick={() => setActiveTab('penalty')} className="text-[11px] text-neutral-500 hover:text-neutral-300 mt-2 flex items-center gap-1 text-left transition"><AlertTriangle className="w-3 h-3 shrink-0" /> 내 졸업전시 페널티 {penaltyCount}회 → 초록색 구간이 내 시작 시각 <span className="underline underline-offset-2">내역 보기</span></button>}
                     {endAt && (
                       <div className={`mt-3 rounded-lg border px-3 py-2.5 ${phase === 'closed' ? 'bg-neutral-950 border-neutral-800' : 'bg-red-500/10 border-red-500/40'}`}>
                         <div className="flex items-center justify-between gap-2">
