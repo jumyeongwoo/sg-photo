@@ -7,9 +7,10 @@ import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge, formatDateTimeClean } from '@/lib/utils';
 import { FLOORS, EXHIBITION_CATEGORIES, slotTypeForCategory } from '@/lib/exhibitionLayout';
 import ExhibitionFloorPlan, { FloorPlanSlot, PLAN_COLORS } from '@/components/ExhibitionFloorPlan';
+import ExhibitionCatalogAdmin from '@/components/admin/ExhibitionCatalogAdmin';
 import {
   GraduationCap, Lightbulb, X, Users, LayoutGrid, Search, Eye, EyeOff, AlertTriangle, Plus, Trash2,
-  Save, Clock, UsersRound, Ticket,
+  Save, Clock, UsersRound, Ticket, BookOpen,
 } from 'lucide-react';
 
 type Participant = { student_id: string; category: string | null; team_id: string | null; is_visible: boolean };
@@ -36,7 +37,7 @@ export default function ExhibitionAdminPage() {
   const { userInfo, isAuthLoading } = useAdminAuth();
   const handleLogout = useLogout();
 
-  const [activeTab, setActiveTab] = useState<'students' | 'layout'>('students');
+  const [activeTab, setActiveTab] = useState<'students' | 'layout' | 'catalog'>('students');
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<any[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -415,7 +416,7 @@ export default function ExhibitionAdminPage() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 pb-4 border-b border-neutral-800 gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-neutral-100 flex items-center gap-2"><GraduationCap className="w-6 h-6 text-indigo-400" /> 졸업전시 관리</h2>
-          <p className="text-xs md:text-sm text-neutral-400 mt-1">3학년 전시 참여 학생의 분야·팀·메뉴 공개 여부와 전시 자리 선점을 관리합니다.</p>
+          <p className="text-xs md:text-sm text-neutral-400 mt-1">3학년 전시 참여 학생의 분야·팀·메뉴 공개 여부와 전시 자리 선점, 도록 작업 파일을 관리합니다.</p>
         </div>
         <div className="flex items-center space-x-3 w-full lg:w-auto justify-between lg:justify-end">
           <Link href="/" onClick={() => sessionStorage.setItem('viewAsStudent', 'true')} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-sm"><GraduationCap className="w-4 h-4" /><span>학생</span></Link>
@@ -430,9 +431,17 @@ export default function ExhibitionAdminPage() {
       <div className="flex gap-2 mb-6 max-w-5xl">
         <button onClick={() => setActiveTab('students')} className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'students' ? 'bg-indigo-500 border-indigo-500 text-white shadow-sm' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'}`}><Users className="w-4 h-4" /> 전시 참여 학생 관리</button>
         <button onClick={() => setActiveTab('layout')} className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'layout' ? 'bg-indigo-500 border-indigo-500 text-white shadow-sm' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'}`}><LayoutGrid className="w-4 h-4" /> 전시 배치 관리</button>
+        <button onClick={() => setActiveTab('catalog')} className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-bold border transition ${activeTab === 'catalog' ? 'bg-indigo-500 border-indigo-500 text-white shadow-sm' : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'}`}><BookOpen className="w-4 h-4" /> 도록 관리</button>
       </div>
 
-      {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : activeTab === 'students' ? (
+      {loading ? <div className="p-12 text-center text-neutral-500">데이터를 불러오는 중입니다...</div> : activeTab === 'catalog' ? (
+        <ExhibitionCatalogAdmin
+          students={students}
+          participants={participants}
+          notify={message => setInfoAlert({ show: true, message })}
+          confirm={(message, onConfirm) => setConfirmModal({ show: true, message, onConfirm: async () => { setConfirmModal(prev => ({ ...prev, show: false })); await onConfirm(); } })}
+        />
+      ) : activeTab === 'students' ? (
         <div className="max-w-5xl space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-sm">
