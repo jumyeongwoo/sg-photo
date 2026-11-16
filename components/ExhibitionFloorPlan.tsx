@@ -84,9 +84,10 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
       ))}
 
       {/* 건물 외벽 */}
-      <polygon points={toPoints(floorDef.building)} fill="none" stroke={PLAN_COLORS.wall} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
-      {floorDef.floorAreaPath && (
-        <path d={floorDef.floorAreaPath} fill="none" stroke={PLAN_COLORS.wall} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
+      {floorDef.buildingPath ? (
+        <path d={floorDef.buildingPath} fill="none" stroke={PLAN_COLORS.wall} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
+      ) : (
+        <polygon points={toPoints(floorDef.building)} fill="none" stroke={PLAN_COLORS.wall} strokeWidth={5} strokeLinejoin="round" opacity={0.9} />
       )}
 
       {/* 창문 */}
