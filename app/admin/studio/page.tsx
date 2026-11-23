@@ -528,8 +528,6 @@ export default function StudioAdmin() {
     setIsKakaoSdkReady(true);
   };
 
-  const gradeGroupLabel = (grade: string) => (grade === '전체' ? '전체 학년' : `${grade}학년`);
-
   // allowed_grade는 "2, 3"처럼 여러 학년이 콤마로 묶여 저장됨 — "전체"는 모든 학년에 해당.
   const parseGrades = (raw: string) => {
     const trimmed = (raw || '').trim();
@@ -590,21 +588,40 @@ export default function StudioAdmin() {
 
     const targetSchedules = weekSchedules.filter(sch => selectedShareGrades.some(key => matchesShareGrade(sch, key)));
     const sorted = [...targetSchedules].sort((a, b) => new Date(a.usage_start_time).getTime() - new Date(b.usage_start_time).getTime());
-    const groups = new Map<string, typeof sorted>();
+
+    // 스케줄 이름 앞의 [야간]/[실습] 같은 말머리로 묶고, 각 줄에서는 말머리를 뺀 이름만 보여줌
+    const splitTag = (name: string) => {
+      const m = /^\s*\[([^\]]+)\]\s*/.exec(name || '');
+      return m ? { tag: m[1].trim(), title: name.slice(m[0].length).trim() || name } : { tag: '기타', title: (name || '').trim() };
+    };
+    const TAG_ORDER = ['야간', '실습'];
+    const groups = new Map<string, { title: string, sch: (typeof sorted)[number] }[]>();
     sorted.forEach(sch => {
-      const key = sch.allowed_grade || '전체';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(sch);
+      const { tag, title } = splitTag(sch.schedule_name);
+      if (!groups.has(tag)) groups.set(tag, []);
+      groups.get(tag)!.push({ title, sch });
+    });
+    const orderedTags = Array.from(groups.keys()).sort((a, b) => {
+      const ia = TAG_ORDER.indexOf(a), ib = TAG_ORDER.indexOf(b);
+      return (ia < 0 ? TAG_ORDER.length : ia) - (ib < 0 ? TAG_ORDER.length : ib);
     });
 
-    const sections = Array.from(groups.entries()).map(([grade, group]) => {
-      const lines = group.map(sch =>
-        `• ${sch.schedule_name}\n  신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}\n  사용 ${compactRange(sch.usage_start_time, sch.usage_end_time)}`
+    // 이름에 날짜(예: "(11/23)")가 들어 있으면 사용 시간은 시각만, 없으면 날짜까지 붙임
+    const usageText = (title: string, sch: any) => {
+      const s = new Date(sch.usage_start_time), e = new Date(sch.usage_end_time);
+      const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      if (s.toDateString() !== e.toDateString()) return compactRange(sch.usage_start_time, sch.usage_end_time);
+      return /\(\d{1,2}\/\d{1,2}\)/.test(title) ? `${hm(s)}~${hm(e)}` : `${compactDateTime(s)}~${hm(e)}`;
+    };
+
+    const sections = orderedTags.map(tag => {
+      const lines = groups.get(tag)!.map(({ title, sch }) =>
+        `• ${title} ${usageText(title, sch)}\n  신청 ${compactRange(sch.apply_start_time, sch.apply_end_time)}`
       );
-      return `[${gradeGroupLabel(grade)}]\n${lines.join('\n\n')}`;
+      return `[${tag}]\n${lines.join('\n')}`;
     });
 
-    const text = `${weekLabel} 스튜디오 스케줄 안내\n\n${sections.join('\n\n')}`;
+    const text = `${weekLabel} 스튜디오 스케줄\n\n${sections.join('\n\n')}`;
     const mainUrl = `${window.location.origin}/`;
 
     try {
