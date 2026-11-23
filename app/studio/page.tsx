@@ -258,7 +258,8 @@ const executeReservationSubmit = async () => {
 
     let error;
     if (existingReservation) {
-      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), modified: true, created_at: new Date().toISOString() }).eq('id', existingReservation.id);
+      // modified/modified_at/created_at은 DB 트리거가 직접 기록하고, 이미 수정한 예약이면 DB에서 거절함(1회 제한)
+      const { error: updateError } = await supabase.from('studio_reservations').update({ team_members: finalTeamMembersString, extra_equipment_codes: extraEquip.trim(), memo: memo.trim() }).eq('id', existingReservation.id);
       error = updateError;
     } else {
       const { error: insertError } = await supabase.from('studio_reservations').insert([{ schedule_id: selectedSchedule.id, student_id: userInfo?.rawStudentId, team_members: finalTeamMembersString, studio_room: selectedRoom, extra_equipment_codes: extraEquip.trim(), memo: memo.trim(), status: '대기중', modified: false }]);
@@ -271,7 +272,10 @@ const executeReservationSubmit = async () => {
 
     setIsSubmitting(false);
     if (error) {
-      setCustomAlert({ show: true, message: '처리 중 오류가 발생했습니다.', type: 'alert' });
+      // 수정 제한 트리거가 막은 경우(P0001)에는 그 사유를 그대로 보여주고 최신 상태로 다시 불러옴
+      const blocked = (error as any)?.code === 'P0001';
+      setCustomAlert({ show: true, message: blocked ? error.message : '처리 중 오류가 발생했습니다.', type: 'alert' });
+      if (blocked) { fetchBookedSlots(selectedSchedule.id); fetchMyReservations(userInfo.rawStudentId); }
     } else {
       setCustomAlert({ show: true, message: existingReservation ? '예약이 수정되었습니다.' : '신청되었습니다.', type: 'alert' });
       

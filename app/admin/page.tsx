@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import ModifiedBadge from '@/components/admin/ModifiedBadge';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import {
   GraduationCap, Hourglass, Flame, Calendar, Camera,
@@ -348,6 +349,7 @@ export default function AdminDashboard() {
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold px-2.5 py-1 bg-indigo-400/10 text-indigo-400 rounded-md border border-indigo-400/20 shadow-sm">{res.roomName}</span>
                         {res.hasPenalty && <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-red-500/10 text-red-500 rounded border border-red-500/20"><AlertTriangle className="w-3 h-3" /></span>}
+                        <ModifiedBadge modified={res.modified} modifiedAt={res.modified_at} />
                       </div>
                       <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeWithSeconds(res.created_at)}</span>
                     </div>

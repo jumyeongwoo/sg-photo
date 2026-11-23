@@ -3,6 +3,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import { supabase } from '@/lib/supabase';
+import ModifiedBadge from '@/components/admin/ModifiedBadge';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import {
@@ -918,6 +919,7 @@ export default function StudioAdmin() {
                           </span>
                           <span className={`text-[10px] font-bold shrink-0 ${getResStatusBadge(res.status)}`}>{res.status}</span>
                           {res.isPenaltyDeprioritized && <span className="text-[9px] font-bold text-red-400 shrink-0">후순위</span>}
+                          {res.modified && <span title="학생이 수정한 예약" className="text-[9px] font-bold text-amber-300 shrink-0">수정됨</span>}
                         </button>
                       ))}
                     </div>
@@ -970,6 +972,7 @@ export default function StudioAdmin() {
                           <span className="text-xs font-bold px-2.5 py-1 bg-indigo-400/10 text-indigo-400 rounded-md border border-indigo-400/20 shadow-sm">{res.studio_room}</span>
                           {res.isPenaltyDeprioritized && <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-red-500/10 text-red-500 rounded border border-red-500/20"><AlertTriangle className="w-3 h-3" /></span>}
                           <span className={`text-[11px] font-bold ${getResStatusBadge(res.status)}`}>{res.status}</span>
+                          <ModifiedBadge modified={res.modified} modifiedAt={res.modified_at} />
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-neutral-500 font-medium">{formatDateTimeWithSeconds(res.created_at)}</span>
@@ -1010,6 +1013,7 @@ export default function StudioAdmin() {
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1"><span className="text-neutral-500">추가 인원</span><span className="font-medium text-neutral-300 leading-relaxed break-keep">{selectedRes.team_members || '없음'}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-md"><span className="text-xs font-bold text-indigo-400">추가 대여 기자재</span><span className="font-medium text-neutral-200">{selectedRes.extra_equipment_codes || '없음'}</span></div>
                 <div className="flex flex-col py-2 border-b border-neutral-800 gap-1 bg-neutral-950/50 p-3 rounded-md"><span className="text-xs font-bold text-blue-400">전달 메모</span><span className="font-medium text-neutral-200">{selectedRes.memo || '없음'}</span></div>
+                {selectedRes.modified && <div className="flex justify-between items-center py-2 border-b border-neutral-800"><span className="text-neutral-500">학생 수정</span><span className="font-bold text-amber-300 text-sm">1회 수정함{selectedRes.modified_at ? ` · ${formatDateTimeWithSeconds(selectedRes.modified_at)}` : ''}</span></div>}
                 <div className="flex justify-between items-center py-2"><span className="text-neutral-500">현재 상태</span><span className={`font-bold ${getResStatusBadge(selectedRes.status)}`}>{selectedRes.status}</span></div>
               </div>
             </div>

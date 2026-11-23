@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import ModifiedBadge from '@/components/admin/ModifiedBadge';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { formatDateTimeClean, formatDateTimeWithSeconds, getRoleBadge } from '@/lib/utils';
 import {
@@ -384,6 +385,7 @@ export default function AdminApprovals() {
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="font-bold text-neutral-100 text-sm truncate">{item.studio_room}</span>
                                 {item.isPenaltyDeprioritized && <span className="text-[10px] font-bold text-red-400 shrink-0">페널티 후순위</span>}
+                                <ModifiedBadge modified={item.modified} modifiedAt={item.modified_at} />
                               </div>
                               <button
                                 onClick={(e) => { e.stopPropagation(); openPenaltyModal(item); }}
@@ -394,7 +396,7 @@ export default function AdminApprovals() {
                               </button>
                             </div>
 
-                            <span className="text-[11px] text-neutral-500">신청일시: {formatDateTimeWithSeconds(item.created_at)}</span>
+                            <span className="text-[11px] text-neutral-500">{item.modified ? '수정일시' : '신청일시'}: {formatDateTimeWithSeconds(item.created_at)}</span>
 
                             {/* Detail grid */}
                             <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px] bg-neutral-950/80 p-3 rounded-md border border-neutral-800/50">
