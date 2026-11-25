@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useAdminAuth, useLogout } from '@/lib/hooks';
 import { getRoleBadge } from '@/lib/utils';
 import { downloadSvgPng } from '@/lib/floorPlanExport';
-import WorkScheduleImage, { WORK_COLORS, WorkContact, WorkMember, dateKey, monthWeeks } from '@/components/admin/WorkScheduleImage';
+import WorkScheduleImage, { A4_PNG_SCALE, WORK_COLORS, WorkContact, WorkMember, dateKey, monthWeeks } from '@/components/admin/WorkScheduleImage';
 import {
   GraduationCap, CalendarDays, ChevronLeft, ChevronRight, Download, Save, Eraser, Wand2, RotateCcw, X, Phone,
 } from 'lucide-react';
@@ -16,7 +16,6 @@ type Draft = { title: string; assignments: Record<string, string[]>; hidden_cont
 
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 const defaultTitle = (month: number) => `${month}월 근무 일정표`;
-const shortName = (name: string) => (name.length === 3 && /^[가-힣]+$/.test(name) ? name.slice(1) : name);
 const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
 export default function WorkSchedulePage() {
@@ -65,7 +64,7 @@ export default function WorkSchedulePage() {
   // 근무자 = 연락처 중 직책이 "근로"인 사람 (연락처 순서대로 색 지정)
   const members = useMemo<WorkMember[]>(() => contacts
     .filter(c => (c.role_name || '').includes('근로'))
-    .map((c, i) => ({ name: c.name, short: shortName(c.name), color: WORK_COLORS[i % WORK_COLORS.length] })), [contacts]);
+    .map((c, i) => ({ name: c.name, short: c.name, color: WORK_COLORS[i % WORK_COLORS.length] })), [contacts]);
   const memberColor = useMemo(() => new Map(members.map(m => [m.name, m.color])), [members]);
   const activeBrush = brush || members[0]?.name || '';
 
@@ -142,7 +141,7 @@ export default function WorkSchedulePage() {
     if (!svgRef.current) return;
     setIsDownloading(true);
     try {
-      await downloadSvgPng(svgRef.current, { filename: `${year}년_${month}월_근무일정표.png`, background: '#F4F6FB' });
+      await downloadSvgPng(svgRef.current, { filename: `${year}년_${month}월_근무일정표.png`, background: '#F4F6FB', scale: A4_PNG_SCALE });
     } catch (err) {
       setInfoAlert(err instanceof Error ? err.message : '이미지를 저장하지 못했습니다.');
     } finally {
@@ -153,7 +152,7 @@ export default function WorkSchedulePage() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="w-full">
+    <div className="w-full p-4 md:p-8 font-sans">
       {infoAlert && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setInfoAlert('')}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-6 w-full max-w-sm text-center" onClick={e => e.stopPropagation()}>
@@ -282,7 +281,7 @@ export default function WorkSchedulePage() {
               />
             )}
           </div>
-          <p className="text-[11px] text-neutral-500 mt-3 flex items-center gap-1.5"><X className="w-3 h-3 rotate-45" /> 이미지는 2666×1500 PNG로 저장됩니다. 근무자는 연락처에서 직책이 &quot;근로&quot;인 사람입니다.</p>
+          <p className="text-[11px] text-neutral-500 mt-3 flex items-center gap-1.5"><X className="w-3 h-3 rotate-45" /> 이미지는 A4 가로 크기(3508×2480, 300dpi) PNG로 저장됩니다. 근무자는 연락처에서 직책이 &quot;근로&quot;인 사람입니다.</p>
         </section>
       </div>
     </div>
