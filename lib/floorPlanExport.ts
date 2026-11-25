@@ -38,6 +38,53 @@ function embeddedFontCss(): Promise<string> {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const escapeXml = (s: string) => s.replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c] as string));
 
+// 아무 SVG나 폰트를 넣은 PNG로 저장 (viewBox 크기 × scale 해상도)
+export async function downloadSvgPng(svgEl: SVGSVGElement, opts: { filename: string; scale?: number; background?: string }) {
+  const scale = opts.scale ?? 2;
+  const background = opts.background ?? '#ffffff';
+  const [, , vw, vh] = (svgEl.getAttribute('viewBox') || '0 0 1000 1000').split(/\s+/).map(Number);
+  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', SVG_NS);
+  clone.setAttribute('width', String(Math.round(vw * scale)));
+  clone.setAttribute('height', String(Math.round(vh * scale)));
+  clone.removeAttribute('class');
+  clone.style.fontFamily = `'${EXPORT_FONT}', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif`;
+  clone.querySelectorAll('title').forEach(t => t.remove());
+  const style = document.createElementNS(SVG_NS, 'style');
+  style.textContent = await embeddedFontCss();
+  clone.insertBefore(style, clone.firstChild);
+  await rasterize(clone, Math.round(vw * scale), Math.round(vh * scale), background, opts.filename);
+}
+
+async function rasterize(svg: SVGSVGElement, width: number, height: number, background: string, filename: string) {
+  const svgText = new XMLSerializer().serializeToString(svg);
+  const svgUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }));
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('이미지를 만들지 못했습니다.')); img.src = svgUrl; });
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('이미지 저장을 지원하지 않는 브라우저입니다.');
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('이미지를 저장하지 못했습니다.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
+}
+
 export async function downloadFloorPlanPng(svgEl: SVGSVGElement, opts: { filename: string; title: string; subtitle?: string; scale?: number; background?: string }) {
   const scale = opts.scale ?? 2;
   const background = opts.background ?? '#0a0a0a';
@@ -76,30 +123,5 @@ export async function downloadFloorPlanPng(svgEl: SVGSVGElement, opts: { filenam
     (opts.subtitle ? `<text x="${x0 + pad}" y="${y0 + 90}" font-size="22" font-weight="400" fill="#a1a1aa">${escapeXml(opts.subtitle)}</text>` : '');
   clone.appendChild(header);
 
-  const svgText = new XMLSerializer().serializeToString(clone);
-  const svgUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }));
-  try {
-    const img = new Image();
-    img.decoding = 'async';
-    await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('배치도 이미지를 만들지 못했습니다.')); img.src = svgUrl; });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('이미지 저장을 지원하지 않는 브라우저입니다.');
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('이미지를 저장하지 못했습니다.');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = opts.filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  } finally {
-    URL.revokeObjectURL(svgUrl);
-  }
+  await rasterize(clone, Math.round(w * scale), Math.round(h * scale), background, opts.filename);
 }
