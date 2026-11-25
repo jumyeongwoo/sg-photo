@@ -31,6 +31,14 @@ const toDatetimeLocal = (isoStr: string) => {
   return d.toISOString().slice(0, 16);
 };
 
+// 예약 명단 정렬: 페널티 후순위는 무조건 맨 뒤, 그 안에서는 신청 시각 순
+const compareByPriority = (a: any, b: any) => {
+  if (!!a.isPenaltyDeprioritized !== !!b.isPenaltyDeprioritized) return a.isPenaltyDeprioritized ? 1 : -1;
+  const timeA = a.created_at ? new Date(a.created_at).getTime() : a.id;
+  const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id;
+  return timeA - timeB;
+};
+
 export default function StudioAdmin() {
   const { userInfo, isAuthLoading } = useAdminAuth();
   const handleLogout = useLogout();
@@ -148,7 +156,8 @@ export default function StudioAdmin() {
     setUsersCache(usrReq.data || []);
     const merged = (resReq.data || []).map(r => {
       const user = usrReq.data?.find(u => u.student_id === r.student_id) || null;
-      const isPenaltyDeprioritized = !!(user?.penalty_end_date && r.created_at && new Date(user.penalty_end_date) > new Date(r.created_at));
+      // 예약을 넣을 때 정지 중이었는지 DB에 기록된 값 (정지가 풀려도 유지됨)
+      const isPenaltyDeprioritized = !!r.penalty_deprioritized;
       return { ...r, schedule: schReq.data?.find(s => s.id === r.schedule_id) || null, user, isPenaltyDeprioritized };
     });
     setReservations(merged);
@@ -887,11 +896,7 @@ export default function StudioAdmin() {
             {group.map(sch => {
             const schReservations = reservations
               .filter(r => r.schedule_id === sch.id)
-              .sort((a, b) => {
-                const timeA = a.created_at ? new Date(a.created_at).getTime() : a.id;
-                const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id;
-                return timeA - timeB;
-              });
+              .sort(compareByPriority);
             const INLINE_LIMIT = 8;
             const visibleReservations = schReservations.slice(0, INLINE_LIMIT);
             const hiddenCount = schReservations.length - visibleReservations.length;
@@ -974,7 +979,7 @@ export default function StudioAdmin() {
             </div>
             <div className="overflow-y-auto custom-scrollbar pr-2 flex-1 space-y-3">
               {(() => {
-                const applicants = reservations.filter(r => r.schedule_id === schApplicantsModal.id).sort((a, b) => { const timeA = a.created_at ? new Date(a.created_at).getTime() : a.id; const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id; return timeA - timeB; });
+                const applicants = reservations.filter(r => r.schedule_id === schApplicantsModal.id).sort(compareByPriority);
                 if (applicants.length === 0) return <div className="py-12 text-center text-neutral-500 text-sm border border-dashed border-neutral-800 rounded-lg">신청한 인원이 없습니다.</div>;
                 return applicants.map((res) => {
                   const repName = res.user?.name || res.student_id;

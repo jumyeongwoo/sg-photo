@@ -63,7 +63,9 @@ export default function AdminApprovals() {
 
       if (allSrData && allSrData.length > 0 && allSchedules) {
         const scheduleRankCounters: Record<number, number> = {};
-        const rankedAll = allSrData.map(r => {
+        // 페널티 후순위(예약 시점 정지 상태)는 같은 스케줄 안에서 무조건 뒤 순위
+        const orderedAll = [...allSrData].sort((a, b) => (a.penalty_deprioritized === b.penalty_deprioritized ? 0 : a.penalty_deprioritized ? 1 : -1));
+        const rankedAll = orderedAll.map(r => {
           scheduleRankCounters[r.schedule_id] = (scheduleRankCounters[r.schedule_id] || 0) + 1;
           return { ...r, rank: scheduleRankCounters[r.schedule_id] };
         });
@@ -83,7 +85,7 @@ export default function AdminApprovals() {
             is_manual: !matchedUser,
             studio_room: cur.studio_room || '스튜디오',
             schedule_name: allSchedules.find(s => s.id === cur.schedule_id)?.schedule_name || '스케줄',
-            isPenaltyDeprioritized: !!(matchedUser?.penalty_end_date && cur.created_at && new Date(matchedUser.penalty_end_date) > new Date(cur.created_at))
+            isPenaltyDeprioritized: !!cur.penalty_deprioritized
           });
           return acc;
         }, {});
