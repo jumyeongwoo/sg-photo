@@ -85,7 +85,7 @@ export const FLOORS: FloorDef[] = [
       { at: [550, 995], text: 'WINDOW' },
       { at: [20, 760], text: 'WINDOW', rotate: -90 },
       { at: [1530, 458], text: '기둥' },
-      { at: [430, 848], text: 'D 구역은 와이어 사용 전시만 가능', emphasis: true },
+      { at: [560, 806], text: 'D 구역은 와이어 사용 전시만 가능', emphasis: true },
     ],
     pillars: [[1468, 488]],
     zones: [
@@ -133,11 +133,11 @@ export const FLOORS: FloorDef[] = [
       { at: [450, 100], text: 'STAIRS' },
       { at: [1020, 215], text: 'OFFICE' },
       { at: [20, 500], text: 'WINDOW', rotate: -90 },
-      { at: [1522, 395], text: '기둥' },
+      { at: [1470, 466], text: '기둥' },
     ],
     pillars: [[1470, 420]],
     zones: [
-      { zone: 'F', count: 6, path: [[641, 357], [1300, 357]], labelAt: [820, 415] },
+      { zone: 'F', count: 6, path: [[641, 357], [1300, 357]], labelAt: [820, 432] },
       { zone: 'G', count: 8, path: [[94, 795], [1048, 838]], labelAt: [540, 745] },
       {
         zone: 'V', count: 2, labelAt: [1650, 470], note: '영상 자리',
