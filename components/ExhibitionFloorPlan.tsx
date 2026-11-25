@@ -20,6 +20,21 @@ type Props = {
   // 학생 화면: 본인 분야의 자리만 선택 가능하게 하고 나머지는 흐리게
   selectableType?: 'photo' | 'video' | null;
   highlightStudentId?: string | null;
+  // 관리자 화면: 선점된 자리 바깥쪽(방 안쪽 방향)에 선점자 이름 표시
+  showNames?: boolean;
+  // 이미지 다운로드용으로 SVG 요소를 넘겨받음
+  svgRef?: React.Ref<SVGSVGElement>;
+};
+
+// 한글은 글자 폭이 1em, 영문/숫자/기호는 약 0.6em으로 보고 글자 크기를 정함
+const estimateEm = (text: string) => Array.from(text).reduce((sum, ch) => sum + (/[가-힣ㄱ-ㅎ]/.test(ch) ? 1 : 0.6), 0);
+
+// 영상 팀처럼 여러 명이면 이름을 모두 잇고, 너무 길면 "첫 이름 외 n"으로 줄임
+const namesLabel = (reservations: { student_id: string; name?: string }[]) => {
+  const names = reservations.map(r => r.name || r.student_id);
+  if (names.length <= 1) return names[0] || '';
+  const joined = names.join('·');
+  return estimateEm(joined) <= 9 ? joined : `${names[0]} 외 ${names.length - 1}`;
 };
 
 // 사이트 테마(neutral 계열 다크)에 맞춘 색
@@ -39,8 +54,13 @@ export const PLAN_COLORS = {
 
 const toPoints = (pts: Point[]) => pts.map(p => p.join(',')).join(' ');
 
-export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, selectableType, highlightStudentId }: Props) {
+export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, selectableType, highlightStudentId, showNames, svgRef }: Props) {
   const geometries = useMemo(() => getSlotGeometries(floorDef), [floorDef]);
+  // 이름을 놓을 방향(방 안쪽)을 정하기 위한 전시 공간의 대략적인 중심
+  const floorCenter = useMemo(() => {
+    const pts = floorDef.floorArea;
+    return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length] as Point;
+  }, [floorDef]);
   const slotMap = useMemo(() => {
     const m = new Map<string, FloorPlanSlot>();
     slots.forEach(s => m.set(`${s.zone}-${s.slot_no}`, s));
@@ -60,6 +80,7 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
 
   return (
     <svg
+      ref={svgRef}
       viewBox={viewBox}
       className="w-full h-auto select-none min-w-[640px] md:min-w-0"
       role="img"
@@ -138,6 +159,17 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
         const textFill = inactive ? '#a1a1aa' : mine || taken ? '#ffffff' : color;
         const names = slot?.reservations.map(r => r.name || r.student_id).join(', ');
 
+        // 이름 라벨: 양면 가벽은 가벽 반대쪽, 벽면 자리는 방 안쪽(전시 공간 중심 방향)으로 붙임
+        const rad = (g.angle * Math.PI) / 180;
+        const normal: Point = [-Math.sin(rad), Math.cos(rad)];
+        const towardCenter = (floorCenter[0] - g.cx) * normal[0] + (floorCenter[1] - g.cy) * normal[1] >= 0 ? 1 : -1;
+        const nameSide = g.side !== 0 ? g.side : towardCenter;
+        const nameText = showNames && taken && slot ? namesLabel(slot.reservations) : '';
+        // 팀(여러 명)은 자리 폭보다 조금 넓게 써도 됨 — 영상 자리는 주변이 비어 있음
+        const nameBudget = g.length * ((slot?.reservations.length || 0) > 1 ? 1.7 : 1.02);
+        const nameFont = nameText ? Math.max(13, Math.min(17, nameBudget / estimateEm(nameText))) : 0;
+        const nameOffset = nameSide * (SLOT_THICKNESS / 2 + 4 + nameFont * 0.62);
+
         return (
           <g
             key={`${g.zone}-${g.slot_no}`}
@@ -168,6 +200,23 @@ export default function ExhibitionFloorPlan({ floorDef, slots, onSlotClick, sele
             >
               {label}
             </text>
+            {nameText && (
+              <text
+                transform={`translate(0 ${nameOffset})${upright ? ' rotate(180)' : ''}`}
+                fontSize={nameFont}
+                fontWeight={700}
+                fill={inactive ? '#a1a1aa' : '#fafafa'}
+                textAnchor="middle"
+                dominantBaseline="central"
+                paintOrder="stroke"
+                stroke="#0a0a0a"
+                strokeWidth={4}
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }}
+              >
+                {nameText}
+              </text>
+            )}
           </g>
         );
       })}

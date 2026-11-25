@@ -8,9 +8,10 @@ import { getRoleBadge, formatDateTimeClean } from '@/lib/utils';
 import { FLOORS, EXHIBITION_CATEGORIES, slotTypeForCategory } from '@/lib/exhibitionLayout';
 import ExhibitionFloorPlan, { FloorPlanSlot, PLAN_COLORS } from '@/components/ExhibitionFloorPlan';
 import ExhibitionCatalogAdmin from '@/components/admin/ExhibitionCatalogAdmin';
+import { downloadFloorPlanPng } from '@/lib/floorPlanExport';
 import {
   GraduationCap, Lightbulb, X, Users, LayoutGrid, Search, Eye, EyeOff, AlertTriangle, Plus, Trash2,
-  Save, Clock, UsersRound, Ticket, BookOpen,
+  Save, Clock, UsersRound, Ticket, BookOpen, Download, MapPin,
 } from 'lucide-react';
 
 type Participant = { student_id: string; category: string | null; team_id: string | null; is_visible: boolean };
@@ -276,6 +277,40 @@ export default function ExhibitionAdminPage() {
 
   const totalReserved = useMemo(() => floorPlanSlots.filter(s => s.reservations.length > 0).length, [floorPlanSlots]);
 
+  // 학생별 선점 자리 (참여 학생 목록 표시용)
+  const slotByStudent = useMemo(() => {
+    const m = new Map<string, FloorPlanSlot>();
+    floorPlanSlots.forEach(sl => sl.reservations.forEach(r => m.set(r.student_id, sl)));
+    return m;
+  }, [floorPlanSlots]);
+  const reservedStudentCount = useMemo(() => students.filter(s => slotByStudent.has(s.student_id)).length, [students, slotByStudent]);
+
+  // 층별 배치도 이미지 다운로드
+  const floorSvgRefs = useRef<Record<number, SVGSVGElement | null>>({});
+  const [downloadingFloor, setDownloadingFloor] = useState<number | null>(null);
+  const handleDownloadFloor = async (floor: number, title: string) => {
+    const svg = floorSvgRefs.current[floor];
+    if (!svg) return;
+    const floorSlots = floorPlanSlots.filter(sl => sl.floor === floor);
+    const taken = floorSlots.filter(sl => sl.reservations.length > 0).length;
+    const active = floorSlots.filter(sl => sl.is_active).length;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    setDownloadingFloor(floor);
+    try {
+      await downloadFloorPlanPng(svg, {
+        filename: `졸업전시_배치도_${title}_${stamp}.png`,
+        title: `졸업전시 배치도 · ${title}`,
+        subtitle: `선점 ${taken} / ${active}자리 · ${now.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', hour12: false })} 기준`,
+      });
+    } catch (err) {
+      setInfoAlert({ show: true, message: err instanceof Error ? err.message : '이미지를 저장하지 못했습니다.' });
+    } finally {
+      setDownloadingFloor(null);
+    }
+  };
+
   if (isAuthLoading) return null;
 
   return (
@@ -454,11 +489,11 @@ export default function ExhibitionAdminPage() {
               <button onClick={() => handleBulkVisibility(false)} className="px-3 py-2 text-xs font-bold rounded-lg bg-neutral-800 border border-neutral-700 text-neutral-300 hover:bg-neutral-700 transition flex items-center gap-1.5"><EyeOff className="w-3.5 h-3.5" /> 전체 비공개</button>
             </div>
           </div>
-          <p className="text-[11px] text-neutral-500">3학년으로 설정된 학생만 표시됩니다 ({students.length}명). 조교 권한은 설정과 관계없이 학생 페이지에서 졸업전시 메뉴가 항상 보입니다.</p>
+          <p className="text-[11px] text-neutral-500">3학년으로 설정된 학생만 표시됩니다 ({students.length}명, 자리 선점 {reservedStudentCount}명). 조교 권한은 설정과 관계없이 학생 페이지에서 졸업전시 메뉴가 항상 보입니다.</p>
 
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-            <div className="hidden md:grid grid-cols-[1.4fr_1.3fr_1.5fr_0.8fr_0.9fr] gap-3 px-4 py-3 text-[11px] font-bold text-neutral-500 border-b border-neutral-800 bg-neutral-950/60">
-              <span>학생</span><span>분야</span><span>팀</span><span>전시 페널티</span><span className="text-right">메뉴 공개</span>
+            <div className="hidden md:grid grid-cols-[1.3fr_1.2fr_1.3fr_1fr_0.8fr_0.9fr] gap-3 px-4 py-3 text-[11px] font-bold text-neutral-500 border-b border-neutral-800 bg-neutral-950/60">
+              <span>학생</span><span>분야</span><span>팀</span><span>선점 자리</span><span>전시 페널티</span><span className="text-right">메뉴 공개</span>
             </div>
             {filteredStudents.length === 0 ? <div className="p-10 text-center text-sm text-neutral-500">표시할 학생이 없습니다.</div> : filteredStudents.map(s => {
               const p = getParticipant(s.student_id);
@@ -466,7 +501,7 @@ export default function ExhibitionAdminPage() {
               const count = penaltyCount.get(s.student_id) || 0;
               const isStaff = s.role === '조교' || s.role === '근로학생';
               return (
-                <div key={s.student_id} className="grid grid-cols-1 md:grid-cols-[1.4fr_1.3fr_1.5fr_0.8fr_0.9fr] gap-3 px-4 py-3 border-b border-neutral-800/70 last:border-b-0 items-center hover:bg-neutral-950/40 transition">
+                <div key={s.student_id} className="grid grid-cols-1 md:grid-cols-[1.3fr_1.2fr_1.3fr_1fr_0.8fr_0.9fr] gap-3 px-4 py-3 border-b border-neutral-800/70 last:border-b-0 items-center hover:bg-neutral-950/40 transition">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2"><span className="text-sm font-bold text-neutral-100 truncate">{s.name}</span>{isStaff && <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded border ${getRoleBadge(s.role)}`}>{s.role}</span>}</div>
                     <p className="text-[11px] text-neutral-500">{s.student_id} · {s.class_name ? `${s.class_name}반` : '반 미설정'}</p>
@@ -483,6 +518,18 @@ export default function ExhibitionAdminPage() {
                         {mates.length === 0 ? '팀원 지정하기' : `팀원: ${mates.map(m => studentMap.get(m.student_id)?.name || m.student_id).join(', ')}`}
                       </button>
                     ) : <span className="text-neutral-600">—</span>}
+                  </div>
+                  <div className="min-w-0">
+                    {(() => {
+                      const mySlot = slotByStudent.get(s.student_id);
+                      if (!mySlot) return <span className="text-xs text-neutral-600">미선점</span>;
+                      const color = mySlot.slot_type === 'video' ? PLAN_COLORS.video : PLAN_COLORS.photo;
+                      return (
+                        <button onClick={() => setSlotModal(mySlot)} title="자리 정보 열기" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-extrabold transition hover:brightness-125" style={{ color, borderColor: `${color}66`, backgroundColor: `${color}1a` }}>
+                          <MapPin className="w-3.5 h-3.5" /> {mySlot.label} <span className="font-medium text-neutral-400">{mySlot.floor}층</span>
+                        </button>
+                      );
+                    })()}
                   </div>
                   <div>
                     <button onClick={() => setPenaltyModal({ show: true, studentId: s.student_id, reason: '', isSaving: false })} className={`px-2.5 py-2 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 ${count > 0 ? 'bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20' : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700'}`}><AlertTriangle className="w-3.5 h-3.5" /> {count}회</button>
@@ -542,13 +589,18 @@ export default function ExhibitionAdminPage() {
                 <span className="flex items-center gap-1.5"><span className="w-6 h-3 rounded-sm bg-neutral-700/40 border-2 border-dashed border-neutral-500" /> 사용 안 함</span>
               </div>
             </div>
-            <p className="text-[11px] text-neutral-500 mb-5">자리를 클릭하면 사진/영상 종류 변경, 사용 여부, 학생 배정·취소를 할 수 있어요. 빈 자리는 테두리만, 선점된 자리는 분야 색으로 채워져 보여요.</p>
+            <p className="text-[11px] text-neutral-500 mb-5">자리를 클릭하면 사진/영상 종류 변경, 사용 여부, 학생 배정·취소를 할 수 있어요. 선점된 자리 옆에는 선점한 학생 이름이 표시되고, 층별로 이미지로 내려받을 수 있어요.</p>
             <div className="space-y-8">
               {FLOORS.map(f => (
                 <div key={f.floor}>
-                  <h4 className="text-sm font-bold text-neutral-200 mb-2">{f.title}</h4>
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <h4 className="text-sm font-bold text-neutral-200">{f.title}</h4>
+                    <button onClick={() => handleDownloadFloor(f.floor, f.title)} disabled={downloadingFloor !== null} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 text-xs font-bold text-neutral-300 hover:border-neutral-600 hover:text-white disabled:opacity-50 transition">
+                      <Download className={`w-3.5 h-3.5 ${downloadingFloor === f.floor ? 'animate-pulse' : ''}`} /> {downloadingFloor === f.floor ? '이미지 만드는 중...' : `${f.title} 이미지 다운로드`}
+                    </button>
+                  </div>
                   <div className="bg-neutral-950 md:border md:border-neutral-800 md:rounded-xl p-0 md:p-4 -mx-3 md:mx-0 overflow-x-auto custom-scrollbar">
-                    <ExhibitionFloorPlan floorDef={f} slots={floorPlanSlots.filter(s => s.floor === f.floor)} onSlotClick={setSlotModal} />
+                    <ExhibitionFloorPlan floorDef={f} slots={floorPlanSlots.filter(s => s.floor === f.floor)} onSlotClick={setSlotModal} showNames svgRef={el => { floorSvgRefs.current[f.floor] = el; }} />
                   </div>
                   <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
                     {floorPlanSlots.filter(s => s.floor === f.floor).map(s => {
