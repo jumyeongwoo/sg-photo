@@ -3,13 +3,16 @@ import React from 'react';
 // 관리자 > 근무 일정표: 학과에서 쓰던 "N월 근무 일정표" 양식을 그대로 그린 SVG.
 // 화면 미리보기와 PNG 저장(lib/floorPlanExport의 downloadSvgPng)에 같은 SVG를 쓴다.
 
+// short: 날짜 칸 이름표에 쓸 이름 (지금은 전체 이름 그대로)
 export type WorkMember = { name: string; short: string; color: string };
 export type WorkContact = { id: number; label: string; phone: string; color?: string; emphasize?: boolean };
 
 export const WORK_COLORS = ['#8BC34A', '#5DADE2', '#D6589B', '#F5A623', '#9B6BD3', '#26A69A'];
 
 export const WIDTH = 1333;
-export const HEIGHT = 750;
+// A4 가로 비율(297×210mm). PNG로 저장할 때 A4_PNG_SCALE배 하면 300dpi A4(3508×2480)가 됨
+export const HEIGHT = WIDTH * 210 / 297; // ≈ 942.5
+export const A4_PNG_SCALE = 3508 / WIDTH;
 
 const MONTHS_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -59,12 +62,12 @@ export default function WorkScheduleImage({ year, month, title, members, assignm
   const weeks = monthWeeks(year, month);
 
   // 달력 카드
-  const calX = 64, calY = 136, calW = 1205, calH = 424, headH = 50;
+  const conX = 64, conW = 1205, conH = 142, conY = HEIGHT - 28 - conH;
+  const calX = 64, calY = 136, calW = 1205, calH = conY - 28 - calY, headH = 50;
   const colW = calW / 7;
   const rowH = (calH - headH) / weeks.length;
 
   // 연락처 카드
-  const conX = 64, conY = 584, conW = 1205, conH = 142;
   const shownContacts = contacts.slice(0, 6);
   const conColW = (conW - 44) / Math.max(1, shownContacts.length);
 
@@ -120,18 +123,19 @@ export default function WorkScheduleImage({ year, month, title, members, assignm
         const people = (assignments[dateKey(year, month, day)] || []).map(n => memberMap.get(n)).filter(Boolean) as WorkMember[];
         const lead = people[0];
         const numColor = lead ? lead.color : c === 0 ? SUN : c === 6 ? SAT : INK;
-        const pillW = people.length > 1 ? Math.min(70, (colW - 26 - (people.length - 1) * 6) / people.length) : 70;
+        const pillW = people.length > 1 ? Math.min(88, (colW - 26 - (people.length - 1) * 6) / people.length) : 88;
+        const pillFont = Math.min(15, (pillW - 10) / 3.1);
         return (
           <g key={`${r}-${c}`}>
             {lead && <rect x={x + 6} y={y + 6} width={colW - 12} height={rowH - 12} rx={8} fill={people.length > 1 ? '#EEF1F6' : lead.color} fillOpacity={people.length > 1 ? 1 : 0.13} />}
-            <text x={x + 16} y={y + Math.min(30, rowH * 0.42)} fontSize={18} fill={numColor}>{day}</text>
+            <text x={x + 16} y={y + Math.min(34, rowH * 0.42)} fontSize={20} fill={numColor}>{day}</text>
             {people.map((p, i) => {
               const px = x + 12 + i * (pillW + 6);
-              const py = y + Math.min(44, rowH * 0.56);
+              const py = y + Math.min(50, rowH * 0.56);
               return (
                 <g key={p.name}>
-                  <rect x={px} y={py} width={pillW} height={22} rx={6} fill={p.color} />
-                  <text x={px + pillW / 2} y={py + 11.5} fontSize={pillW < 50 ? 11 : 13} fontWeight={600} fill="#FFFFFF" textAnchor="middle" dominantBaseline="central">{p.short}</text>
+                  <rect x={px} y={py} width={pillW} height={26} rx={7} fill={p.color} />
+                  <text x={px + pillW / 2} y={py + 13.5} fontSize={pillFont} fontWeight={600} fill="#FFFFFF" textAnchor="middle" dominantBaseline="central">{p.short}</text>
                 </g>
               );
             })}
