@@ -199,12 +199,11 @@ export default function AdminDashboard() {
       });
 
       const { data: usersData } = await supabase.from('users').select('student_id, name, penalty_end_date').in('student_id', Array.from(allStudentIds));
-      const nowISO = new Date().toISOString();
 
       const processed = data.map(res => {
-        let hasPenalty = false;
+        // 예약을 넣을 때 대표 신청자가 정지 중이었으면 후순위 (DB에 기록된 값, 정지가 풀려도 유지)
+        const hasPenalty = !!res.penalty_deprioritized;
         const repUser = usersData?.find(u => u.student_id === res.student_id);
-        if (repUser?.penalty_end_date && repUser.penalty_end_date > nowISO) hasPenalty = true;
         let teamString = '';
         if (res.team_members) {
           teamString = res.team_members.split(/[,/]/).map((m: string) => {
@@ -213,7 +212,6 @@ export default function AdminDashboard() {
               const id = match[2].trim();
               if (!id.includes('외부')) {
                 const tUser = usersData?.find(u => u.student_id === id);
-                if (tUser?.penalty_end_date && tUser.penalty_end_date > nowISO) hasPenalty = true;
                 return `${tUser?.name || match[1].trim()}(${id})`;
               }
             }
