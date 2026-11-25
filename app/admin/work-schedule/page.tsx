@@ -152,7 +152,7 @@ export default function WorkSchedulePage() {
   if (isAuthLoading) return null;
 
   return (
-    <div className="w-full">
+    <div className="w-full p-4 md:p-8 font-sans">
       {infoAlert && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setInfoAlert('')}>
           <div className="bg-neutral-900 border border-neutral-700 rounded-xl p-6 w-full max-w-sm text-center" onClick={e => e.stopPropagation()}>
