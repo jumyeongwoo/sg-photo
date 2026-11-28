@@ -467,16 +467,17 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
       window.Kakao.Share.sendDefault({
         objectType: 'feed',
         content: {
-          title: `${E.hostKo} ${E.year} 졸업전시회`,
-          description: E.share.description,
+          title: E.share.bodyTitle,
+          description: E.share.bodyText,
           imageUrl: `${E.siteUrl}${E.ogImage}`,
           imageWidth: 1200,
           imageHeight: 630,
           link: { webUrl: pageUrl, mobileWebUrl: pageUrl },
         },
-        // 이미지 아래에 일시·오픈식·장소를 표처럼 정리해 한눈에 보이게 함
+        // 이미지 바로 아래: 굵은 제목(학과 2026 졸업전시회 「Constellation」) + 일시·오픈식·장소 표
         itemContent: {
-          profileText: E.share.profileText,
+          titleImageText: E.share.subtitle,
+          titleImageCategory: E.share.title,
           items: E.share.items.map(it => ({ item: it.label, itemOp: it.value })),
         },
         buttons: [
