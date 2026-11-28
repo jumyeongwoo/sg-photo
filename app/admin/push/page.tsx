@@ -4,8 +4,9 @@ import React, { useState, useEffect } from "react";
 import Link from 'next/link';
 import Script from "next/script";
 import { useAdminAuth, useLogout } from '@/lib/hooks';
+import { supabase } from '@/lib/supabase';
 import { getRoleBadge } from '@/lib/utils';
-import { GraduationCap, Lightbulb, Rocket, X, Loader2, BellRing, Bell, Share2, Link2, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import { GraduationCap, Lightbulb, Rocket, X, Loader2, BellRing, Bell, Share2, Link2, Image as ImageIcon, Plus, Trash2, Users, User, Search, Check } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -25,6 +26,10 @@ const GRADES = ["전체", "1학년", "2학년", "3학년", "4학년"];
 const CLASSES = ["전체", "A반", "B반", "Y반"];
 
 type ShareButton = { label: string; url: string };
+type PushUser = { student_id: string; name: string; grade: string; class_name: string; role: string; hasDevice: boolean };
+
+// 개인 선택 목록 정렬: 이름 가나다순
+const byName = (a: PushUser, b: PushUser) => a.name.localeCompare(b.name, 'ko');
 
 export default function NotifyPage() {
   const { userInfo, isAuthLoading } = useAdminAuth();
@@ -37,6 +42,12 @@ export default function NotifyPage() {
   const [body, setBody] = useState("");
   const [selectedGrades, setSelectedGrades] = useState<string[]>(["전체"]);
   const [selectedClasses, setSelectedClasses] = useState<string[]>(["전체"]);
+  // 대상 방식: 학년·반 단체 / 개인 선택
+  const [targetMode, setTargetMode] = useState<"group" | "person">("group");
+  const [pushUsers, setPushUsers] = useState<PushUser[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userQuery, setUserQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [customAlert, setCustomAlert] = useState<{ show: boolean, message: string }>({ show: false, message: '' });
@@ -55,6 +66,40 @@ export default function NotifyPage() {
     return () => { document.body.style.overflow = ''; };
   }, [customAlert.show, isModalOpen]);
 
+  // 개인 선택으로 바꾸면 사용자 목록과 알림 허용 기기 여부를 불러옴
+  useEffect(() => {
+    if (targetMode !== "person" || pushUsers.length > 0) return;
+    let cancelled = false;
+    (async () => {
+      setUsersLoading(true);
+      const [{ data: users }, { data: subs }] = await Promise.all([
+        supabase.from('users').select('student_id, name, grade, class_name, role'),
+        supabase.from('push_subscriptions').select('student_id'),
+      ]);
+      if (cancelled) return;
+      const withDevice = new Set((subs || []).map((r: { student_id: string | number }) => String(r.student_id)));
+      setPushUsers((users || [])
+        .filter((u: { student_id: string | number | null }) => u.student_id)
+        .map((u: { student_id: string | number; name: string | null; grade: string | number | null; class_name: string | null; role: string | null }) => ({
+          student_id: String(u.student_id), name: u.name || '', grade: String(u.grade ?? ''), class_name: u.class_name || '', role: u.role || '학생',
+          hasDevice: withDevice.has(String(u.student_id)),
+        }))
+        .sort(byName));
+      setUsersLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [targetMode, pushUsers.length]);
+
+  const toggleUser = (id: string) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const selectedUsers = pushUsers.filter(u => selectedIds.includes(u.student_id)).sort(byName);
+  const q = userQuery.trim().toLowerCase();
+  const filteredUsers = q
+    ? pushUsers.filter(u => u.name.toLowerCase().includes(q) || u.student_id.includes(q) || `${u.grade}학년`.includes(q) || `${u.class_name}반`.toLowerCase().includes(q))
+    : pushUsers;
+  const targetSummary = targetMode === "group"
+    ? `${selectedGrades.join(", ")} / ${selectedClasses.join(", ")}`
+    : selectedUsers.length === 0 ? "선택한 사람 없음" : selectedUsers.length <= 5 ? selectedUsers.map(u => u.name).join(", ") : `${selectedUsers.slice(0, 5).map(u => u.name).join(", ")} 외 ${selectedUsers.length - 5}명`;
+
   const handleToggle = (item: string, selected: string[], setSelected: React.Dispatch<React.SetStateAction<string[]>>) => {
     if (item === "전체") { setSelected(["전체"]); }
     else {
@@ -68,6 +113,7 @@ export default function NotifyPage() {
 
   const handleSendClick = () => {
     if (!title.trim() || !body.trim()) return setCustomAlert({ show: true, message: "알림 제목과 내용을 모두 입력해주세요." });
+    if (targetMode === "person" && selectedIds.length === 0) return setCustomAlert({ show: true, message: "알림을 받을 사람을 한 명 이상 선택해주세요." });
     setIsModalOpen(true);
   };
 
@@ -76,12 +122,14 @@ export default function NotifyPage() {
     try {
       const response = await fetch('/api/send-notification', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, body, grades: selectedGrades, classes: selectedClasses })
+        body: JSON.stringify(targetMode === "person"
+          ? { title, body, targetStudentIds: selectedIds }
+          : { title, body, grades: selectedGrades, classes: selectedClasses })
       });
       const data = await response.json();
       if (data.success) {
         if (data.sentCount === 0) setCustomAlert({ show: true, message: "조건에 맞는 사용자 중\n알림을 허용한 기기가 없습니다." });
-        else { setCustomAlert({ show: true, message: `전송 성공!\n총 ${data.sentCount}대의 기기에 알림이 발송되었습니다.` }); setTitle(""); setBody(""); }
+        else { setCustomAlert({ show: true, message: `전송 성공!\n총 ${data.sentCount}대의 기기에 알림이 발송되었습니다.` }); setTitle(""); setBody(""); setSelectedIds([]); }
       } else {
         setCustomAlert({ show: true, message: "알림 전송에 실패했습니다." });
       }
@@ -205,7 +253,7 @@ export default function NotifyPage() {
             <div className="bg-neutral-950 rounded-lg p-5 md:p-6 mb-8 mt-6 border border-neutral-800">
               <div className="grid grid-cols-[45px_1fr] gap-x-2 gap-y-4 text-sm">
                 <span className="text-neutral-500 font-semibold pt-0.5">대상:</span>
-                <span className="text-neutral-300 break-keep leading-relaxed pt-0.5">{selectedGrades.join(", ")} / {selectedClasses.join(", ")}</span>
+                <span className="text-neutral-300 break-keep leading-relaxed pt-0.5">{targetMode === "person" ? `개인 ${selectedIds.length}명 · ` : ''}{targetSummary}</span>
                 <span className="text-neutral-500 font-semibold pt-0.5">제목:</span>
                 <span className="text-neutral-200 font-bold break-words whitespace-pre-wrap leading-relaxed pt-0.5">{title}</span>
                 <span className="text-neutral-500 font-semibold pt-0.5">내용:</span>
@@ -259,21 +307,69 @@ export default function NotifyPage() {
                 <span className="bg-indigo-400/20 text-indigo-300 w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold border border-indigo-400/30">1</span>
                 대상 선택
               </h2>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setTargetMode("group")} className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold border transition ${targetMode === "group" ? "bg-indigo-400/15 border-indigo-400/50 text-indigo-300" : "bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-200"}`}>
+                  <Users className="w-4 h-4" /> 학년·반 단체
+                </button>
+                <button type="button" onClick={() => setTargetMode("person")} className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold border transition ${targetMode === "person" ? "bg-indigo-400/15 border-indigo-400/50 text-indigo-300" : "bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-200"}`}>
+                  <User className="w-4 h-4" /> 개인 선택
+                </button>
+              </div>
+
+              {targetMode === "group" ? (
+                <>
               <div>
-                <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2.5">학년</p>
-                <div className="flex flex-wrap gap-2">
-                  {renderToggles(GRADES, selectedGrades, setSelectedGrades)}
+                  <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2.5">학년</p>
+                  <div className="flex flex-wrap gap-2">
+                    {renderToggles(GRADES, selectedGrades, setSelectedGrades)}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2.5">반</p>
-                <div className="flex flex-wrap gap-2">
-                  {renderToggles(CLASSES, selectedClasses, setSelectedClasses)}
+                <div>
+                  <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2.5">반</p>
+                  <div className="flex flex-wrap gap-2">
+                    {renderToggles(CLASSES, selectedClasses, setSelectedClasses)}
+                  </div>
                 </div>
-              </div>
-              <div className="bg-neutral-950 rounded-lg px-4 py-2.5 border border-neutral-800 text-xs text-neutral-400">
-                전송 대상: <span className="text-indigo-300 font-bold">{selectedGrades.join(', ')}</span> / <span className="text-indigo-300 font-bold">{selectedClasses.join(', ')}</span>
-              </div>
+                <div className="bg-neutral-950 rounded-lg px-4 py-2.5 border border-neutral-800 text-xs text-neutral-400">
+                  전송 대상: <span className="text-indigo-300 font-bold">{selectedGrades.join(', ')}</span> / <span className="text-indigo-300 font-bold">{selectedClasses.join(', ')}</span>
+                </div>
+                </>
+              ) : (
+                <div className="space-y-3">
+                  {selectedUsers.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedUsers.map(u => (
+                        <button key={u.student_id} type="button" onClick={() => toggleUser(u.student_id)} className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-md bg-indigo-400/15 border border-indigo-400/40 text-indigo-200 text-xs font-bold hover:bg-indigo-400/25 transition">
+                          {u.name}<span className="text-indigo-300/70 font-medium">{u.student_id}</span><X className="w-3.5 h-3.5" />
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => setSelectedIds([])} className="px-2 py-1 text-xs font-medium text-neutral-500 hover:text-red-400 transition">모두 해제</button>
+                    </div>
+                  )}
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input type="text" value={userQuery} onChange={e => setUserQuery(e.target.value)} placeholder="이름, 학번, 학년(예: 3학년), 반으로 검색" className="w-full bg-neutral-950 border border-neutral-800 text-white rounded-lg pl-9 pr-4 py-2.5 focus:outline-none focus:border-indigo-400/50 focus:ring-1 focus:ring-indigo-400/50 transition text-sm placeholder:text-neutral-600" />
+                  </div>
+                  <div className="bg-neutral-950 border border-neutral-800 rounded-lg max-h-72 overflow-y-auto custom-scrollbar divide-y divide-neutral-800/70">
+                    {usersLoading ? (
+                      <div className="flex items-center justify-center gap-2 py-8 text-sm text-neutral-500"><Loader2 className="w-4 h-4 animate-spin" /> 사용자 목록을 불러오는 중</div>
+                    ) : filteredUsers.length === 0 ? (
+                      <div className="py-8 text-center text-sm text-neutral-500">검색 결과가 없습니다.</div>
+                    ) : filteredUsers.map(u => {
+                      const on = selectedIds.includes(u.student_id);
+                      return (
+                        <button key={u.student_id} type="button" onClick={() => toggleUser(u.student_id)} className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left transition ${on ? "bg-indigo-400/10" : "hover:bg-neutral-900"}`}>
+                          <span className={`w-[18px] h-[18px] rounded border flex items-center justify-center shrink-0 ${on ? "bg-indigo-500 border-indigo-500" : "border-neutral-600"}`}>{on && <Check className="w-3 h-3 text-white" />}</span>
+                          <span className="text-sm font-bold text-neutral-200 shrink-0">{u.name}</span>
+                          <span className="text-xs text-neutral-500 truncate">{u.student_id}{u.grade && u.grade !== '0' ? ` · ${u.grade}학년` : ''}{u.class_name ? ` ${u.class_name}반` : ''}{u.role !== '학생' ? ` · ${u.role}` : ''}</span>
+                          <span className={`ml-auto shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border ${u.hasDevice ? "text-emerald-300 border-emerald-400/30 bg-emerald-400/10" : "text-neutral-500 border-neutral-700"}`}>{u.hasDevice ? "알림 허용" : "기기 없음"}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-neutral-500">‘기기 없음’인 사람은 알림을 허용한 기기가 없어 선택해도 알림이 가지 않습니다.</p>
+                </div>
+              )}
             </div>
 
             <div className="space-y-5">
