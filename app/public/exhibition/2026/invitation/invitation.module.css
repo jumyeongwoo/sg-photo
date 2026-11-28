@@ -614,24 +614,37 @@
 .copyBtn:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
 
 .mapFrame {
-  position: relative;
   margin: 36px auto 0;
   max-width: 720px;
-  height: clamp(240px, 38vw, 360px);
   border-radius: 24px;
   overflow: hidden;
-  background: #e6e5e1;
   box-shadow: 0 30px 60px -40px rgba(30, 30, 70, 0.45), 0 0 0 1px rgba(27, 27, 29, 0.06);
 }
 
-.mapFrame iframe {
-  display: block;
-  width: 100%;
-  height: calc(100% + 60px);
-  margin-top: -30px;
-  border: 0;
-  filter: grayscale(0.55) contrast(1.02);
+.venueMap { display: block; width: 100%; height: auto; font-family: var(--body); }
+.vmRoad { font-size: 13px; font-weight: 600; fill: #9a9ba1; letter-spacing: 0.04em; }
+.vmLandmark { font-size: 13px; font-weight: 700; fill: #2c8f7a; }
+.vmStation { font-size: 15px; font-weight: 800; fill: #1b1b1d; }
+.vmExit { font-size: 12px; font-weight: 600; fill: #ef7c1c; }
+.vmLine { font-size: 14px; font-weight: 800; fill: #fff; }
+.vmWalk { font-size: 12.5px; font-weight: 700; fill: #fff; }
+.vmVenue { font-size: 17px; font-weight: 800; fill: #1b1b1d; }
+.vmVenueSub { font-size: 12px; font-weight: 500; fill: #6b6c72; }
+.vmHint { font-size: 12px; font-weight: 600; fill: #9a9ba1; }
+.vmNorth { font-size: 8px; font-weight: 800; fill: #1b1b1d; }
+
+.vmRoute {
+  stroke: var(--teal);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 2 9;
+  animation: vmWalk 1.4s linear infinite;
 }
+
+@keyframes vmWalk { to { stroke-dashoffset: -22; } }
+
+.vmPin { animation: vmBob 2.6s ease-in-out infinite; }
+@keyframes vmBob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
 
 .routes {
   margin: 18px auto 0;
@@ -765,8 +778,8 @@
 }
 
 .footer p { margin: 0; }
-.footerStar { display: block; width: 16px; color: var(--teal); margin: 0 auto 12px; }
-.footerTitle { font-family: var(--display); font-size: 20px; font-weight: 500; color: var(--ink); margin-bottom: 8px !important; letter-spacing: 0.01em; }
+.footerStar { display: block; width: 18px; color: #161616; margin: 0 auto 14px; }
+.footerWordmark { display: block; width: min(210px, 56vw); height: auto; margin: 0 auto 14px; }
 .footerEn { font-family: var(--display); font-size: 11px; letter-spacing: 0.02em; }
 
 /* ───────────────────────── 토스트 ───────────────────────── */
@@ -824,7 +837,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .blob, .halftone, .orbitTall, .orbitTall ellipse, .orbitLens, .canvas, .star, .char, .heroCatalogue, .dates, .heroFoot, .scrollCue, .scrollCue span, .shareGlow, .openingGlow {
+  .blob, .halftone, .orbitTall, .orbitTall ellipse, .orbitLens, .canvas, .star, .char, .heroCatalogue, .dates, .heroFoot, .scrollCue, .scrollCue span, .shareGlow, .openingGlow, .vmRoute, .vmPin {
     animation: none !important;
     opacity: 1;
     stroke-dashoffset: 0;

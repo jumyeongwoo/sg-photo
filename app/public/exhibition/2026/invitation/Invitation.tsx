@@ -180,6 +180,71 @@ function ConstellationCanvas() {
   return <canvas ref={ref} className={styles.canvas} aria-hidden="true" />;
 }
 
+/* ───────────── 약도: 안국역 6번 출구 → 인사동길 → 갤러리 은 (쌈지길 맞은편) ───────────── */
+function VenueMap() {
+  const road = 'M505 60 C 470 180, 420 230, 380 290 S 290 390, 250 470';
+  return (
+    <svg viewBox="0 0 720 440" className={styles.venueMap} role="img" aria-label="약도: 안국역 6번 출구에서 인사동길을 따라 도보 5분, 쌈지길 맞은편 갤러리 은">
+      <defs>
+        <clipPath id="vmClip"><rect width="720" height="440" rx="24" /></clipPath>
+        <pattern id="vmDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="0.9" fill="#d9d7d0" /></pattern>
+      </defs>
+      <g clipPath="url(#vmClip)">
+        <rect width="720" height="440" fill="#f3f2ee" />
+        <rect width="720" height="440" fill="url(#vmDots)" opacity="0.6" />
+        {/* 건물 블록 */}
+        <g fill="#e7e5df">
+          <rect x="24" y="112" width="190" height="120" rx="10" /><rect x="236" y="112" width="160" height="70" rx="10" />
+          <rect x="24" y="254" width="150" height="160" rx="10" /><rect x="196" y="204" width="140" height="70" rx="10" />
+          <rect x="560" y="112" width="140" height="150" rx="10" /><rect x="540" y="284" width="160" height="130" rx="10" />
+          <rect x="380" y="330" width="140" height="90" rx="10" /><rect x="420" y="250" width="100" height="60" rx="10" />
+          <rect x="24" y="16" width="420" height="22" rx="8" /><rect x="580" y="16" width="120" height="22" rx="8" />
+        </g>
+        {/* 쌈지길 */}
+        <rect x="452" y="196" width="88" height="48" rx="10" fill="#dcefe9" stroke="#9fd3c5" />
+        <text x="496" y="225" textAnchor="middle" className={styles.vmLandmark}>쌈지길</text>
+        {/* 율곡로 */}
+        <rect x="-10" y="54" width="740" height="34" fill="#fff" stroke="#dedcd5" />
+        <text x="40" y="76" className={styles.vmRoad}>율곡로</text>
+        {/* 인사동길 */}
+        <path d={road} fill="none" stroke="#dedcd5" strokeWidth="26" strokeLinecap="round" />
+        <path d={road} fill="none" stroke="#fff" strokeWidth="23" strokeLinecap="round" />
+        <text className={styles.vmRoad} transform="translate(300 372) rotate(-52)" textAnchor="middle">인사동길</text>
+        {/* 걷는 길 */}
+        <path d="M505 96 C 480 160, 452 196, 431 220 L 406 212" fill="none" className={styles.vmRoute} />
+        <g transform="translate(470 150)">
+          <rect x="-4" y="-15" width="78" height="26" rx="13" fill="#1b1b1d" />
+          <text x="35" y="3" textAnchor="middle" className={styles.vmWalk}>도보 5분</text>
+        </g>
+        {/* 안국역 6번 출구 */}
+        <g transform="translate(560 71)">
+          <circle r="15" fill="#EF7C1C" />
+          <text y="5" textAnchor="middle" className={styles.vmLine}>3</text>
+          <text x="24" y="-2" className={styles.vmStation}>안국역</text>
+          <text x="24" y="14" className={styles.vmExit}>6번 출구</text>
+        </g>
+        <circle cx="505" cy="96" r="6" fill="#EF7C1C" stroke="#fff" strokeWidth="3" />
+        {/* 갤러리 은 */}
+        <g transform="translate(396 210)" className={styles.vmPin}>
+          <path d="M0 0 C -14 -16, -20 -24, -20 -34 A 20 20 0 1 1 20 -34 C 20 -24, 14 -16, 0 0 Z" fill="#1b1b1d" />
+          <path d="M0 -45 L3.2 -37.6 L11 -37.6 L4.8 -33 L7 -25.4 L0 -29.8 L-7 -25.4 L-4.8 -33 L-11 -37.6 L-3.2 -37.6 Z" fill="#fff" />
+        </g>
+        <g transform="translate(372 196)">
+          <text x="-6" y="0" textAnchor="end" className={styles.vmVenue}>갤러리 은</text>
+          <text x="-6" y="18" textAnchor="end" className={styles.vmVenueSub}>인사동길 45-1</text>
+        </g>
+        {/* 아래쪽 방면 · 방위 */}
+        <text x="236" y="428" className={styles.vmHint}>종로 · 탑골공원 방면</text>
+        <g transform="translate(676 122)">
+          <circle r="16" fill="#fff" stroke="#dedcd5" />
+          <path d="M0 -10 L5 4 L0 1 L-5 4 Z" fill="#1b1b1d" />
+          <text y="13" textAnchor="middle" className={styles.vmNorth}>N</text>
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 /* ───────────── 스크롤하면 나타나는 블록 ───────────── */
 function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }: { children: React.ReactNode; className?: string; delay?: number; as?: 'div' | 'section' | 'p' | 'h2' | 'li' }) {
   const ref = useRef<HTMLElement | null>(null);
@@ -405,12 +470,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
             <button type="button" onClick={() => copy(`${E.venueAddress} ${E.venueName}`, '주소를 복사했습니다.')} className={styles.copyBtn}>주소 복사</button>
           </Reveal>
           <Reveal className={styles.mapFrame} delay={160}>
-            <iframe
-              title={`${E.venueName} 위치 지도`}
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(E.venueAddress)}&z=17&hl=ko&output=embed`}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
+            <VenueMap />
           </Reveal>
           <Reveal className={styles.routes} delay={200}>
             {E.directions.map(d => (
@@ -449,7 +509,8 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
 
       <footer className={styles.footer}>
         <Star className={styles.footerStar} />
-        <p className={styles.footerTitle}>{E.title}</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={E.wordmark} alt={E.title} className={styles.footerWordmark} width={1316} height={113} />
         <p>{E.hostKo} {E.year} 졸업전시회</p>
         <p className={styles.footerEn}>{E.hostEn} · {E.year} Graduate Exhibition</p>
       </footer>

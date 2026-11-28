@@ -6,6 +6,8 @@ export const EXHIBITION = {
   // 첫 화면 배경 (글자 없는 포스터 그래픽, 가운데 로고 포함)
   heroImage: '/exhibition/2026/hero.jpg',
   ogImage: '/exhibition/2026/og.jpg',
+  // 포스터 로고에서 한 줄만 잘라 낸 Constellation 글자 (투명 PNG)
+  wordmark: '/exhibition/2026/constellation-wordmark.png',
 
   year: 2026,
   title: 'Constellation',

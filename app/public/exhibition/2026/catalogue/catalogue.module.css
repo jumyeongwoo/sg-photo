@@ -82,6 +82,20 @@
 
 .waitingStar { width: 26px; color: #161616; }
 
+.waitingRetry {
+  margin-top: 18px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .waitingEyebrow {
   margin: 22px 0 0;
   font-size: 12px;
@@ -91,13 +105,8 @@
   color: var(--ink-soft);
 }
 
-.waitingTitle {
-  margin: 10px 0 0;
-  font-size: clamp(40px, 8vw, 88px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
+.waitingTitle { margin: 14px 0 0; line-height: 0; }
+.waitingTitle img { display: block; width: min(420px, 78vw); height: auto; }
 
 .waitingText { margin: 26px 0 0; font-size: clamp(15px, 1.6vw, 18px); font-weight: 600; }
 .waitingWhen { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); }
@@ -120,6 +129,24 @@
 }
 
 .waitingBack:hover { background: #fff; }
+
+/* ───────────── 불러오는 중 ───────────── */
+
+.loading {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.loading p { margin: 0; }
+.loadingStar { width: 28px; color: #161616; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.9) rotate(0deg); } 50% { opacity: 1; transform: scale(1.08) rotate(36deg); } }
 
 /* ───────────── 넘겨보기 ───────────── */
 
@@ -229,7 +256,21 @@
   overflow: hidden;
 }
 
-.sheet img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.pdfCanvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }
+.pdfCanvasOn { opacity: 1; }
+.sheet { background: linear-gradient(110deg, #f7f6f3 30%, #ffffff 50%, #f7f6f3 70%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { to { background-position: -300% 0; } }
+
+.previewBadge {
+  margin-left: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
 
 /* 펼침면 가운데 접힌 느낌 */
 .sheetLeft::after, .sheetRight::after {
@@ -355,7 +396,7 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  background: rgba(239, 238, 234, 0.94);
+  background: #efeeea;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   animation: fade 0.3s ease both;
@@ -400,7 +441,7 @@
 
 .thumb:hover { transform: translateY(-3px); }
 .thumbOn { outline-color: var(--teal); }
-.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.thumb canvas { display: block; width: 100%; height: 100%; }
 
 /* ───────────── 크게 보기 ───────────── */
 
@@ -424,15 +465,7 @@
   gap: 0;
 }
 
-.zoomScroll img {
-  display: block;
-  width: min(1100px, 100%);
-  height: auto;
-  flex: none;
-  max-width: none;
-}
-
-.zoomScroll img + img { margin-left: 0; }
+.zoomPage { display: block; width: min(1100px, 100%) !important; height: auto !important; flex: none; background: #fff; }
 
 .zoomClose {
   position: fixed;
@@ -461,5 +494,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .waitingArt img, .waitingBody, .fromRight, .fromLeft, .hint, .grid, .zoom { animation: none; }
+  .waitingArt img, .waitingBody, .fromRight, .fromLeft, .hint, .grid, .zoom, .sheet, .loadingStar { animation: none; }
 }

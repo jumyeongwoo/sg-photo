@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import { connection } from 'next/server';
 import Catalogue from './Catalogue';
 import { EXHIBITION as E } from '../content';
-import { CATALOGUE_PAGES } from './pages';
 
-// 졸업전시 도록 보기. 오픈식 시각(E.openingAt) 전에는 카운트다운만 보이고, 이후에 도록이 열린다.
+// 졸업전시 도록 보기. 오픈식 시각(E.openingAt) 전에는 카운트다운만 보이고(조교는 미리 볼 수 있음), 이후에 도록이 열린다.
 export const metadata: Metadata = {
   metadataBase: new URL(E.siteUrl),
   title: `${E.title} · 작품집 | ${E.hostKo}`,
@@ -32,11 +30,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-const isOpened = () => Date.now() >= Date.parse(E.openingAt);
-
-export default async function CataloguePage() {
-  // 요청 시각 기준으로 공개 여부를 정해 첫 화면이 깜빡이지 않게 함 (이후에는 화면에서 1초마다 다시 확인)
-  await connection();
-  const openedOnServer = isOpened();
-  return <Catalogue openedOnServer={openedOnServer} pages={openedOnServer ? CATALOGUE_PAGES : null} />;
+// 공개 여부(오픈식 이후 / 조교 미리보기)는 /api/exhibition/2026/catalogue 에서 판단한다.
+export default function CataloguePage() {
+  return <Catalogue />;
 }
