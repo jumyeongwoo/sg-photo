@@ -508,7 +508,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
             ) : (
               <>
                 <p className={styles.openingLabel}>{phase === 'open' ? 'Now Showing' : 'Thank you'}</p>
-                <p className={styles.openingWhen}>{phase === 'open' ? '전시가 열렸습니다' : '전시가 끝났습니다'}</p>
+                <p className={styles.openingWhen}>{phase === 'open' ? '전시 진행 중입니다' : '전시가 끝났습니다'}</p>
                 <p className={styles.openingNote}>
                   {phase === 'open' ? `${E.endLabel.date} (월)까지 ${E.venueName}에서 만나요` : '함께해 주셔서 감사합니다'}
                 </p>
