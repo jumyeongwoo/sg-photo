@@ -2,11 +2,17 @@ import { NextResponse } from 'next/server';
 import webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
 
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT || 'mailto:admin@shingu.ac.kr',
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-  process.env.VAPID_PRIVATE_KEY!
-);
+// VAPID 키는 요청을 처리할 때 설정한다. 모듈을 불러올 때 설정하면 키가 없는 환경(미리보기 등)에서 빌드 자체가 실패함.
+let vapidReady = false;
+function ensureVapid(): string | null {
+  if (vapidReady) return null;
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) return '푸시 알림 키(VAPID)가 서버에 설정되지 않았습니다.';
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@shingu.ac.kr', publicKey, privateKey);
+  vapidReady = true;
+  return null;
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,6 +20,8 @@ const supabase = createClient(
 );
 
 export async function POST(req: Request) {
+  const vapidError = ensureVapid();
+  if (vapidError) return NextResponse.json({ error: vapidError }, { status: 500 });
   try {
     const body = await req.json();
     // 🔥 단일 문자열 대신 배열(targetStudentIds)로 받도록 수정
