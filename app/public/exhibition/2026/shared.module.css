@@ -1,0 +1,93 @@
+/* 초대장·도록 페이지가 함께 쓰는 갤러리 로고와 카운트다운 */
+
+.gallery {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  color: inherit;
+  line-height: 1;
+}
+
+.galleryShapes { height: 2.05em; width: auto; flex: none; display: block; }
+
+.galleryText { display: flex; flex-direction: column; gap: 0.22em; text-align: left; }
+.galleryEn { font-size: 1em; font-weight: 600; letter-spacing: -0.005em; }
+.galleryKo { font-size: 0.78em; font-weight: 600; letter-spacing: -0.01em; }
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.countdown {
+  --cd-ink: #1b1b1d;
+  --cd-sub: #8b8c92;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(6px, 1.6vw, 18px);
+  color: var(--cd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.countdownDark { --cd-ink: #fff; --cd-sub: rgba(255, 255, 255, 0.6); }
+
+.unit { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+
+.unitNum {
+  display: flex;
+  font-size: clamp(40px, 9vw, 96px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.digit {
+  position: relative;
+  display: inline-block;
+  width: 0.62em;
+  height: 1.08em;
+  overflow: hidden;
+  text-align: center;
+}
+
+.digitInner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: roll 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes roll {
+  from { transform: translateY(70%); opacity: 0; filter: blur(4px); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+
+.unitLabel {
+  font-size: clamp(9.5px, 1vw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cd-sub);
+}
+
+.colon {
+  font-size: clamp(30px, 6.5vw, 70px);
+  font-weight: 300;
+  line-height: 1.25;
+  color: var(--cd-sub);
+  animation: blink 1s steps(1, end) infinite;
+}
+
+@keyframes blink { 50% { opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .digitInner, .colon { animation: none; }
+}

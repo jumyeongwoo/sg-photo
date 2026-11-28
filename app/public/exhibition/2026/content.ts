@@ -1,8 +1,10 @@
-// 초대장에 들어가는 내용. 문구나 일정이 바뀌면 이 파일만 고치면 된다.
+// 졸업전시 초대장·도록 페이지에 들어가는 내용. 문구나 일정이 바뀌면 이 파일만 고치면 된다.
 export const EXHIBITION = {
   siteUrl: 'https://www.sg-photo.site',
   path: '/public/exhibition/2026/invitation',
   poster: '/exhibition/2026/poster.jpg',
+  // 첫 화면 배경 (글자 없는 포스터 그래픽, 가운데 로고 포함)
+  heroImage: '/exhibition/2026/hero.jpg',
   ogImage: '/exhibition/2026/og.jpg',
 
   year: 2026,
@@ -16,6 +18,11 @@ export const EXHIBITION = {
   startLabel: { date: '2026. 12. 16', day: 'WED' },
   endLabel: { date: '12. 21', day: 'MON' },
   periodText: '2026. 12. 16 (수) — 12. 21 (월)',
+  // 오픈식 시각: 카운트다운 기준이며, 이 시각이 지나면 도록이 공개된다
+  openingAt: '2026-12-16T17:30:00+09:00',
+  openingText: '12월 16일 (수) 오후 5시 30분',
+  // 전시가 끝나는 시각 (마지막 날 다음 날 0시)
+  closingAt: '2026-12-22T00:00:00+09:00',
 
   venueName: '갤러리 은',
   venueNameEn: 'Gallery Eun',
@@ -24,7 +31,18 @@ export const EXHIBITION = {
 
   // 관람 시간·오프닝 등은 확정되면 채우면 화면에 나타남 (비워두면 숨김)
   hours: '' as string,
-  opening: '' as string,
+  opening: '오픈식 12. 16 (수) 오후 5:30' as string,
+
+  // 도록: PDF를 받으면 페이지 이미지(001.jpg, 002.jpg …)로 변환해 imageDir에 넣고 pageCount·크기를 채운다
+  catalogue: {
+    path: '/public/exhibition/2026/catalogue',
+    imageDir: '/exhibition/2026/catalogue',
+    pageCount: 0 as number,
+    pageWidth: 0 as number,
+    pageHeight: 0 as number,
+    // 원본 PDF 내려받기를 열려면 경로를 넣는다 (비워두면 버튼 숨김)
+    pdf: '' as string,
+  },
 
   greeting: {
     eyebrow: 'Invitation',
