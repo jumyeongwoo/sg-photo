@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Invitation from './Invitation';
-import { EXHIBITION } from './content';
+import { EXHIBITION } from '../content';
 
 // 외부 공개용 졸업전시 초대장. 로그인 없이 누구나 볼 수 있고, 카카오톡·SNS 공유 미리보기가 잘 나오도록 메타데이터를 채운다.
 export const metadata: Metadata = {
