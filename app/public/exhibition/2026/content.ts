@@ -48,6 +48,18 @@ export const EXHIBITION = {
     path: '/public/exhibition/2026/catalogue',
   },
 
+  // 카카오톡 공유 메시지
+  share: {
+    // 카카오 제한: profileText 16자, 항목 이름 6자, 항목 내용 짧게
+    profileText: '졸업전시 초대장',
+    description: '저마다의 빛이 모여 하나의 별자리가 됩니다',
+    items: [
+      { label: '일시', value: '12.16(수) – 12.21(월)' },
+      { label: '오픈식', value: '12.16(수) 오후 5:30' },
+      { label: '장소', value: '인사동 갤러리 은' },
+    ],
+  },
+
   greeting: {
     eyebrow: 'Invitation',
     heading: ['저마다의 빛이 모여', '하나의 별자리가 됩니다'],
@@ -58,6 +70,6 @@ export const EXHIBITION = {
       '사진과 영상으로 그려 낸 작은 별들이',
       '하나의 성좌를 이루는 순간에 여러분을 초대합니다.',
     ],
-    sign: '신구대학교 사진영상콘텐츠과 졸업생 일동',
+    sign: '신구대학교 사진영상콘텐츠과 졸업예정자 일동',
   },
 } as const;
