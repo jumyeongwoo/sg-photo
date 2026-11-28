@@ -2,13 +2,65 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { supabase } from '@/lib/supabase';
 import { EXHIBITION as E } from '../content';
 import { Countdown, OPENING_MS, Star, useNow } from '../shared';
 import styles from './catalogue.module.css';
 
-// 도록 쪽 이미지 정보. 오픈식 전에는 서버가 내려주지 않아 경로가 화면 코드에 드러나지 않는다
-export type CataloguePages = { dir: string; count: number; width: number; height: number };
+// pdf.js 작업 파일은 패키지 버전과 같은 것을 public/pdfjs 에 둔다 (pdfjs-dist 버전을 올리면 같이 교체)
+const PDF_WORKER = '/pdfjs/pdf.worker-6.4.299.min.mjs';
+
+type Loaded =
+  | { state: 'loading' }
+  | { state: 'locked' }
+  | { state: 'empty'; preview: boolean }
+  | { state: 'error' }
+  | { state: 'ready'; preview: boolean; doc: PDFDocumentProxy; aspect: number };
+
+/* ───────────── PDF 한 쪽을 캔버스에 그림 (lazy면 화면에 보일 때 그림) ───────────── */
+function PdfPage({ doc, n, width, lazy = false, className }: { doc: PDFDocumentProxy; n: number; width: number; lazy?: boolean; className?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [visible, setVisible] = useState(!lazy);
+  const [drawn, setDrawn] = useState(false);
+
+  useEffect(() => {
+    if (!lazy) return;
+    const el = canvasRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setVisible(true); io.disconnect(); } }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [lazy]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !visible || width <= 0) return;
+    let task: RenderTask | null = null;
+    let cancelled = false;
+    (async () => {
+      const page = await doc.getPage(n);
+      if (cancelled) return;
+      const base = page.getViewport({ scale: 1 });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const viewport = page.getViewport({ scale: (width * dpr) / base.width });
+      const off = document.createElement('canvas');
+      off.width = Math.round(viewport.width);
+      off.height = Math.round(viewport.height);
+      task = page.render({ canvas: off, viewport });
+      try { await task.promise; } catch { return; }
+      if (cancelled) return;
+      // 다 그린 뒤 한 번에 옮겨서 크기 바꿀 때 깜빡이지 않게 함
+      canvas.width = off.width;
+      canvas.height = off.height;
+      canvas.getContext('2d')?.drawImage(off, 0, 0);
+      setDrawn(true);
+    })();
+    return () => { cancelled = true; task?.cancel(); };
+  }, [doc, n, width, visible]);
+
+  return <canvas ref={canvasRef} className={`${styles.pdfCanvas} ${drawn ? styles.pdfCanvasOn : ''} ${className || ''}`} aria-label={`${n}쪽`} role="img" />;
+}
 
 // 펼침면 구성: 표지(1쪽)는 혼자, 그다음부터 2·3, 4·5 … (마지막이 남으면 혼자)
 function buildSpreads(count: number, spread: boolean): number[][] {
@@ -30,7 +82,7 @@ const writePageParam = (page: number) => {
 };
 
 /* ───────────── 공개 전 / 준비 중 화면 ───────────── */
-function Waiting({ now, ready }: { now: number | null; ready: boolean }) {
+function Waiting({ now, mode, onRetry }: { now: number | null; mode: 'locked' | 'empty' | 'error'; onRetry?: () => void }) {
   return (
     <div className={styles.waiting}>
       <div className={styles.waitingArt} aria-hidden="true">
@@ -40,15 +92,23 @@ function Waiting({ now, ready }: { now: number | null; ready: boolean }) {
       <div className={styles.waitingBody}>
         <Star className={styles.waitingStar} />
         <p className={styles.waitingEyebrow}>Catalogue</p>
-        <h1 className={styles.waitingTitle}>{E.title}</h1>
-        {!ready ? (
+        <h1 className={styles.waitingTitle}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={E.wordmark} alt={E.title} width={1316} height={113} />
+        </h1>
+        {mode === 'locked' ? (
           <>
             <p className={styles.waitingText}>도록은 오픈식과 함께 공개됩니다</p>
             <p className={styles.waitingWhen}>{E.openingText}</p>
             <Countdown now={now} className={styles.waitingCountdown} />
           </>
-        ) : (
+        ) : mode === 'empty' ? (
           <p className={styles.waitingText}>도록을 준비하고 있습니다. 조금만 기다려주세요.</p>
+        ) : (
+          <>
+            <p className={styles.waitingText}>도록을 불러오지 못했습니다.</p>
+            <button type="button" className={styles.waitingRetry} onClick={onRetry}>다시 시도</button>
+          </>
         )}
         <Link href={E.path} className={styles.waitingBack}>← 초대장으로 돌아가기</Link>
       </div>
@@ -57,10 +117,8 @@ function Waiting({ now, ready }: { now: number | null; ready: boolean }) {
 }
 
 /* ───────────── 도록 넘겨보기 ───────────── */
-function Reader({ pages }: { pages: CataloguePages }) {
-  const count = pages.count;
-  const ASPECT = pages.width > 0 && pages.height > 0 ? pages.width / pages.height : 1 / Math.SQRT2;
-  const pageSrc = useCallback((n: number) => `${pages.dir}/${String(n).padStart(3, '0')}.jpg`, [pages.dir]);
+function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspect: number; preview: boolean }) {
+  const count = doc.numPages;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState({ w: 0, h: 0 });
   const [page, setPage] = useState(1); // 지금 보고 있는 펼침면의 첫 쪽
@@ -123,8 +181,8 @@ function Reader({ pages }: { pages: CataloguePages }) {
 
   // 앞뒤 펼침면 이미지를 미리 받아 둠
   useEffect(() => {
-    [spreads[index + 1], spreads[index - 1], spreads[index + 2]].forEach(s => s?.forEach(n => { const img = new Image(); img.src = pageSrc(n); }));
-  }, [spreads, index, pageSrc]);
+    [spreads[index + 1], spreads[index - 1]].forEach(s => s?.forEach(n => { doc.getPage(n).catch(() => {}); }));
+  }, [spreads, index, doc]);
 
   const onPointerDown = (e: React.PointerEvent) => { swipe.current = { x: e.clientX, y: e.clientY, t: performance.now() }; };
   const onPointerUp = (e: React.PointerEvent) => {
@@ -159,7 +217,10 @@ function Reader({ pages }: { pages: CataloguePages }) {
         <Link href={E.path} className={styles.barBack} aria-label="초대장으로 돌아가기">
           <span aria-hidden="true">←</span><span className={styles.barBackText}>초대장</span>
         </Link>
-        <h1 className={styles.barTitle}><Star className={styles.barStar} /> {E.title} <span className={styles.barSub}>도록</span></h1>
+        <h1 className={styles.barTitle}>
+          <Star className={styles.barStar} /> {E.title} <span className={styles.barSub}>도록</span>
+          {preview && <span className={styles.previewBadge}>조교 미리보기</span>}
+        </h1>
         <div className={styles.barActions}>
           <span className={styles.barPage}>{label} <span>/ {count}</span></span>
           <button type="button" className={styles.iconBtn} onClick={() => setGrid(true)} aria-label="전체 쪽 보기">
@@ -183,8 +244,7 @@ function Reader({ pages }: { pages: CataloguePages }) {
           >
             {current.map((n, i) => (
               <div key={n} className={`${styles.sheet} ${current.length === 2 ? (i === 0 ? styles.sheetLeft : styles.sheetRight) : ''}`} style={{ width: pageW, height: pageH }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={pageSrc(n)} alt={`${n}쪽`} draggable={false} />
+                <PdfPage doc={doc} n={n} width={pageW} />
               </div>
             ))}
             {current.length === 2 && <span className={styles.gutter} aria-hidden="true" />}
@@ -225,8 +285,7 @@ function Reader({ pages }: { pages: CataloguePages }) {
             {Array.from({ length: count }, (_, i) => i + 1).map(n => (
               <li key={n}>
                 <button type="button" onClick={() => jump(n)} className={`${styles.thumb} ${current.includes(n) ? styles.thumbOn : ''}`} style={{ aspectRatio: `${ASPECT}` }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={pageSrc(n)} alt="" loading="lazy" />
+                  <PdfPage doc={doc} n={n} width={160} lazy />
                 </button>
                 <span>{n}</span>
               </li>
@@ -239,8 +298,7 @@ function Reader({ pages }: { pages: CataloguePages }) {
         <div className={styles.zoom} role="dialog" aria-modal="true" aria-label={`${label}쪽 크게 보기`}>
           <div className={styles.zoomScroll}>
             {current.map(n => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={n} src={pageSrc(n)} alt={`${n}쪽`} />
+              <PdfPage key={n} doc={doc} n={n} width={Math.min(1100, Math.max(320, stage.w - 32))} className={styles.zoomPage} />
             ))}
           </div>
           <button type="button" className={`${styles.iconBtn} ${styles.zoomClose}`} onClick={() => setZoom(false)} aria-label="닫기">
@@ -252,15 +310,78 @@ function Reader({ pages }: { pages: CataloguePages }) {
   );
 }
 
-export default function Catalogue({ openedOnServer, pages }: { openedOnServer: boolean; pages: CataloguePages | null }) {
-  const router = useRouter();
+/* ───────────── 불러오는 중 ───────────── */
+function Loading() {
+  return (
+    <div className={styles.loading}>
+      <Star className={styles.loadingStar} />
+      <p>도록을 불러오는 중입니다</p>
+    </div>
+  );
+}
+
+// 로그인 상태면 토큰을 함께 보내 조교는 오픈식 전에도 볼 수 있게 함
+async function fetchCatalogue(): Promise<{ state: string; preview?: boolean; url?: string }> {
+  let token = '';
+  try {
+    const { data } = await supabase.auth.getSession();
+    token = data.session?.access_token || '';
+  } catch { /* 로그인 안 한 방문자 */ }
+  const res = await fetch('/api/exhibition/2026/catalogue', { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
+export default function Catalogue() {
   const now = useNow();
-  const opened = now === null ? openedOnServer : now >= OPENING_MS;
-  // 화면을 열어 둔 채 오픈식 시각이 지나면 서버에서 도록 정보를 다시 받아옴
-  useEffect(() => { if (opened && !openedOnServer) router.refresh(); }, [opened, openedOnServer, router]);
+  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const opened = now !== null && now >= OPENING_MS;
+
+  useEffect(() => {
+    let cancelled = false;
+    let task: { destroy: () => Promise<void> } | null = null;
+    (async () => {
+      try {
+        const info = await fetchCatalogue();
+        if (cancelled) return;
+        if (info.state === 'locked') { setLoaded({ state: 'locked' }); return; }
+        if (info.state !== 'ready' || !info.url) { setLoaded({ state: 'empty', preview: !!info.preview }); return; }
+        const pdfjs = await import('pdfjs-dist');
+        pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+        const loadingTask = pdfjs.getDocument({ url: info.url });
+        task = loadingTask;
+        const doc = await loadingTask.promise;
+        const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+        if (cancelled) return;
+        setLoaded({ state: 'ready', preview: !!info.preview, doc, aspect: first.width / first.height });
+      } catch (err) {
+        console.error('도록을 불러오지 못했습니다:', err);
+        if (!cancelled) setLoaded({ state: 'error' });
+      }
+    })();
+    return () => { cancelled = true; task?.destroy(); };
+  }, [attempt]);
+
+  // 화면을 열어 둔 채 오픈식 시각이 지나면 다시 불러옴
+  useEffect(() => {
+    if (opened && loaded.state === 'locked') {
+      const t = setTimeout(() => setAttempt(a => a + 1), 1500);
+      return () => clearTimeout(t);
+    }
+  }, [opened, loaded.state]);
+
   return (
     <div className={styles.page}>
-      {opened && pages && pages.count > 0 ? <Reader pages={pages} /> : <Waiting now={now} ready={opened} />}
+      {loaded.state === 'ready' ? (
+        <Reader doc={loaded.doc} aspect={loaded.aspect} preview={loaded.preview} />
+      ) : loaded.state === 'loading' ? (
+        <Loading />
+      ) : loaded.state === 'error' ? (
+        <Waiting now={now} mode="error" onRetry={() => { setLoaded({ state: 'loading' }); setAttempt(a => a + 1); }} />
+      ) : (
+        <Waiting now={now} mode={loaded.state === 'locked' && !opened ? 'locked' : 'empty'} />
+      )}
     </div>
   );
 }
