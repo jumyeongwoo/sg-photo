@@ -2,13 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { EXHIBITION as E } from '../content';
 import { Countdown, OPENING_MS, Star, useNow } from '../shared';
 import styles from './catalogue.module.css';
 
-const C = E.catalogue;
-const pageSrc = (n: number) => `${C.imageDir}/${String(n).padStart(3, '0')}.jpg`;
-const ASPECT = C.pageWidth > 0 && C.pageHeight > 0 ? C.pageWidth / C.pageHeight : 1 / Math.SQRT2;
+// 도록 쪽 이미지 정보. 오픈식 전에는 서버가 내려주지 않아 경로가 화면 코드에 드러나지 않는다
+export type CataloguePages = { dir: string; count: number; width: number; height: number };
 
 // 펼침면 구성: 표지(1쪽)는 혼자, 그다음부터 2·3, 4·5 … (마지막이 남으면 혼자)
 function buildSpreads(count: number, spread: boolean): number[][] {
@@ -18,9 +18,9 @@ function buildSpreads(count: number, spread: boolean): number[][] {
   return out;
 }
 
-const readPageParam = () => {
+const readPageParam = (count: number) => {
   const n = Number(new URLSearchParams(window.location.search).get('p'));
-  return Number.isFinite(n) && n >= 1 ? Math.min(n, C.pageCount) : 1;
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, count) : 1;
 };
 
 const writePageParam = (page: number) => {
@@ -57,7 +57,10 @@ function Waiting({ now, ready }: { now: number | null; ready: boolean }) {
 }
 
 /* ───────────── 도록 넘겨보기 ───────────── */
-function Reader() {
+function Reader({ pages }: { pages: CataloguePages }) {
+  const count = pages.count;
+  const ASPECT = pages.width > 0 && pages.height > 0 ? pages.width / pages.height : 1 / Math.SQRT2;
+  const pageSrc = useCallback((n: number) => `${pages.dir}/${String(n).padStart(3, '0')}.jpg`, [pages.dir]);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState({ w: 0, h: 0 });
   const [page, setPage] = useState(1); // 지금 보고 있는 펼침면의 첫 쪽
@@ -69,7 +72,7 @@ function Reader() {
 
   // 가로가 충분히 넓으면 두 쪽씩 펼쳐 보여줌
   const spreadMode = stage.w >= 760 && stage.w / Math.max(stage.h, 1) > ASPECT * 1.6;
-  const spreads = useMemo(() => buildSpreads(C.pageCount, spreadMode), [spreadMode]);
+  const spreads = useMemo(() => buildSpreads(count, spreadMode), [count, spreadMode]);
   const index = Math.max(0, spreads.findIndex(s => s.includes(page)));
   const current = useMemo(() => spreads[index] || [1], [spreads, index]);
 
@@ -84,9 +87,9 @@ function Reader() {
   // 주소의 ?p=쪽 으로 시작 위치를 정하고, 넘길 때마다 주소에 반영 (링크로 특정 쪽 공유 가능)
   const [urlReady, setUrlReady] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => { setPage(readPageParam()); setUrlReady(true); }, 0);
+    const t = setTimeout(() => { setPage(readPageParam(count)); setUrlReady(true); }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [count]);
 
   useEffect(() => { if (urlReady) writePageParam(current[0]); }, [current, urlReady]);
 
@@ -112,16 +115,16 @@ function Reader() {
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
       if (e.key === 'Home') jump(1);
-      if (e.key === 'End') jump(C.pageCount);
+      if (e.key === 'End') jump(count);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, jump, grid, zoom]);
+  }, [go, jump, grid, zoom, count]);
 
   // 앞뒤 펼침면 이미지를 미리 받아 둠
   useEffect(() => {
     [spreads[index + 1], spreads[index - 1], spreads[index + 2]].forEach(s => s?.forEach(n => { const img = new Image(); img.src = pageSrc(n); }));
-  }, [spreads, index]);
+  }, [spreads, index, pageSrc]);
 
   const onPointerDown = (e: React.PointerEvent) => { swipe.current = { x: e.clientX, y: e.clientY, t: performance.now() }; };
   const onPointerUp = (e: React.PointerEvent) => {
@@ -158,7 +161,7 @@ function Reader() {
         </Link>
         <h1 className={styles.barTitle}><Star className={styles.barStar} /> {E.title} <span className={styles.barSub}>도록</span></h1>
         <div className={styles.barActions}>
-          <span className={styles.barPage}>{label} <span>/ {C.pageCount}</span></span>
+          <span className={styles.barPage}>{label} <span>/ {count}</span></span>
           <button type="button" className={styles.iconBtn} onClick={() => setGrid(true)} aria-label="전체 쪽 보기">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
           </button>
@@ -168,11 +171,6 @@ function Reader() {
           <button type="button" className={`${styles.iconBtn} ${styles.hideOnTouch}`} onClick={toggleFullscreen} aria-label="전체 화면">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-          {C.pdf && (
-            <a href={C.pdf} download className={styles.iconBtn} aria-label="PDF 내려받기">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </a>
-          )}
         </div>
       </header>
 
@@ -207,24 +205,24 @@ function Reader() {
         <input
           type="range"
           min={1}
-          max={C.pageCount}
+          max={count}
           value={current[0]}
           onChange={e => jump(Number(e.target.value))}
           aria-label="쪽 이동"
-          style={{ '--progress': `${C.pageCount > 1 ? ((current[0] - 1) / (C.pageCount - 1)) * 100 : 100}%` } as React.CSSProperties}
+          style={{ '--progress': `${count > 1 ? ((current[0] - 1) / (count - 1)) * 100 : 100}%` } as React.CSSProperties}
         />
       </footer>
 
       {grid && (
         <div className={styles.grid} role="dialog" aria-modal="true" aria-label="전체 쪽">
           <div className={styles.gridHead}>
-            <p>전체 {C.pageCount}쪽</p>
+            <p>전체 {count}쪽</p>
             <button type="button" className={styles.iconBtn} onClick={() => setGrid(false)} aria-label="닫기">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
           </div>
           <ul className={styles.gridList}>
-            {Array.from({ length: C.pageCount }, (_, i) => i + 1).map(n => (
+            {Array.from({ length: count }, (_, i) => i + 1).map(n => (
               <li key={n}>
                 <button type="button" onClick={() => jump(n)} className={`${styles.thumb} ${current.includes(n) ? styles.thumbOn : ''}`} style={{ aspectRatio: `${ASPECT}` }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -254,12 +252,15 @@ function Reader() {
   );
 }
 
-export default function Catalogue({ openedOnServer }: { openedOnServer: boolean }) {
+export default function Catalogue({ openedOnServer, pages }: { openedOnServer: boolean; pages: CataloguePages | null }) {
+  const router = useRouter();
   const now = useNow();
   const opened = now === null ? openedOnServer : now >= OPENING_MS;
+  // 화면을 열어 둔 채 오픈식 시각이 지나면 서버에서 도록 정보를 다시 받아옴
+  useEffect(() => { if (opened && !openedOnServer) router.refresh(); }, [opened, openedOnServer, router]);
   return (
     <div className={styles.page}>
-      {opened && C.pageCount > 0 ? <Reader /> : <Waiting now={now} ready={opened} />}
+      {opened && pages && pages.count > 0 ? <Reader pages={pages} /> : <Waiting now={now} ready={opened} />}
     </div>
   );
 }

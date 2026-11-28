@@ -14,7 +14,16 @@ export function Star({ className }: { className?: string }) {
 }
 
 /* ───────────── 갤러리 은 로고 (원·평행사변형·삼각형 + 글자) ───────────── */
-export function GalleryMark({ className }: { className?: string }) {
+// src(원본 로고 PNG)가 있으면 그 이미지를, 없으면 포스터를 보고 다시 그린 SVG를 보여줌
+export function GalleryMark({ className, src }: { className?: string; src?: string }) {
+  if (src) {
+    return (
+      <span className={`${styles.gallery} ${className || ''}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="Gallery Eun 갤러리 은" className={styles.galleryImg} />
+      </span>
+    );
+  }
   return (
     <span className={`${styles.gallery} ${className || ''}`} role="img" aria-label="Gallery Eun 갤러리 은">
       <svg viewBox="0 0 768 236" className={styles.galleryShapes} aria-hidden="true">
