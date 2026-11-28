@@ -320,6 +320,88 @@ function VenueMap() {
   );
 }
 
+/* ───────────── PC: 휠 한 번에 한 섹션씩 이동 (화면보다 긴 섹션은 끝까지 본 뒤 다음으로) ───────────── */
+function useSectionWheel() {
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    if (!mq.matches) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let locked = false;
+    let lockStart = 0;
+    let lastWheel = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
+
+    const sections = () => Array.from(document.querySelectorAll<HTMLElement>('[data-snap]')).map(el => {
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top + window.scrollY), height: Math.round(r.height) };
+    });
+
+    const unlockWhenCalm = () => {
+      clearInterval(timer);
+      // 트랙패드 관성 스크롤이 끝날 때까지 기다렸다가 다음 이동을 받음
+      timer = setInterval(() => {
+        const now = performance.now();
+        if (now - lockStart > 700 && now - lastWheel > 180) { locked = false; clearInterval(timer); }
+      }, 60);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      lastWheel = performance.now();
+      if (locked) { e.preventDefault(); return; }
+      if (Math.abs(e.deltaY) < 2) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const list = sections();
+      const y = window.scrollY;
+      const vh = window.innerHeight;
+      let idx = 0;
+      list.forEach((sec, i) => { if (sec.top <= y + 4) idx = i; });
+      const cur = list[idx];
+      if (!cur) return;
+      // 긴 섹션 안에서는 끝(또는 처음)에 닿을 때까지 평소처럼 스크롤
+      if (dir > 0 && y + vh < cur.top + cur.height - 4) return;
+      if (dir < 0 && y > cur.top + 4) return;
+      const target = list[idx + dir];
+      if (!target) return;
+      e.preventDefault();
+      const top = dir > 0 ? target.top : target.top + Math.max(0, target.height - vh);
+      locked = true;
+      lockStart = performance.now();
+      window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+      unlockWhenCalm();
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => { window.removeEventListener('wheel', onWheel); clearInterval(timer); };
+  }, []);
+}
+
+/* ───────────── 섹션 위치 점 (PC): 지금 보고 있는 섹션 표시, 누르면 이동 ───────────── */
+function SectionDots() {
+  const [items, setItems] = useState<string[]>([]);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-snap]'));
+    const t = setTimeout(() => setItems(els.map(el => el.dataset.snap || '')), 0);
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) setActive(els.indexOf(e.target as HTMLElement)); });
+    }, { threshold: 0.55 });
+    els.forEach(el => io.observe(el));
+    return () => { clearTimeout(t); io.disconnect(); };
+  }, []);
+  const go = (i: number) => document.querySelectorAll<HTMLElement>('[data-snap]')[i]?.scrollIntoView({ behavior: 'smooth' });
+  if (!items.length) return null;
+  return (
+    <nav className={styles.dots} aria-label="섹션 이동">
+      {items.map((label, i) => (
+        <button key={label} type="button" onClick={() => go(i)} className={`${styles.dot} ${i === active ? styles.dotOn : ''}`} aria-label={label} aria-current={i === active ? 'true' : undefined}>
+          <span className={styles.dotLabel}>{label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /* ───────────── 스크롤하면 나타나는 블록 ───────────── */
 function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }: { children: React.ReactNode; className?: string; delay?: number; as?: 'div' | 'section' | 'p' | 'h2' | 'li' }) {
   const ref = useRef<HTMLElement | null>(null);
@@ -349,6 +431,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
   const phase = now === null ? null : phaseAt(now);
   const catalogueOpen = phase === 'open' || phase === 'closed';
   const pageUrl = `${E.siteUrl}${E.path}`;
+  useSectionWheel();
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -377,6 +460,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
   };
 
   // 사이트의 다른 카카오톡 공유(스튜디오·알림)와 같은 SDK·피드 템플릿 사용
+  const mapLink = `${E.siteUrl}/go?to=${encodeURIComponent(`https://map.kakao.com/link/search/${E.mapQuery}`)}`;
   const shareKakao = () => {
     if (!window.Kakao || !kakaoReady) { showToast('카카오톡을 불러오는 중입니다. 잠시 후 다시 눌러주세요.'); return; }
     try {
@@ -384,13 +468,22 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
         objectType: 'feed',
         content: {
           title: `${E.hostKo} ${E.year} 졸업전시회`,
-          description: `${E.periodText} · ${E.venueName}`,
+          description: E.share.description,
           imageUrl: `${E.siteUrl}${E.ogImage}`,
           imageWidth: 1200,
           imageHeight: 630,
           link: { webUrl: pageUrl, mobileWebUrl: pageUrl },
         },
-        buttons: [{ title: '초대장 보기', link: { webUrl: pageUrl, mobileWebUrl: pageUrl } }],
+        // 이미지 아래에 일시·오픈식·장소를 표처럼 정리해 한눈에 보이게 함
+        itemContent: {
+          profileText: E.share.profileText,
+          items: E.share.items.map(it => ({ item: it.label, itemOp: it.value })),
+        },
+        buttons: [
+          { title: '초대장 보기', link: { webUrl: pageUrl, mobileWebUrl: pageUrl } },
+          // 카카오맵은 등록된 도메인이 아니라서 /go 를 거쳐 이동
+          { title: '오시는 길', link: { webUrl: mapLink, mobileWebUrl: mapLink } },
+        ],
       });
     } catch (err) {
       console.error('카카오톡 공유 실패:', err);
@@ -416,7 +509,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
       )}
 
       {/* ───────── 첫 화면 ───────── */}
-      <header ref={heroRef} className={styles.hero}>
+      <header ref={heroRef} className={styles.hero} data-snap="처음">
         <div className={styles.blobs} aria-hidden="true">
           <span className={`${styles.blob} ${styles.b1}`} />
           <span className={`${styles.blob} ${styles.b2}`} />
@@ -482,7 +575,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
 
       <main>
         {/* ───────── 초대 글 ───────── */}
-        <section id="invite" className={styles.invite}>
+        <section id="invite" className={`${styles.invite} ${styles.snap}`} data-snap="초대의 글">
           <div className={styles.inviteGlow} aria-hidden="true" />
           <Reveal className={styles.eyebrow}><Star className={styles.eyebrowStar} /> {E.greeting.eyebrow}</Reveal>
           <Reveal as="h2" className={styles.inviteHeading} delay={80}>
@@ -494,6 +587,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
           <Reveal className={styles.inviteSign} delay={240}>{E.greeting.sign}</Reveal>
         </section>
 
+        <div className={`${styles.snap} ${styles.snapInfo}`} data-snap="일정">
         {/* ───────── 오픈식 카운트다운 → 오픈 후 도록 ───────── */}
         <section className={styles.opening} aria-label="오픈식">
           <Reveal className={styles.openingCard}>
@@ -534,8 +628,10 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
             <p className={styles.cardSub}>{E.venueAddress}</p>
           </Reveal>
         </section>
+        </div>
 
         {/* ───────── 오시는 길 ───────── */}
+        <div className={styles.snap} data-snap="오시는 길">
         <section className={styles.directions} aria-label="오시는 길">
           <Reveal className={styles.eyebrow}><Star className={styles.eyebrowStar} /> Location</Reveal>
           <Reveal className={styles.directionsLogo} delay={60}>
@@ -566,7 +662,11 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
             ))}
           </Reveal>
         </section>
+        </div>
 
+      </main>
+
+      <div className={`${styles.snap} ${styles.snapLast}`} data-snap="공유">
         {/* ───────── 공유 ───────── */}
         <section className={styles.shareSection} aria-label="공유하기">
           <Reveal className={styles.shareCard}>
@@ -582,8 +682,6 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
             </div>
           </Reveal>
         </section>
-      </main>
-
       <footer className={styles.footer}>
         <Star className={styles.footerStar} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -591,6 +689,9 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
         <p>{E.hostKo} {E.year} 졸업전시회</p>
         <p className={styles.footerEn}>{E.hostEn} · {E.year} Graduate Exhibition</p>
       </footer>
+      </div>
+
+      <SectionDots />
 
       <div className={`${styles.toast} ${toast ? styles.toastShow : ''}`} role="status" aria-live="polite">{toast}</div>
     </div>

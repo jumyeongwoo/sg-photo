@@ -37,9 +37,83 @@
 
 .page ::selection { background: rgba(52, 179, 154, 0.25); }
 
+/* ───────────────────────── 섹션 단위 스크롤 ───────────────────────── */
+:global(html):has(.page) { scroll-behavior: smooth; }
+/* 휴대폰(터치)은 섹션 경계에 부드럽게 붙고, PC는 화면 코드가 휠 한 번에 한 섹션씩 넘김 */
+@media (hover: none) {
+  :global(html):has(.page) { scroll-snap-type: y proximity; }
+}
+
+.snap {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  scroll-snap-align: start;
+}
+
+.snap > * { width: 100%; }
+/* 초대의 글은 섹션 자체가 글을 감싸므로 가운데 정렬 유지 */
+.invite.snap { align-items: center; }
+.invite.snap > * { width: auto; max-width: 100%; }
+.snapInfo { padding: 56px 0; }
+.snapLast { justify-content: space-between; padding-top: 0; }
+
+/* 섹션 위치 점 */
+.dots {
+  position: fixed;
+  right: clamp(14px, 2vw, 28px);
+  top: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transform: translateY(-50%);
+}
+
+.dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1.5px solid rgba(27, 27, 29, 0.45);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.3s ease, transform 0.3s var(--ease), border-color 0.3s ease;
+}
+
+.dot:hover { transform: scale(1.25); border-color: var(--ink); }
+.dotOn { background: var(--ink); border-color: var(--ink); transform: scale(1.15); }
+
+.dotLabel {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translate(6px, -50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(27, 27, 29, 0.85);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s var(--ease);
+}
+
+.dot:hover .dotLabel { opacity: 1; transform: translate(0, -50%); }
+
+@media (hover: none), (max-width: 760px) {
+  .dots { display: none; }
+}
+
 /* ───────────────────────── 첫 화면 ───────────────────────── */
 
 .hero {
+  scroll-snap-align: start;
   --mx: 0;
   --my: 0;
   --sy: 0;
@@ -352,7 +426,7 @@
 
 .invite {
   position: relative;
-  padding: clamp(96px, 16vh, 180px) var(--gutter) clamp(72px, 12vh, 140px);
+  padding: 72px var(--gutter);
   text-align: center;
   overflow: hidden;
 }
@@ -582,7 +656,7 @@
 .directions {
   max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(110px, 18vh, 200px) var(--gutter) 0;
+  padding: 64px var(--gutter);
   text-align: center;
 }
 
@@ -754,8 +828,8 @@
 
 .shareSection {
   max-width: 1120px;
-  margin: 0 auto;
-  padding: clamp(110px, 18vh, 200px) var(--gutter) 0;
+  margin: auto;
+  padding: 64px var(--gutter) 0;
 }
 
 .shareCard {
@@ -804,7 +878,7 @@
 /* ───────────────────────── 푸터 ───────────────────────── */
 
 .footer {
-  padding: clamp(110px, 18vh, 200px) var(--gutter) max(env(safe-area-inset-bottom), 56px);
+  padding: 64px var(--gutter) max(env(safe-area-inset-bottom), 48px);
   text-align: center;
   font-size: 12.5px;
   color: var(--ink-mute);
@@ -871,6 +945,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :global(html):has(.page) { scroll-behavior: auto; }
   .blob, .halftone, .orbitTall, .orbitTall ellipse, .orbitLens, .canvas, .star, .char, .heroCatalogue, .dates, .heroFoot, .scrollCue, .scrollCue span, .shareGlow, .openingGlow, .vmRoute, .vmPin {
     animation: none !important;
     opacity: 1;
