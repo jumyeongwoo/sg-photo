@@ -219,8 +219,10 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
           <span aria-hidden="true">←</span><span className={styles.barBackText}>초대장</span>
         </Link>
         <h1 className={styles.barTitle}>
-          <Star className={styles.barStar} /> {E.title} <span className={styles.barSub}>도록</span>
-          {preview && <span className={styles.previewBadge}>조교 미리보기</span>}
+          <Star className={styles.barStar} />
+          <span className={styles.barName}>{E.title}</span>
+          <span className={styles.barSub}>도록</span>
+          {preview && <span className={styles.previewBadge}><span className={styles.previewLong}>조교 </span>미리보기</span>}
         </h1>
         <div className={styles.barActions}>
           <span className={styles.barPage}>{label} <span>/ {count}</span></span>
@@ -236,7 +238,7 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
         </div>
       </header>
 
-      <div ref={stageRef} className={styles.stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onDoubleClick={() => setZoom(true)}>
+      <div ref={stageRef} className={styles.stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
         {pageH > 0 && (
           <div
             key={current.join('-')}
