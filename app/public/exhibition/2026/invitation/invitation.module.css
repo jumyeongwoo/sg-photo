@@ -39,14 +39,11 @@
 
 /* ───────────────────────── 섹션 단위 스크롤 ───────────────────────── */
 :global(html):has(.page) { scroll-behavior: smooth; }
-/* 휴대폰(터치)은 섹션 경계에 부드럽게 붙고, PC는 화면 코드가 휠 한 번에 한 섹션씩 넘김 */
-@media (hover: none) {
-  :global(html):has(.page) { scroll-snap-type: y proximity; }
-}
+/* PC는 화면 코드가 휠 한 번에 한 섹션씩 넘기고, 휴대폰은 손가락 그대로 자연스럽게 스크롤 */
 
 .snap {
   position: relative;
-  min-height: 100svh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -58,6 +55,13 @@
 .invite.snap { align-items: center; }
 .invite.snap > * { width: auto; max-width: 100%; }
 .snapInfo { padding: 56px 0; }
+
+/* 휴대폰: 섹션을 한 화면 높이로 늘리지 않음 (빈 여백·스크롤 걸림 방지) */
+@media (hover: none), (max-width: 760px) {
+  .snap { min-height: 0; display: block; scroll-snap-align: none; }
+  .snapInfo { padding: 24px 0 8px; }
+  .invite.snap { display: block; }
+}
 .snapLast { justify-content: space-between; padding-top: 0; }
 
 /* 섹션 위치 점 */
@@ -942,6 +946,12 @@
   .mapIcon { width: 46px; height: 46px; border-radius: 12px; }
   .mapLabel { font-size: 12px; }
   .shareCard { border-radius: 26px; }
+}
+
+/* 휴대폰에서는 흐림 효과 없이 가볍게 나타나 스크롤이 끊기지 않게 */
+@media (hover: none), (max-width: 760px) {
+  .reveal { filter: none; transition-duration: 0.8s; }
+  .reveal:not(.revealIn) { transform: translate3d(0, 18px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
