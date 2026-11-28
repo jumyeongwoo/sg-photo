@@ -30,7 +30,7 @@ export const EXHIBITION = {
   venueNameEn: 'Gallery Eun',
   venueAddress: '서울 종로구 인사동길 45-1',
   mapQuery: '갤러리은 서울 종로구 인사동길 45-1',
-  // 네이버 지도 기본 좌표 (Geocoding이 켜져 있으면 주소로 다시 찾아 정확히 맞춤)
+  // 지도 기본 좌표 (카카오맵이 주소로 다시 찾아 정확히 맞춤)
   venueLatLng: { lat: 37.57415, lng: 126.98505 },
   // 오시는 길 (갤러리 은 홈페이지 안내 기준)
   directions: [

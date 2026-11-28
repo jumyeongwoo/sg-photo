@@ -621,14 +621,12 @@
   box-shadow: 0 30px 60px -40px rgba(30, 30, 70, 0.45), 0 0 0 1px rgba(27, 27, 29, 0.06);
 }
 
-.naverMap { width: 100%; height: clamp(260px, 40vw, 380px); background: #e9e8e3; }
+.kakaoMap { width: 100%; height: clamp(260px, 40vw, 380px); background: #e9e8e3; }
 
-/* 네이버 지도 위 갤러리 표시 (지도 좌표 지점이 말풍선 꼬리 끝) */
-.nmPin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, calc(-100% - 10px));
+/* 지도 위 갤러리 표시 (지도 좌표 지점이 말풍선 꼬리 끝) */
+.kmPin {
+  position: relative;
+  margin-bottom: 10px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -643,7 +641,7 @@
   box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.5);
 }
 
-.nmPin::after {
+.kmPin::after {
   content: '';
   position: absolute;
   left: 50%;
