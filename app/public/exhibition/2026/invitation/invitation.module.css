@@ -64,78 +64,165 @@
   background: linear-gradient(to bottom, rgba(246, 245, 242, 0), var(--paper));
 }
 
-/* 포스터 그래픽. 이미지 안의 로고(가로 50%, 세로 약 48%)가 화면 정중앙에 오도록 맞춘다 */
-.heroArt {
+.blobs {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: -10%;
   z-index: 0;
-  width: max(100%, 70.73svh);
-  aspect-ratio: 1061 / 1500;
-  transform: translate3d(calc(-50% + var(--mx) * -22px), calc(-48% + var(--my) * -16px + var(--sy) * 90px), 0);
+  filter: blur(clamp(36px, 6vw, 80px)) saturate(1.15);
+  transform: translate3d(calc(var(--mx) * -36px), calc(var(--my) * -28px + var(--sy) * 80px), 0);
   transition: transform 1.2s var(--ease);
 }
 
-.heroArtInner {
+.blob {
   position: absolute;
-  inset: 0;
-  opacity: 0;
-  animation: artIn 2.6s 0.1s var(--ease) forwards;
-}
-
-.heroImg, .heroGlow {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-.heroImg { animation: breatheArt 24s 2.6s ease-in-out infinite alternate; transform-origin: 50% 48%; }
-
-/* 같은 그래픽을 흐리게 겹쳐 색이 천천히 일렁이게 함 */
-.heroGlow {
-  filter: blur(26px) saturate(1.5);
+  border-radius: 50%;
   mix-blend-mode: multiply;
   opacity: 0;
-  transform-origin: 50% 48%;
-  animation: glowDrift 16s 2.4s ease-in-out infinite alternate;
+  animation: blobIn 2.4s var(--ease) forwards, drift 22s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
-@keyframes artIn {
-  from { opacity: 0; transform: scale(1.14); filter: blur(24px) saturate(1.3); }
-  to { opacity: 1; transform: none; filter: none; }
+/* 포스터 왼쪽 위 빨강·청록, 가운데 보라·파랑, 아래 초록 */
+.b1 { width: 46vmax; height: 40vmax; left: -6%; top: -4%; background: radial-gradient(circle at 40% 45%, var(--red), rgba(239, 74, 43, 0) 68%); animation-delay: 0.1s, 0s; }
+.b2 { width: 38vmax; height: 34vmax; left: 14%; top: 18%; background: radial-gradient(circle, var(--teal), rgba(52, 179, 154, 0) 66%); animation-delay: 0.35s, -6s; animation-duration: 2.4s, 26s; }
+.b3 { width: 42vmax; height: 44vmax; left: 38%; top: 6%; background: radial-gradient(circle, var(--violet), rgba(161, 140, 240, 0) 66%); animation-delay: 0.55s, -11s; animation-duration: 2.4s, 30s; }
+.b4 { width: 40vmax; height: 36vmax; right: -8%; top: 30%; background: radial-gradient(circle, var(--blue), rgba(79, 143, 224, 0) 66%); animation-delay: 0.75s, -3s; animation-duration: 2.4s, 24s; }
+.b5 { width: 44vmax; height: 34vmax; left: 4%; bottom: -10%; background: radial-gradient(circle, var(--lime), rgba(166, 211, 106, 0) 66%); animation-delay: 0.9s, -15s; animation-duration: 2.4s, 28s; }
+.b7 { width: 70vmin; height: 46vmin; left: 50%; top: 50%; margin: -23vmin 0 0 -35vmin; background: radial-gradient(closest-side, rgba(126, 120, 236, 0.9), rgba(79, 160, 200, 0.55) 55%, rgba(79, 143, 224, 0) 100%); animation-delay: 0.4s, -5s; animation-duration: 2.4s, 18s; }
+.b6 { width: 26vmax; height: 26vmax; right: 18%; top: -6%; background: radial-gradient(circle, #ff8a6b, rgba(255, 138, 107, 0) 66%); animation-delay: 1.1s, -8s; animation-duration: 2.4s, 20s; }
+
+@keyframes blobIn {
+  from { opacity: 0; scale: 0.7; }
+  to { opacity: 0.85; scale: 1; }
 }
 
-@keyframes breatheArt {
-  from { transform: scale(1); }
-  to { transform: scale(1.05) rotate(0.6deg); }
+@keyframes drift {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  33% { transform: translate3d(6vw, -4vh, 0) rotate(20deg); }
+  66% { transform: translate3d(-4vw, 5vh, 0) rotate(-14deg); }
+  100% { transform: translate3d(3vw, 2vh, 0) rotate(8deg); }
 }
 
-@keyframes glowDrift {
-  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.02); }
-  50% { opacity: 0.32; transform: translate3d(1.5%, -1%, 0) scale(1.06) rotate(-1.5deg); }
-  100% { opacity: 0.18; transform: translate3d(-1.5%, 1.2%, 0) scale(1.04) rotate(1deg); }
-}
-
-/* 첫 등장 때 한 번 지나가는 빛 */
-.heroSheen {
+/* 하프톤 망점: 포스터 인쇄 질감 */
+.halftone {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0.0) 60%);
-  background-size: 250% 100%;
-  background-position: 120% 0;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0.9px, transparent 1.35px);
+  background-size: 6px 6px;
+  mask-image: radial-gradient(ellipse 75% 70% at 45% 45%, #000 20%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 45% 45%, #000 20%, transparent 85%);
   mix-blend-mode: soft-light;
-  animation: sheen 2.8s 1.6s var(--ease) forwards;
+  opacity: 0;
+  animation: fadeIn 2s 0.8s var(--ease) forwards;
 }
 
-@keyframes sheen { to { background-position: -60% 0; } }
+.orbits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate3d(calc(var(--mx) * 18px), calc(var(--my) * 14px), 0);
+  transition: transform 1s var(--ease);
+}
 
+.orbitTall {
+  transform-origin: 500px 500px;
+  transform-box: view-box;
+  opacity: 0;
+  animation: orbitIn 2.2s 0.6s var(--ease) forwards, orbitSpin 60s 2.8s linear infinite;
+}
+
+.orbitTall ellipse {
+  stroke-dasharray: 1800;
+  stroke-dashoffset: 1800;
+  animation: draw 3.2s 0.6s var(--ease) forwards;
+}
+
+.orbitLens {
+  transform-origin: 500px 500px;
+  transform-box: view-box;
+  opacity: 0;
+  mix-blend-mode: multiply;
+  animation: lensIn 2.4s 1s var(--ease) forwards, breathe 9s 3.4s ease-in-out infinite;
+}
+
+@keyframes orbitIn { from { opacity: 0; rotate: -24deg; scale: 0.9; } to { opacity: 0.85; rotate: -18deg; scale: 1; } }
+@keyframes orbitSpin { from { rotate: -18deg; } to { rotate: 342deg; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes lensIn { from { opacity: 0; scale: 0.4 1; } to { opacity: 0.8; scale: 1 1; } }
+@keyframes breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.04 1.25; } }
 @keyframes fadeIn { to { opacity: 1; } }
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  animation: fadeIn 2s 1.4s ease forwards;
+}
+
+/* 가운데 로고: ★ + Constellation ×2 */
+.lockup {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vh, 22px);
+  padding: 0 var(--gutter);
+  transform: translate3d(0, calc(var(--sy) * -60px), 0);
+  opacity: calc(1 - var(--sy) * 1.2);
+}
+
+.star {
+  width: clamp(26px, 3.4vw, 44px);
+  color: rgba(255, 255, 255, 0.96);
+  filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.9)) drop-shadow(0 2px 10px rgba(80, 80, 120, 0.25));
+  opacity: 0;
+  animation: starIn 1.4s 0.2s var(--ease) forwards, twinkle 4.5s 1.8s ease-in-out infinite;
+}
+
+@keyframes starIn { from { opacity: 0; scale: 0.2; rotate: -90deg; } to { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes twinkle {
+  0%, 100% { scale: 1; filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.8)) drop-shadow(0 2px 10px rgba(80, 80, 120, 0.25)); }
+  50% { scale: 1.14; filter: drop-shadow(0 0 30px rgba(255, 255, 255, 1)) drop-shadow(0 2px 10px rgba(80, 80, 120, 0.25)); }
+}
+
+.title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(40px, 9.6vw, 148px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: rgba(255, 255, 255, 0.97);
+  text-shadow: 0 0 40px rgba(255, 255, 255, 0.45), 0 2px 22px rgba(60, 50, 140, 0.22), 0 1px 1px rgba(60, 60, 80, 0.14);
+}
+
+.word { display: block; white-space: nowrap; }
+
+.char {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 0.5em, 0) rotate(6deg);
+  filter: blur(10px);
+  animation: charIn 1.1s var(--ease) forwards;
+  animation-delay: calc(var(--d) + var(--i) * 45ms);
+}
+
+@keyframes charIn { to { opacity: 1; transform: none; filter: blur(0); } }
 
 .srOnly {
   position: absolute;
@@ -217,7 +304,7 @@
 .hostEnStrong { font-weight: 700; color: var(--ink); }
 
 .venueMark { text-align: right; }
-.venueLogo { font-size: clamp(13px, 1.15vw, 17px); color: #161616; }
+.venueLogo { font-size: clamp(11px, 0.95vw, 14px); color: #161616; }
 .venueKo { font-size: clamp(10.5px, 0.85vw, 12.5px); color: var(--ink-soft); margin-top: 8px !important; }
 
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
@@ -442,50 +529,6 @@
 .cardEn { display: inline-block; font-family: var(--display); font-size: 13px; font-weight: 500; color: var(--ink-mute); letter-spacing: 0.02em; margin-left: 4px; }
 .cardSub { margin-top: 6px !important; font-size: 14px; color: var(--ink-soft); line-height: 1.55; }
 
-/* ───────────────────────── 포스터 ───────────────────────── */
-
-.posterSection {
-  padding: clamp(88px, 14vh, 160px) var(--gutter) 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.posterWrap { perspective: 1400px; width: min(460px, 100%); }
-
-.poster {
-  --rx: 0deg;
-  --ry: 0deg;
-  --gx: 50%;
-  --gy: 30%;
-  position: relative;
-  border-radius: 6px;
-  overflow: hidden;
-  cursor: zoom-in;
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transform-style: preserve-3d;
-  transition: transform 0.6s var(--ease), box-shadow 0.6s var(--ease);
-  box-shadow: 0 50px 80px -40px rgba(30, 30, 70, 0.45), 0 18px 36px -18px rgba(30, 30, 70, 0.25);
-  outline: none;
-}
-
-.poster:hover { box-shadow: 0 70px 100px -40px rgba(30, 30, 70, 0.5), 0 24px 40px -18px rgba(30, 30, 70, 0.28); }
-.poster:focus-visible { box-shadow: 0 0 0 3px var(--teal), 0 50px 80px -40px rgba(30, 30, 70, 0.45); }
-.poster img { display: block; width: 100%; height: auto; }
-
-.posterShine {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, 0.45), transparent 45%);
-  mix-blend-mode: soft-light;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-.poster:hover .posterShine { opacity: 1; }
-
-
 /* ───────────────────────── 버튼 ───────────────────────── */
 
 .ghostBtn, .solidBtn, .mapBtn, .copyBtn {
@@ -543,7 +586,7 @@
   text-align: center;
 }
 
-.directionsLogo { margin-top: 26px; font-size: clamp(20px, 2.6vw, 30px); color: #161616; }
+.directionsLogo { margin-top: 24px; font-size: clamp(16px, 2vw, 23px); color: #161616; }
 
 .address {
   margin-top: 14px;
@@ -570,9 +613,64 @@
 
 .copyBtn:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-.mapButtons {
+.mapFrame {
+  position: relative;
   margin: 36px auto 0;
-  max-width: 560px;
+  max-width: 720px;
+  height: clamp(240px, 38vw, 360px);
+  border-radius: 24px;
+  overflow: hidden;
+  background: #e6e5e1;
+  box-shadow: 0 30px 60px -40px rgba(30, 30, 70, 0.45), 0 0 0 1px rgba(27, 27, 29, 0.06);
+}
+
+.mapFrame iframe {
+  display: block;
+  width: 100%;
+  height: calc(100% + 60px);
+  margin-top: -30px;
+  border: 0;
+  filter: grayscale(0.55) contrast(1.02);
+}
+
+.routes {
+  margin: 18px auto 0;
+  max-width: 720px;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.route {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.routeBadge {
+  flex: none;
+  min-width: 46px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: var(--ink-soft);
+}
+
+.route_subway { background: #ef7c1c; }
+.route_bus { background: #3b6fd8; }
+.route_parking { background: #8b8c92; }
+
+.routeText { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink); }
+
+.mapButtons {
+  margin: 14px auto 0;
+  max-width: 720px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -671,48 +769,7 @@
 .footerTitle { font-family: var(--display); font-size: 20px; font-weight: 500; color: var(--ink); margin-bottom: 8px !important; letter-spacing: 0.01em; }
 .footerEn { font-family: var(--display); font-size: 11px; letter-spacing: 0.02em; }
 
-/* ───────────────────────── 라이트박스 · 토스트 ───────────────────────── */
-
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: max(env(safe-area-inset-top), 24px) 16px max(env(safe-area-inset-bottom), 24px);
-  background: rgba(246, 245, 242, 0.82);
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  cursor: zoom-out;
-  animation: fadeIn 0.35s ease forwards;
-  opacity: 0;
-}
-
-.lightbox img {
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 4px;
-  box-shadow: 0 40px 100px -30px rgba(30, 30, 70, 0.5);
-  animation: zoomIn 0.5s var(--ease);
-}
-
-@keyframes zoomIn { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
-
-.lightboxClose {
-  position: absolute;
-  top: max(env(safe-area-inset-top), 16px);
-  right: 16px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: none;
-  background: var(--ink);
-  color: #fff;
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-}
+/* ───────────────────────── 토스트 ───────────────────────── */
 
 .toast {
   position: fixed;
@@ -742,19 +799,24 @@
   .card { padding: 22px 22px 24px; border-radius: 20px; }
   .cardMain { margin-top: 12px !important; font-size: 18px; }
   .mapButtons { gap: 8px; }
+  .mapFrame { border-radius: 20px; }
+  .route { padding: 12px 14px; }
+  .routeText { font-size: 13.5px; }
   .openingCard { border-radius: 26px; }
 }
 
 @media (max-width: 600px) {
   .hero { min-height: 600px; }
-  .heroArt { width: max(100%, 70.73svh, 170vw); }
+  .title { font-size: clamp(36px, 11.5vw, 68px); }
+  .b5 { left: 10%; bottom: 4%; width: 60vmax; height: 40vmax; }
+  .b4 { top: 44%; }
   .heroFoot { flex-direction: column; align-items: flex-start; gap: 14px; bottom: max(env(safe-area-inset-bottom), 28px); }
   .venueMark { text-align: left; }
   .scrollCue { left: auto; right: var(--gutter); margin-left: 0; bottom: max(env(safe-area-inset-bottom), 30px); }
   .dates { top: max(env(safe-area-inset-top), 24px); }
   .shareButtons > * { flex: 1 1 100%; }
   .heroCatalogue { height: 36px; font-size: 12.5px; }
-  .venueLogo { font-size: 11.5px; }
+  .venueLogo { font-size: 10px; }
   .mapBtn { padding: 18px 4px 14px; border-radius: 18px; }
   .mapIcon { width: 46px; height: 46px; border-radius: 12px; }
   .mapLabel { font-size: 12px; }
@@ -762,11 +824,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroArtInner, .heroImg, .heroGlow, .heroSheen, .heroCatalogue, .dates, .heroFoot, .scrollCue, .scrollCue span, .shareGlow, .openingGlow {
+  .blob, .halftone, .orbitTall, .orbitTall ellipse, .orbitLens, .canvas, .star, .char, .heroCatalogue, .dates, .heroFoot, .scrollCue, .scrollCue span, .shareGlow, .openingGlow {
     animation: none !important;
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transform: none;
+    filter: none;
   }
-  .heroArtInner, .heroCatalogue, .dates, .heroFoot, .scrollCue { opacity: 1; transform: none; }
-  .heroGlow, .heroSheen { display: none; }
-  .heroArt { transition: none; }
+  .blob { opacity: 0.85; }
+  .orbitTall { opacity: 0.85; rotate: -18deg; }
+  .orbitLens { opacity: 0.8; }
+  .blobs { filter: blur(60px) saturate(1.15); transform: none; }
+  .star { filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.9)); }
   .reveal { opacity: 1; transform: none; filter: none; transition: none; }
 }

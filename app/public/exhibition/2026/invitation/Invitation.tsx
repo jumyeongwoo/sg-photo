@@ -68,6 +68,118 @@ function KakaoTalkIcon() {
   );
 }
 
+/* ───────────── 글자 하나씩 떠오르는 제목 ───────────── */
+function SplitWord({ text, delay = 0 }: { text: string; delay?: number }) {
+  return (
+    <span className={styles.word} aria-label={text}>
+      {Array.from(text).map((ch, i) => (
+        <span key={i} aria-hidden="true" className={styles.char} style={{ '--i': i, '--d': `${delay}ms` } as React.CSSProperties}>{ch}</span>
+      ))}
+    </span>
+  );
+}
+
+/* ───────────── 별자리 캔버스: 떠다니는 점과 가까운 점을 잇는 선 ───────────── */
+function ConstellationCanvas() {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    type P = { x: number; y: number; vx: number; vy: number; r: number; tw: number };
+    let pts: P[] = [];
+    let w = 0, h = 0, dpr = 1, raf = 0, running = true;
+    const pointer = { x: -9999, y: -9999, active: false };
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = rect.width; h = rect.height;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.min(90, Math.max(28, Math.round((w * h) / 16000)));
+      pts = Array.from({ length: count }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.22, vy: (Math.random() - 0.5) * 0.22,
+        r: Math.random() * 1.3 + 0.5, tw: Math.random() * Math.PI * 2,
+      }));
+    };
+
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, w, h);
+      const linkDist = Math.min(150, Math.max(90, w / 9));
+      for (const p of pts) {
+        if (!reduce) {
+          p.x += p.vx; p.y += p.vy;
+          if (pointer.active) {
+            const dx = pointer.x - p.x, dy = pointer.y - p.y, d = Math.hypot(dx, dy);
+            if (d < 180 && d > 1) { p.x += (dx / d) * 0.35; p.y += (dy / d) * 0.35; }
+          }
+          if (p.x < -20) p.x = w + 20; if (p.x > w + 20) p.x = -20;
+          if (p.y < -20) p.y = h + 20; if (p.y > h + 20) p.y = -20;
+        }
+      }
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        for (let j = i + 1; j < pts.length; j++) {
+          const b = pts[j];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d < linkDist) {
+            ctx.strokeStyle = `rgba(28,28,30,${(1 - d / linkDist) * 0.22})`;
+            ctx.lineWidth = 0.7;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+        if (pointer.active) {
+          const d = Math.hypot(a.x - pointer.x, a.y - pointer.y);
+          if (d < 200) {
+            ctx.strokeStyle = `rgba(28,28,30,${(1 - d / 200) * 0.35})`;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(pointer.x, pointer.y); ctx.stroke();
+          }
+        }
+      }
+      for (const p of pts) {
+        const alpha = reduce ? 0.6 : 0.45 + Math.sin(t / 900 + p.tw) * 0.3;
+        ctx.fillStyle = `rgba(20,20,22,${alpha})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (running && !reduce) raf = requestAnimationFrame(draw);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = e.clientX - rect.left; pointer.y = e.clientY - rect.top; pointer.active = e.pointerType === 'mouse';
+    };
+    const onLeave = () => { pointer.active = false; };
+
+    // 화면 밖이면 멈춰서 배터리를 아낌
+    const io = new IntersectionObserver(([entry]) => {
+      const vis = entry.isIntersecting;
+      if (vis && !running) { running = true; raf = requestAnimationFrame(draw); }
+      if (!vis) { running = false; cancelAnimationFrame(raf); }
+    });
+
+    resize();
+    raf = requestAnimationFrame(draw);
+    io.observe(canvas);
+    window.addEventListener('resize', resize);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => {
+      running = false; cancelAnimationFrame(raf); io.disconnect();
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
+
+  return <canvas ref={ref} className={styles.canvas} aria-hidden="true" />;
+}
+
 /* ───────────── 스크롤하면 나타나는 블록 ───────────── */
 function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }: { children: React.ReactNode; className?: string; delay?: number; as?: 'div' | 'section' | 'p' | 'h2' | 'li' }) {
   const ref = useRef<HTMLElement | null>(null);
@@ -87,11 +199,9 @@ function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }: { chil
   );
 }
 
-export default function Invitation() {
+export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
   const heroRef = useRef<HTMLElement | null>(null);
-  const posterRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState('');
-  const [lightbox, setLightbox] = useState(false);
   const [kakaoReady, setKakaoReady] = useState(false);
   const now = useNow();
   const phase = now === null ? null : phaseAt(now);
@@ -119,31 +229,6 @@ export default function Invitation() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMove); window.removeEventListener('scroll', onScroll); };
   }, []);
 
-  // 포스터: 마우스를 따라 살짝 기울고 빛이 지나감
-  const onPosterMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = posterRef.current;
-    if (!el || e.pointerType !== 'mouse') return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`);
-    el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`);
-    el.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(1)}%`);
-    el.style.setProperty('--gy', `${((y + 0.5) * 100).toFixed(1)}%`);
-  };
-  const onPosterLeave = () => {
-    const el = posterRef.current;
-    if (!el) return;
-    el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg');
-  };
-
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setLightbox(false); };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey); };
-  }, [lightbox]);
-
   const copy = async (text: string, msg: string) => {
     try { await navigator.clipboard.writeText(text); showToast(msg); }
     catch { showToast('복사하지 못했습니다. 길게 눌러 직접 복사해주세요.'); }
@@ -156,7 +241,7 @@ export default function Invitation() {
       window.Kakao.Share.sendDefault({
         objectType: 'feed',
         content: {
-          title: `${E.title} — ${E.hostKo} ${E.year} 졸업전시회`,
+          title: `${E.hostKo} ${E.year} 졸업전시회`,
           description: `${E.periodText} · ${E.venueName}`,
           imageUrl: `${E.siteUrl}${E.ogImage}`,
           imageWidth: 1200,
@@ -190,16 +275,33 @@ export default function Invitation() {
 
       {/* ───────── 첫 화면 ───────── */}
       <header ref={heroRef} className={styles.hero}>
-        {/* 포스터 배경 그대로: 가운데 로고가 화면 중앙에 오도록 배치 */}
-        <div className={styles.heroArt} aria-hidden="true">
-          <div className={styles.heroArtInner}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={E.heroImage} alt="" className={styles.heroImg} fetchPriority="high" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={E.heroImage} alt="" className={styles.heroGlow} />
-          </div>
+        <div className={styles.blobs} aria-hidden="true">
+          <span className={`${styles.blob} ${styles.b1}`} />
+          <span className={`${styles.blob} ${styles.b2}`} />
+          <span className={`${styles.blob} ${styles.b3}`} />
+          <span className={`${styles.blob} ${styles.b4}`} />
+          <span className={`${styles.blob} ${styles.b5}`} />
+          <span className={`${styles.blob} ${styles.b6}`} />
+          <span className={`${styles.blob} ${styles.b7}`} />
         </div>
-        <div className={styles.heroSheen} aria-hidden="true" />
+        <svg className={styles.orbits} viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="orbitStroke" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#38b39a" />
+              <stop offset="55%" stopColor="#7c8cf0" />
+              <stop offset="100%" stopColor="#e9563c" />
+            </linearGradient>
+            <linearGradient id="lensFill" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#2fae96" stopOpacity="0.55" />
+              <stop offset="50%" stopColor="#bfe8de" stopOpacity="0.15" />
+              <stop offset="100%" stopColor="#2fae96" stopOpacity="0.55" />
+            </linearGradient>
+          </defs>
+          <g className={styles.orbitTall}><ellipse cx="500" cy="500" rx="210" ry="330" fill="none" stroke="url(#orbitStroke)" strokeWidth="2.2" /></g>
+          <g className={styles.orbitLens}><path d="M40 500 C 260 330, 420 470, 500 500 C 580 470, 740 330, 960 500 C 740 670, 580 530, 500 500 C 420 530, 260 670, 40 500 Z" fill="url(#lensFill)" /></g>
+        </svg>
+        <div className={styles.halftone} aria-hidden="true" />
+        <ConstellationCanvas />
 
         {catalogueOpen && (
           <Link href={E.catalogue.path} className={styles.heroCatalogue}>
@@ -212,7 +314,13 @@ export default function Invitation() {
           <p className={styles.dateLine}><span className={styles.dash} aria-hidden="true" /><span className={styles.dateNum}>{E.endLabel.date}</span> <span className={styles.dateDay}>{E.endLabel.day}</span></p>
         </div>
 
-        <h1 className={styles.srOnly}>{E.title} — {E.hostKo} {E.year} 졸업전시회</h1>
+        <div className={styles.lockup}>
+          <Star className={styles.star} />
+          <h1 className={styles.title}>
+            <SplitWord text={E.title} delay={350} />
+            <SplitWord text={E.title} delay={650} />
+          </h1>
+        </div>
 
         <div className={styles.heroFoot}>
           <div className={styles.host}>
@@ -222,7 +330,7 @@ export default function Invitation() {
             <p className={styles.hostEnStrong}>{E.year} Graduate Exhibition</p>
           </div>
           <div className={styles.venueMark}>
-            <GalleryMark className={styles.venueLogo} />
+            <GalleryMark className={styles.venueLogo} src={galleryLogo} />
             <p className={styles.venueKo}>{E.venueAddress} {E.venueName}</p>
           </div>
         </div>
@@ -285,29 +393,34 @@ export default function Invitation() {
           </Reveal>
         </section>
 
-        {/* ───────── 포스터 ───────── */}
-        <section className={styles.posterSection} aria-label="포스터">
-          <Reveal className={styles.posterWrap}>
-            <div ref={posterRef} className={styles.poster} onPointerMove={onPosterMove} onPointerLeave={onPosterLeave} onClick={() => setLightbox(true)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setLightbox(true); }} aria-label="포스터 크게 보기">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={E.poster} alt={`${E.title} ${E.year} 졸업전시회 포스터`} width={1061} height={1500} loading="lazy" />
-              <span className={styles.posterShine} aria-hidden="true" />
-            </div>
-          </Reveal>
-        </section>
-
         {/* ───────── 오시는 길 ───────── */}
         <section className={styles.directions} aria-label="오시는 길">
           <Reveal className={styles.eyebrow}><Star className={styles.eyebrowStar} /> Location</Reveal>
           <Reveal className={styles.directionsLogo} delay={60}>
             <h2 className={styles.srOnly}>{E.venueName}</h2>
-            <GalleryMark />
+            <GalleryMark src={galleryLogo} />
           </Reveal>
           <Reveal className={styles.address} delay={120}>
             <span>{E.venueAddress}</span>
             <button type="button" onClick={() => copy(`${E.venueAddress} ${E.venueName}`, '주소를 복사했습니다.')} className={styles.copyBtn}>주소 복사</button>
           </Reveal>
-          <Reveal className={styles.mapButtons} delay={180}>
+          <Reveal className={styles.mapFrame} delay={160}>
+            <iframe
+              title={`${E.venueName} 위치 지도`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(E.venueAddress)}&z=17&hl=ko&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </Reveal>
+          <Reveal className={styles.routes} delay={200}>
+            {E.directions.map(d => (
+              <div key={d.label} className={styles.route}>
+                <span className={`${styles.routeBadge} ${styles[`route_${d.kind}`]}`}>{d.label}</span>
+                <p className={styles.routeText}>{d.text}</p>
+              </div>
+            ))}
+          </Reveal>
+          <Reveal className={styles.mapButtons} delay={240}>
             {maps.map(({ label, href, Icon }) => (
               <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={styles.mapBtn} aria-label={`${label}에서 보기`}>
                 <span className={styles.mapIcon}><Icon /></span>
@@ -340,14 +453,6 @@ export default function Invitation() {
         <p>{E.hostKo} {E.year} 졸업전시회</p>
         <p className={styles.footerEn}>{E.hostEn} · {E.year} Graduate Exhibition</p>
       </footer>
-
-      {lightbox && (
-        <div className={styles.lightbox} onClick={() => setLightbox(false)} role="dialog" aria-modal="true" aria-label="포스터">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={E.poster} alt={`${E.title} ${E.year} 졸업전시회 포스터`} />
-          <button type="button" className={styles.lightboxClose} onClick={() => setLightbox(false)} aria-label="닫기">×</button>
-        </div>
-      )}
 
       <div className={`${styles.toast} ${toast ? styles.toastShow : ''}`} role="status" aria-live="polite">{toast}</div>
     </div>

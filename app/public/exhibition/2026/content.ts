@@ -28,20 +28,20 @@ export const EXHIBITION = {
   venueNameEn: 'Gallery Eun',
   venueAddress: '서울 종로구 인사동길 45-1',
   mapQuery: '갤러리은 서울 종로구 인사동길 45-1',
+  // 오시는 길 (갤러리 은 홈페이지 안내 기준)
+  directions: [
+    { kind: 'subway', label: '지하철', text: '3호선 안국역 6번 출구에서 도보 5분' },
+    { kind: 'bus', label: '버스', text: '109 · 151 · 162 · 171 · 172 · 272 · 710 안국역 하차, 도보 5분' },
+    { kind: 'parking', label: '주차', text: '전용 주차장이 없어 대중교통을 권합니다 (인근 안녕인사동·서인사마당 공영주차장)' },
+  ],
 
   // 관람 시간·오프닝 등은 확정되면 채우면 화면에 나타남 (비워두면 숨김)
   hours: '' as string,
   opening: '오픈식 12. 16 (수) 오후 5:30' as string,
 
-  // 도록: PDF를 받으면 페이지 이미지(001.jpg, 002.jpg …)로 변환해 imageDir에 넣고 pageCount·크기를 채운다
+  // 도록 페이지 (쪽 이미지 정보는 catalogue/pages.ts)
   catalogue: {
     path: '/public/exhibition/2026/catalogue',
-    imageDir: '/exhibition/2026/catalogue',
-    pageCount: 0 as number,
-    pageWidth: 0 as number,
-    pageHeight: 0 as number,
-    // 원본 PDF 내려받기를 열려면 경로를 넣는다 (비워두면 버튼 숨김)
-    pdf: '' as string,
   },
 
   greeting: {
