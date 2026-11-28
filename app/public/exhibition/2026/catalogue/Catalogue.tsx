@@ -62,11 +62,12 @@ function PdfPage({ doc, n, width, lazy = false, className }: { doc: PDFDocumentP
   return <canvas ref={canvasRef} className={`${styles.pdfCanvas} ${drawn ? styles.pdfCanvasOn : ''} ${className || ''}`} aria-label={`${n}쪽`} role="img" />;
 }
 
-// 펼침면 구성: 표지(1쪽)는 혼자, 그다음부터 2·3, 4·5 … (마지막이 남으면 혼자)
+// 펼침면 구성: 첫 장(표지)과 마지막 장은 늘 한 쪽만, 그 사이는 2·3, 4·5 … 로 펼침
 function buildSpreads(count: number, spread: boolean): number[][] {
-  if (!spread) return Array.from({ length: count }, (_, i) => [i + 1]);
+  if (!spread || count <= 2) return Array.from({ length: count }, (_, i) => [i + 1]);
   const out: number[][] = [[1]];
-  for (let p = 2; p <= count; p += 2) out.push(p + 1 <= count ? [p, p + 1] : [p]);
+  for (let p = 2; p < count; p += 2) out.push(p + 1 < count ? [p, p + 1] : [p]);
+  out.push([count]);
   return out;
 }
 
@@ -200,7 +201,7 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
   };
 
   // 화면에 꽉 차게 쪽 크기 계산
-  const cols = current.length === 2 || (spreadMode && current[0] !== 1) ? 2 : 1;
+  const cols = current.length; // 한 쪽만 보일 때(첫 장·마지막 장)는 가운데에
   const pad = stage.w < 600 ? 20 : 48;
   const pageH = Math.max(0, Math.min(stage.h - pad * 2, (stage.w - pad * 2) / (ASPECT * (spreadMode ? 2 : 1))));
   const pageW = pageH * ASPECT;
@@ -240,7 +241,7 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
           <div
             key={current.join('-')}
             className={`${styles.spread} ${dir > 0 ? styles.fromRight : styles.fromLeft}`}
-            style={{ width: pageW * cols, height: pageH, justifyContent: cols === 2 && current.length === 1 ? (current[0] === 1 ? 'flex-end' : 'flex-start') : 'center' }}
+            style={{ width: pageW * cols, height: pageH }}
           >
             {current.map((n, i) => (
               <div key={n} className={`${styles.sheet} ${current.length === 2 ? (i === 0 ? styles.sheetLeft : styles.sheetRight) : ''}`} style={{ width: pageW, height: pageH }}>
@@ -349,7 +350,8 @@ export default function Catalogue() {
         if (info.state !== 'ready' || !info.url) { setLoaded({ state: 'empty', preview: !!info.preview }); return; }
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
-        const loadingTask = pdfjs.getDocument({ url: info.url });
+        // 용량이 큰 PDF라 전체를 미리 받지 않고 보는 쪽에 필요한 부분만 나눠 받음
+        const loadingTask = pdfjs.getDocument({ url: info.url, disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 19 });
         task = loadingTask;
         const doc = await loadingTask.promise;
         const first = (await doc.getPage(1)).getViewport({ scale: 1 });

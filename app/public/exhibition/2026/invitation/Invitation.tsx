@@ -18,6 +18,81 @@ declare global {
 }
 
 const KAKAO_JS_KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY;
+// 네이버 클라우드 Maps의 Client ID (Dynamic Map + Geocoding). 없거나 인증에 실패하면 약도 그림을 보여줌
+const NAVER_MAP_KEY = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type NaverWindow = Window & { naver?: any; navermap_authFailure?: () => void };
+const naverWindow = () => window as NaverWindow;
+const isTouchDevice = () => window.matchMedia('(hover: none)').matches;
+
+/* ───────────── 네이버 지도: 갤러리 은 위치에 별 표시 ───────────── */
+function NaverVenueMap({ onFail }: { onFail: () => void }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    // 키나 웹 서비스 URL이 맞지 않으면 네이버가 이 함수를 부름
+    naverWindow().navermap_authFailure = onFail;
+    const t = setTimeout(() => { if (!naverWindow().naver?.maps) onFail(); }, 8000);
+    return () => clearTimeout(t);
+  }, [onFail]);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    const naver = naverWindow().naver;
+    if (!ready || !el || !naver?.maps) return;
+    const touch = isTouchDevice();
+    const center = new naver.maps.LatLng(E.venueLatLng.lat, E.venueLatLng.lng);
+    const map = new naver.maps.Map(el, {
+      center,
+      zoom: 17,
+      minZoom: 12,
+      scrollWheel: false,
+      // 휴대폰에서는 지도를 끌다가 페이지 스크롤이 막히지 않도록 고정하고, 아래 지도 앱 버튼으로 크게 보게 함
+      draggable: !touch,
+      pinchZoom: !touch,
+      keyboardShortcuts: false,
+      disableDoubleTapZoom: touch,
+      zoomControl: !touch,
+      zoomControlOptions: { position: naver.maps.Position.TOP_RIGHT, style: naver.maps.ZoomControlStyle.SMALL },
+      mapDataControl: false,
+      scaleControl: false,
+    });
+    const marker = new naver.maps.Marker({
+      position: center,
+      map,
+      icon: {
+        content: `<div class="${styles.nmPin}"><span class="${styles.nmPinStar}">★</span>${E.venueName}</div>`,
+        anchor: new naver.maps.Point(0, 0),
+      },
+    });
+    // 주소로 정확한 좌표를 다시 찾음 (Geocoding이 꺼져 있으면 기본 좌표 그대로)
+    try {
+      naver.maps.Service?.geocode({ query: E.venueAddress }, (status: unknown, res: any) => {
+        const a = res?.v2?.addresses?.[0];
+        if (status !== naver.maps.Service.Status.OK || !a) return;
+        const pos = new naver.maps.LatLng(Number(a.y), Number(a.x));
+        marker.setPosition(pos);
+        map.setCenter(pos);
+      });
+    } catch { /* geocoder 미사용 */ }
+    return () => { marker.setMap(null); map.destroy?.(); };
+  }, [ready]);
+
+  return (
+    <>
+      <Script
+        src={`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${NAVER_MAP_KEY}&submodules=geocoder`}
+        strategy="afterInteractive"
+        onReady={() => setReady(true)}
+        onError={onFail}
+      />
+      <div ref={boxRef} className={styles.naverMap} role="region" aria-label={`${E.venueName} 위치 지도`} />
+    </>
+  );
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /* ───────────── 지도 앱 아이콘 ───────────── */
 function NaverMapIcon() {
@@ -268,6 +343,8 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
   const heroRef = useRef<HTMLElement | null>(null);
   const [toast, setToast] = useState('');
   const [kakaoReady, setKakaoReady] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
+  const onMapFail = useCallback(() => setMapFailed(true), []);
   const now = useNow();
   const phase = now === null ? null : phaseAt(now);
   const catalogueOpen = phase === 'open' || phase === 'closed';
@@ -470,7 +547,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
             <button type="button" onClick={() => copy(`${E.venueAddress} ${E.venueName}`, '주소를 복사했습니다.')} className={styles.copyBtn}>주소 복사</button>
           </Reveal>
           <Reveal className={styles.mapFrame} delay={160}>
-            <VenueMap />
+            {NAVER_MAP_KEY && !mapFailed ? <NaverVenueMap onFail={onMapFail} /> : <VenueMap />}
           </Reveal>
           <Reveal className={styles.routes} delay={200}>
             {E.directions.map(d => (
