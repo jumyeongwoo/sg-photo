@@ -376,6 +376,73 @@ function useSectionWheel() {
   }, []);
 }
 
+/* ───────────── 첫 화면 아래 배경: 섹션마다 색이 바뀌는 은은한 빛 + 별자리 ───────────── */
+// 별 위치는 매번 같도록 고정된 씨앗값으로 만듦 (화면 크기와 무관하게 1600×1000 기준, 넘치는 부분은 잘림)
+const SKY_STARS = (() => {
+  let seed = 20261216;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  return Array.from({ length: 70 }, () => ({
+    x: Math.round(rand() * 1600), y: Math.round(rand() * 1000),
+    r: +(0.9 + rand() * 1.6).toFixed(2), d: +(rand() * 6).toFixed(2), t: +(3 + rand() * 4).toFixed(2),
+  }));
+})();
+// 별자리 선 (몇 개의 별을 잇는 꺾은선)
+const SKY_CONSTELLATIONS: [number, number][][] = [
+  [[120, 180], [230, 120], [330, 170], [400, 90], [520, 140]],
+  [[1180, 120], [1290, 210], [1420, 170], [1500, 280]],
+  [[1240, 640], [1330, 560], [1450, 610], [1390, 720], [1240, 640]],
+  [[90, 700], [200, 780], [180, 900], [320, 860]],
+];
+// 섹션 순서: 처음, 초대의 글, 일정, 오시는 길, 공유
+const SKY_TONES = ['invite', 'invite', 'schedule', 'location', 'share'] as const;
+
+function Sky() {
+  const [tone, setTone] = useState<(typeof SKY_TONES)[number]>('invite');
+  const starsRef = useRef<SVGSVGElement | null>(null);
+  const linesRef = useRef<SVGSVGElement | null>(null);
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-snap]'));
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) setTone(SKY_TONES[els.indexOf(e.target as HTMLElement)] || 'invite'); });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    els.forEach(el => io.observe(el));
+    // 스크롤에 따라 별은 천천히, 별자리 선은 조금 더 움직여 깊이감을 줌
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (starsRef.current) starsRef.current.style.transform = `translate3d(0, ${(-y * 0.03).toFixed(1)}px, 0)`;
+        if (linesRef.current) linesRef.current.style.transform = `translate3d(0, ${(-y * 0.06).toFixed(1)}px, 0)`;
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { io.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); };
+  }, []);
+  return (
+    <div className={`${styles.sky} ${styles[`sky_${tone}`]}`} aria-hidden="true">
+      <span className={`${styles.skyGlow} ${styles.sg1}`} />
+      <span className={`${styles.skyGlow} ${styles.sg2}`} />
+      <span className={`${styles.skyGlow} ${styles.sg3}`} />
+      <div className={styles.skyDots} />
+      <svg ref={linesRef} className={styles.skyLines} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+        {SKY_CONSTELLATIONS.map((pts, i) => (
+          <g key={i}>
+            <polyline points={pts.map(p => p.join(',')).join(' ')} />
+            {pts.map(([x, y], j) => <circle key={j} cx={x} cy={y} r={2.6} />)}
+          </g>
+        ))}
+      </svg>
+      <svg ref={starsRef} className={styles.skyStars} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+        {SKY_STARS.map((st, i) => (
+          <circle key={i} cx={st.x} cy={st.y} r={st.r} style={{ animationDelay: `${st.d}s`, animationDuration: `${st.t}s` }} />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 /* ───────────── 섹션 위치 점 (PC): 지금 보고 있는 섹션 표시, 누르면 이동 ───────────── */
 function SectionDots() {
   const [items, setItems] = useState<string[]>([]);
@@ -501,6 +568,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
 
   return (
     <div className={styles.page}>
+      <Sky />
       {KAKAO_JS_KEY && (
         <Script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" strategy="afterInteractive" onLoad={() => {
           if (!window.Kakao) return;
