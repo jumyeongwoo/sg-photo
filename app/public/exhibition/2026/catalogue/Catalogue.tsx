@@ -11,7 +11,7 @@ import styles from './catalogue.module.css';
 const PDF_WORKER = '/pdfjs/pdf.worker-6.4.299.min.mjs';
 
 type Loaded =
-  | { state: 'loading' }
+  | { state: 'loading'; unlocked?: boolean }
   | { state: 'locked'; wrong: boolean }
   | { state: 'config' }
   | { state: 'empty'; preview: boolean }
@@ -339,10 +339,11 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
 }
 
 /* ───────────── 불러오는 중 ───────────── */
-function Loading() {
+function Loading({ unlocked }: { unlocked?: boolean }) {
   return (
     <div className={styles.loading}>
       <Star className={styles.loadingStar} />
+      {unlocked && <p className={styles.loadingOk}>비밀번호가 확인되었습니다</p>}
       <p>도록을 불러오는 중입니다</p>
     </div>
   );
@@ -385,6 +386,8 @@ export default function Catalogue() {
         if (password) savePassword(password);
         if (info.state === 'config') { setLoaded({ state: 'config' }); return; }
         if (info.state !== 'ready' || !info.url) { setLoaded({ state: 'empty', preview: !!info.preview }); return; }
+        // 비밀번호가 맞으면 PDF를 받는 동안 잠금 화면 대신 불러오는 화면을 보여줌
+        setLoaded({ state: 'loading', unlocked: !!password && !!info.preview });
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
         // 용량이 큰 PDF라 전체를 미리 받지 않고 보는 쪽에 필요한 부분만 나눠 받음
@@ -415,7 +418,7 @@ export default function Catalogue() {
       {loaded.state === 'ready' ? (
         <Reader doc={loaded.doc} aspect={loaded.aspect} preview={loaded.preview} />
       ) : loaded.state === 'loading' ? (
-        <Loading />
+        <Loading unlocked={loaded.unlocked} />
       ) : loaded.state === 'error' ? (
         <Waiting now={now} mode="error" onRetry={() => { setLoaded({ state: 'loading' }); setAttempt(a => a + 1); }} />
       ) : (
