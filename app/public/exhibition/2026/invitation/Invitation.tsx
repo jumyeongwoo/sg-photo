@@ -383,7 +383,7 @@ const SKY_STARS = (() => {
   const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   return Array.from({ length: 70 }, () => ({
     x: Math.round(rand() * 1600), y: Math.round(rand() * 1000),
-    r: +(0.9 + rand() * 1.6).toFixed(2), d: +(rand() * 6).toFixed(2), t: +(3 + rand() * 4).toFixed(2),
+    r: +(0.9 + rand() * 1.6).toFixed(2),
   }));
 })();
 // 별자리 선 (몇 개의 별을 잇는 꺾은선)
@@ -406,7 +406,8 @@ function Sky() {
       entries.forEach(e => { if (e.isIntersecting) setTone(SKY_TONES[els.indexOf(e.target as HTMLElement)] || 'invite'); });
     }, { rootMargin: '-45% 0px -45% 0px' });
     els.forEach(el => io.observe(el));
-    // 스크롤에 따라 별은 천천히, 별자리 선은 조금 더 움직여 깊이감을 줌
+    // 스크롤에 따라 별은 천천히, 별자리 선은 조금 더 움직여 깊이감을 줌 (휴대폰은 스크롤이 끊기지 않도록 고정)
+    const still = window.matchMedia('(hover: none), (max-width: 760px)').matches;
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
@@ -416,8 +417,10 @@ function Sky() {
         if (linesRef.current) linesRef.current.style.transform = `translate3d(0, ${(-y * 0.06).toFixed(1)}px, 0)`;
       });
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (!still) {
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+    }
     return () => { io.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); };
   }, []);
   return (
@@ -435,12 +438,30 @@ function Sky() {
         ))}
       </svg>
       <svg ref={starsRef} className={styles.skyStars} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
-        {SKY_STARS.map((st, i) => (
-          <circle key={i} cx={st.x} cy={st.y} r={st.r} style={{ animationDelay: `${st.d}s`, animationDuration: `${st.t}s` }} />
+        {/* 별 하나하나가 아니라 세 묶음으로 반짝이게 해서 화면을 다시 그리는 일을 줄임 */}
+        {[0, 1, 2].map(g => (
+          <g key={g}>
+            {SKY_STARS.filter((_, i) => i % 3 === g).map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.r} />)}
+          </g>
         ))}
       </svg>
     </div>
   );
+}
+
+/* ───────────── 화면 밖 섹션의 반복 애니메이션 멈춤 (스크롤이 부드럽도록) ───────────── */
+function usePauseOffscreen() {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-snap]'));
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        const el = e.target as HTMLElement;
+        if (e.isIntersecting) delete el.dataset.off; else el.dataset.off = '';
+      });
+    }, { rootMargin: '15% 0px' });
+    els.forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, []);
 }
 
 /* ───────────── 섹션 위치 점 (PC): 지금 보고 있는 섹션 표시, 누르면 이동 ───────────── */
@@ -499,6 +520,7 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
   const catalogueOpen = phase === 'open' || phase === 'closed';
   const pageUrl = `${E.siteUrl}${E.path}`;
   useSectionWheel();
+  usePauseOffscreen();
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -515,10 +537,21 @@ export default function Invitation({ galleryLogo }: { galleryLogo?: string }) {
       raf = requestAnimationFrame(() => { hero.style.setProperty('--mx', x.toFixed(3)); hero.style.setProperty('--my', y.toFixed(3)); });
     };
     const onMove = (e: PointerEvent) => { if (e.pointerType === 'mouse') set(e.clientX / window.innerWidth - 0.5, e.clientY / window.innerHeight - 0.5); };
-    const onScroll = () => hero.style.setProperty('--sy', String(Math.min(1, window.scrollY / window.innerHeight)));
+    // 스크롤하는 동안에는 첫 화면의 느린 반복 움직임을 잠깐 멈춰 스크롤이 끊기지 않게 함 (멈춘 티는 거의 나지 않음)
+    let sy = -1, syRaf = 0, idle = 0;
+    const onScroll = () => {
+      if (!('scrolling' in hero.dataset)) hero.dataset.scrolling = '';
+      clearTimeout(idle);
+      idle = window.setTimeout(() => { delete hero.dataset.scrolling; }, 220);
+      cancelAnimationFrame(syRaf);
+      syRaf = requestAnimationFrame(() => {
+        const next = Math.round(Math.min(1, window.scrollY / window.innerHeight) * 100) / 100;
+        if (next !== sy) { sy = next; hero.style.setProperty('--sy', String(next)); }
+      });
+    };
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMove); window.removeEventListener('scroll', onScroll); };
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(syRaf); clearTimeout(idle); window.removeEventListener('pointermove', onMove); window.removeEventListener('scroll', onScroll); };
   }, []);
 
   const copy = async (text: string, msg: string) => {
