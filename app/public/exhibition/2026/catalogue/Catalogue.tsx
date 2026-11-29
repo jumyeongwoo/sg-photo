@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { supabase } from '@/lib/supabase';
 import { EXHIBITION as E } from '../content';
 import { Countdown, OPENING_MS, Star, useNow } from '../shared';
 import styles from './catalogue.module.css';
@@ -13,7 +12,8 @@ const PDF_WORKER = '/pdfjs/pdf.worker-6.4.299.min.mjs';
 
 type Loaded =
   | { state: 'loading' }
-  | { state: 'locked' }
+  | { state: 'locked'; wrong: boolean }
+  | { state: 'config' }
   | { state: 'empty'; preview: boolean }
   | { state: 'error' }
   | { state: 'ready'; preview: boolean; doc: PDFDocumentProxy; aspect: number };
@@ -83,7 +83,15 @@ const writePageParam = (page: number) => {
 };
 
 /* ───────────── 공개 전 / 준비 중 화면 ───────────── */
-function Waiting({ now, mode, onRetry }: { now: number | null; mode: 'locked' | 'empty' | 'error'; onRetry?: () => void }) {
+function Waiting({ now, mode, onRetry, onPassword, wrong, checking }: {
+  now: number | null;
+  mode: 'locked' | 'empty' | 'error' | 'config';
+  onRetry?: () => void;
+  onPassword?: (pw: string) => void;
+  wrong?: boolean;
+  checking?: boolean;
+}) {
+  const [pw, setPw] = useState('');
   return (
     <div className={styles.waiting}>
       <div className={styles.waitingArt} aria-hidden="true">
@@ -102,9 +110,26 @@ function Waiting({ now, mode, onRetry }: { now: number | null; mode: 'locked' | 
             <p className={styles.waitingText}>도록은 오픈식과 함께 공개됩니다</p>
             <p className={styles.waitingWhen}>{E.openingText}</p>
             <Countdown now={now} className={styles.waitingCountdown} />
+            {/* 오픈식 전 미리보기: 비밀번호는 서버에서 확인 */}
+            <form className={styles.pwForm} onSubmit={e => { e.preventDefault(); if (pw.trim()) onPassword?.(pw.trim()); }}>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                value={pw}
+                onChange={e => setPw(e.target.value)}
+                placeholder="미리보기 비밀번호"
+                aria-label="미리보기 비밀번호"
+                className={`${styles.pwInput} ${wrong ? styles.pwInputWrong : ''}`}
+              />
+              <button type="submit" className={styles.pwButton} disabled={checking || !pw.trim()}>{checking ? '확인 중' : '열기'}</button>
+            </form>
+            {wrong && <p className={styles.pwError}>비밀번호가 맞지 않습니다.</p>}
           </>
         ) : mode === 'empty' ? (
           <p className={styles.waitingText}>도록을 준비하고 있습니다. 조금만 기다려주세요.</p>
+        ) : mode === 'config' ? (
+          <p className={styles.waitingText}>미리보기 설정이 아직 끝나지 않았습니다. 관리자에게 문의해주세요.</p>
         ) : (
           <>
             <p className={styles.waitingText}>도록을 불러오지 못했습니다.</p>
@@ -222,7 +247,7 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
           <Star className={styles.barStar} />
           <span className={styles.barName}>{E.title}</span>
           <span className={styles.barSub}>도록</span>
-          {preview && <span className={styles.previewBadge}><span className={styles.previewLong}>조교 </span>미리보기</span>}
+          {preview && <span className={styles.previewBadge}>미리보기</span>}
         </h1>
         <div className={styles.barActions}>
           <span className={styles.barPage}>{label} <span>/ {count}</span></span>
@@ -323,14 +348,13 @@ function Loading() {
   );
 }
 
-// 로그인 상태면 토큰을 함께 보내 조교는 오픈식 전에도 볼 수 있게 함
-async function fetchCatalogue(): Promise<{ state: string; preview?: boolean; url?: string }> {
-  let token = '';
-  try {
-    const { data } = await supabase.auth.getSession();
-    token = data.session?.access_token || '';
-  } catch { /* 로그인 안 한 방문자 */ }
-  const res = await fetch('/api/exhibition/2026/catalogue', { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+// 오픈식 전 미리보기 비밀번호는 이 탭에 있는 동안만 기억 (새로고침해도 다시 묻지 않게)
+const PW_KEY = 'catalogue-preview-password';
+const savedPassword = () => { try { return sessionStorage.getItem(PW_KEY) || ''; } catch { return ''; } };
+const savePassword = (pw: string) => { try { if (pw) sessionStorage.setItem(PW_KEY, pw); else sessionStorage.removeItem(PW_KEY); } catch { /* 저장 불가 */ } };
+
+async function fetchCatalogue(password: string): Promise<{ state: string; preview?: boolean; url?: string; wrongPassword?: boolean }> {
+  const res = await fetch('/api/exhibition/2026/catalogue', { cache: 'no-store', headers: password ? { 'x-catalogue-password': password } : {} });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
@@ -339,6 +363,8 @@ export default function Catalogue() {
   const now = useNow();
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const passwordRef = useRef<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const opened = now !== null && now >= OPENING_MS;
 
   useEffect(() => {
@@ -346,9 +372,18 @@ export default function Catalogue() {
     let task: { destroy: () => Promise<void> } | null = null;
     (async () => {
       try {
-        const info = await fetchCatalogue();
+        if (passwordRef.current === null) passwordRef.current = savedPassword();
+        const password = passwordRef.current;
+        const info = await fetchCatalogue(password);
         if (cancelled) return;
-        if (info.state === 'locked') { setLoaded({ state: 'locked' }); return; }
+        setChecking(false);
+        if (info.state === 'locked') {
+          if (password) savePassword('');
+          setLoaded({ state: 'locked', wrong: !!info.wrongPassword });
+          return;
+        }
+        if (password) savePassword(password);
+        if (info.state === 'config') { setLoaded({ state: 'config' }); return; }
         if (info.state !== 'ready' || !info.url) { setLoaded({ state: 'empty', preview: !!info.preview }); return; }
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
@@ -361,7 +396,7 @@ export default function Catalogue() {
         setLoaded({ state: 'ready', preview: !!info.preview, doc, aspect: first.width / first.height });
       } catch (err) {
         console.error('도록을 불러오지 못했습니다:', err);
-        if (!cancelled) setLoaded({ state: 'error' });
+        if (!cancelled) { setChecking(false); setLoaded({ state: 'error' }); }
       }
     })();
     return () => { cancelled = true; task?.destroy(); };
@@ -384,7 +419,13 @@ export default function Catalogue() {
       ) : loaded.state === 'error' ? (
         <Waiting now={now} mode="error" onRetry={() => { setLoaded({ state: 'loading' }); setAttempt(a => a + 1); }} />
       ) : (
-        <Waiting now={now} mode={loaded.state === 'locked' && !opened ? 'locked' : 'empty'} />
+        <Waiting
+          now={now}
+          mode={loaded.state === 'config' ? 'config' : loaded.state === 'locked' && !opened ? 'locked' : 'empty'}
+          wrong={loaded.state === 'locked' && loaded.wrong}
+          checking={checking}
+          onPassword={pw => { passwordRef.current = pw; setChecking(true); setAttempt(a => a + 1); }}
+        />
       )}
     </div>
   );
