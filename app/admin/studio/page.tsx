@@ -91,6 +91,8 @@ export default function StudioAdmin() {
   const [suspendDates, setSuspendDates] = useState<Record<string, string>>({});
   const [suspending, setSuspending] = useState<Record<string, boolean>>({});
   const [suspendedUntil, setSuspendedUntil] = useState<Record<string, string>>({});
+  // 페널티를 어느 예약에서 줬는지 (정지 시 그 예약의 스케줄부터 후순위 반영)
+  const [penaltySourceResId, setPenaltySourceResId] = useState<number | null>(null);
 
   const applySuspend = async (studentId: string) => {
     const date = suspendDates[studentId];
@@ -101,6 +103,12 @@ export default function StudioAdmin() {
     if (error || !data || data.length === 0) {
       setInfoAlert({ show: true, message: error ? `정지 적용에 실패했습니다.\n${error.message}` : `정지 적용에 실패했습니다.\n학번 ${studentId}에 해당하는 가입된 사용자를 찾을 수 없습니다.` });
       return;
+    }
+    // 정지 기간 안의 예약은 DB에서 자동으로 후순위가 되고(아직 끝나지 않은 스케줄),
+    // 이미 끝난 스케줄에서 준 경우에도 그 스케줄부터 반영되도록 한 번 더 요청
+    if (penaltySourceResId) {
+      const { error: flagError } = await supabase.rpc('flag_studio_suspension_from_reservation', { p_student_id: studentId, p_reservation_id: penaltySourceResId });
+      if (flagError) console.error('후순위 반영 실패:', flagError.message);
     }
     setSuspendedUntil(prev => ({ ...prev, [studentId]: date }));
     fetchData();
@@ -312,6 +320,7 @@ export default function StudioAdmin() {
 
   // 🔥 페널티 제어 로직 추가
   const openPenaltyModal = async (item: any) => {
+    setPenaltySourceResId(item?.id ?? null);
     const rawTargets: { name: string, studentId: string, role: string }[] = [{ name: item.user?.name || item.student_id, studentId: item.student_id, role: '신청자' }];
     if (item.team_members) {
       item.team_members.split(/[,/]/).forEach((m: string) => {
