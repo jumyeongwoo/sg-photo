@@ -4,19 +4,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { EXHIBITION as E } from '../content';
-import { Countdown, OPENING_MS, Star, useNow } from '../shared';
+import { Star } from '../shared';
 import styles from './catalogue.module.css';
 
 // pdf.js 작업 파일은 패키지 버전과 같은 것을 public/pdfjs 에 둔다 (pdfjs-dist 버전을 올리면 같이 교체)
 const PDF_WORKER = '/pdfjs/pdf.worker-6.4.299.min.mjs';
 
 type Loaded =
-  | { state: 'loading'; unlocked?: boolean }
-  | { state: 'locked'; wrong: boolean }
-  | { state: 'config' }
-  | { state: 'empty'; preview: boolean }
+  | { state: 'loading' }
+  | { state: 'empty' }
   | { state: 'error' }
-  | { state: 'ready'; preview: boolean; doc: PDFDocumentProxy; aspect: number };
+  | { state: 'ready'; doc: PDFDocumentProxy; aspect: number };
 
 /* ───────────── PDF 한 쪽을 캔버스에 그림 (lazy면 화면에 보일 때 그림) ───────────── */
 function PdfPage({ doc, n, width, lazy = false, className }: { doc: PDFDocumentProxy; n: number; width: number; lazy?: boolean; className?: string }) {
@@ -82,16 +80,8 @@ const writePageParam = (page: number) => {
   window.history.replaceState(null, '', url.toString());
 };
 
-/* ───────────── 공개 전 / 준비 중 화면 ───────────── */
-function Waiting({ now, mode, onRetry, onPassword, wrong, checking }: {
-  now: number | null;
-  mode: 'locked' | 'empty' | 'error' | 'config';
-  onRetry?: () => void;
-  onPassword?: (pw: string) => void;
-  wrong?: boolean;
-  checking?: boolean;
-}) {
-  const [pw, setPw] = useState('');
+/* ───────────── 준비 중 / 오류 화면 ───────────── */
+function Waiting({ mode, onRetry }: { mode: 'empty' | 'error'; onRetry?: () => void }) {
   return (
     <div className={styles.waiting}>
       <div className={styles.waitingArt} aria-hidden="true">
@@ -105,31 +95,8 @@ function Waiting({ now, mode, onRetry, onPassword, wrong, checking }: {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={E.wordmark} alt={E.title} width={1316} height={113} />
         </h1>
-        {mode === 'locked' ? (
-          <>
-            <p className={styles.waitingText}>도록은 오픈식과 함께 공개됩니다</p>
-            <p className={styles.waitingWhen}>{E.openingText}</p>
-            <Countdown now={now} className={styles.waitingCountdown} />
-            {/* 오픈식 전 미리보기: 비밀번호는 서버에서 확인 */}
-            <form className={styles.pwForm} onSubmit={e => { e.preventDefault(); if (pw.trim()) onPassword?.(pw.trim()); }}>
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                value={pw}
-                onChange={e => setPw(e.target.value)}
-                placeholder="미리보기 비밀번호"
-                aria-label="미리보기 비밀번호"
-                className={`${styles.pwInput} ${wrong ? styles.pwInputWrong : ''}`}
-              />
-              <button type="submit" className={styles.pwButton} disabled={checking || !pw.trim()}>{checking ? '확인 중' : '열기'}</button>
-            </form>
-            {wrong && <p className={styles.pwError}>비밀번호가 맞지 않습니다.</p>}
-          </>
-        ) : mode === 'empty' ? (
+        {mode === 'empty' ? (
           <p className={styles.waitingText}>도록을 준비하고 있습니다. 조금만 기다려주세요.</p>
-        ) : mode === 'config' ? (
-          <p className={styles.waitingText}>미리보기 설정이 아직 끝나지 않았습니다. 관리자에게 문의해주세요.</p>
         ) : (
           <>
             <p className={styles.waitingText}>도록을 불러오지 못했습니다.</p>
@@ -143,7 +110,7 @@ function Waiting({ now, mode, onRetry, onPassword, wrong, checking }: {
 }
 
 /* ───────────── 도록 넘겨보기 ───────────── */
-function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspect: number; preview: boolean }) {
+function Reader({ doc, aspect: ASPECT }: { doc: PDFDocumentProxy; aspect: number }) {
   const count = doc.numPages;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState({ w: 0, h: 0 });
@@ -247,7 +214,6 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
           <Star className={styles.barStar} />
           <span className={styles.barName}>{E.title}</span>
           <span className={styles.barSub}>도록</span>
-          {preview && <span className={styles.previewBadge}>미리보기</span>}
         </h1>
         <div className={styles.barActions}>
           <span className={styles.barPage}>{label} <span>/ {count}</span></span>
@@ -339,55 +305,33 @@ function Reader({ doc, aspect: ASPECT, preview }: { doc: PDFDocumentProxy; aspec
 }
 
 /* ───────────── 불러오는 중 ───────────── */
-function Loading({ unlocked }: { unlocked?: boolean }) {
+function Loading() {
   return (
     <div className={styles.loading}>
       <Star className={styles.loadingStar} />
-      {unlocked && <p className={styles.loadingOk}>비밀번호가 확인되었습니다</p>}
       <p>도록을 불러오는 중입니다</p>
     </div>
   );
 }
 
-// 오픈식 전 미리보기 비밀번호는 이 탭에 있는 동안만 기억 (새로고침해도 다시 묻지 않게)
-const PW_KEY = 'catalogue-preview-password';
-const savedPassword = () => { try { return sessionStorage.getItem(PW_KEY) || ''; } catch { return ''; } };
-const savePassword = (pw: string) => { try { if (pw) sessionStorage.setItem(PW_KEY, pw); else sessionStorage.removeItem(PW_KEY); } catch { /* 저장 불가 */ } };
-
-async function fetchCatalogue(password: string): Promise<{ state: string; preview?: boolean; url?: string; wrongPassword?: boolean }> {
-  const res = await fetch('/api/exhibition/2026/catalogue', { cache: 'no-store', headers: password ? { 'x-catalogue-password': password } : {} });
+async function fetchCatalogue(): Promise<{ state: string; url?: string }> {
+  const res = await fetch('/api/exhibition/2026/catalogue', { cache: 'no-store' });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
 
 export default function Catalogue() {
-  const now = useNow();
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const passwordRef = useRef<string | null>(null);
-  const [checking, setChecking] = useState(false);
-  const opened = now !== null && now >= OPENING_MS;
 
   useEffect(() => {
     let cancelled = false;
     let task: { destroy: () => Promise<void> } | null = null;
     (async () => {
       try {
-        if (passwordRef.current === null) passwordRef.current = savedPassword();
-        const password = passwordRef.current;
-        const info = await fetchCatalogue(password);
+        const info = await fetchCatalogue();
         if (cancelled) return;
-        setChecking(false);
-        if (info.state === 'locked') {
-          if (password) savePassword('');
-          setLoaded({ state: 'locked', wrong: !!info.wrongPassword });
-          return;
-        }
-        if (password) savePassword(password);
-        if (info.state === 'config') { setLoaded({ state: 'config' }); return; }
-        if (info.state !== 'ready' || !info.url) { setLoaded({ state: 'empty', preview: !!info.preview }); return; }
-        // 비밀번호가 맞으면 PDF를 받는 동안 잠금 화면 대신 불러오는 화면을 보여줌
-        setLoaded({ state: 'loading', unlocked: !!password && !!info.preview });
+        if (info.state !== 'ready' || !info.url) { setLoaded({ state: 'empty' }); return; }
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
         // 용량이 큰 PDF라 전체를 미리 받지 않고 보는 쪽에 필요한 부분만 나눠 받음
@@ -396,39 +340,23 @@ export default function Catalogue() {
         const doc = await loadingTask.promise;
         const first = (await doc.getPage(1)).getViewport({ scale: 1 });
         if (cancelled) return;
-        setLoaded({ state: 'ready', preview: !!info.preview, doc, aspect: first.width / first.height });
+        setLoaded({ state: 'ready', doc, aspect: first.width / first.height });
       } catch (err) {
         console.error('도록을 불러오지 못했습니다:', err);
-        if (!cancelled) { setChecking(false); setLoaded({ state: 'error' }); }
+        if (!cancelled) setLoaded({ state: 'error' });
       }
     })();
     return () => { cancelled = true; task?.destroy(); };
   }, [attempt]);
 
-  // 화면을 열어 둔 채 오픈식 시각이 지나면 다시 불러옴
-  useEffect(() => {
-    if (opened && loaded.state === 'locked') {
-      const t = setTimeout(() => setAttempt(a => a + 1), 1500);
-      return () => clearTimeout(t);
-    }
-  }, [opened, loaded.state]);
-
   return (
     <div className={styles.page}>
       {loaded.state === 'ready' ? (
-        <Reader doc={loaded.doc} aspect={loaded.aspect} preview={loaded.preview} />
+        <Reader doc={loaded.doc} aspect={loaded.aspect} />
       ) : loaded.state === 'loading' ? (
-        <Loading unlocked={loaded.unlocked} />
-      ) : loaded.state === 'error' ? (
-        <Waiting now={now} mode="error" onRetry={() => { setLoaded({ state: 'loading' }); setAttempt(a => a + 1); }} />
+        <Loading />
       ) : (
-        <Waiting
-          now={now}
-          mode={loaded.state === 'config' ? 'config' : loaded.state === 'locked' && !opened ? 'locked' : 'empty'}
-          wrong={loaded.state === 'locked' && loaded.wrong}
-          checking={checking}
-          onPassword={pw => { passwordRef.current = pw; setChecking(true); setAttempt(a => a + 1); }}
-        />
+        <Waiting mode={loaded.state} onRetry={() => { setLoaded({ state: 'loading' }); setAttempt(a => a + 1); }} />
       )}
     </div>
   );
