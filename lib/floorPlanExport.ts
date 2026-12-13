@@ -85,9 +85,40 @@ async function rasterize(svg: SVGSVGElement, width: number, height: number, back
   }
 }
 
-export async function downloadFloorPlanPng(svgEl: SVGSVGElement, opts: { filename: string; title: string; subtitle?: string; scale?: number; background?: string }) {
+// 화이트(인쇄용) 버전: 화면용 어두운 배치도의 색을 밝은 색으로 바꿔서 저장.
+// 배치도(components/ExhibitionFloorPlan.tsx)에 쓰인 색 → 밝은 버전 색. 채움(fill)과 선(stroke)을 따로 바꾼다.
+const LIGHT_FILL: Record<string, string> = {
+  '#0a0a0a': '#ffffff', // 문틀·기둥 안쪽
+  '#1c1c1f': '#ffffff', // 전시 공간 바닥
+  '#141416': '#e4e4e7', // 전시 불가 영역
+  '#71717a': '#52525b', // 안내 글씨
+  '#a1a1aa': '#71717a', // 사용 안 함 자리 글씨
+  '#fafafa': '#18181b', // 학생 이름 · 구역 배지 동그라미
+  '#09090b': '#ffffff', // 구역 배지 바탕 · 배지 글자
+  '#fbbf24': '#b45309', // 강조 안내 글씨
+  'rgba(82,82,91,0.35)': 'rgba(161,161,170,0.28)', // 사용 안 함 자리
+};
+const LIGHT_STROKE: Record<string, string> = {
+  '#3f3f46': '#a1a1aa', // 바닥 테두리 · 배지 테두리
+  '#a1a1aa': '#27272a', // 건물 외벽 · 문틀 · 기둥
+  '#52525b': '#a1a1aa', // 양면 가벽 · 사용 안 함 점선
+  '#0a0a0a': '#ffffff', // 학생 이름 글씨 테두리
+  '#38bdf8': '#0284c7', // 창문
+};
+
+function applyLightTheme(svg: SVGSVGElement) {
+  svg.querySelectorAll<SVGElement>('*').forEach(el => {
+    const fill = el.getAttribute('fill')?.toLowerCase().replace(/\s+/g, '');
+    if (fill && LIGHT_FILL[fill]) el.setAttribute('fill', LIGHT_FILL[fill]);
+    const stroke = el.getAttribute('stroke')?.toLowerCase().replace(/\s+/g, '');
+    if (stroke && LIGHT_STROKE[stroke]) el.setAttribute('stroke', LIGHT_STROKE[stroke]);
+  });
+}
+
+export async function downloadFloorPlanPng(svgEl: SVGSVGElement, opts: { filename: string; title: string; subtitle?: string; scale?: number; background?: string; theme?: 'dark' | 'light' }) {
   const scale = opts.scale ?? 2;
-  const background = opts.background ?? '#0a0a0a';
+  const light = opts.theme === 'light';
+  const background = opts.background ?? (light ? '#ffffff' : '#0a0a0a');
   const [vx, vy, vw, vh] = (svgEl.getAttribute('viewBox') || '0 0 1000 1000').split(/\s+/).map(Number);
 
   // 위쪽에 제목 영역을 덧붙임
@@ -105,6 +136,7 @@ export async function downloadFloorPlanPng(svgEl: SVGSVGElement, opts: { filenam
   clone.style.fontFamily = `'${EXPORT_FONT}', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif`;
   // 클릭 영역용 <title> 툴팁은 이미지에 필요 없음
   clone.querySelectorAll('title').forEach(t => t.remove());
+  if (light) applyLightTheme(clone);
 
   const fontCss = await embeddedFontCss();
   const style = document.createElementNS(SVG_NS, 'style');
@@ -119,8 +151,8 @@ export async function downloadFloorPlanPng(svgEl: SVGSVGElement, opts: { filenam
 
   const header = document.createElementNS(SVG_NS, 'g');
   header.innerHTML =
-    `<text x="${x0 + pad}" y="${y0 + 52}" font-size="40" font-weight="800" fill="#fafafa">${escapeXml(opts.title)}</text>` +
-    (opts.subtitle ? `<text x="${x0 + pad}" y="${y0 + 90}" font-size="22" font-weight="400" fill="#a1a1aa">${escapeXml(opts.subtitle)}</text>` : '');
+    `<text x="${x0 + pad}" y="${y0 + 52}" font-size="40" font-weight="800" fill="${light ? '#18181b' : '#fafafa'}">${escapeXml(opts.title)}</text>` +
+    (opts.subtitle ? `<text x="${x0 + pad}" y="${y0 + 90}" font-size="22" font-weight="400" fill="${light ? '#52525b' : '#a1a1aa'}">${escapeXml(opts.subtitle)}</text>` : '');
   clone.appendChild(header);
 
   await rasterize(clone, Math.round(w * scale), Math.round(h * scale), background, opts.filename);

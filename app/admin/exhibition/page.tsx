@@ -9,6 +9,7 @@ import { FLOORS, EXHIBITION_CATEGORIES, slotTypeForCategory } from '@/lib/exhibi
 import ExhibitionFloorPlan, { FloorPlanSlot, PLAN_COLORS } from '@/components/ExhibitionFloorPlan';
 import ExhibitionCatalogAdmin from '@/components/admin/ExhibitionCatalogAdmin';
 import { downloadFloorPlanPng } from '@/lib/floorPlanExport';
+import type { Worksheet, Row, Cell } from 'exceljs';
 import {
   GraduationCap, Lightbulb, X, Users, LayoutGrid, Search, Eye, EyeOff, AlertTriangle, Plus, Trash2,
   Save, Clock, UsersRound, Ticket, BookOpen, Download, MapPin,
@@ -16,6 +17,7 @@ import {
 
 type Participant = { student_id: string; category: string | null; team_id: string | null; is_visible: boolean };
 type Tier = { min_penalty: number; start_time: string };
+type PenaltyRecord = { id: number; student_id: string; reason: string; created_by: string | null; created_at: string };
 
 const toDatetimeLocal = (iso: string | null | undefined) => {
   if (!iso) return '';
@@ -189,6 +191,86 @@ export default function ExhibitionAdminPage() {
     fetchAll();
   };
 
+  // 페널티 1회 이상인 학생만 사유와 함께 엑셀로 내려받기
+  const [exportingPenalties, setExportingPenalties] = useState(false);
+  const handleExportPenalties = async () => {
+    const byStudent = new Map<string, PenaltyRecord[]>();
+    (penalties as PenaltyRecord[]).forEach(p => { if (!byStudent.has(p.student_id)) byStudent.set(p.student_id, []); byStudent.get(p.student_id)!.push(p); });
+    if (byStudent.size === 0) { setInfoAlert({ show: true, message: '페널티를 받은 학생이 없습니다.' }); return; }
+    setExportingPenalties(true);
+    try {
+      const ExcelJS = (await import('exceljs')).default;
+      const wb = new ExcelJS.Workbook();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const fmt = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+      const nameOf = (id: string) => studentMap.get(id)?.name || '';
+      // 횟수 많은 순 → 학번 순. 각 학생의 사유는 오래된 것부터
+      const rows = [...byStudent.entries()]
+        .map(([id, list]) => ({ id, list: [...list].sort((a, b) => a.created_at.localeCompare(b.created_at)) }))
+        .sort((a, b) => b.list.length - a.list.length || a.id.localeCompare(b.id));
+
+      const header = (ws: Worksheet) => {
+        const r = ws.getRow(1);
+        r.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        r.alignment = { vertical: 'middle', horizontal: 'center' };
+        r.height = 22;
+        r.eachCell((c: Cell) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF27272A' } }; });
+        ws.views = [{ state: 'frozen', ySplit: 1 }];
+      };
+      const border = (ws: Worksheet) => ws.eachRow((row: Row) => row.eachCell((c: Cell) => { c.border = { top: { style: 'thin', color: { argb: 'FFD4D4D8' } }, bottom: { style: 'thin', color: { argb: 'FFD4D4D8' } }, left: { style: 'thin', color: { argb: 'FFD4D4D8' } }, right: { style: 'thin', color: { argb: 'FFD4D4D8' } } }; }));
+
+      const summary = wb.addWorksheet('페널티 요약');
+      summary.columns = [
+        { header: '번호', key: 'no', width: 6 },
+        { header: '학번', key: 'id', width: 14 },
+        { header: '이름', key: 'name', width: 10 },
+        { header: '분야', key: 'cat', width: 12 },
+        { header: '횟수', key: 'count', width: 7 },
+        { header: '사유', key: 'reasons', width: 60 },
+      ];
+      rows.forEach((r, i) => {
+        const row = summary.addRow({
+          no: i + 1, id: r.id, name: nameOf(r.id), cat: participantMap.get(r.id)?.category || '', count: r.list.length,
+          reasons: r.list.map((p, j) => `${j + 1}. ${p.reason} (${fmt(p.created_at).slice(0, 10)})`).join('\n'),
+        });
+        row.alignment = { vertical: 'middle', wrapText: true };
+        ['no', 'id', 'name', 'cat', 'count'].forEach(k => { row.getCell(k).alignment = { vertical: 'middle', horizontal: 'center' }; });
+      });
+      header(summary); border(summary);
+
+      const detail = wb.addWorksheet('상세 내역');
+      detail.columns = [
+        { header: '학번', key: 'id', width: 14 },
+        { header: '이름', key: 'name', width: 10 },
+        { header: '차수', key: 'nth', width: 7 },
+        { header: '사유', key: 'reason', width: 45 },
+        { header: '부여자', key: 'by', width: 12 },
+        { header: '부여 일시', key: 'at', width: 18 },
+      ];
+      rows.forEach(r => r.list.forEach((p, j) => {
+        const row = detail.addRow({ id: r.id, name: nameOf(r.id), nth: `${j + 1}회`, reason: p.reason, by: p.created_by || '', at: fmt(p.created_at) });
+        row.alignment = { vertical: 'middle', wrapText: true };
+        ['id', 'name', 'nth', 'by', 'at'].forEach(k => { row.getCell(k).alignment = { vertical: 'middle', horizontal: 'center' }; });
+      }));
+      header(detail); border(detail);
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const now = new Date();
+      a.download = `졸업전시_페널티_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      console.error(e);
+      setInfoAlert({ show: true, message: '엑셀 파일을 만드는 중 오류가 발생했습니다.' });
+    } finally {
+      setExportingPenalties(false);
+    }
+  };
+
   const deletePenalty = async (id: number) => {
     await supabase.from('exhibition_penalties').delete().eq('id', id);
     fetchAll();
@@ -287,8 +369,8 @@ export default function ExhibitionAdminPage() {
 
   // 층별 배치도 이미지 다운로드
   const floorSvgRefs = useRef<Record<number, SVGSVGElement | null>>({});
-  const [downloadingFloor, setDownloadingFloor] = useState<number | null>(null);
-  const handleDownloadFloor = async (floor: number, title: string) => {
+  const [downloadingFloor, setDownloadingFloor] = useState<string | null>(null);
+  const handleDownloadFloor = async (floor: number, title: string, theme: 'dark' | 'light' = 'dark') => {
     const svg = floorSvgRefs.current[floor];
     if (!svg) return;
     const floorSlots = floorPlanSlots.filter(sl => sl.floor === floor);
@@ -297,10 +379,11 @@ export default function ExhibitionAdminPage() {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-    setDownloadingFloor(floor);
+    setDownloadingFloor(`${floor}-${theme}`);
     try {
       await downloadFloorPlanPng(svg, {
-        filename: `졸업전시_배치도_${title}_${stamp}.png`,
+        theme,
+        filename: `졸업전시_배치도_${title}${theme === 'light' ? '_화이트' : ''}_${stamp}.png`,
         title: `졸업전시 배치도 · ${title}`,
         subtitle: `선점 ${taken} / ${active}자리 · ${now.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', hour12: false })} 기준`,
       });
@@ -483,8 +566,9 @@ export default function ExhibitionAdminPage() {
               <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="이름, 학번 검색" className="w-full bg-neutral-900 border border-neutral-800 rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-200 focus:outline-none focus:border-indigo-400" />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-500 mr-1">메뉴 공개 일괄</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={handleExportPenalties} disabled={exportingPenalties} className="px-3 py-2 text-xs font-bold rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 disabled:opacity-50 transition flex items-center gap-1.5"><Download className={`w-3.5 h-3.5 ${exportingPenalties ? 'animate-pulse' : ''}`} /> {exportingPenalties ? '만드는 중...' : `페널티 엑셀 (${penaltyCount.size}명)`}</button>
+              <span className="text-xs text-neutral-500 mr-1 ml-1">메뉴 공개 일괄</span>
               <button onClick={() => handleBulkVisibility(true)} className="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition flex items-center gap-1.5"><Eye className="w-3.5 h-3.5" /> 전체 공개</button>
               <button onClick={() => handleBulkVisibility(false)} className="px-3 py-2 text-xs font-bold rounded-lg bg-neutral-800 border border-neutral-700 text-neutral-300 hover:bg-neutral-700 transition flex items-center gap-1.5"><EyeOff className="w-3.5 h-3.5" /> 전체 비공개</button>
             </div>
@@ -595,9 +679,14 @@ export default function ExhibitionAdminPage() {
                 <div key={f.floor}>
                   <div className="flex items-center justify-between gap-3 mb-2">
                     <h4 className="text-sm font-bold text-neutral-200">{f.title}</h4>
-                    <button onClick={() => handleDownloadFloor(f.floor, f.title)} disabled={downloadingFloor !== null} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 text-xs font-bold text-neutral-300 hover:border-neutral-600 hover:text-white disabled:opacity-50 transition">
-                      <Download className={`w-3.5 h-3.5 ${downloadingFloor === f.floor ? 'animate-pulse' : ''}`} /> {downloadingFloor === f.floor ? '이미지 만드는 중...' : `${f.title} 이미지 다운로드`}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button onClick={() => handleDownloadFloor(f.floor, f.title, 'dark')} disabled={downloadingFloor !== null} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 text-xs font-bold text-neutral-300 hover:border-neutral-600 hover:text-white disabled:opacity-50 transition">
+                        <Download className={`w-3.5 h-3.5 ${downloadingFloor === `${f.floor}-dark` ? 'animate-pulse' : ''}`} /> {downloadingFloor === `${f.floor}-dark` ? '만드는 중...' : `${f.title} 이미지`}
+                      </button>
+                      <button onClick={() => handleDownloadFloor(f.floor, f.title, 'light')} disabled={downloadingFloor !== null} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50 transition">
+                        <Download className={`w-3.5 h-3.5 ${downloadingFloor === `${f.floor}-light` ? 'animate-pulse' : ''}`} /> {downloadingFloor === `${f.floor}-light` ? '만드는 중...' : '화이트'}
+                      </button>
+                    </div>
                   </div>
                   <div className="bg-neutral-950 md:border md:border-neutral-800 md:rounded-xl p-0 md:p-4 -mx-3 md:mx-0 overflow-x-auto custom-scrollbar">
                     <ExhibitionFloorPlan floorDef={f} slots={floorPlanSlots.filter(s => s.floor === f.floor)} onSlotClick={setSlotModal} showNames svgRef={el => { floorSvgRefs.current[f.floor] = el; }} />
