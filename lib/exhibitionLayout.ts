@@ -19,8 +19,10 @@ export type ZoneDef = {
   doubleSided?: boolean;
   // 자리 번호 시작값 (기본 1). 앞 번호를 없앤 구역(예: F2~F6)에 사용
   firstSlotNo?: number;
-  // 자리 사이 간격(mm)을 고정. 지정하면 path를 등분하지 않고 1,200 자리 + 간격을 이어 붙여 path 가운데에 놓는다.
+  // 자리 사이 간격(mm)을 고정. 지정하면 path를 등분하지 않고 자리 + 간격을 이어 붙여 path 가운데에 놓는다.
   gapMm?: number;
+  // 자리(작품) 하나의 폭(mm). 기본 SLOT_LENGTH_MM
+  slotMm?: number;
   // gapMm과 함께 쓰면 가운데가 아니라 path 시작점에 첫 자리의 바깥 모서리를 맞춘다.
   alignStart?: boolean;
   // 구역 배지(A · 3/5) 위치
@@ -56,8 +58,10 @@ export type FloorDef = {
 };
 
 export const SLOT_LENGTH_MM = 1200;
-// 벽면 구역(A·B·C·F·G) 작품 사이 간격. 실측 도면 기준 모든 벽 구역을 같은 간격으로 맞춘다 (가벽 D·E 제외)
+// 벽면 구역(A·B·C·F·G)은 1인 공간 1,200mm = 작품 폭 최대 1,050 + 옆 작품과 간격 150 (가벽 D·E는 가벽 1개 = 1인)
+export const WALL_SPACE_MM = 1200;
 export const WALL_GAP_MM = 150;
+export const WALL_WORK_MM = WALL_SPACE_MM - WALL_GAP_MM;
 
 export const FLOORS: FloorDef[] = [
   {
@@ -97,9 +101,9 @@ export const FLOORS: FloorDef[] = [
     ],
     pillars: [[1468, 488]],
     zones: [
-      { zone: 'A', gapMm: WALL_GAP_MM, count: 5, path: [[1212, 207], [1738, 421]], labelAt: [1440, 200] },
-      { zone: 'B', gapMm: WALL_GAP_MM, count: 5, path: [[1729, 456], [1555, 1046]], labelAt: [1720, 900] },
-      { zone: 'C', gapMm: WALL_GAP_MM, count: 4, path: [[1108, 926], [1545, 1060]], labelAt: [1290, 1080] },
+      { zone: 'A', gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, count: 5, path: [[1212, 207], [1738, 421]], labelAt: [1440, 200] },
+      { zone: 'B', gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, count: 5, path: [[1729, 456], [1555, 1046]], labelAt: [1720, 900] },
+      { zone: 'C', gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, count: 4, path: [[1108, 926], [1545, 1060]], labelAt: [1290, 1080] },
       {
         zone: 'D', count: 6, labelAt: [240, 800], note: '창문 가벽존 · 창에 밀착',
         fixed: [
@@ -145,9 +149,9 @@ export const FLOORS: FloorDef[] = [
     ],
     pillars: [[1470, 420]],
     zones: [
-      // F1을 없앤 F2~F6. F2 시작점(기존 F1 바깥 끝)은 그대로 두고 오른쪽으로 1,200 + 150 간격 (5×1,200 + 4×150 = 6,600mm)
-      { zone: 'F', count: 5, firstSlotNo: 2, gapMm: WALL_GAP_MM, alignStart: true, path: [[643, 357], [1224.5, 357]], labelAt: [820, 432] },
-      { zone: 'G', gapMm: WALL_GAP_MM, count: 8, path: [[94, 795], [1048, 838]], labelAt: [540, 745] },
+      // F1을 없앤 F2~F6. F2 시작점(기존 F1 바깥 끝)은 그대로 두고 오른쪽으로 작품 1,050 + 간격 150 (5×1,050 + 4×150 = 5,850mm)
+      { zone: 'F', count: 5, firstSlotNo: 2, gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, alignStart: true, path: [[643, 357], [1158.4, 357]], labelAt: [820, 432] },
+      { zone: 'G', gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, count: 8, path: [[94, 795], [1048, 838]], labelAt: [540, 745] },
       {
         zone: 'V', count: 2, labelAt: [1650, 470], note: '영상 자리',
         fixed: [
@@ -224,12 +228,13 @@ export function getSlotGeometries(floorDef: FloorDef): SlotGeometry[] {
       continue;
     }
     const first = z.firstSlotNo ?? 1;
+    const len = z.slotMm != null ? z.slotMm / floorDef.mmPerUnit : defaultLen;
     const gap = z.gapMm != null ? z.gapMm / floorDef.mmPerUnit : null;
-    const start = gap == null ? 0 : z.alignStart ? 0 : (total - (z.count * defaultLen + (z.count - 1) * gap)) / 2;
+    const start = gap == null ? 0 : z.alignStart ? 0 : (total - (z.count * len + (z.count - 1) * gap)) / 2;
     for (let i = 0; i < z.count; i++) {
-      const dist = gap != null ? start + defaultLen / 2 + i * (defaultLen + gap) : ((i + 0.5) / z.count) * total;
+      const dist = gap != null ? start + len / 2 + i * (len + gap) : ((i + 0.5) / z.count) * total;
       const { p, angle } = pointAt(z.path, dist);
-      out.push({ floor: floorDef.floor, zone: z.zone, slot_no: first + i, cx: p[0], cy: p[1], angle, length: defaultLen, side: 0 });
+      out.push({ floor: floorDef.floor, zone: z.zone, slot_no: first + i, cx: p[0], cy: p[1], angle, length: len, side: 0 });
     }
   }
   return out;
