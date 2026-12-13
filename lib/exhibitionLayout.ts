@@ -17,6 +17,10 @@ export type ZoneDef = {
   fixed?: FixedSlot[];
   // 가벽처럼 앞뒤 양면으로 전시하는 구역: path 위에 count/2개의 패널을 놓고 양쪽에 자리를 붙인다.
   doubleSided?: boolean;
+  // 자리 번호 시작값 (기본 1). 앞 번호를 없앤 구역(예: F2~F6)에 사용
+  firstSlotNo?: number;
+  // true면 path의 양 끝에 첫/마지막 자리의 바깥 모서리를 맞추고, 남는 길이를 자리 사이 간격으로 똑같이 나눈다.
+  edgeAligned?: boolean;
   // 구역 배지(A · 3/5) 위치
   labelAt: Point;
   // 구역 설명
@@ -109,7 +113,7 @@ export const FLOORS: FloorDef[] = [
   {
     floor: 2,
     title: '2층',
-    meta: '16자리',
+    meta: '15자리',
     width: 2000,
     height: 1080,
     mmPerUnit: 11.35,
@@ -137,7 +141,8 @@ export const FLOORS: FloorDef[] = [
     ],
     pillars: [[1470, 420]],
     zones: [
-      { zone: 'F', count: 6, path: [[641, 357], [1300, 357]], labelAt: [820, 432] },
+      // F1을 없애고 F2~F6 다섯 자리를 기존 F1 바깥 모서리 ~ F6 바깥 모서리 길이(약 7,434mm) 안에 같은 간격으로 배치
+      { zone: 'F', count: 5, firstSlotNo: 2, edgeAligned: true, path: [[643, 357], [1298, 357]], labelAt: [820, 432] },
       { zone: 'G', count: 8, path: [[94, 795], [1048, 838]], labelAt: [540, 745] },
       {
         zone: 'V', count: 2, labelAt: [1650, 470], note: '영상 자리',
@@ -214,9 +219,12 @@ export function getSlotGeometries(floorDef: FloorDef): SlotGeometry[] {
       }
       continue;
     }
+    const first = z.firstSlotNo ?? 1;
+    const gap = z.edgeAligned && z.count > 1 ? (total - z.count * defaultLen) / (z.count - 1) : 0;
     for (let i = 0; i < z.count; i++) {
-      const { p, angle } = pointAt(z.path, ((i + 0.5) / z.count) * total);
-      out.push({ floor: floorDef.floor, zone: z.zone, slot_no: i + 1, cx: p[0], cy: p[1], angle, length: defaultLen, side: 0 });
+      const dist = z.edgeAligned ? defaultLen / 2 + i * (defaultLen + gap) : ((i + 0.5) / z.count) * total;
+      const { p, angle } = pointAt(z.path, dist);
+      out.push({ floor: floorDef.floor, zone: z.zone, slot_no: first + i, cx: p[0], cy: p[1], angle, length: defaultLen, side: 0 });
     }
   }
   return out;
