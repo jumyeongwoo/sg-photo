@@ -141,8 +141,8 @@ export const FLOORS: FloorDef[] = [
     ],
     pillars: [[1470, 420]],
     zones: [
-      // F1을 없애고 F2~F6 다섯 자리를 기존 F1 바깥 모서리 ~ F6 바깥 모서리 길이(약 7,434mm) 안에 같은 간격으로 배치
-      { zone: 'F', count: 5, firstSlotNo: 2, edgeAligned: true, path: [[643, 357], [1298, 357]], labelAt: [820, 432] },
+      // F1을 없앤 F2~F6. F2 시작점(기존 F1 바깥 끝)은 그대로 두고, 자리 사이를 G구역과 같은 약 155mm로 맞춤 (5×1,200 + 4×155 = 6,620mm)
+      { zone: 'F', count: 5, firstSlotNo: 2, edgeAligned: true, path: [[643, 357], [1226.3, 357]], labelAt: [820, 432] },
       { zone: 'G', count: 8, path: [[94, 795], [1048, 838]], labelAt: [540, 745] },
       {
         zone: 'V', count: 2, labelAt: [1650, 470], note: '영상 자리',
