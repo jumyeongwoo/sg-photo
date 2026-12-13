@@ -58,10 +58,9 @@ export type FloorDef = {
 };
 
 export const SLOT_LENGTH_MM = 1200;
-// 벽면 구역(A·B·C·F·G)은 1인 공간 1,200mm = 작품 폭 최대 1,050 + 옆 작품과 간격 150 (가벽 D·E는 가벽 1개 = 1인)
-export const WALL_SPACE_MM = 1200;
+// 벽면 구역(A·B·C·F·G)은 1인 작품 공간 1,200mm + 옆 작품과 간격 150 별도 (중심 간격 1,350). 가벽 D·E는 가벽 1개 = 1인
 export const WALL_GAP_MM = 150;
-export const WALL_WORK_MM = WALL_SPACE_MM - WALL_GAP_MM;
+export const WALL_WORK_MM = SLOT_LENGTH_MM;
 
 export const FLOORS: FloorDef[] = [
   {
@@ -149,8 +148,8 @@ export const FLOORS: FloorDef[] = [
     ],
     pillars: [[1470, 420]],
     zones: [
-      // F1을 없앤 F2~F6. F2 시작점(기존 F1 바깥 끝)은 그대로 두고 오른쪽으로 작품 1,050 + 간격 150 (5×1,050 + 4×150 = 5,850mm)
-      { zone: 'F', count: 5, firstSlotNo: 2, gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, alignStart: true, path: [[643, 357], [1158.4, 357]], labelAt: [820, 432] },
+      // F1을 없앤 F2~F6. F2 시작점(기존 F1 바깥 끝)은 그대로 두고 오른쪽으로 작품 1,200 + 간격 150 (5×1,200 + 4×150 = 6,600mm)
+      { zone: 'F', count: 5, firstSlotNo: 2, gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, alignStart: true, path: [[643, 357], [1224.5, 357]], labelAt: [820, 432] },
       { zone: 'G', gapMm: WALL_GAP_MM, slotMm: WALL_WORK_MM, count: 8, path: [[94, 795], [1048, 838]], labelAt: [540, 745] },
       {
         zone: 'V', count: 2, labelAt: [1650, 470], note: '영상 자리',
