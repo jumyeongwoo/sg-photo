@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { parseStudentRosterFile, parseTimetableFile, ParsedStudentRow, ParsedSubjectRow } from '@/lib/publicAbsenceParsers';
 import {
   FileText, Download, Info, Search, RotateCcw, X, Building2, Upload,
-  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle, Archive
+  Users, Clock, Plus, Trash2, UserPlus, Pencil, History, CheckCircle2, ChevronDown, ChevronUp, AlertTriangle, Archive, ArrowUpDown
 } from 'lucide-react';
 
 const COOKIE_KEY = 'pubdept_id';
@@ -115,6 +115,8 @@ export default function PublicAbsenceForm() {
   const [historyGrade, setHistoryGrade] = useState('');
   const [historyClass, setHistoryClass] = useState('');
   const [historySubmitted, setHistorySubmitted] = useState('');
+  const [historySubject, setHistorySubject] = useState('');
+  const [historySort, setHistorySort] = useState<'issued' | 'subject' | 'class' | 'name'>('issued');
   const [historyDateField, setHistoryDateField] = useState<'issued' | 'period'>('issued');
   const [historyDateFrom, setHistoryDateFrom] = useState('');
   const [historyDateTo, setHistoryDateTo] = useState('');
@@ -675,6 +677,7 @@ export default function PublicAbsenceForm() {
     }
     if (historyGrade && r.grade !== historyGrade) return false;
     if (historyClass && r.class_name !== historyClass) return false;
+    if (historySubject && !(Array.isArray(r.subjects) ? r.subjects : []).some(s => s.name === historySubject)) return false;
     if (historyDateFrom || historyDateTo) {
       if (historyDateField === 'issued') {
         const issuedDate = r.issued_at ? r.issued_at.slice(0, 10) : '';
@@ -691,10 +694,30 @@ export default function PublicAbsenceForm() {
   const historySubmittedCount = historyBaseFiltered.filter(r => r.submitted).length;
   const historyNotSubmittedCount = historyBaseFiltered.length - historySubmittedCount;
 
+  // 발급이력에 나온 교과목 목록 (교과목 필터용)
+  const historySubjectOptions = Array.from(new Set(historyRecords.flatMap(r => (Array.isArray(r.subjects) ? r.subjects : []).map(s => s.name).filter(Boolean))))
+    .sort((a, b) => a.localeCompare(b, 'ko'));
+
+  // 정렬 기준: 교과목명순은 교과목 필터가 있으면 그 과목, 없으면 이력의 과목 중 가나다순 첫 과목으로 비교
+  const koCompare = (a: string, b: string) => (a || '').localeCompare(b || '', 'ko', { numeric: true });
+  const subjectSortKey = (r: PublicRecord) => {
+    if (historySubject) return historySubject;
+    const names = (Array.isArray(r.subjects) ? r.subjects : []).map(s => s.name).filter(Boolean).sort(koCompare);
+    return names[0] || '';
+  };
+  const byClass = (a: PublicRecord, b: PublicRecord) =>
+    koCompare(a.grade, b.grade) || koCompare(a.class_name, b.class_name) || koCompare(a.student_id, b.student_id);
+  const byIssuedDesc = (a: PublicRecord, b: PublicRecord) => (b.issued_at || '').localeCompare(a.issued_at || '');
+
   const filteredHistory = historyBaseFiltered.filter(r => {
     if (historySubmitted === 'submitted' && !r.submitted) return false;
     if (historySubmitted === 'not_submitted' && r.submitted) return false;
     return true;
+  }).sort((a, b) => {
+    if (historySort === 'subject') return koCompare(subjectSortKey(a), subjectSortKey(b)) || byClass(a, b) || byIssuedDesc(a, b);
+    if (historySort === 'class') return byClass(a, b) || byIssuedDesc(a, b);
+    if (historySort === 'name') return koCompare(a.student_name, b.student_name) || byIssuedDesc(a, b);
+    return byIssuedDesc(a, b);
   });
 
   const handleExportHistoryCSV = () => {
@@ -1133,6 +1156,21 @@ export default function PublicAbsenceForm() {
                 <option value="submitted">제출</option>
                 <option value="not_submitted">미제출</option>
               </select>
+              <select value={historySubject} onChange={e => setHistorySubject(e.target.value)} aria-label="교과목"
+                className="max-w-[220px] bg-neutral-950 border border-neutral-700 rounded-md px-2 py-2 text-sm outline-none focus:border-amber-500 transition">
+                <option value="">교과목 전체</option>
+                {historySubjectOptions.map(name => <option key={name} value={name}>{name}</option>)}
+              </select>
+              <label className="flex items-center gap-1.5 bg-neutral-950 border border-neutral-700 rounded-md pl-2.5 focus-within:border-amber-500 transition">
+                <ArrowUpDown size={13} className="text-neutral-500 shrink-0" />
+                <select value={historySort} onChange={e => setHistorySort(e.target.value as typeof historySort)} aria-label="정렬"
+                  className="bg-transparent pr-2 py-2 text-sm outline-none">
+                  <option value="issued">발급일 최신순</option>
+                  <option value="subject">교과목명순</option>
+                  <option value="class">학년·반순</option>
+                  <option value="name">이름순</option>
+                </select>
+              </label>
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <select value={historyDateField} onChange={e => setHistoryDateField(e.target.value as 'issued' | 'period')}
@@ -1166,7 +1204,7 @@ export default function PublicAbsenceForm() {
               <div className="text-center py-14 text-neutral-500 text-sm">발급 이력이 없습니다.</div>
             ) : (
               <div className="max-h-[600px] overflow-auto custom-scrollbar">
-                <div className="min-w-[820px] divide-y divide-neutral-800/60">
+                <div className="min-w-[980px] divide-y divide-neutral-800/60">
                 {filteredHistory.map(r => {
                   const isExpanded = expandedHistoryId === r.id;
                   return (
@@ -1180,7 +1218,15 @@ export default function PublicAbsenceForm() {
                         <span className="text-xs text-neutral-500 w-28 shrink-0">{r.student_id}</span>
                         <span className="text-xs text-neutral-400 w-16 shrink-0">{r.grade}학년 {r.class_name}반</span>
                         <span className="text-xs font-bold text-amber-400 w-16 shrink-0">{REASON_LABELS[r.reason_id] || r.reason_text}</span>
-                        <span className="text-xs text-neutral-500 flex-1 truncate">{r.start_date} ~ {r.end_date}</span>
+                        <span className="text-xs text-neutral-500 w-44 shrink-0 truncate">{r.start_date} ~ {r.end_date}</span>
+                        <span className="text-xs text-neutral-400 flex-1 min-w-0 truncate">
+                          {(() => {
+                            const names = (Array.isArray(r.subjects) ? r.subjects : []).map(s => s.name).filter(Boolean);
+                            if (!historySubject) return names.join(', ');
+                            const rest = names.filter(n => n !== historySubject);
+                            return <><span className="font-bold text-amber-300">{historySubject}</span>{rest.length > 0 && <span className="text-neutral-500"> 외 {rest.length}과목</span>}</>;
+                          })()}
+                        </span>
                         <button onClick={e => { e.stopPropagation(); handleToggleSubmitted(r); }}
                           className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md border shrink-0 transition ${r.submitted ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-neutral-500 bg-neutral-800/50 border-neutral-700'}`}>
                           <CheckCircle2 size={12} /> {r.submitted ? '제출' : '미제출'}
